@@ -227,6 +227,7 @@ if (Test-Path $jreLegal) {
 Copy-Item (Join-Path $root "packaging\third-party-licenses\*") $licenseDir -Recurse -Force
 Copy-Item (Join-Path $root "LICENSE") $licenseDir -Force
 Copy-Item (Join-Path $root "LICENSE-DUAL-LICENSING") $licenseDir -Force
+Copy-Item (Join-Path $root "LICENSE-NOTICE") $licenseDir -Force
 
 $rnnoiseLicense = Join-Path $root "third_party\rnnoise\LICENSE"
 if (Test-Path $rnnoiseLicense) {
