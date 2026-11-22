@@ -4032,7 +4032,7 @@ endif()
 install(DIRECTORY packaging/third-party-licenses/
         DESTINATION share/doc/nereussdr/licenses
         COMPONENT licenses)
-install(FILES LICENSE LICENSE-DUAL-LICENSING
+install(FILES LICENSE LICENSE-DUAL-LICENSING LICENSE-NOTICE
         DESTINATION share/doc/nereussdr
         COMPONENT licenses)
 # R-R3-50: the Core's install (--component nereusd) carries the same texts,
@@ -4043,7 +4043,7 @@ install(DIRECTORY packaging/third-party-licenses/
         DESTINATION share/doc/nereussdr/licenses
         COMPONENT nereusd
         EXCLUDE_FROM_ALL)
-install(FILES LICENSE LICENSE-DUAL-LICENSING
+install(FILES LICENSE LICENSE-DUAL-LICENSING LICENSE-NOTICE
         DESTINATION share/doc/nereussdr
         COMPONENT nereusd
         EXCLUDE_FROM_ALL)
