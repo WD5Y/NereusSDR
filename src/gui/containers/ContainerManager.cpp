@@ -329,6 +329,8 @@ mw0lge@grange-lane.co.uk
 #include "ThetisContainerFile.h"
 #include "gui/HelperApps.h"
 #include "core/ControlRanges.h"
+#include "core/mmio/ExternalVariableEngine.h"
+#include "core/mmio/MmioEndpoint.h"
 #include "gui/styles/WorkspacePreview.h"
 #include "EdgeDockStrip.h"
 #include "WorkspaceHeader.h"
@@ -355,6 +357,127 @@ MeterWidget* innerMeterWidget(QWidget* content)
         return m;
     }
     return content->findChild<MeterWidget*>();
+}
+
+// Both helper endpoints are removed when their helper is disabled and
+// recreated when it is enabled again, so their GUIDs can change. A saved
+// helper container keeps the old GUID and its meters go blank. These helpers
+// rebind only a dead GUID (an endpoint that no longer exists) to the endpoint
+// that currently answers for the helper's four-character ID. A live custom
+// binding is left alone. They run at startup and on a reset.
+bool isDeadEndpointGuid(const QString& guid)
+{
+    if (guid.isEmpty()) { return true; }
+    return ExternalVariableEngine::instance().endpoint(QUuid(guid)) == nullptr;
+}
+
+bool isWaveNodeVariable(const QString& variable)
+{
+    static const QSet<QString> names{
+        QStringLiteral("fwdpwr1"), QStringLiteral("fwdpwr2"),
+        QStringLiteral("swr1"), QStringLiteral("swr2"),
+        QStringLiteral("refpwr1"), QStringLiteral("refpwr2"),
+        QStringLiteral("temp1"), QStringLiteral("temp2"),
+        QStringLiteral("tempC1"), QStringLiteral("tempF1"),
+        QStringLiteral("tempC2"), QStringLiteral("tempF2"),
+        QStringLiteral("tempC"), QStringLiteral("tempF"),
+        QStringLiteral("dcvolts"), QStringLiteral("dcamps"),
+        QStringLiteral("aux1"), QStringLiteral("aux2"),
+        QStringLiteral("aux3"), QStringLiteral("aux4"),
+        QStringLiteral("band"), QStringLiteral("logicIn"), QStringLiteral("logicOut"),
+    };
+    return names.contains(variable);
+}
+
+bool rebindWaveNodeItems(ContainerDocument& container)
+{
+    if (!container.linkedWaveNode) { return false; }
+    MmioEndpoint* endpoint = ExternalVariableEngine::instance()
+                                 .endpointByFourChar(QStringLiteral("Zjjg"));
+    if (!endpoint) { return false; }
+    const QString guid = endpoint->guid().toString(QUuid::WithoutBraces);
+    bool changed = false;
+    for (ContentEntry& entry : container.contents) {
+        bool entryChanged = false;
+        if (entry.context.contains(QStringLiteral("mmioVariable"))) {
+            const QString variable = entry.context.value(QStringLiteral("mmioVariable")).toString();
+            const QString oldGuid = entry.context.value(QStringLiteral("mmioGuid")).toString();
+            if (isWaveNodeVariable(variable) && oldGuid != guid
+                && isDeadEndpointGuid(oldGuid)) {
+                entry.context.insert(QStringLiteral("mmioGuid"), guid);
+                entryChanged = true;
+            }
+        }
+        QJsonArray variables = entry.context.value(QStringLiteral("mmioVariables")).toArray();
+        for (int i = 0; i < variables.size(); ++i) {
+            QJsonObject variable = variables.at(i).toObject();
+            if (!isWaveNodeVariable(variable.value(QStringLiteral("variable")).toString())) {
+                continue;
+            }
+            const QString oldGuid = variable.value(QStringLiteral("guid")).toString();
+            if (oldGuid == guid || !isDeadEndpointGuid(oldGuid)) {
+                continue;
+            }
+            variable.insert(QStringLiteral("guid"), guid);
+            variables[i] = variable;
+            entryChanged = true;
+        }
+        if (entryChanged) {
+            if (!variables.isEmpty()) {
+                entry.context.insert(QStringLiteral("mmioVariables"), variables);
+            }
+            changed = true;
+        }
+    }
+    return changed;
+}
+
+bool rebindHfAutoItems(ContainerDocument& container)
+{
+    if (!container.linkedHfAuto) { return false; }
+    MmioEndpoint* endpoint = ExternalVariableEngine::instance()
+                                 .endpointByFourChar(QStringLiteral("QxG4"));
+    if (!endpoint) { return false; }
+    const QString guid = endpoint->guid().toString(QUuid::WithoutBraces);
+    bool changed = false;
+    for (ContentEntry& entry : container.contents) {
+        bool entryChanged = false;
+        if (entry.context.contains(QStringLiteral("mmioVariable"))) {
+            const QString oldGuid = entry.context.value(QStringLiteral("mmioGuid")).toString();
+            if (oldGuid != guid && isDeadEndpointGuid(oldGuid)) {
+                entry.context.insert(QStringLiteral("mmioGuid"), guid);
+                entryChanged = true;
+            }
+        }
+        QJsonArray variables = entry.context.value(QStringLiteral("mmioVariables")).toArray();
+        for (int i = 0; i < variables.size(); ++i) {
+            QJsonObject variable = variables.at(i).toObject();
+            const QString oldGuid = variable.value(QStringLiteral("guid")).toString();
+            if (oldGuid == guid || !isDeadEndpointGuid(oldGuid)) {
+                continue;
+            }
+            variable.insert(QStringLiteral("guid"), guid);
+            variables[i] = variable;
+            entryChanged = true;
+        }
+        if (entryChanged) {
+            if (!variables.isEmpty()) {
+                entry.context.insert(QStringLiteral("mmioVariables"), variables);
+            }
+            changed = true;
+        }
+    }
+    return changed;
+}
+
+bool repairHelperContainerBindings(WorkspaceDocument& document)
+{
+    bool changed = false;
+    for (ContainerDocument& container : document.containers) {
+        changed = rebindWaveNodeItems(container) || changed;
+        changed = rebindHfAutoItems(container) || changed;
+    }
+    return changed;
 }
 
 // Where a free container remembered at `at` shows once its pane has grown
@@ -2490,6 +2613,12 @@ QString ContainerManager::ensureHelperContainer(const QString& typeId, const QSt
     // a helper container is not replaced at the next start.
     static constexpr int kThetisLayoutVersion = kHelperThetisLayoutVersion;
     WorkspaceDocument document = m_store->snapshot();
+    if (repairHelperContainerBindings(document)) {
+        if (commitWorkspace(document, document.revision).status == CommitStatus::Saved) {
+            document = m_store->snapshot();
+        }
+    }
+
 
     // The old combined helper window (both panels in one container) is not
     // part of the two-container layout. Remove it as the dedicated ones are

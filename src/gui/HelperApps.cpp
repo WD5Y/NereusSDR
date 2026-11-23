@@ -322,7 +322,12 @@ void HelperApps::syncEndpoints(Helper helper, bool enabled)
     ExternalVariableEngine& engine = ExternalVariableEngine::instance();
     const QString fourChar = helper == Helper::WaveNode ? QStringLiteral("Zjjg")
                                                         : QStringLiteral("QxG4");
+    const QString guidKey = helper == Helper::WaveNode
+        ? QStringLiteral("Helpers/WaveNodeEndpointGuid")
+        : QStringLiteral("Helpers/HfAutoEndpointGuid");
     if (MmioEndpoint* existing = engine.endpointByFourChar(fourChar)) {
+        AppSettings::instance().setValue(
+            guidKey, existing->guid().toString(QUuid::WithoutBraces));
         if (!enabled) {
             engine.removeEndpoint(existing->guid());
         } else {
@@ -336,7 +341,17 @@ void HelperApps::syncEndpoints(Helper helper, bool enabled)
     if (!enabled) { return; }
 
     auto* endpoint = new MmioEndpoint();
-    endpoint->setGuid(QUuid::createUuid());
+    QUuid endpointGuid;
+    const QString savedGuid = AppSettings::instance().value(guidKey).toString();
+    if (!savedGuid.isEmpty()) {
+        endpointGuid = QUuid(savedGuid);
+    }
+    if (endpointGuid.isNull()) {
+        endpointGuid = QUuid::createUuid();
+    }
+    endpoint->setGuid(endpointGuid);
+    AppSettings::instance().setValue(
+        guidKey, endpointGuid.toString(QUuid::WithoutBraces));
     endpoint->setName(helper == Helper::WaveNode ? QStringLiteral("WaveNode")
                                                  : QStringLiteral("HF-Auto"));
     endpoint->setTransport(MmioEndpoint::Transport::UdpListener);
