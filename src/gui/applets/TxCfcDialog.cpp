@@ -101,6 +101,7 @@
 #include "gui/styles/WorkspacePreview.h"
 
 #include "core/TxChannel.h"
+#include "core/AppSettings.h"
 #include "core/CfcProfile.h"
 #include "core/CfcEditProfile.h"
 #include "core/ParaEqEnvelope.h"
@@ -168,6 +169,7 @@ constexpr double kCompDbMax           = 16.0;
 // nudCFC_gain Maximum=24, Minimum=-24 (line 564-573).
 constexpr double kGainDbMin           = -24.0;
 constexpr double kGainDbMax           =  24.0;
+constexpr double kCfcAxisMinSpanDb    =   4.0;
 // nudCFC_q / nudCFC_cq Maximum=20, Minimum=0.2 (line 597-617).
 constexpr double kQMin                = 0.2;
 constexpr double kQMax                = 20.0;
@@ -220,6 +222,7 @@ TxCfcDialog::TxCfcDialog(TransmitModel* tm,
     buildUi();
     wireSignals();
     seedWidgetsFromTransmitModel();
+    loadDisplaySettings();
     rebaseEditHistory();
     updateSelectedRowEnable();
 
@@ -328,6 +331,44 @@ void TxCfcDialog::buildUi()
     advancedToggle->setSizePolicy(QSizePolicy::Maximum, QSizePolicy::Fixed);
     toolbar->addWidget(advancedToggle);
     outer->addLayout(toolbar);
+    // Follow-filter control: keep both curves on the live transmit filter.
+    // The manual Range row is shown only while Follow is off, matching the
+    // RX/TX EQ panels.
+    auto* followRow = new QHBoxLayout;
+    m_followFilterChk = new QCheckBox(tr("Follow filter edges"), this);
+    m_followFilterChk->setObjectName(QStringLiteral("TxCfcFollowFilterChk"));
+    m_followFilterChk->setToolTip(tr(
+        "Keep both CFC curves on the live transmit filter's passband.\n"
+        "The manual Range is restored when Follow is off."));
+    followRow->addWidget(m_followFilterChk);
+    m_rangeRow = new QWidget(this);
+    auto* rangeRow = new QHBoxLayout(m_rangeRow);
+    rangeRow->setContentsMargins(0, 0, 0, 0);
+    rangeRow->setSpacing(4);
+    rangeRow->addSpacing(12);
+    rangeRow->addWidget(new QLabel(tr("Range"), m_rangeRow));
+    m_lowSpin = new QSpinBox(m_rangeRow);
+    m_lowSpin->setObjectName(QStringLiteral("TxCfcLowSpin"));
+    m_lowSpin->setRange(kFreqHzMin, kFreqHzMax);
+    m_lowSpin->setSuffix(QStringLiteral(" Hz"));
+    m_lowSpin->setKeyboardTracking(false);
+    m_lowSpin->setMinimumWidth(70);
+    m_lowSpin->setAccessibleName(tr("Curve range low frequency"));
+    m_lowSpin->setToolTip(tr("Lower edge of both CFC curves (Hz)."));
+    rangeRow->addWidget(m_lowSpin);
+    rangeRow->addWidget(new QLabel(tr("to"), m_rangeRow));
+    m_highSpin = new QSpinBox(m_rangeRow);
+    m_highSpin->setObjectName(QStringLiteral("TxCfcHighSpin"));
+    m_highSpin->setRange(kFreqHzMin, kFreqHzMax);
+    m_highSpin->setSuffix(QStringLiteral(" Hz"));
+    m_highSpin->setKeyboardTracking(false);
+    m_highSpin->setMinimumWidth(70);
+    m_highSpin->setAccessibleName(tr("Curve range high frequency"));
+    m_highSpin->setToolTip(tr("Upper edge of both CFC curves (Hz)."));
+    rangeRow->addWidget(m_highSpin);
+    followRow->addWidget(m_rangeRow);
+    followRow->addStretch(1);
+    outer->addLayout(followRow);
     auto* advancedScroll = new QScrollArea(this);
     advancedScroll->setObjectName(QStringLiteral("TxCfcAdvancedScroll"));
     advancedScroll->setWidgetResizable(true);
@@ -384,6 +425,77 @@ void TxCfcDialog::buildUi()
     outer->addWidget(m_compWidget, 1);
     outer->addWidget(new QLabel(tr("EQ after compression · Combined configured curve"), this));
     outer->addWidget(m_postEqWidget, 1);
+
+    // Post-EQ gain scale and live audio overlay, matching the RX/TX EQ panels.
+    auto* scaleRow = new QHBoxLayout;
+    scaleRow->addWidget(new QLabel(tr("Gain max"), this));
+    m_gainMaxSpin = new QDoubleSpinBox(this);
+    m_gainMaxSpin->setObjectName(QStringLiteral("TxCfcGainMaxSpin"));
+    m_gainMaxSpin->setDecimals(0);
+    m_gainMaxSpin->setRange(kGainDbMin, kGainDbMax);
+    m_gainMaxSpin->setValue(kGainDbMax);
+    m_gainMaxSpin->setSuffix(QStringLiteral(" dB"));
+    m_gainMaxSpin->setKeyboardTracking(false);
+    m_gainMaxSpin->setMinimumWidth(70);
+    m_gainMaxSpin->setToolTip(tr(
+        "Top of the post-EQ gain scale in dB. A smaller value makes small boosts easier to set."));
+    scaleRow->addWidget(m_gainMaxSpin);
+    scaleRow->addSpacing(12);
+    scaleRow->addWidget(new QLabel(tr("Gain min"), this));
+    m_gainMinSpin = new QDoubleSpinBox(this);
+    m_gainMinSpin->setObjectName(QStringLiteral("TxCfcGainMinSpin"));
+    m_gainMinSpin->setDecimals(0);
+    m_gainMinSpin->setRange(kGainDbMin, kGainDbMax);
+    m_gainMinSpin->setValue(kGainDbMin);
+    m_gainMinSpin->setSuffix(QStringLiteral(" dB"));
+    m_gainMinSpin->setKeyboardTracking(false);
+    m_gainMinSpin->setMinimumWidth(70);
+    m_gainMinSpin->setToolTip(tr(
+        "Bottom of the post-EQ gain scale in dB. Must stay at least 4 dB below Gain max."));
+    scaleRow->addWidget(m_gainMinSpin);
+    scaleRow->addSpacing(18);
+    m_spectrumChk = new QCheckBox(tr("Show audio"), this);
+    m_spectrumChk->setObjectName(QStringLiteral("TxCfcSpectrumChk"));
+    m_spectrumChk->setToolTip(tr(
+        "Draw the live transmitted audio spectrum behind both curves while transmitting."));
+    scaleRow->addWidget(m_spectrumChk);
+    scaleRow->addSpacing(6);
+    scaleRow->addWidget(new QLabel(tr("Floor"), this));
+    m_spectrumFloorSpin = new QSpinBox(this);
+    m_spectrumFloorSpin->setObjectName(QStringLiteral("TxCfcSpectrumFloorSpin"));
+    m_spectrumFloorSpin->setRange(-120, -20);
+    m_spectrumFloorSpin->setValue(-80);
+    m_spectrumFloorSpin->setSuffix(QStringLiteral(" dB"));
+    m_spectrumFloorSpin->setMinimumWidth(60);
+    m_spectrumFloorSpin->setToolTip(tr(
+        "Bottom of the live audio scale in dBFS (the top is 0 dBFS)."));
+    scaleRow->addWidget(m_spectrumFloorSpin);
+    scaleRow->addSpacing(4);
+    m_audioFloorLabel = new QLabel(tr("Live --"), this);
+    m_audioFloorLabel->setObjectName(QStringLiteral("TxCfcAudioFloorLabel"));
+    m_audioFloorLabel->setToolTip(tr(
+        "Measured audio floor: the 10th-percentile level of the drawn "
+        "spectrum, in dBFS. Use it to set Floor just below the real floor."));
+    scaleRow->addWidget(m_audioFloorLabel);
+    scaleRow->addStretch(1);
+    outer->addLayout(scaleRow);
+
+    m_spectrumTimer = new QTimer(this);
+    m_spectrumTimer->setInterval(50);
+    connect(m_spectrumTimer, &QTimer::timeout, this, [this] {
+        if (!m_tx) { return; }
+        std::vector<float> samples;
+        m_tx->readSiphonSamples(samples, 1024);
+        if (samples.empty()) { return; }
+        for (auto* graph : {m_compWidget, m_postEqWidget}) {
+            graph->setSpectrumSamples(samples, 48000.0);
+        }
+        if (m_audioFloorLabel) {
+            const double floorDb = m_postEqWidget->spectrumFloorMeasuredDb();
+            m_audioFloorLabel->setText(
+                floorDb < -300.0 ? tr("Live --") : tr("Live %1 dB").arg(qRound(floorDb)));
+        }
+    });
 
     auto* selectorScroll = new QScrollArea(this);
     selectorScroll->setWidgetResizable(false);
@@ -512,20 +624,13 @@ void TxCfcDialog::buildUi()
     advanced->setObjectName(QStringLiteral("TxCfcAdvancedControls"));
     auto* advancedLayout = new QGridLayout(advanced);
     advancedLayout->setContentsMargins(0, 0, 0, 0);
-    m_lowSpin = intSpin("TxCfcLowSpin", kFreqHzMin, kFreqHzMax, tr("Curve range low frequency"));
-    m_highSpin = intSpin("TxCfcHighSpin", kFreqHzMin, kFreqHzMax, tr("Curve range high frequency"));
-    m_lowSpin->setSuffix(tr(" Hz"));
-    m_highSpin->setSuffix(tr(" Hz"));
-    advancedLayout->addWidget(new QLabel(tr("Curve range (rescales both curves)"), advanced), 0, 0, 1, 2);
-    advancedLayout->addWidget(m_lowSpin, 1, 0);
-    advancedLayout->addWidget(m_highSpin, 1, 1);
     m_liveUpdateChk = new QCheckBox(tr("Live Update"), advanced);
     m_logScaleChk = new QCheckBox(tr("Log scale"), advanced);
-    advancedLayout->addWidget(m_liveUpdateChk, 2, 0);
-    advancedLayout->addWidget(m_logScaleChk, 3, 0);
+    advancedLayout->addWidget(m_liveUpdateChk, 0, 0);
+    advancedLayout->addWidget(m_logScaleChk, 1, 0);
     m_ogGuideLink = button(tr("OG CFC Guide by W1AEX"), "TxCfcGuide");
     m_ogGuideLink->setCursor(Qt::PointingHandCursor);
-    advancedLayout->addWidget(m_ogGuideLink, 3, 1);
+    advancedLayout->addWidget(m_ogGuideLink, 1, 1);
     advancedScroll->setWidget(advanced);
     connect(advancedToggle, &QPushButton::toggled, this, [advanced, advancedScroll, advancedToggle](bool on) {
         // Keep the disclosure anchored in the header; expanded controls
@@ -559,6 +664,10 @@ void TxCfcDialog::wireSignals()
     m_redoBtn->setEnabled(false);
     connect(m_lowSpin, qOverload<int>(&QSpinBox::valueChanged), this, &TxCfcDialog::onLowFreqChanged);
     connect(m_highSpin, qOverload<int>(&QSpinBox::valueChanged), this, &TxCfcDialog::onHighFreqChanged);
+    m_followFilterTimer = new QTimer(this);
+    m_followFilterTimer->setInterval(100);
+    connect(m_followFilterTimer, &QTimer::timeout, this, [this] { applyFilterEdges(); });
+    connect(m_followFilterChk, &QCheckBox::toggled, this, &TxCfcDialog::onFollowFilterToggled);
     connect(m_selectedBandSpin, qOverload<int>(&QSpinBox::valueChanged), this, &TxCfcDialog::onSelectedBandChanged);
     connect(m_freqSpin, qOverload<int>(&QSpinBox::valueChanged), this, &TxCfcDialog::onFreqSpinChanged);
     connect(m_precompSpin, qOverload<double>(&QDoubleSpinBox::valueChanged), this, &TxCfcDialog::onPrecompSpinChanged);
@@ -569,11 +678,46 @@ void TxCfcDialog::wireSignals()
     connect(m_eqQSpin, qOverload<double>(&QDoubleSpinBox::valueChanged), this, &TxCfcDialog::onEqQSpinChanged);
     connect(m_useQFactorsChk, &QCheckBox::toggled, this, &TxCfcDialog::onUseQFactorsToggled);
     connect(m_logScaleChk, &QCheckBox::toggled, this, &TxCfcDialog::onLogScaleToggled);
+    connect(m_gainMaxSpin, qOverload<double>(&QDoubleSpinBox::valueChanged), this, [this](double value) {
+        if (value - m_gainMinSpin->value() < kCfcAxisMinSpanDb) {
+            const QSignalBlocker b(m_gainMinSpin);
+            m_gainMinSpin->setValue(value - kCfcAxisMinSpanDb);
+        }
+        m_postEqWidget->setDbMax(value);
+        m_postEqWidget->setDbMin(m_gainMinSpin->value());
+        AppSettings::instance().setValue(QStringLiteral("cfc/gainMaxDb"), value);
+        AppSettings::instance().setValue(QStringLiteral("cfc/gainMinDb"), m_gainMinSpin->value());
+    });
+    connect(m_gainMinSpin, qOverload<double>(&QDoubleSpinBox::valueChanged), this, [this](double value) {
+        if (m_gainMaxSpin->value() - value < kCfcAxisMinSpanDb) {
+            const QSignalBlocker b(m_gainMaxSpin);
+            m_gainMaxSpin->setValue(value + kCfcAxisMinSpanDb);
+        }
+        m_postEqWidget->setDbMin(value);
+        m_postEqWidget->setDbMax(m_gainMaxSpin->value());
+        AppSettings::instance().setValue(QStringLiteral("cfc/gainMaxDb"), m_gainMaxSpin->value());
+        AppSettings::instance().setValue(QStringLiteral("cfc/gainMinDb"), value);
+    });
+    connect(m_spectrumChk, &QCheckBox::toggled, this, [this](bool on) {
+        for (auto* graph : {m_compWidget, m_postEqWidget}) {
+            graph->setSpectrumVisible(on);
+        }
+        AppSettings::instance().setValue(QStringLiteral("cfc/showAudio"), on);
+        if (on) { m_spectrumTimer->start(); } else { m_spectrumTimer->stop(); }
+        if (!on && m_audioFloorLabel) { m_audioFloorLabel->setText(tr("Live --")); }
+    });
+    connect(m_spectrumFloorSpin, qOverload<int>(&QSpinBox::valueChanged), this, [this](int value) {
+        for (auto* graph : {m_compWidget, m_postEqWidget}) {
+            graph->setSpectrumFloorDb(value);
+        }
+        AppSettings::instance().setValue(QStringLiteral("cfc/spectrumFloorDb"), value);
+    });
     connect(m_resetCompBtn, &QPushButton::clicked, this, &TxCfcDialog::onResetCompClicked);
     connect(m_resetEqBtn, &QPushButton::clicked, this, &TxCfcDialog::onResetEqClicked);
     connect(m_ogGuideLink, &QPushButton::clicked, this, &TxCfcDialog::onOgGuideClicked);
     for (QAbstractSpinBox* spin : QList<QAbstractSpinBox*>{m_freqSpin, m_lowSpin, m_highSpin,
-                                  m_precompSpin, m_postEqGainSpin, m_compSpin, m_compQSpin, m_gainSpin, m_eqQSpin}) {
+                                  m_precompSpin, m_postEqGainSpin, m_compSpin, m_compQSpin, m_gainSpin, m_eqQSpin,
+                                  m_gainMaxSpin, m_gainMinSpin}) {
         spin->installEventFilter(this);
         spin->findChild<QLineEdit*>()->installEventFilter(this);
         connect(spin, &QAbstractSpinBox::editingFinished, this, [this, spin] {
@@ -1047,6 +1191,18 @@ void TxCfcDialog::refreshControls()
     m_postEqGainSpin->setValue(m_postEqWidget->globalGainDb());
     m_lowSpin->setValue(qRound(m_compWidget->frequencyMinHz()));
     m_highSpin->setValue(qRound(m_compWidget->frequencyMaxHz()));
+    if (m_followFilterChk && !m_followFilterChk->isChecked()) {
+        const int low = qRound(m_compWidget->frequencyMinHz());
+        const int high = qRound(m_compWidget->frequencyMaxHz());
+        if (low != m_manualRangeLowHz) {
+            m_manualRangeLowHz = low;
+            AppSettings::instance().setValue(QStringLiteral("cfc/rangeLowHz"), low);
+        }
+        if (high != m_manualRangeHighHz) {
+            m_manualRangeHighHz = high;
+            AppSettings::instance().setValue(QStringLiteral("cfc/rangeHighHz"), high);
+        }
+    }
     m_useQFactorsChk->setChecked(m_compUseQ && m_eqUseQ);
     m_logScaleChk->setChecked(m_compWidget->logScale());
     const int index = selectedIndex();
@@ -1163,6 +1319,10 @@ void TxCfcDialog::onLowFreqChanged(int hz)
     hz = std::min(hz, static_cast<int>(std::floor(m_compWidget->frequencyMaxHz() - kMinFreqSpreadHz)));
     { QSignalBlocker c(m_compWidget), e(m_postEqWidget);
       m_compWidget->setFrequencyMinHz(hz); m_postEqWidget->setFrequencyMinHz(hz); }
+    if (!m_followFilterChk || !m_followFilterChk->isChecked()) {
+        m_manualRangeLowHz = hz;
+        AppSettings::instance().setValue(QStringLiteral("cfc/rangeLowHz"), hz);
+    }
     changed();
 }
 void TxCfcDialog::onHighFreqChanged(int hz)
@@ -1172,6 +1332,10 @@ void TxCfcDialog::onHighFreqChanged(int hz)
     hz = std::max(hz, static_cast<int>(std::ceil(m_compWidget->frequencyMinHz() + kMinFreqSpreadHz)));
     { QSignalBlocker c(m_compWidget), e(m_postEqWidget);
       m_compWidget->setFrequencyMaxHz(hz); m_postEqWidget->setFrequencyMaxHz(hz); }
+    if (!m_followFilterChk || !m_followFilterChk->isChecked()) {
+        m_manualRangeHighHz = hz;
+        AppSettings::instance().setValue(QStringLiteral("cfc/rangeHighHz"), hz);
+    }
     changed();
 }
 
@@ -1194,6 +1358,145 @@ void TxCfcDialog::onLogScaleToggled(bool on)
     // only when history is empty; later audio undo retains its exact graph config.
     m_committedEditState = captureEditState();
     if (!m_history->canUndo() && !m_history->canRedo()) { rebaseEditHistory(); }
+}
+
+void TxCfcDialog::updateFollowEnabled()
+{
+    const bool following = m_followFilterChk && m_followFilterChk->isChecked();
+    if (m_rangeRow) {
+        m_rangeRow->setVisible(!following);
+    }
+    if (m_lowSpin) {
+        m_lowSpin->setEnabled(!following);
+    }
+    if (m_highSpin) {
+        m_highSpin->setEnabled(!following);
+    }
+}
+
+void TxCfcDialog::applyManualRange(int lowHz, int highHz, bool writeProfile)
+{
+    if (!m_compWidget || !m_postEqWidget || !m_lowSpin || !m_highSpin) { return; }
+    lowHz = std::clamp(lowHz, kFreqHzMin, kFreqHzMax - kMinFreqSpreadHz);
+    highHz = std::clamp(highHz, lowHz + kMinFreqSpreadHz, kFreqHzMax);
+    if (!m_followFilterChk || !m_followFilterChk->isChecked()) {
+        m_manualRangeLowHz = lowHz;
+        m_manualRangeHighHz = highHz;
+        AppSettings::instance().setValue(QStringLiteral("cfc/rangeLowHz"), lowHz);
+        AppSettings::instance().setValue(QStringLiteral("cfc/rangeHighHz"), highHz);
+    }
+    if (qRound(m_compWidget->frequencyMinHz()) == lowHz
+        && qRound(m_compWidget->frequencyMaxHz()) == highHz) {
+        return;
+    }
+    QSignalBlocker lowBlock(m_lowSpin);
+    QSignalBlocker highBlock(m_highSpin);
+    QSignalBlocker compBlock(m_compWidget);
+    QSignalBlocker eqBlock(m_postEqWidget);
+    m_lowSpin->setValue(lowHz);
+    m_highSpin->setValue(highHz);
+    m_compWidget->setFrequencyMinHz(lowHz);
+    m_compWidget->setFrequencyMaxHz(highHz);
+    m_postEqWidget->setFrequencyMinHz(lowHz);
+    m_postEqWidget->setFrequencyMaxHz(highHz);
+    if (writeProfile) {
+        pushCfcProfileToModel();
+    }
+}
+
+void TxCfcDialog::onFollowFilterToggled(bool on)
+{
+    AppSettings::instance().setValue(QStringLiteral("cfc/followTxFilter"), on);
+    updateFollowEnabled();
+    if (on) {
+        if (m_followFilterTimer) { m_followFilterTimer->start(); }
+        applyFilterEdges();
+    } else {
+        if (m_followFilterTimer) { m_followFilterTimer->stop(); }
+        applyManualRange(m_manualRangeLowHz, m_manualRangeHighHz, true);
+    }
+}
+
+void TxCfcDialog::applyFilterEdges()
+{
+    if (!m_tm || !m_followFilterChk || !m_followFilterChk->isChecked()
+        || m_updatingFromModel || m_ignoreUpdates) {
+        return;
+    }
+    int lowHz = std::min(qAbs(m_tm->filterLow()), qAbs(m_tm->filterHigh()));
+    int highHz = std::max(qAbs(m_tm->filterLow()), qAbs(m_tm->filterHigh()));
+    lowHz = std::clamp(lowHz, kFreqHzMin, kFreqHzMax - kMinFreqSpreadHz);
+    highHz = std::clamp(highHz, lowHz + kMinFreqSpreadHz, kFreqHzMax);
+    if (qRound(m_compWidget->frequencyMinHz()) == lowHz
+        && qRound(m_compWidget->frequencyMaxHz()) == highHz) {
+        return;
+    }
+    QSignalBlocker lowBlock(m_lowSpin);
+    QSignalBlocker highBlock(m_highSpin);
+    QSignalBlocker compBlock(m_compWidget);
+    QSignalBlocker eqBlock(m_postEqWidget);
+    m_lowSpin->setValue(lowHz);
+    m_highSpin->setValue(highHz);
+    m_compWidget->setFrequencyMinHz(lowHz);
+    m_compWidget->setFrequencyMaxHz(highHz);
+    m_postEqWidget->setFrequencyMinHz(lowHz);
+    m_postEqWidget->setFrequencyMaxHz(highHz);
+    pushCfcProfileToModel();
+}
+
+void TxCfcDialog::loadDisplaySettings()
+{
+    const int widgetLow = qRound(m_compWidget->frequencyMinHz());
+    const int widgetHigh = qRound(m_compWidget->frequencyMaxHz());
+    m_manualRangeLowHz = AppSettings::instance()
+        .value(QStringLiteral("cfc/rangeLowHz"), widgetLow).toInt();
+    m_manualRangeHighHz = AppSettings::instance()
+        .value(QStringLiteral("cfc/rangeHighHz"), widgetHigh).toInt();
+
+    double maxDb = AppSettings::instance()
+        .value(QStringLiteral("cfc/gainMaxDb"), kGainDbMax).toDouble();
+    double minDb = AppSettings::instance()
+        .value(QStringLiteral("cfc/gainMinDb"), kGainDbMin).toDouble();
+    maxDb = std::clamp(maxDb, kGainDbMin + kCfcAxisMinSpanDb, kGainDbMax);
+    minDb = std::clamp(minDb, kGainDbMin, maxDb - kCfcAxisMinSpanDb);
+    {
+        const QSignalBlocker maxBlock(m_gainMaxSpin);
+        const QSignalBlocker minBlock(m_gainMinSpin);
+        m_gainMaxSpin->setValue(maxDb);
+        m_gainMinSpin->setValue(minDb);
+    }
+    m_postEqWidget->setDbMin(minDb);
+    m_postEqWidget->setDbMax(maxDb);
+
+    const bool showAudio = AppSettings::instance()
+        .value(QStringLiteral("cfc/showAudio"), false).toBool();
+    const int floorDb = AppSettings::instance()
+        .value(QStringLiteral("cfc/spectrumFloorDb"), -80).toInt();
+    {
+        const QSignalBlocker floorBlock(m_spectrumFloorSpin);
+        const QSignalBlocker audioBlock(m_spectrumChk);
+        m_spectrumFloorSpin->setValue(floorDb);
+        m_spectrumChk->setChecked(showAudio);
+    }
+    for (auto* graph : {m_compWidget, m_postEqWidget}) {
+        graph->setSpectrumFloorDb(floorDb);
+        graph->setSpectrumVisible(showAudio);
+    }
+    if (showAudio) { m_spectrumTimer->start(); }
+
+    const bool following = AppSettings::instance()
+        .value(QStringLiteral("cfc/followTxFilter"), false).toBool();
+    {
+        const QSignalBlocker followBlock(m_followFilterChk);
+        m_followFilterChk->setChecked(following);
+    }
+    updateFollowEnabled();
+    if (following) {
+        if (m_followFilterTimer) { m_followFilterTimer->start(); }
+        applyFilterEdges();
+    } else {
+        applyManualRange(m_manualRangeLowHz, m_manualRangeHighHz, true);
+    }
 }
 
 void TxCfcDialog::resetCurve(ParametricEqWidget* widget)
@@ -1486,6 +1789,10 @@ void TxCfcDialog::showEvent(QShowEvent* event)
     if (m_barChartTimer && !m_barChartTimer->isActive()) {
         m_barChartTimer->start();
     }
+    if (m_spectrumChk && m_spectrumChk->isChecked()
+        && m_spectrumTimer && !m_spectrumTimer->isActive()) {
+        m_spectrumTimer->start();
+    }
 }
 
 void TxCfcDialog::hideEvent(QHideEvent* event)
@@ -1493,6 +1800,9 @@ void TxCfcDialog::hideEvent(QHideEvent* event)
     QDialog::hideEvent(event);
     if (m_barChartTimer) {
         m_barChartTimer->stop();
+    }
+    if (m_spectrumTimer) {
+        m_spectrumTimer->stop();
     }
     // Parity Task 33: closed, the window lets the Core stop reading.
     if (m_stationBarChart) {
