@@ -139,6 +139,7 @@
 #include <QSlider>
 #include <QAbstractSpinBox>
 #include <QLineEdit>
+#include <QPainter>
 #include <QKeyEvent>
 #include <QScopedValueRollback>
 #include <QScopeGuard>
@@ -166,6 +167,10 @@ constexpr double kPostEqGainDbMax     =  24.0;
 // nudCFC_c Maximum=16, Minimum=0 (line 217-226).
 constexpr double kCompDbMin           = 0.0;
 constexpr double kCompDbMax           = 16.0;
+// The compression graph's bottom stays at 0 dB (compression amount cannot be
+// negative); only its top is adjustable so small amounts can be magnified.
+constexpr double kCompAxisMinSpanDb   = 2.0;
+constexpr double kCompAxisMaxLimitDb  = 24.0;
 // nudCFC_gain Maximum=24, Minimum=-24 (line 564-573).
 constexpr double kGainDbMin           = -24.0;
 constexpr double kGainDbMax           =  24.0;
@@ -184,7 +189,95 @@ constexpr const char* kOgGuideUrl =
 // Bar chart timer interval (ms) — frmCFCConfig.cs:447 [v2.10.3.13]: 50 ms.
 constexpr int    kBarChartTimerMs     = 50;
 
+// Grid step for a dB axis, kept readable as the span is zoomed.
+int axisStepForSpanDb(double span)
+{
+    if (span <= 4.0)  { return 1; }
+    if (span <= 8.0)  { return 2; }
+    if (span <= 24.0) { return 4; }
+    return 8;
+}
+
 } // namespace
+
+// Live TX-audio waveform for the CFC panel.  Scope geometry: time on the X
+// axis, amplitude on the Y.  It sits between the two frequency plots rather
+// than behind either of them, because a time trace drawn on a frequency axis
+// would not correspond to anything real.  Fed from the same TX siphon
+// snapshot as the Show audio spectrum, so both views agree.
+class TxWaveformStrip : public QWidget {
+public:
+    explicit TxWaveformStrip(QWidget* parent = nullptr) : QWidget(parent)
+    {
+        setFixedHeight(56);
+        setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+        setToolTip(QObject::tr("Live TX audio waveform (time on the X axis)."));
+    }
+
+    void setSamples(const std::vector<float>& samples)
+    {
+        m_samples = samples;
+        update();
+    }
+
+    void clearSamples()
+    {
+        if (m_samples.empty()) { return; }
+        m_samples.clear();
+        update();
+    }
+
+protected:
+    void paintEvent(QPaintEvent*) override
+    {
+        QPainter p(this);
+        p.setRenderHint(QPainter::Antialiasing, true);
+        const QRectF area = QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5);
+
+        QColor background = WorkspacePreview::dataBackground(
+            QColor(Style::kPanelBg), "app-bg", this);
+        p.fillRect(area, background);
+
+        QColor grid = palette().color(QPalette::Mid);
+        grid.setAlpha(110);
+        p.setPen(QPen(grid, 1.0));
+        p.drawRect(area);
+        const double centerY = area.center().y();
+        p.drawLine(QPointF(area.left(), centerY), QPointF(area.right(), centerY));
+        for (int i = 1; i < 8; ++i) {
+            const double x = area.left() + area.width() * i / 8.0;
+            p.drawLine(QPointF(x, area.top()), QPointF(x, area.bottom()));
+        }
+
+        if (m_samples.empty() || area.width() < 4.0) { return; }
+
+        // One vertical min/max span per pixel column; 1024 samples across a
+        // few hundred pixels resolve cleanly without a full polyline.
+        const int columns = std::max(1, static_cast<int>(area.width()));
+        const int count = static_cast<int>(m_samples.size());
+        const double halfHeight = area.height() * 0.5 - 2.0;
+        p.setPen(QPen(QColor(64, 196, 255), 1.2));
+        for (int column = 0; column < columns; ++column) {
+            const int begin = static_cast<int>(qint64(column) * count / columns);
+            int end = static_cast<int>(qint64(column + 1) * count / columns);
+            if (end <= begin) { end = begin + 1; }
+            float lo = 0.0f;
+            float hi = 0.0f;
+            for (int i = begin; i < end && i < count; ++i) {
+                const float v = std::clamp(m_samples[static_cast<std::size_t>(i)],
+                                           -1.0f, 1.0f);
+                lo = std::min(lo, v);
+                hi = std::max(hi, v);
+            }
+            const double x = area.left() + column + 0.5;
+            p.drawLine(QPointF(x, centerY - hi * halfHeight),
+                       QPointF(x, centerY - lo * halfHeight));
+        }
+    }
+
+private:
+    std::vector<float> m_samples;
+};
 
 // ─────────────────────────────────────────────────────────────────────
 // Construction
@@ -423,6 +516,42 @@ void TxCfcDialog::buildUi()
     m_postEqWidget->setMinimumPlotGutters(left, right);
     outer->addWidget(new QLabel(tr("Compression · Configured curve / live measured compression bars"), this));
     outer->addWidget(m_compWidget, 1);
+
+    // Compression scale: the bottom is fixed at 0 dB (compression amount is
+    // never negative); only the top moves, so small amounts can be magnified.
+    // Mirrors the Gain max/min pair below, which scales the post-EQ graph.
+    auto* compScaleRow = new QHBoxLayout;
+    compScaleRow->addWidget(new QLabel(tr("Comp max"), this));
+    m_compMaxSpin = new QDoubleSpinBox(this);
+    m_compMaxSpin->setObjectName(QStringLiteral("TxCfcCompMaxSpin"));
+    m_compMaxSpin->setDecimals(0);
+    m_compMaxSpin->setRange(kCompAxisMinSpanDb, kCompAxisMaxLimitDb);
+    m_compMaxSpin->setValue(kCompDbMax);
+    m_compMaxSpin->setSuffix(QStringLiteral(" dB"));
+    m_compMaxSpin->setKeyboardTracking(false);
+    m_compMaxSpin->setMinimumWidth(70);
+    m_compMaxSpin->setAccessibleName(tr("Top of the compression scale"));
+    m_compMaxSpin->setToolTip(tr(
+        "Top of the compression graph in dB; the bottom stays at 0 dB.\n"
+        "Lower it to magnify small compression amounts."));
+    compScaleRow->addWidget(m_compMaxSpin);
+    compScaleRow->addStretch(1);
+    outer->addLayout(compScaleRow);
+
+    // Live TX waveform, between the two frequency plots: time on the X axis,
+    // amplitude on the Y.  Shown with Show audio, which also draws the
+    // frequency-domain spectrum behind both curves.
+    m_waveHost = new QWidget(this);
+    m_waveHost->setObjectName(QStringLiteral("TxCfcWaveformHost"));
+    auto* waveLayout = new QVBoxLayout(m_waveHost);
+    waveLayout->setContentsMargins(0, 2, 0, 2);
+    waveLayout->setSpacing(2);
+    waveLayout->addWidget(new QLabel(tr("TX audio · live waveform"), m_waveHost));
+    m_waveStrip = new TxWaveformStrip(m_waveHost);
+    m_waveStrip->setObjectName(QStringLiteral("TxCfcWaveformStrip"));
+    waveLayout->addWidget(m_waveStrip);
+    m_waveHost->hide();
+    outer->addWidget(m_waveHost);
     outer->addWidget(new QLabel(tr("EQ after compression · Combined configured curve"), this));
     outer->addWidget(m_postEqWidget, 1);
 
@@ -489,6 +618,9 @@ void TxCfcDialog::buildUi()
         if (samples.empty()) { return; }
         for (auto* graph : {m_compWidget, m_postEqWidget}) {
             graph->setSpectrumSamples(samples, 48000.0);
+        }
+        if (m_waveStrip && m_spectrumChk && m_spectrumChk->isChecked()) {
+            m_waveStrip->setSamples(samples);
         }
         if (m_audioFloorLabel) {
             const double floorDb = m_postEqWidget->spectrumFloorMeasuredDb();
@@ -641,7 +773,9 @@ void TxCfcDialog::buildUi()
     });
     controlLayout->addStretch();
     const QRect available = screen()->availableGeometry();
-    resize(std::min(760, available.width() - 40), std::min(730, available.height() - 60));
+    // Taller than the pre-audio layout: the waveform strip and the two scale
+    // rows sit around the graphs without squeezing them to their minimum.
+    resize(std::min(760, available.width() - 40), std::min(820, available.height() - 60));
 }
 
 void TxCfcDialog::wireSignals()
@@ -678,6 +812,12 @@ void TxCfcDialog::wireSignals()
     connect(m_eqQSpin, qOverload<double>(&QDoubleSpinBox::valueChanged), this, &TxCfcDialog::onEqQSpinChanged);
     connect(m_useQFactorsChk, &QCheckBox::toggled, this, &TxCfcDialog::onUseQFactorsToggled);
     connect(m_logScaleChk, &QCheckBox::toggled, this, &TxCfcDialog::onLogScaleToggled);
+    connect(m_compMaxSpin, qOverload<double>(&QDoubleSpinBox::valueChanged), this, [this](double value) {
+        m_compWidget->setDbMin(kCompDbMin);
+        m_compWidget->setDbMax(value);
+        m_compWidget->setYAxisStepDb(axisStepForSpanDb(value - kCompDbMin));
+        AppSettings::instance().setValue(QStringLiteral("cfc/compMaxDb"), value);
+    });
     connect(m_gainMaxSpin, qOverload<double>(&QDoubleSpinBox::valueChanged), this, [this](double value) {
         if (value - m_gainMinSpin->value() < kCfcAxisMinSpanDb) {
             const QSignalBlocker b(m_gainMinSpin);
@@ -703,6 +843,8 @@ void TxCfcDialog::wireSignals()
             graph->setSpectrumVisible(on);
         }
         AppSettings::instance().setValue(QStringLiteral("cfc/showAudio"), on);
+        if (m_waveHost) { m_waveHost->setVisible(on); }
+        if (!on && m_waveStrip) { m_waveStrip->clearSamples(); }
         if (on) { m_spectrumTimer->start(); } else { m_spectrumTimer->stop(); }
         if (!on && m_audioFloorLabel) { m_audioFloorLabel->setText(tr("Live --")); }
     });
@@ -1185,24 +1327,18 @@ void TxCfcDialog::refreshControls()
     blockers.reserve(14);
     for (QObject* control : QList<QObject*>{m_selectedBandSpin, m_freqSpin, m_compSpin, m_gainSpin,
                             m_compQSpin, m_eqQSpin, m_precompSpin, m_postEqGainSpin, m_lowSpin, m_highSpin,
-                            m_useQFactorsChk, m_logScaleChk, m_compQSlider, m_eqQSlider}) { blockers.emplace_back(control); }
+                            m_useQFactorsChk, m_logScaleChk, m_compQSlider, m_eqQSlider, m_compMaxSpin}) { blockers.emplace_back(control); }
     m_selectedBandSpin->setMaximum(currentBandCount());
     m_precompSpin->setValue(m_compWidget->globalGainDb());
     m_postEqGainSpin->setValue(m_postEqWidget->globalGainDb());
     m_lowSpin->setValue(qRound(m_compWidget->frequencyMinHz()));
     m_highSpin->setValue(qRound(m_compWidget->frequencyMaxHz()));
-    if (m_followFilterChk && !m_followFilterChk->isChecked()) {
-        const int low = qRound(m_compWidget->frequencyMinHz());
-        const int high = qRound(m_compWidget->frequencyMaxHz());
-        if (low != m_manualRangeLowHz) {
-            m_manualRangeLowHz = low;
-            AppSettings::instance().setValue(QStringLiteral("cfc/rangeLowHz"), low);
-        }
-        if (high != m_manualRangeHighHz) {
-            m_manualRangeHighHz = high;
-            AppSettings::instance().setValue(QStringLiteral("cfc/rangeHighHz"), high);
-        }
-    }
+    // The manual Range is written only by genuine manual edits
+    // (onLowFreqChanged / onHighFreqChanged / applyManualRange).  Never
+    // sample it back from the widget here: at construction this runs before
+    // loadDisplaySettings() has restored the Follow state, so the widget
+    // still holds the saved profile's axis and would overwrite the user's
+    // manual Range with the filter range on every launch.
     m_useQFactorsChk->setChecked(m_compUseQ && m_eqUseQ);
     m_logScaleChk->setChecked(m_compWidget->logScale());
     const int index = selectedIndex();
@@ -1399,6 +1535,7 @@ void TxCfcDialog::applyManualRange(int lowHz, int highHz, bool writeProfile)
     m_compWidget->setFrequencyMaxHz(highHz);
     m_postEqWidget->setFrequencyMinHz(lowHz);
     m_postEqWidget->setFrequencyMaxHz(highHz);
+    refreshControls();
     if (writeProfile) {
         pushCfcProfileToModel();
     }
@@ -1441,6 +1578,7 @@ void TxCfcDialog::applyFilterEdges()
     m_compWidget->setFrequencyMaxHz(highHz);
     m_postEqWidget->setFrequencyMinHz(lowHz);
     m_postEqWidget->setFrequencyMaxHz(highHz);
+    refreshControls();
     pushCfcProfileToModel();
 }
 
@@ -1452,6 +1590,17 @@ void TxCfcDialog::loadDisplaySettings()
         .value(QStringLiteral("cfc/rangeLowHz"), widgetLow).toInt();
     m_manualRangeHighHz = AppSettings::instance()
         .value(QStringLiteral("cfc/rangeHighHz"), widgetHigh).toInt();
+
+    double compMaxDb = AppSettings::instance()
+        .value(QStringLiteral("cfc/compMaxDb"), kCompDbMax).toDouble();
+    compMaxDb = std::clamp(compMaxDb, kCompAxisMinSpanDb, kCompAxisMaxLimitDb);
+    {
+        const QSignalBlocker compBlock(m_compMaxSpin);
+        m_compMaxSpin->setValue(compMaxDb);
+    }
+    m_compWidget->setDbMin(kCompDbMin);
+    m_compWidget->setDbMax(compMaxDb);
+    m_compWidget->setYAxisStepDb(axisStepForSpanDb(compMaxDb - kCompDbMin));
 
     double maxDb = AppSettings::instance()
         .value(QStringLiteral("cfc/gainMaxDb"), kGainDbMax).toDouble();
@@ -1482,6 +1631,8 @@ void TxCfcDialog::loadDisplaySettings()
         graph->setSpectrumFloorDb(floorDb);
         graph->setSpectrumVisible(showAudio);
     }
+    if (m_waveHost) { m_waveHost->setVisible(showAudio); }
+    if (!showAudio && m_waveStrip) { m_waveStrip->clearSamples(); }
     if (showAudio) { m_spectrumTimer->start(); }
 
     const bool following = AppSettings::instance()

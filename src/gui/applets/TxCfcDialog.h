@@ -130,6 +130,7 @@ class ParametricEqWidget;
 class EqEditHistory;
 class TransmitModel;
 class TxChannel;
+class TxWaveformStrip;
 
 // Modeless native CFC editor. Both graphs share frequency/selection and one
 // exact session history; complete typed profiles route through TransmitModel.
@@ -402,9 +403,12 @@ private:
     QCheckBox*      m_followFilterChk   = nullptr;
     QWidget*        m_rangeRow          = nullptr;
     QTimer*         m_followFilterTimer = nullptr;
+    QDoubleSpinBox* m_compMaxSpin       = nullptr;
     QDoubleSpinBox* m_gainMaxSpin       = nullptr;
     QDoubleSpinBox* m_gainMinSpin       = nullptr;
     QCheckBox*      m_spectrumChk       = nullptr;
+    QWidget*        m_waveHost          = nullptr;
+    TxWaveformStrip* m_waveStrip        = nullptr;
     QSpinBox*       m_spectrumFloorSpin = nullptr;
     QLabel*         m_audioFloorLabel   = nullptr;
     QTimer*         m_spectrumTimer     = nullptr;
