@@ -1,0 +1,583 @@
+# WD5Y Additions — Thetis and Nereus
+
+This file collects the WD5Y work from its start so it can be reviewed in one
+place. It covers three eras:
+
+1. **Thetis additions** — 2023-01-14 through 2026-11-22.
+2. **Hand-offs into Nereus** — the HF-Auto MMIO helper, the WaveNode helper and
+   the Thetis display/control ideas carried into the Nereus container model.
+3. **Nereus additions** — 2026-11-21 through 2026-11-22.
+
+The commits remain the authoritative record; this is the human-readable map.
+
+**When it started.** The Nereus-side work began roughly a month before the
+2026-11-21 revision. The preserved working trees date from 2026-10-08
+(`Nereus - SDR\Nereus-10.0` and `Nereus-5.2`), the 11.7–11.11 snapshots from
+2026-11-07 through 2026-11-19, and the HF-Auto project plus its hand-off from
+2026-11-09/10. The private Nereus git history begins with the 2026-11-21 base
+edition; the earlier work survives as those trees and the hand-off package.
+The Thetis work is older still, starting 2023-01-14.
+
+---
+
+## Pull request summary (copy/paste)
+
+**Suggested title:** WD5Y 2026.11.21: WDSP 2.11, TX/RX EQ and CFC display,
+WaveNode helper safety
+
+**Summary**
+
+- Move the DSP base to WDSP 2.11, including the xPA/PureSignal P-TU work and
+  Fixed Tune.
+- Add TX stage badges (leveler, EQ, CFC, ALC) and RX EQ BOOST/LVL badges.
+- Give the TX/RX EQ panels Follow filter edges and a live floor.
+- Bring the same display controls to the CFC panel, plus a compression scale
+  and a live time-domain TX waveform; fix the manual Range being overwritten
+  at startup.
+- Restore Anvelina Pro 3 PureSignal BYPS feedback and apply Rx Bypass on Tx
+  Auto at connect.
+- Add Thetis OC matrix import and per-radio persistence fixes.
+- Keep WaveNode meter bindings across helper toggles and restarts, show both
+  Celsius and Fahrenheit, and persist the helper endpoint GUIDs.
+- Ship the licence notice and third-party notices with the installer, and add
+  consolidated credits.
+
+**Verification**
+
+- Release MSVC x64 builds: 0 errors / 0 warnings (full and base trees).
+- Clean clone: builds with DFNR off and on.
+- CFC: Follow rescales the 1–10 points to the filter; Follow off restores the
+  manual range exactly; both survive dialog close and app restart; Comp max
+  and Gain scales persist; waveform and spectrum show with Show audio.
+- ADC overload: two brief hardware clips in a session, no sustained red, no
+  automatic attenuation change.
+
+**Notes**
+
+- The earlier Thetis Collapsed/Pana-View, VFO display and helper work predates
+  this branch; see Part 1 and Part 2 below.
+- The private base edition removes the HF-Auto program/helper/container/UI;
+  WaveNode stays optional.
+- MSI artifacts from before the final CFC commits must be rebuilt before an
+  install from MSI.
+
+---
+
+## Timeline at a glance
+
+| Date | Repository / tree | What happened |
+|---|---|---|
+| 2023-01-14 | `WD5Y/Thetis` | First WD5Y Thetis additions |
+| 2023–2026 | `WD5Y/Thetis` | 55 commits: Collapsed/Pana-View, VFO displays, Andromeda, meters, PTT/OC safety, amp limits, memory, tuner buttons, licence/notices |
+| ~2026-10 | Nereus working trees | WD5Y Nereus work begins; `Nereus-10.0`/`5.2` snapshots on 2026-10-08 |
+| 2026-11-07/19 | Nereus 11.7–11.11 | In-use snapshots and the 11.10/11.11 hand-off trees |
+| 2026-11-09/10 | `HFAuto_MMIO` | Standalone HF-Auto tuner frontend and controller proxy |
+| 2026-11-10/11 | Hand-off package | `HFAuto-Nereus-handoff-2026-11-10`: helper + Nereus integration source, config, MSI, manifest |
+| 2026-11-21/22 | Nereus git history | WDSP 2.11, TX/RX EQ and CFC display, WaveNode helper safety, Anvelina PureSignal, OC matrix, installer/licences |
+| 2026-11-22 | `WD5Y/Thetis` | Third-party notices and licence files in the Thetis installer |
+
+---
+
+# Part 1 — Thetis additions (2023–2026)
+
+The Thetis work is the origin of the display and helper concepts later carried
+into Nereus. It ran in `WD5Y/Thetis` from 2023-01-14 to 2026-11-22 (55 WD5Y
+commits). Several commits explicitly fold in Richard "Richie" Samphire's
+(MW0LGE) latest work, and the upstream changes they carry include work by Rick
+Koch (N1GP), Laurence Barker (G8NJJ), Steve's `database.cs`, and the wider
+Thetis team. See **Attribution** below.
+
+## 1.1 Collapsed View and Pana-View
+
+The largest body of work: a compact operating view alongside the expanded
+console.
+
+- **2023-01/02** — first additions (`f5ce61b`, `00a3de2`): AmpView startup
+  selection on the PureSignal form; drive, AF and AGC values in collapsed
+  popups; keyboard VFO-B transmit option; VAC buffer toggle at startup to stop
+  over/under-flow runaways.
+- **2023-04/05** — menu relocation and hide option, less clutter for the new
+  metering (`f404f89`, `5efe3e7`, `f0e6537`); Appearance → Meter & Collapsed
+  tabs to hide/show the new meters, with correct start state.
+- **2023-09** — VFO A/B text views in the Collapsed forms (`9bac6bd`,
+  `eb7273d`, `e6cec9e`): the large VFO digit readouts are no longer chopped
+  off, and the Mute labels stop covering the VFO data. This is the "VFO
+  scrolling digits" display work.
+- **2024-04** — Tune label and scrollbar in the Collapsed display; Tune
+  push-to-button in the collapsed Top Controls (`f21bbb3`, `9778241`).
+- **2024-08/09** — setup-menu hide, new Collapsed View, Pana-View menu item,
+  and an always-visible status strip on Pana-View (`927aae7`, `0d89728`,
+  `a799c27`, `45a1236`).
+- **2024-10/11** — menu-strip changes and the corrected attenuation display on
+  the Collapsed view (`4b7586b`, `e49d758`, `6b013a3`).
+- **2025** — memory/power recall fixes and Pana-View top-view controls
+  (`2418a9e`); streamlined Collapsed view with selectable operating panels and
+  tuner "u"/"c" selections (`36a13d0`, `065ea53`, `9d01a1e`, `812833e`).
+- **2026-06** — latest Collapsed/Pana-View additions (`7c44779`).
+
+## 1.2 Andromeda display and sliders (2023)
+
+- Andromeda display changes and mode-form positioning (`e4325a4`, `f2c57d2`,
+  `54f3e06`), including the fix for the collapsed→expanded hang.
+- SliderForm (Gain tab), squelch track-bar scaling, sub-receiver and Auto AGC
+  links, and button-bar cleanup (`1bce2ab`, `44405fc`, `e5708af`, `55226b3`,
+  `e8c645a`).
+
+## 1.3 Meters, audio and setup options
+
+- Meter start state and Appearance tabs (`5efe3e7`, `f0e6537`).
+- Setup → Audio → Options tab checkbox that links all AF controls to Master AF
+  (`9d319e1`).
+- N1GP Alex updates folded in (`e1a63eb`).
+- G2 Saturn mic (XLR) additions (`1b9a1ae`).
+
+## 1.4 Safety and PA limits
+
+- **PTT-out hard limits** in Setup (`b5f3644`, 2024-02): selectable limits for
+  both OC xPA and the main PTT output, enforced before the radio enters MOX.
+- **Amp power limits checkbox** and settings on the PA tab (`e7c218a`, 2025-02).
+
+## 1.5 Memory, auto-start and tuner controls
+
+- RX1/RX2 memory headers for Auto AGC plus an "auto start at program launch"
+  checkbox in Setup → General → Options (`286e0f9`, 2023-12).
+- Memory power-by-band recall fix and Pana-View top controls (`2418a9e`,
+  2025-01).
+- Split Tune button and MFJ-998-style tuner operation (`8126539`,
+  `36a13d0`, 2025).
+
+## 1.6 Notes and licence files
+
+- Running notes commits (`6a3d72d`, `bcbc8e3`, 2024-02).
+- `Third_Party_Notices.md` and licence inventory for the Thetis solution
+  (`1a046c8`, 2026-11-22).
+- WiX installer now places `Third_Party_Notices.md`, `LICENSE` and
+  `LICENSE-DUAL-LICENSING` in the Thetis install folder (`66282e9`,
+  2026-11-22).
+
+---
+
+# Part 2 — Hand-offs into Nereus (2026-11)
+
+## 2.1 HF-Auto MMIO helper
+
+An independent Windows frontend for the Palstar HF-AUTO tuner, built in the
+same spirit as the WaveNode helper and used to feed Nereus's `QxG4.*` MMIO
+variables.
+
+The HF-AUTO Controller itself is ramdor's proprietary program
+(<https://github.com/ramdor/HF-AUTO-Controller>) and is **not** included. The
+WD5Y helper only starts it, redirects its output and republishes the values;
+there is no decompilation, disassembly or code extraction.
+
+- Visual Studio 2026 / .NET 8 WinForms.
+- **Controller proxy mode:** the existing HF-AUTO Controller stays the only
+  process talking to the tuner. The helper starts it minimised, redirects its
+  UDP output to a private port, feeds its CAT input, and republishes the JSON
+  to Nereus.
+- **Simulator / capture mode:** for development and protocol capture. Direct
+  tuner control is not implemented until the proprietary frame format is
+  available.
+- Publishes the controller's full JSON to `127.0.0.1:12050`, preserving the
+  original key spellings (`LoadImpeadance`, `MissmatchLoss`,
+  `OptionSetupDesciprion`).
+- Kenwood-style CAT server on `127.0.0.1:13013` (`FA;`/`FB;`, 11-digit set).
+- Command port `127.0.0.1:12052` for container buttons (`auto`, `manual`,
+  `bypass`, `antenna`, `dummy`, `tf`, `cl`, `plus`, `minus`, `store`, `fine`,
+  `hold`, `frequency`, `startup`, `setup`, `shutdown`).
+- Stateful **DL** (dummy load), **Hold** last readings, active-antenna
+  markers, and **Install Controller…** for the external proprietary package
+  (`ramdor/HF-AUTO-Controller`; not included).
+
+## 2.2 HF-Auto → Nereus hand-off package (2026-11-10/11)
+
+`HFAuto-Nereus-handoff-2026-11-10` preserves the working set:
+
+- `HANDOFF.md` — where things live, build instructions, ports, what changed,
+  and the verification performed before shutdown.
+- `source/` — Nereus 11.10 working tree, the HF-Auto MMIO project, and a
+  generated solution.
+- `config/` — helper config, controller config and its backup.
+- `installer/` — the 2026.11.1 MSI built for the hand-off.
+- `MANIFEST-SHA256.txt` — hashes for the installer, helper, Nereus sources
+  and notes.
+
+Nereus-side integration in that hand-off:
+
+- `src/gui/HfAutoMmio.cpp/.h` — UDP JSON client and startup frequency
+  handshake.
+- `src/gui/containers/HfAutoControls.cpp/.h` — HF-Auto control strip.
+- `src/gui/containers/ContainerWidget.cpp/.h` — strip placement.
+- `src/gui/HelperApps.cpp` — install/launch helper and controller, minimised
+  start, and the graceful `{"command":"shutdown"}` path.
+- `src/gui/MainWindow.cpp/.h` — tuner-follow policy (off in Manual, restored
+  in Auto) and startup sync.
+- Controller config `UDPPort` is moved to the helper's private port while
+  Nereus runs and restored on clean exit.
+
+Helper-side work in the same hand-off:
+
+- `ControllerProxyTuner.cs` — TF sync, startup read, hold cache, DL state,
+  `ReturnLoss` numeric handling, rounded `LoadImpeadance`, graceful restore.
+- `TunerStatus.cs` — 35 controller keys plus 7 helper additions; accepts
+  `ReturnLoss` as either `"Infinity"` (idle) or a number.
+- `MainForm.cs` — container UI mirror, tray minimise, shutdown command.
+- `AppConfig.cs` — Hold / MinimizeToTray / StartMinimized.
+
+The Nereus 2026.11.21 revision carried the helper integration and container
+import (`ce659fe1e`). The private base edition later removed the HF-Auto
+program, helper, container file and UI; WaveNode remained optional.
+
+## 2.3 WaveNode helper
+
+WaveNode is vendor software; its own terms apply. The Nereus integration and
+display work below is WD5Y's.
+
+- The optional WaveNode USB helper is part of the base source tree
+  (`third_party/helpers`), so deploy and MSI include it (`4ad957d`).
+- The container shows both **Celsius and Fahrenheit** for both sensors, with
+  four bars across the bottom row (`bd0a496af`).
+- Helper endpoint GUIDs persist across disable/enable, and dead helper
+  container bindings are rebound at startup (`aaa740d45`). Power, SWR and
+  temperature meters no longer blank after a helper toggle or restart.
+
+## 2.4 VFO / Collapsed-View lineage
+
+The Thetis Collapsed View produced the large VFO A/B digit displays and the
+compact control strips later reflected in the Nereus container and applet
+approach. The Thetis commits are listed in Appendix A (notably 2023-09
+`9bac6bd`, `eb7273d`, `e6cec9e`, and the 2024–2026 Collapsed/Pana-View work).
+
+---
+
+# Part 3 — Nereus additions (2026-11-21/22)
+
+## 3.1 WDSP 2.11 and the TX chain — `ce659fe1e`
+
+- WDSP 2.11, including the xPA/PureSignal P-TU work and Fixed Tune.
+- TX stage badges for **leveler, EQ, CFC and ALC**, plus **RX EQ BOOST/LVL**
+  badges.
+- Follow-filter-edges and live-floor support on the TX and RX EQ panels.
+- Optional WaveNode/HF-Auto helper integration and container import (HF-Auto
+  later removed from the private base edition).
+- Windows MSI packaging and fixed export lists.
+
+Primary areas: `third_party/wdsp`, `src/gui/applets/TxApplet.cpp`,
+`src/gui/applets/TxEqDialog.cpp`, `src/gui/applets/RxEqDialog.cpp`,
+`tools/thetis-dat-bridge`.
+
+## 3.2 CFC config panel — `34b84210d`, `66a8b8722`
+
+### Display controls (`34b84210d`)
+
+- **Follow filter edges** for both CFC curves. The 1–10 band points rescale
+  to the live TX filter passband, not just the graph axis.
+- **Range** low/high while Follow is off, persisted and restored when Follow
+  is switched off.
+- **Gain max / Gain min** for the post-EQ gain graph.
+- **Show audio** spectrum behind both graphs, with **Floor** and a measured
+  **Live xx dB** floor readout.
+
+### Compression scale, waveform and persistence (`66a8b8722`)
+
+- **Comp max** scales the compression graph top; the bottom stays at 0 dB
+  because compression amount is never negative. The grid step adapts as the
+  span is zoomed.
+- **TX audio · live waveform** strip between the two curves: a true
+  time-axis trace fed from the same TX audio siphon as the spectrum.
+- Fixed the manual Range being overwritten at startup: `refreshControls()`
+  sampled the graph axis back into the saved Range before the Follow state
+  loaded. The Range now survives dialog close and app restart, and Follow off
+  restores it exactly.
+- Added the `manualRangeSurvivesStartupProfileLoad` regression test.
+
+### Persistence keys
+
+| Key | Meaning | Default |
+|---|---|---|
+| `cfc/followTxFilter` | Follow the live TX filter | `false` |
+| `cfc/rangeLowHz` / `cfc/rangeHighHz` | Manual range while Follow is off | `0` / `10000` |
+| `cfc/compMaxDb` | Top of the compression scale (bottom fixed 0 dB) | `16` |
+| `cfc/gainMaxDb` / `cfc/gainMinDb` | Post-EQ gain scale | `24` / `-24` |
+| `cfc/showAudio` | Spectrum overlay and waveform strip | `false` |
+| `cfc/spectrumFloorDb` | Bottom of the dBFS scale | `-80` |
+
+## 3.3 Anvelina Pro 3 PureSignal BYPS — `2d4261e53`
+
+- Send a run-only `CmdHighPriority` packet immediately after the relay change,
+  then the keyed/TR packet (the BYPS relay latches on the first word).
+- Do not put `_TR_Relay` (bit 27) or `_trx_status` (bit 18) in Alex0 on the
+  Anvelina; Alex1 keeps the T/R status.
+- Force **HPF Bypass** (Alex0 bit 12) while PureSignal runs on this board.
+- Apply the saved **Rx Bypass on Tx Auto** link at connect, so the Ext 2 relay
+  follows xPA without a checkbox toggle.
+
+## 3.4 Thetis OC matrix and persistence — `ce659fe1e`
+
+- Thetis OC matrix import, including per-radio identity and persistence fixes,
+  so OC definitions keep their radio association and survive a reload.
+
+## 3.5 Packaging, licensing and the base edition
+
+- Base edition (`e63850a`): HF-Auto program/helper/container/UI removed;
+  WaveNode optional; Thetis attribution and GPL notices retained; no personal
+  settings, recordings or first-run seed.
+- Ship `LICENSE-NOTICE` and `Third_Party_Notices.md` in the installed payload
+  (`827ae81` / `9e94b5455`).
+- Install `LICENSE-NOTICE` from both CMake install blocks (`db01c34` /
+  `b39e2a557`).
+- Add `CREDITS.md` (`8917bef`) and the consolidated `Third_Party_Notices.md`
+  (`9e06852`).
+- The base installer stays a local test artifact (`f8cdb11`).
+
+## 3.6 Build reliability
+
+- Anchor the `recordings/` ignore pattern to the repo root (`75fa23c`).
+- Generate the FFTW import library without a Developer prompt (`134ac47`) and
+  keep `libfftw3f-3.a` (`9d21496`).
+- Drop DFNR exports when the optional library is absent (`173fab2`) and honor
+  `-DENABLE_DFNR=OFF` (`a629c6a`).
+- Record the clean-clone build verification, DFNR off and on (`82b3c17`).
+
+---
+
+## Where the work lives
+
+| Location | Contents |
+|---|---|
+| `WD5Y/Thetis` (public) | 55 WD5Y commits, 2023-01-14 → 2026-11-22 |
+| `wd5y/2026.11.21` (local PR tree) | 8 Nereus feature/fix commits on upstream `e56b3b44c`; PR #814 closed, not pushed |
+| `WD5Y/Nereus_Base` (private, pushed) | 20 commits: base edition, helper source, build fixes, credits/notices, installers, feature mirrors |
+| `WD5Y/NereusSDR` (public fork) | main only; not used for this work |
+| Desktop hand-off tree | `Thetis_Wavenode_ThetisTunnel_HF-Auto_WD5Y-In_Use`, including `HFAuto-Nereus-handoff-2026-11-10` and the 11.7–11.11 Nereus snapshots |
+
+---
+
+# Attribution
+
+This work builds directly on other people's projects. The authoritative record
+is in the Nereus source trees: `CREDITS.md` and `LICENSE-NOTICE` in the base
+edition, and `Third_Party_Notices.md`, `LICENSE-DUAL-LICENSING`,
+`docs/attribution/` and `packaging/third-party-licenses/` in the working tree.
+The short form:
+
+## NereusSDR
+
+- **J.J. Boyd (KG4VCF)** — C++20 / Qt 6 port, packaging and CI (the upstream
+  baseline for this work).
+- **Brian Sutton (W4KZO / funsutton)** — receiver state, tuning, clock and
+  interface contributions.
+- **Joe (WD5Y)** — Thetis interface refinements and fixes; maintenance of the
+  Nereus_Base edition.
+
+## Thetis / PowerSDR
+
+- **Richard "Richie" Samphire (MW0LGE)** — Thetis lead maintainer; many of the
+  Thetis commits above integrate his latest work.
+- **Warren Pratt (NR0V)** — WDSP and many other contributions.
+- **Bryan Rambo (W4WMT)** — resampler, VAC and cmASIO.
+- **Doug Wigley (W5WC)** — interface, ChannelMaster and the Thetis name.
+- **Reid Campbell (MI0BOT)** — Hermes Lite 2 integration and ChannelMaster
+  variants.
+- **Laurence Barker (G8NJJ)** — G2, Andromeda and radio protocols.
+- **Rick Koch (N1GP)** — firmware-related changes.
+- **Chris Codella (W2PA)** — QSK and MIDI.
+- **Andrew (M0YGG)** — MIDI and other features.
+- **Phil Harman (VK6APH)** — firmware and protocols.
+- **Bill (KD5TFD)** — early Protocol 1 implementation.
+- **Joe (K5SO)** — diversity reception and firmware.
+- **Dave (WA8YWQ), Darrin (KE9NS), Scott (WU2O), Gary (NC3Z), Ernst (OE3IDE),
+  Rob (W1AEX), Sigi (DH1KLM)** — contributions, skins, interface work and
+  testing.
+- **Steve** — the `database.cs` fold-in named in the 2023 Thetis log.
+- **FlexRadio Systems and the PowerSDR lineage.**
+
+## WDSP / DttSP
+
+- **Frank Brickle (AB2KT)** and **Bob McGwier (N4HY)** — original DttSP DSP
+  engine.
+- **Warren Pratt (NR0V)** — DttSP to WDSP evolution and current WDSP.
+- **John Melton (G0ORX)** — Linux port and cross-platform shims.
+
+## AetherSDR
+
+- **Jeremy Fielder (KK7GWY / ten9876)** — architecture, Qt 6 patterns and GPU
+  rendering.
+
+## Helpers
+
+- **HF-AUTO Controller** — ramdor
+  (<https://github.com/ramdor/HF-AUTO-Controller>), proprietary, not included.
+  The WD5Y helper proxies it only.
+- **WaveNode USB helper** — vendor software; its own terms apply. The Nereus
+  integration, container display and endpoint-binding work are WD5Y's.
+
+## Licences
+
+- NereusSDR as a whole is GPLv3. Thetis-derived and other upstream-derived
+  files keep their GPL-2.0-or-later grants; see `LICENSE-NOTICE`.
+- Richard Samphire's dual-licensing reservation for his own contributions is
+  reproduced in `LICENSE-DUAL-LICENSING`.
+- Bundled third-party components keep their own licences; see
+  `packaging/third-party-licenses/`.
+- No endorsement by any upstream author, vendor or project named above is
+  implied.
+
+---
+
+## Keeping this file current
+
+Regenerate the Nereus feature list:
+
+```powershell
+git -C <PR tree> log --reverse --format="%h|%ad|%s" --date=short upstream/main..HEAD
+```
+
+Regenerate the base list:
+
+```powershell
+git -C <base tree> log --reverse --format="%h|%ad|%s" --date=short
+```
+
+Regenerate the Thetis list:
+
+```powershell
+git -C <Thetis tree> log --all --author="WD5Y" --author="joetorrey" --reverse --format="%h|%ad|%s" --date=short
+```
+
+When a change lands, add it to the matching part above and to the appendix.
+
+---
+
+## Notes and caveats
+
+- The MSI artifacts built before the last two CFC commits do not carry them.
+  Rebuild the installer before reinstalling from MSI.
+- The CFC controls were bench-verified for persistence and rescaling; the full
+  automated test suite was not run for the final commit (the new regression
+  test is in place).
+- The ADC0 overload indication is informational. Auto-ATT (Classic) only
+  changes attenuation after sustained red overload, so brief static-crash
+  blips do not move the operator's ATT setting.
+- The HF-Auto Controller is proprietary and is not included in any tree. Only
+  the WD5Y helper and the Nereus integration are part of this work.
+
+---
+
+# Appendix A — Thetis commits (oldest first)
+
+| Commit | Date | Subject |
+|---|---|---|
+| `f5ce61b` | 2023-01-14 | WD5Y-Thetis_Additions |
+| `00a3de2` | 2023-02-19 | WD5Y_Additions |
+| `f404f89` | 2023-04-29 | WD5Y-Updates |
+| `5efe3e7` | 2023-05-21 | More Additions - May 2023 |
+| `f0e6537` | 2023-05-21 | Fixed Meters Coming Up From Start - Correct. |
+| `f23e8b0` | 2023-05-24 | Added Steve's Folders, Information |
+| `9d319e1` | 2023-07-02 | Update - Richie's Latest / Additions |
+| `98a8ba4` | 2023-07-09 | Latest Updates @ 2.10 |
+| `c2fb3ab` | 2023-07-10 | Update ReadMe.md |
+| `e4325a4` | 2023-08-06 | Additional Andromeda Display Changes |
+| `f2c57d2` | 2023-08-08 | Corrected Andromeda Mode Form Positioning |
+| `54f3e06` | 2023-08-17 | Andromeda - Mode Settings Form closes when going to Expanded |
+| `1b9a1ae` | 2023-08-26 | Added LaurenceBarker Additions - G2 Saturn |
+| `33cdf00` | 2023-08-27 | Fixed Collapsed→Expanded hang / locked screen |
+| `9bac6bd` | 2023-09-03 | Corrected VFOA & VFOB Text Views In Collapsed Forms |
+| `eb7273d` | 2023-09-04 | Fixed Mute Label From Blocking Collapsed View Data |
+| `e6cec9e` | 2023-09-13 | Additional Cleanup of VFOA & B Display |
+| `7a6e669` | 2023-09-24 | Additional Work |
+| `4fe2ff2` | 2023-09-24 | Folded Steve's database.cs into 2.10.1 |
+| `0c635c0` | 2023-09-30 | More Updates & Andromeda Cleanup |
+| `81f5684` | 2023-09-30 | Additions / Updates |
+| `281c768` | 2023-10-01 | Latest Additions Added From Ritchie |
+| `6cca149` | 2023-10-01 | Added Ritchie's Master Latest |
+| `aaac336` | 2023-10-01 | Update display.cs |
+| `04898b5` | 2023-11-19 | Latest Richie's Version with Added Andromeda Work |
+| `1bce2ab` | 2023-12-03 | Andromeda Additions |
+| `44405fc` | 2023-12-04 | Andromeda Squelch Track-Bar Correction |
+| `e5708af` | 2023-12-05 | Fixed Andromeda SliderForm Links |
+| `55226b3` | 2023-12-06 | SliderForm - Andromeda |
+| `e8c645a` | 2023-12-10 | Ritchie's Squelch - Andromeda button bar update |
+| `286e0f9` | 2023-12-11 | Two memory headers & auto-start at launch |
+| `4e3bc4b` | 2023-12-23 | Ritchie's Updates |
+| `b5f3644` | 2024-02-18 | Additions (PTT-out hard limits) |
+| `6a3d72d` | 2024-02-23 | Thetis-WD5Y_Notes |
+| `bcbc8e3` | 2024-02-23 | WD5Y-Notes |
+| `e1a63eb` | 2024-03-02 | N1GP Updates |
+| `f21bbb3` | 2024-04-13 | Additional Collapsed Display |
+| `9778241` | 2024-04-20 | Collapsed Top Controls addition |
+| `927aae7` | 2024-08-10 | Ritchie's Updates with WD5Y Collapsed View Changes |
+| `0d89728` | 2024-09-22 | New Collapsed View |
+| `a799c27` | 2024-09-28 | Pana-View Additional Menu Item |
+| `45a1236` | 2024-09-29 | Status Strip Shown on Pana-View |
+| `4b7586b` | 2024-10-26 | Additional Menu-Strip Changes |
+| `e49d758` | 2024-11-05 | Corrected Attenuation Display on Collapsed view |
+| `6b013a3` | 2024-11-17 | Latest Pana-View (Collapsed) View Updates |
+| `2418a9e` | 2025-01-04 | Additional Changes - Memory & PanaView |
+| `e7c218a` | 2025-02-02 | Added Amp PWR Limits ChkBox |
+| `8126539` | 2025-03-30 | Additional Changes (split Tune) |
+| `36a13d0` | 2025-05-20 | Many changes to Collapsed view |
+| `065ea53` | 2025-06-29 | Some items cleaned up on Collapsed view |
+| `9d01a1e` | 2025-08-17 | Additions to Collapsed View |
+| `812833e` | 2025-11-23 | Additional Updates |
+| `7c44779` | 2026-06-05 | Latest Changes / Additions (Collapsed View - Pana-View) |
+| `1a046c8` | 2026-11-22 | Add third-party notices and licence inventory |
+| `66282e9` | 2026-11-22 | Install third-party notices and licence files with Thetis |
+
+---
+
+# Appendix B — Nereus feature branch `wd5y/2026.11.21`
+
+| Commit | Date | Subject |
+|---|---|---|
+| `ce659fe1e` | 2026-11-21 | WD5Y 2026.11.21: WDSP 2.11, OC persistence, TX/RX EQ badges |
+| `2d4261e53` | 2026-11-21 | Restore Anvelina Pro 3 PureSignal BYPS feedback |
+| `bd0a496af` | 2026-11-22 | Show Celsius and Fahrenheit temperatures in the WaveNode container |
+| `9e94b5455` | 2026-11-22 | Ship the licence notice and third-party notices in the installer |
+| `b39e2a557` | 2026-11-22 | Install the licence notice with the other licence files |
+| `aaa740d45` | 2026-11-22 | Keep helper meter bindings across endpoint recreation |
+| `34b84210d` | 2026-11-22 | Add EQ display controls to the CFC panel |
+| `66a8b8722` | 2026-11-22 | Add CFC compression scale and TX waveform; fix range persistence |
+
+---
+
+# Appendix C — Base tree `WD5Y/Nereus_Base`
+
+| Commit | Date | Subject |
+|---|---|---|
+| `e63850a` | 2026-11-21 | NereusSDR 2026.11.21 base edition |
+| `4ad957d` | 2026-11-21 | Include the optional WaveNode USB helper |
+| `75fa23c` | 2026-11-21 | Fix ignore rules so a clean clone includes all sources |
+| `134ac47` | 2026-11-21 | Generate the FFTW import library outside a Developer prompt |
+| `9d21496` | 2026-11-21 | Keep the float FFTW archive when generating the import library |
+| `f8cdb11` | 2026-11-21 | Clarify that the base installer stays local |
+| `173fab2` | 2026-11-21 | Do not export DFNR core symbols when DFNR is disabled |
+| `a629c6a` | 2026-11-21 | Detect optional DFNR from its library at export-list time |
+| `82b3c17` | 2026-11-21 | Record the clean-clone build verification |
+| `e717719` | 2026-11-21 | Restore Anvelina Pro 3 PureSignal BYPS feedback |
+| `0924635` | 2026-11-22 | Show Celsius and Fahrenheit temperatures in the WaveNode container |
+| `49d4776` | 2026-11-22 | Record the rebuilt base installer hash |
+| `8917bef` | 2026-11-22 | Add consolidated credits and license record |
+| `9e06852` | 2026-11-22 | Add consolidated third-party notices |
+| `827ae81` | 2026-11-22 | Ship the licence notice and third-party notices in the installer |
+| `db01c34` | 2026-11-22 | Install the licence notice with the other licence files |
+| `df3a598` | 2026-11-22 | Keep helper meter bindings across endpoint recreation |
+| `d8a0c73` | 2026-11-22 | Document helper endpoint binding safety |
+| `ee03206` | 2026-11-22 | Add EQ display controls to the CFC panel |
+| `1d0221f` | 2026-11-22 | Add CFC compression scale and TX waveform; fix range persistence |
+
+---
+
+# Appendix D — HF-Auto hand-off contents
+
+`HFAuto-Nereus-handoff-2026-11-10`
+
+| Path | Contents |
+|---|---|
+| `HANDOFF.md` | Paths, build steps, ports, changes, verification, 11-11 additions |
+| `source/NereusSDR/` | Nereus 11.10 working tree with the HF-Auto integration |
+| `source/HFAuto_MMIO/` | Standalone helper project and publish output |
+| `source/build-solution/` | Generated `NereusSDR.sln` and the slnx→sln script |
+| `config/` | Helper config, controller config and backup |
+| `installer/` | `NereusSDR-2026.11.1-Windows-x64.msi` |
+| `MANIFEST-SHA256.txt` | SHA-256 for the payload and key sources |
