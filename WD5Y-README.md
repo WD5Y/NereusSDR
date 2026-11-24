@@ -375,8 +375,8 @@ Primary areas: `third_party/wdsp`, `src/gui/applets/TxApplet.cpp`,
 | Location | Contents |
 |---|---|
 | `WD5Y/Thetis` (public) | 55 WD5Y commits, 2023-01-14 → 2026-11-22 |
-| `wd5y/2026.11.21` (local PR tree) | 10 Nereus feature/fix commits on upstream `e56b3b44c`; PR #814 closed, not pushed |
-| `WD5Y/Nereus_Base` (private, pushed) | 22 commits: base edition, helper source, build fixes, credits/notices, installers, feature mirrors |
+| `wd5y/2026.11.21` (local PR tree) | 9 Nereus feature/fix commits on upstream `e56b3b44c`; PR #814 closed, not pushed |
+| `WD5Y/Nereus_Base` (private, pushed) | base edition, helper source, build fixes, credits/notices, installers, feature mirrors |
 | `WD5Y/NereusSDR` (public fork) | main only; not used for this work |
 | Desktop hand-off tree | `Thetis_Wavenode_ThetisTunnel_HF-Auto_WD5Y-In_Use`, including `HFAuto-Nereus-handoff-2026-11-10` and the 11.7–11.11 Nereus snapshots |
 
