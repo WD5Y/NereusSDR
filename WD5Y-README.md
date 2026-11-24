@@ -23,7 +23,7 @@ The Thetis work is older still, starting 2023-01-14.
 ## Pull request summary (copy/paste)
 
 **Suggested title:** WD5Y 2026.11.21: WDSP 2.11, TX/RX EQ and CFC display,
-WaveNode helper safety
+WaveNode helper safety and Output Spectrum
 
 **Summary**
 
@@ -39,6 +39,11 @@ WaveNode helper safety
 - Add Thetis OC matrix import and per-radio persistence fixes.
 - Keep WaveNode meter bindings across helper toggles and restarts, show both
   Celsius and Fahrenheit, and persist the helper endpoint GUIDs.
+- Add the WaveNode **Output-Spectrum** panel behind a centred, checkable
+  button: either input, FFT in dBc, a Hz span (1-40 kHz), display floor
+  (-100 to -40 dBc), peak-frequency readout, sampling range, averaging, peak
+  hold, pause, two-tone demo and a 20-100 ksps rate trim. It keeps running
+  with the amplifier off.
 - Ship the licence notice and third-party notices with the installer, and add
   consolidated credits.
 
@@ -75,7 +80,7 @@ WaveNode helper safety
 | 2026-11-10/11 | Hand-off package | `HFAuto-Nereus-handoff-2026-11-10`: helper + Nereus integration source, config, MSI, manifest |
 | 2026-11-21/22 | Nereus git history | WDSP 2.11, TX/RX EQ and CFC display, WaveNode helper safety, Anvelina PureSignal, OC matrix, installer/licences |
 | 2026-11-22 | `WD5Y/Thetis` | Third-party notices and licence files in the Thetis installer |
-| 2026-11-23 | Nereus | WaveNode **Output-Spectrum** panel and fast-sample forwarding |
+| 2026-11-23 | Nereus | WaveNode **Output-Spectrum** panel, fast-sample forwarding and the span/floor/peak/rate tuning controls |
 
 ---
 
