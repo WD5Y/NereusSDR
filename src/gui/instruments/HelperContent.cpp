@@ -1,4 +1,4 @@
-// no-port-check: NereusSDR-original WaveNode / HF-Auto container panels.
+﻿// no-port-check: NereusSDR-original WaveNode / HF-Auto container panels.
 #include "HelperContent.h"
 #include "gui/containers/ContainerContentRegistry.h"
 #include "core/AppSettings.h"
@@ -7,6 +7,8 @@
 #include "gui/HelperApps.h"
 #include <QCheckBox>
 #include <QComboBox>
+#include <QDoubleSpinBox>
+#include <QSpinBox>
 #include <QFont>
 #include <QHBoxLayout>
 #include <QHostAddress>
@@ -215,13 +217,14 @@ public:
     }
 
     void setData(const std::vector<float>& db, const std::vector<float>& peak,
-                 double spanHz, double sampleRateHz, bool demo,
+                 double spanHz, double sampleRateHz, bool demo, double floorDb,
                  const QString& caption, const QString& status)
     {
         m_db = db;
         m_peak = peak;
         m_spanHz = spanHz > 0.0 ? spanHz : 20000.0;
         m_rate = sampleRateHz > 0.0 ? sampleRateHz : kWnDefaultRate;
+        m_floorDb = std::clamp(floorDb, -120.0, -20.0);
         m_demo = demo;
         m_caption = caption;
         m_status = status;
@@ -248,9 +251,9 @@ protected:
         p.setPen(QPen(grid, 1.0));
         p.drawRect(plot);
 
-        // Horizontal dB grid: 0 at the top, kWnMinDb at the bottom.
-        for (int db = 0; db >= int(kWnMinDb); db -= 20) {
-            const double y = plot.top() + (0.0 - db) / (0.0 - kWnMinDb) * plot.height();
+        // Horizontal dB grid: 0 at the top, the selected floor at the bottom.
+        for (int db = 0; db >= int(m_floorDb); db -= 20) {
+            const double y = plot.top() + (0.0 - db) / (0.0 - m_floorDb) * plot.height();
             p.setPen(QPen(db == 0 ? axis : grid, 1.0));
             p.drawLine(QPointF(plot.left(), y), QPointF(plot.right(), y));
             p.setPen(QPen(axis, 1.0));
@@ -282,8 +285,8 @@ protected:
                 const double absHz = std::abs(offsetHz);
                 int bin = int(std::lround(absHz * kWnFftSize / m_rate));
                 bin = std::clamp(bin, 0, bins - 1);
-                const double db = std::clamp(double(values[std::size_t(bin)]), kWnMinDb, 0.0);
-                const double y = plot.top() + (0.0 - db) / (0.0 - kWnMinDb) * plot.height();
+                const double db = std::clamp(double(values[std::size_t(bin)]), m_floorDb, 0.0);
+                const double y = plot.top() + (0.0 - db) / (0.0 - m_floorDb) * plot.height();
                 return QPointF(plot.left() + column, y);
             };
 
@@ -340,6 +343,7 @@ private:
     std::vector<float> m_peak;
     double m_spanHz = 20000.0;
     double m_rate = kWnDefaultRate;
+    double m_floorDb = -100.0;
     bool m_demo = false;
     QString m_caption;
     QString m_status;
@@ -410,11 +414,18 @@ private:
         titleRow->addWidget(title);
         titleRow->addSpacing(10);
         titleRow->addWidget(new QLabel(tr("Span"), this));
-        m_span = new QComboBox(this);
-        m_span->addItem(tr("5 kHz"), 5000);
-        m_span->addItem(tr("20 kHz"), 20000);
-        m_span->setToolTip(tr("Total span, centred on the carrier (0 Hz)."));
-        titleRow->addWidget(m_span);
+        m_spanSpin = new QSpinBox(this);
+        m_spanSpin->setRange(1000, 40000);
+        m_spanSpin->setSingleStep(1000);
+        m_spanSpin->setValue(20000);
+        m_spanSpin->setSuffix(tr(" Hz"));
+        m_spanSpin->setKeyboardTracking(false);
+        m_spanSpin->setMinimumWidth(94);
+        m_spanSpin->setObjectName(QStringLiteral("OutputSpectrumSpan"));
+        m_spanSpin->setToolTip(tr(
+            "Total span, centred on the carrier (0 Hz).\n"
+            "The plot edges are plus/minus half this value."));
+        titleRow->addWidget(m_spanSpin);
         titleRow->addWidget(new QLabel(tr("Sensor"), this));
         m_sensor = new QComboBox(this);
         m_sensor->addItem(tr("Ch. 1"), 0);
@@ -455,6 +466,39 @@ private:
         controlRow->addStretch(1);
         outer->addLayout(controlRow);
 
+        auto* displayRow = new QHBoxLayout;
+        displayRow->addWidget(new QLabel(tr("Floor"), this));
+        m_floor = new QComboBox(this);
+        m_floor->setObjectName(QStringLiteral("OutputSpectrumFloor"));
+        m_floor->addItem(tr("-100 dBc"), -100);
+        m_floor->addItem(tr("-80 dBc"), -80);
+        m_floor->addItem(tr("-60 dBc"), -60);
+        m_floor->addItem(tr("-40 dBc"), -40);
+        m_floor->setToolTip(tr(
+            "Bottom of the dBc scale. Raise it to magnify low-level IMD products."));
+        displayRow->addWidget(m_floor);
+        displayRow->addSpacing(12);
+        displayRow->addWidget(new QLabel(tr("Rate"), this));
+        m_rate = new QDoubleSpinBox(this);
+        m_rate->setRange(20.0, 100.0);
+        m_rate->setDecimals(1);
+        m_rate->setSingleStep(1.0);
+        m_rate->setValue(kWnDefaultRate / 1000.0);
+        m_rate->setSuffix(tr(" ksps"));
+        m_rate->setKeyboardTracking(false);
+        m_rate->setMinimumWidth(84);
+        m_rate->setObjectName(QStringLiteral("OutputSpectrumRate"));
+        m_rate->setToolTip(tr(
+            "Fast-sample rate used to label the frequency axis.\n"
+            "40 ksps matches the vendor 20 kHz span."));
+        displayRow->addWidget(m_rate);
+        displayRow->addStretch(1);
+        m_peakLabel = new QLabel(this);
+        m_peakLabel->setObjectName(QStringLiteral("OutputSpectrumPeak"));
+        m_peakLabel->setStyleSheet(QStringLiteral("color: #c8d8e8;"));
+        displayRow->addWidget(m_peakLabel);
+        outer->addLayout(displayRow);
+
         m_plot = new SpectrumPlot(this);
         outer->addWidget(m_plot, 1);
 
@@ -469,7 +513,7 @@ private:
         m_caption->hide();
         outer->addWidget(m_caption);
 
-        connect(m_span, qOverload<int>(&QComboBox::currentIndexChanged), this,
+        connect(m_spanSpin, qOverload<int>(&QSpinBox::valueChanged), this,
                 [this](int) { applyControls(); saveSettings(); });
         connect(m_sensor, qOverload<int>(&QComboBox::currentIndexChanged), this,
                 [this](int) { applyControls(); saveSettings(); sendCommands(); });
@@ -477,6 +521,10 @@ private:
                 [this](int) { applyControls(); saveSettings(); sendCommands(); });
         connect(m_avg, qOverload<int>(&QComboBox::currentIndexChanged), this,
                 [this](int) { applyControls(); saveSettings(); });
+        connect(m_floor, qOverload<int>(&QComboBox::currentIndexChanged), this,
+                [this](int) { applyControls(); saveSettings(); });
+        connect(m_rate, qOverload<double>(&QDoubleSpinBox::valueChanged), this,
+                [this](double) { applyControls(); saveSettings(); });
         connect(m_peakHold, &QCheckBox::toggled, this,
                 [this](bool) { applyControls(); saveSettings(); });
         connect(m_reset, &QPushButton::clicked, this, [this] {
@@ -498,7 +546,7 @@ private:
                 m_peakDb.clear();
                 m_lastDb.clear();
                 if (m_plot) {
-                    m_plot->setData({}, {}, m_spanHz, kWnDefaultRate, false,
+                    m_plot->setData({}, {}, m_spanHz, m_sampleRate, false, m_floorDb,
                                     m_caption->text(), statusText());
                 }
                 if (m_statusLabel) { m_statusLabel->setText(statusText()); }
@@ -515,6 +563,8 @@ private:
         const int avg = s.value(QStringLiteral("wavenode/spectrum/averaging"), 1).toInt();
         const bool peak = s.value(QStringLiteral("wavenode/spectrum/peakHold"), false).toBool();
         const bool demo = s.value(QStringLiteral("wavenode/spectrum/demo"), false).toBool();
+        const int floorDb = s.value(QStringLiteral("wavenode/spectrum/floorDb"), -100).toInt();
+        const double rateKsps = s.value(QStringLiteral("wavenode/spectrum/sampleRateKsps"), 40.0).toDouble();
         const int port = s.value(QStringLiteral("wavenode/spectrum/port"), 9390).toInt();
         m_port = (port > 0 && port < 65536) ? port : 9390;
 
@@ -522,10 +572,16 @@ private:
             const int index = box->findData(value);
             if (index >= 0) { box->setCurrentIndex(index); }
         };
-        select(m_span, span == 5000 ? 5000 : 20000);
+        m_spanSpin->setValue(std::clamp(span, 1000, 40000));
         select(m_sensor, sensor == 0 ? 0 : 1);
         select(m_range, std::clamp(range, 0, 2));
         select(m_avg, std::clamp(avg, 1, 16));
+        const int floorSel = (floorDb == -80 || floorDb == -60 || floorDb == -40)
+            ? floorDb : -100;
+        select(m_floor, floorSel);
+        m_rate->setValue(std::clamp(rateKsps, 20.0, 100.0));
+        m_floorDb = double(floorSel);
+        m_sampleRate = std::clamp(rateKsps, 20.0, 100.0) * 1000.0;
         m_peakHold->setChecked(peak);
         m_demo->setChecked(demo);
     }
@@ -533,18 +589,22 @@ private:
     void saveSettings()
     {
         auto& s = AppSettings::instance();
-        s.setValue(QStringLiteral("wavenode/spectrum/spanHz"), m_span->currentData().toInt());
+        s.setValue(QStringLiteral("wavenode/spectrum/spanHz"), m_spanSpin->value());
         s.setValue(QStringLiteral("wavenode/spectrum/sensor"), m_sensor->currentData().toInt());
         s.setValue(QStringLiteral("wavenode/spectrum/range"), m_range->currentData().toInt());
         s.setValue(QStringLiteral("wavenode/spectrum/averaging"), m_avg->currentData().toInt());
         s.setValue(QStringLiteral("wavenode/spectrum/peakHold"), m_peakHold->isChecked());
         s.setValue(QStringLiteral("wavenode/spectrum/demo"), m_demo->isChecked());
+        s.setValue(QStringLiteral("wavenode/spectrum/floorDb"), m_floor->currentData().toInt());
+        s.setValue(QStringLiteral("wavenode/spectrum/sampleRateKsps"), m_rate->value());
     }
 
     void applyControls()
     {
-        m_spanHz = double(m_span->currentData().toInt());
+        m_spanHz = double(m_spanSpin->value());
         m_average = std::max(1, m_avg->currentData().toInt());
+        m_floorDb = double(m_floor->currentData().toInt());
+        m_sampleRate = m_rate->value() * 1000.0;
         while (int(m_averageHistory.size()) > m_average) { m_averageHistory.pop_front(); }
         if (!m_peakHold->isChecked()) { m_peakDb.clear(); }
         rebuild();
@@ -590,7 +650,7 @@ private:
     void tickDemo()
     {
         if (!m_demo->isChecked() || m_run->isChecked()) { return; }
-        constexpr double rate = kWnDefaultRate;
+        const double rate = m_sampleRate > 0.0 ? m_sampleRate : kWnDefaultRate;
         m_samples.resize(kWnFastSamples);
         for (int i = 0; i < kWnFastSamples; ++i) {
             const double t = double(i) / rate;
@@ -638,25 +698,32 @@ private:
         for (float& value : averaged) { value /= frames; }
 
         float peak = 0.0f;
-        for (float value : averaged) { peak = std::max(peak, value); }
+        int peakBin = 0;
+        for (std::size_t i = 0; i < averaged.size(); ++i) {
+            if (averaged[i] > peak) { peak = averaged[i]; peakBin = int(i); }
+        }
         if (!(peak > 0.0f)) { peak = 1.0f; }
 
-        std::vector<float> db(averaged.size(), float(kWnMinDb));
+        std::vector<float> db(averaged.size(), float(m_floorDb));
         for (std::size_t i = 0; i < averaged.size(); ++i) {
-            db[i] = std::max(float(kWnMinDb),
+            db[i] = std::max(float(m_floorDb),
                              10.0f * std::log10(std::max(1e-12f, averaged[i] / peak)));
         }
 
         if (m_peakHold->isChecked()) {
-            if (m_peakDb.size() != db.size()) { m_peakDb.assign(db.size(), float(kWnMinDb)); }
+            if (m_peakDb.size() != db.size()) { m_peakDb.assign(db.size(), float(m_floorDb)); }
             for (std::size_t i = 0; i < db.size(); ++i) {
                 m_peakDb[i] = std::max(m_peakDb[i], db[i]);
             }
         }
 
         m_lastDb = db;
+        if (m_peakLabel) {
+            const double peakHz = double(peakBin) * m_sampleRate / double(kWnFftSize);
+            m_peakLabel->setText(tr("Peak %1 kHz").arg(peakHz / 1000.0, 0, 'f', 2));
+        }
         m_plot->setData(db, m_peakHold->isChecked() ? m_peakDb : std::vector<float>(),
-                        m_spanHz, kWnDefaultRate, m_demo->isChecked(),
+                        m_spanHz, m_sampleRate, m_demo->isChecked(), m_floorDb,
                         m_caption->text(), statusText());
         if (m_statusLabel) { m_statusLabel->setText(statusText()); }
     }
@@ -673,7 +740,7 @@ private:
         }
         return tr("WNFS %1 - %2 samples - %3 ksps")
             .arg(m_seq).arg(m_samples.size())
-            .arg(kWnDefaultRate / 1000.0, 0, 'f', 1);
+            .arg(m_sampleRate / 1000.0, 0, 'f', 1);
     }
 
     void tickPower()
@@ -705,7 +772,7 @@ private:
         if (m_statusLabel) { m_statusLabel->setText(statusText()); }
         if (m_plot) {
             m_plot->setData(m_lastDb, m_peakHold->isChecked() ? m_peakDb : std::vector<float>(),
-                            m_spanHz, kWnDefaultRate, m_demo->isChecked(),
+                            m_spanHz, m_sampleRate, m_demo->isChecked(), m_floorDb,
                             caption, statusText());
         }
     }
@@ -714,16 +781,19 @@ private:
     int m_port = 9390;
     QUdpSocket* m_socket = nullptr;
     SpectrumPlot* m_plot = nullptr;
-    QComboBox* m_span = nullptr;
+    QSpinBox* m_spanSpin = nullptr;
     QComboBox* m_sensor = nullptr;
     QComboBox* m_range = nullptr;
     QComboBox* m_avg = nullptr;
+    QComboBox* m_floor = nullptr;
+    QDoubleSpinBox* m_rate = nullptr;
     QCheckBox* m_peakHold = nullptr;
     QCheckBox* m_demo = nullptr;
     QPushButton* m_reset = nullptr;
     QPushButton* m_run = nullptr;
     QLabel* m_caption = nullptr;
     QLabel* m_statusLabel = nullptr;
+    QLabel* m_peakLabel = nullptr;
     QTimer* m_powerTimer = nullptr;
     QTimer* m_demoTimer = nullptr;
 
@@ -734,6 +804,8 @@ private:
     quint32 m_seq = 0;
     bool m_gotData = false;
     double m_spanHz = 20000.0;
+    double m_sampleRate = kWnDefaultRate;
+    double m_floorDb = -100.0;
     int m_average = 1;
 };
 
@@ -774,3 +846,4 @@ void registerHelperContent(ContainerContentRegistry& registry)
 } // namespace NereusSDR
 
 #include "HelperContent.moc"
+

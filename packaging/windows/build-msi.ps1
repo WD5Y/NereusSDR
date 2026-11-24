@@ -168,7 +168,8 @@ foreach ($dll in @("libcrypto-3-x64.dll", "libssl-3-x64.dll")) {
 # The app, Qt and the static WaveNode helper need the MSVC runtime. Copy the
 # x64 CRT beside the executables so an installed machine does not need the
 # VC++ redistributable installed separately.
-$vcRedistRoot = Join-Path $env:ProgramFiles "Microsoft Visual Studio\18\Community\VC\Redist\MSVC"
+$programFiles64 = if ($env:ProgramW6432) { $env:ProgramW6432 } else { $env:ProgramFiles }
+$vcRedistRoot = Join-Path $programFiles64 "Microsoft Visual Studio\18\Community\VC\Redist\MSVC"
 if (Test-Path $vcRedistRoot) {
     $crt = Get-ChildItem $vcRedistRoot -Recurse -Directory -Filter "Microsoft.VC*.CRT" -ErrorAction SilentlyContinue |
         Where-Object { $_.FullName -match '\\x64\\Microsoft\.VC' -and $_.FullName -notmatch '\\spectre\\|\\onecore\\' } |
@@ -179,7 +180,29 @@ if (Test-Path $vcRedistRoot) {
         Write-Warning "VC++ x64 CRT folder not found under $vcRedistRoot"
     }
 } else {
-    Write-Warning "Visual C++ Redist folder not found; the target machine needs the VC++ redistributable."
+    Write-Warning "Visual C++ Redist folder not found; using the system CRT."
+}
+# The Visual Studio redist folder is absent on some build hosts.  The system
+# CRT is the same runtime the app and helper were linked against, so copy it
+# app-local rather than leaving the deploy tree dependent on a machine-wide
+# VC++ redistributable.  The helper runs from WaveNodeUsb\ and needs the same
+# DLLs beside its own executable.
+$crtNames = @("vcruntime140.dll", "vcruntime140_1.dll", "msvcp140.dll",
+              "msvcp140_1.dll", "msvcp140_2.dll", "concrt140.dll")
+# 32-bit PowerShell sees System32 as SysWOW64; Sysnative reaches the 64-bit
+# System32 where the x64 CRT lives.
+$crtSourceDir = Join-Path $env:WINDIR "Sysnative"
+if (-not (Test-Path $crtSourceDir)) { $crtSourceDir = Join-Path $env:WINDIR "System32" }
+$crtTargets = @($DeployDir)
+$waveDir = Join-Path $DeployDir "WaveNodeUsb"
+if (Test-Path $waveDir) { $crtTargets += $waveDir }
+foreach ($name in $crtNames) {
+    $src = Join-Path $crtSourceDir $name
+    if (-not (Test-Path $src)) { continue }
+    foreach ($target in $crtTargets) {
+        $dest = Join-Path $target $name
+        if (-not (Test-Path $dest)) { Copy-Item $src $dest -Force }
+    }
 }
 
 $deepfilter = Join-Path $root "third_party\deepfilter\lib\windows-x86_64\deepfilter.dll"

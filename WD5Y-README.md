@@ -359,9 +359,12 @@ Primary areas: `third_party/wdsp`, `src/gui/applets/TxApplet.cpp`,
   `WNFS` UDP (sequence, count, 1045 samples) on port 9390. The panel sends
   `FAST=1`, `SCOPE=1`, `CHANNEL=n` and `RANGE=n` to the helper on 9389.
 - Display: FFT of the samples, shown as a spectrum centred on 0 Hz (carrier
-  in the middle) in dBc, with the selected input (Ch. 1/2), 5/20 kHz total
-  span, WN-2 sampling range (High 0-10 W, Med 0-150 W, Low 0-2400 W),
-  averaging (off to 16), peak hold/reset, pause, and a two-tone demo.
+  in the middle) in dBc. The Hz **Span** spin (1-40 kHz) sets the window and
+  rescales the X axis; the **Floor** (-100 to -40 dBc) rescales the Y axis;
+  a **Peak xx kHz** readout names the strongest tone. Also input (Ch. 1/2),
+  WN-2 sampling range (High 0-10 W, Med 0-150 W, Low 0-2400 W), averaging
+  (off to 16), peak hold/reset, pause, two-tone demo, and a **Rate**
+  (20-100 ksps, default 40) trim for the frequency axis.
 - Continuous with the amplifier off: the WN-2 input is sampled regardless
   of amplifier state, so the panel keeps showing the exciter/through signal.
 - The helper's host control packet now carries the high-speed channel,
