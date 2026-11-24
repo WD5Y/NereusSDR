@@ -3,10 +3,10 @@
 This file collects the WD5Y work from its start so it can be reviewed in one
 place. It covers three eras:
 
-1. **Thetis additions** — 2023-01-14 through 2026-11-22.
-2. **Hand-offs into Nereus** — the HF-Auto MMIO helper, the WaveNode helper and
+1. **Thetis additions** - 2023-01-14 through 2026-11-22.
+2. **Hand-offs into Nereus** - the HF-Auto MMIO helper, the WaveNode helper and
    the Thetis display/control ideas carried into the Nereus container model.
-3. **Nereus additions** — 2026-11-21 through 2026-11-22.
+3. **Nereus additions** - 2026-11-21 through 2026-11-23.
 
 The commits remain the authoritative record; this is the human-readable map.
 
@@ -75,6 +75,7 @@ WaveNode helper safety
 | 2026-11-10/11 | Hand-off package | `HFAuto-Nereus-handoff-2026-11-10`: helper + Nereus integration source, config, MSI, manifest |
 | 2026-11-21/22 | Nereus git history | WDSP 2.11, TX/RX EQ and CFC display, WaveNode helper safety, Anvelina PureSignal, OC matrix, installer/licences |
 | 2026-11-22 | `WD5Y/Thetis` | Third-party notices and licence files in the Thetis installer |
+| 2026-11-23 | Nereus | WaveNode **Output-Spectrum** panel and fast-sample forwarding |
 
 ---
 
@@ -240,6 +241,13 @@ display work below is WD5Y's.
 - Helper endpoint GUIDs persist across disable/enable, and dead helper
   container bindings are rebound at startup (`aaa740d45`). Power, SWR and
   temperature meters no longer blank after a helper toggle or restart.
+- The **Output-Spectrum** button on the WaveNode container opens a movable,
+  pinnable panel fed by the WN-2 fast-sample stream (1045 samples per frame,
+  forwarded as `WNFS` UDP on 9390). It shows either input (Ch. 1/2), a
+  5/20 kHz span centred on 0 Hz, the WN-2 sampling range, averaging, peak
+  hold and a two-tone demo. The button is checked while the panel is shown;
+  the panel's position, size and settings persist. It keeps displaying with
+  the amplifier off, because the WN-2 input is sampled continuously.
 
 ## 2.4 VFO / Collapsed-View lineage
 
@@ -338,6 +346,27 @@ Primary areas: `third_party/wdsp`, `src/gui/applets/TxApplet.cpp`,
 - Drop DFNR exports when the optional library is absent (`173fab2`) and honor
   `-DENABLE_DFNR=OFF` (`a629c6a`).
 - Record the clean-clone build verification, DFNR off and on (`82b3c17`).
+
+## 3.7 WaveNode output spectrum (2026-11-23)
+
+- **Output-Spectrum** button, centred in the WaveNode container's control
+  strip, with the same checked/unchecked accent style as the other helper
+  buttons. Checked opens the panel; unchecked hides it.
+- The panel is a normal container: movable, dockable, pinnable, with its
+  geometry and visibility saved. Its span, input, range, averaging and peak
+  hold persist under `wavenode/spectrum/*`.
+- Data: WaveNodeUsb forwards the WN-2's 1050-byte fast-sample frames as
+  `WNFS` UDP (sequence, count, 1045 samples) on port 9390. The panel sends
+  `FAST=1`, `SCOPE=1`, `CHANNEL=n` and `RANGE=n` to the helper on 9389.
+- Display: FFT of the samples, shown as a spectrum centred on 0 Hz (carrier
+  in the middle) in dBc, with the selected input (Ch. 1/2), 5/20 kHz total
+  span, WN-2 sampling range (High 0-10 W, Med 0-150 W, Low 0-2400 W),
+  averaging (off to 16), peak hold/reset, pause, and a two-tone demo.
+- Continuous with the amplifier off: the WN-2 input is sampled regardless
+  of amplifier state, so the panel keeps showing the exciter/through signal.
+- The helper's host control packet now carries the high-speed channel,
+  sampling range and scope-page bit; previously these were hard-coded to
+  sensor 1, lower 8 bits, scope hidden.
 
 ---
 

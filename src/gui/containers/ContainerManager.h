@@ -436,6 +436,12 @@ public:
     // --- Visibility ---
     void setContainerVisible(const QString& id, bool visible);
 
+    // WaveNode's Output-Spectrum button state, across every WaveNode
+    // container, and the id of the panel container it drives.
+    void updateWaveNodeSpectrumButtons();
+    QString waveNodeSpectrumContainerId() const;
+    ContainerWidget* waveNodeSpectrumWidget() const;
+
     // --- Containers > Hidden (both looks) ---
     // One hidden thing: a container (entryId empty) or an entry. `label`
     // is the container's name, or "Entry (Container)".
@@ -567,6 +573,7 @@ private:
     bool m_transmitting = false;
     bool m_hfHelperEnabled = false;
     bool m_waveNodeHelperEnabled = false;
+    QString m_waveNodeSpectrumId;
     // Hide when slice not open: the open slice ids, once any is reported.
     QSet<int> m_openSlices;
     bool m_sliceOpenKnown = false;

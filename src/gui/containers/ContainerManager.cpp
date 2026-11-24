@@ -2403,6 +2403,40 @@ void ContainerManager::wireContainer(ContainerWidget* container)
     connect(container, &ContainerWidget::dockRequested, this, [this, container]() {
         dockContainer(container->id());
     });
+    connect(container, &ContainerWidget::waveNodeSpectrumRequested, this, [this](bool open) {
+        if (open) {
+            const QString id = ensureHelperContainer(QStringLiteral("helper.wavenode_spectrum"),
+                                                     tr("Output Spectrum"), false, true);
+            if (!id.isEmpty()) { m_waveNodeSpectrumId = id; }
+            const auto show = [this] {
+                if (ContainerWidget* c = waveNodeSpectrumWidget()) {
+                    c->setVisible(true);
+                    if (QWidget* shell = c->window(); shell && shell != c) {
+                        shell->show();
+                        shell->raise();
+                        shell->activateWindow();
+                    }
+                }
+                updateWaveNodeSpectrumButtons();
+            };
+            show();
+            QTimer::singleShot(0, this, show);
+            QTimer::singleShot(100, this, show);
+        } else {
+            const QString id = waveNodeSpectrumContainerId();
+            if (!id.isEmpty()) { setContainerVisible(id, false); }
+            const auto hide = [this] {
+                if (ContainerWidget* c = waveNodeSpectrumWidget()) {
+                    if (QWidget* shell = c->window(); shell && shell != c) { shell->hide(); }
+                    c->hide();
+                }
+                updateWaveNodeSpectrumButtons();
+            };
+            hide();
+            QTimer::singleShot(0, this, hide);
+            QTimer::singleShot(100, this, hide);
+        }
+    });
     connect(container, &ContainerWidget::settingsRequested, this,
             [this, container]() {
         // The dialog opens once the menu that asked for it has returned,
@@ -2451,6 +2485,7 @@ void ContainerManager::wireContainer(ContainerWidget* container)
             emit meterReadyForPolling(meter);
         }
     });
+    QTimer::singleShot(0, this, [this] { updateWaveNodeSpectrumButtons(); });
 }
 
 QString ContainerManager::extractMeterItems(ContainerWidget* container)
@@ -2665,11 +2700,20 @@ QString ContainerManager::ensureHelperContainer(const QString& typeId, const QSt
             staleImport = i;
             break;
         }
-        const bool changed = !c.visible
+        bool renamed = false;
+        if (typeId == QLatin1String("helper.wavenode_spectrum")
+            && c.name == QLatin1String("Amp-Out Spectrum")) {
+            c.name = title;
+            renamed = true;
+        }
+        const bool changed = renamed || !c.visible
             || c.config.value(QStringLiteral("hiddenByMacro")).toBool(false);
         c.visible = true;
         c.config[QStringLiteral("hiddenByMacro")] = false;
         if (changed) { commitWorkspace(document, document.revision); }
+        if (typeId == QLatin1String("helper.wavenode_spectrum")) {
+            m_waveNodeSpectrumId = c.id;
+        }
         showHelperContainer(c.id);
         return c.id;
     }
@@ -2754,7 +2798,8 @@ QString ContainerManager::ensureHelperContainer(const QString& typeId, const QSt
     container.name = title;
     container.layout = ContentLayout::VerticalStack;
     container.dockMode = DockMode::Floating;
-    container.geometry = QRect(240, 180, 420, 300);
+    container.geometry = typeId.contains(QLatin1String("spectrum"))
+        ? QRect(260, 180, 760, 460) : QRect(240, 180, 420, 300);
     container.visible = true;
     container.linkedHfAuto = linkedHfAuto;
     container.linkedWaveNode = linkedWaveNode;
@@ -2785,6 +2830,10 @@ void ContainerManager::showHelperContainer(const QString& id)
         if (auto* form = m_floatingForms.value(id)) {
             form->show();
             form->raise();
+            form->activateWindow();
+            // The main window can re-raise itself after a button press; one
+            // more raise after the event loop puts the new panel in front.
+            QTimer::singleShot(0, form, [form] { form->raise(); });
         }
     }
 }
@@ -3693,19 +3742,104 @@ bool ContainerManager::showHiddenEntry(const QString& entryId)
 
 void ContainerManager::setContainerVisible(const QString& id, bool visible)
 {
+    const auto applyLive = [this, id, visible] {
+        if (!m_containers.contains(id)) { return; }
+        ContainerWidget* c = m_containers[id];
+        if (c->isFloating()) {
+            QWidget* shell = m_floatingForms.value(id, nullptr);
+            if (!shell) { shell = c->window(); }
+            if (shell && shell != c) {
+                shell->setVisible(visible);
+                if (visible) { shell->raise(); }
+            }
+        }
+        c->setVisible(visible);
+    };
     if (m_store && !m_reconciling) {
         WorkspaceDocument document = m_store->snapshot();
         for (auto& d : document.containers) { if (d.id == id) { d.visible = visible; } }
-        commitWorkspace(document, document.revision); return;
+        commitWorkspace(document, document.revision);
+        applyLive();
+        QTimer::singleShot(0, this, [applyLive] { applyLive(); });
+        updateWaveNodeSpectrumButtons();
+        return;
     }
     if (!m_containers.contains(id)) {
         return;
     }
-    ContainerWidget* c = m_containers[id];
-    if (c->isFloating() && m_floatingForms.contains(id)) {
-        m_floatingForms[id]->setVisible(visible);
-    } else {
-        c->setVisible(visible);
+    applyLive();
+    updateWaveNodeSpectrumButtons();
+}
+
+QString ContainerManager::waveNodeSpectrumContainerId() const
+{
+    if (m_store) {
+        const WorkspaceDocument document = m_store->snapshot();
+        for (const auto& c : document.containers) {
+            if (c.config.value(QStringLiteral("helperContainer")).toString()
+                == QLatin1String("helper.wavenode_spectrum")) {
+                return c.id;
+            }
+        }
+    }
+    return m_waveNodeSpectrumId;
+}
+
+ContainerWidget* ContainerManager::waveNodeSpectrumWidget() const
+{
+    const QString panelName = QStringLiteral("WaveNodeOutputSpectrumPanel");
+    for (ContainerWidget* c : m_containers) {
+        if (c && c->findChild<QWidget*>(panelName)) { return c; }
+    }
+    // The restored helper can live under a floating shell that is not in the
+    // map yet; find it by its content instead of by id or helper kind.
+    for (QWidget* top : QApplication::topLevelWidgets()) {
+        for (ContainerWidget* c : top->findChildren<ContainerWidget*>()) {
+            if (c && c->findChild<QWidget*>(panelName)) { return c; }
+        }
+    }
+    return nullptr;
+}
+
+void ContainerManager::updateWaveNodeSpectrumButtons()
+{
+    bool open = false;
+    const QString id = waveNodeSpectrumContainerId();
+    if (m_store) {
+        WorkspaceDocument document = m_store->snapshot();
+        bool renamed = false;
+        for (auto& c : document.containers) {
+            if (c.config.value(QStringLiteral("helperContainer")).toString()
+                != QLatin1String("helper.wavenode_spectrum")) {
+                continue;
+            }
+            if (c.name == QLatin1String("Amp-Out Spectrum")) {
+                c.name = tr("Output Spectrum");
+                renamed = true;
+            }
+            for (auto& entry : c.contents) {
+                if (entry.typeId == QLatin1String("helper.wavenode_spectrum")
+                    && entry.name == QLatin1String("Amp-Out Spectrum")) {
+                    entry.name = tr("Output Spectrum");
+                    renamed = true;
+                }
+            }
+        }
+        if (renamed) { commitWorkspace(document, document.revision); }
+        if (!id.isEmpty()) {
+            for (const auto& c : document.containers) {
+                if (c.id == id) {
+                    open = c.visible
+                        && !c.config.value(QStringLiteral("hiddenByMacro")).toBool(false);
+                    break;
+                }
+            }
+        }
+    }
+    for (ContainerWidget* container : m_containers) {
+        if (container && container->helperKind() == QLatin1String("helper.wavenode")) {
+            container->setWaveNodeSpectrumOpen(open);
+        }
     }
 }
 

@@ -225,6 +225,7 @@ mw0lge@grange-lane.co.uk
 #include "gui/styles/WorkspacePalette.h"
 #include "gui/styles/WorkspacePreview.h"
 #include "gui/styles/WorkspaceStyle.h"
+#include "gui/StyleConstants.h"
 #include "WorkspaceHeader.h"
 #include "EdgeDockStrip.h"
 
@@ -486,6 +487,31 @@ void ContainerWidget::buildUI()
     m_hfAutoControls = new HfAutoControls(m_contentHolder);
     m_hfAutoControls->hide();
     m_contentHolder->layout()->addWidget(m_hfAutoControls);
+    // WaveNode's own control strip: one button into the centred amp-out
+    // spectrum. Hidden for every other container and helper kind.
+    m_waveNodeControls = new QWidget(m_contentHolder);
+    auto* waveRow = new QHBoxLayout(m_waveNodeControls);
+    waveRow->setContentsMargins(4, 2, 4, 2);
+    waveRow->setSpacing(4);
+    m_waveNodeSpecButton = new QPushButton(tr("Output-Spectrum"), m_waveNodeControls);
+    m_waveNodeSpecButton->setCheckable(true);
+    m_waveNodeSpecButton->setMinimumHeight(20);
+    m_waveNodeSpecButton->setToolTip(
+        tr("Open or hide the centred output spectrum (WaveNode high-speed input)."));
+    {
+        QString style = QString::fromLatin1(Style::kButtonStyle);
+        style += QStringLiteral(
+            "QPushButton:checked { background: %1; border-color: %1; color: #0f0f1a; }")
+            .arg(Workspace::role("accent", Style::kAccent));
+        m_waveNodeSpecButton->setStyleSheet(style);
+    }
+    waveRow->addStretch(1);
+    waveRow->addWidget(m_waveNodeSpecButton);
+    waveRow->addStretch(1);
+    m_waveNodeControls->hide();
+    m_contentHolder->layout()->addWidget(m_waveNodeControls);
+    connect(m_waveNodeSpecButton, &QPushButton::toggled, this,
+            [this](bool checked) { emit waveNodeSpectrumRequested(checked); });
     mainLayout->addWidget(m_contentHolder, 1);
 
     // Resize grip (bottom-right, hidden until hover)
@@ -1201,10 +1227,13 @@ void ContainerWidget::setNotes(const QString& notes)
 // main console TF button and the Options checkbox own that setting. Clear
 // any button a previously loaded workspace may have created.
 void ContainerWidget::setHelperKind(const QString& kind)
-{
-    m_helperKind = kind;
+{    m_helperKind = kind;
     if (m_hfAutoControls) {
         m_hfAutoControls->setVisible(kind == QLatin1String("helper.hfauto"));
+        updateGeometry();
+    }
+    if (m_waveNodeControls) {
+        m_waveNodeControls->setVisible(kind == QLatin1String("helper.wavenode"));
         updateGeometry();
     }
     if (m_btnFollow) {
@@ -1212,6 +1241,16 @@ void ContainerWidget::setHelperKind(const QString& kind)
         m_btnFollow = nullptr;
     }
     if (m_groupHeader) { m_groupHeader->setTunerFollowVisible(false); }
+}
+
+void ContainerWidget::setWaveNodeSpectrumOpen(bool open)
+{
+    if (!m_waveNodeSpecButton) { return; }
+    const QSignalBlocker blocker(m_waveNodeSpecButton);
+    m_waveNodeSpecButton->setChecked(open);
+    m_waveNodeSpecButton->setToolTip(open
+        ? tr("Hide the centred output spectrum.")
+        : tr("Open the centred output spectrum (WaveNode high-speed input)."));
 }
 
 void ContainerWidget::setBackgroundColor(const QColor& color)

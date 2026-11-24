@@ -308,6 +308,8 @@ public:
     // button to the title bar. Anything else removes it.
     void setHelperKind(const QString& kind);
     QString helperKind() const { return m_helperKind; }
+    // WaveNode's Output-Spectrum button: checked while the panel is shown.
+    void setWaveNodeSpectrumOpen(bool open);
     bool noControls() const { return m_noControls; }
     void setNoControls(bool noControls);
     bool autoHeight() const { return m_autoHeight; }
@@ -471,6 +473,8 @@ signals:
     void floatRequested();
     void dockRequested();
     void settingsRequested();
+    // WaveNode container: open or reveal the centred output spectrum panel.
+    void waveNodeSpectrumRequested(bool open);
     void dockedMoved();
     void dockModeChanged(DockMode mode);
     void titleBarVisibilityChanged(bool visible);
@@ -622,6 +626,8 @@ private:
     QWidget* m_contentHolder{nullptr};
     QWidget* m_content{nullptr};
     HfAutoControls* m_hfAutoControls{nullptr};
+    QWidget* m_waveNodeControls{nullptr};
+    QPushButton* m_waveNodeSpecButton{nullptr};
     QWidget* m_resizeGrip{nullptr};
     QLabel* m_titleLabel{nullptr};
     QPushButton* m_btnFloat{nullptr};

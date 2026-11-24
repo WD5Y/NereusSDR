@@ -1,15 +1,32 @@
 // no-port-check: NereusSDR-original WaveNode / HF-Auto container panels.
 #include "HelperContent.h"
 #include "gui/containers/ContainerContentRegistry.h"
+#include "core/AppSettings.h"
 #include "core/mmio/ExternalVariableEngine.h"
 #include "core/mmio/MmioEndpoint.h"
 #include "gui/HelperApps.h"
+#include <QCheckBox>
+#include <QComboBox>
 #include <QFont>
 #include <QHBoxLayout>
+#include <QHostAddress>
 #include <QLabel>
+#include <QPainter>
+#include <QPainterPath>
+#include <QPaintEvent>
+#include <QPolygonF>
 #include <QPushButton>
+#include <QShowEvent>
+#include <QHideEvent>
 #include <QTimer>
+#include <QtEndian>
+#include <QUdpSocket>
 #include <QVBoxLayout>
+#include <algorithm>
+#include <cmath>
+#include <complex>
+#include <deque>
+#include <vector>
 
 namespace NereusSDR {
 namespace {
@@ -149,6 +166,577 @@ private:
     QTimer m_timer;
 };
 
+// --- Amp-Out spectrum -------------------------------------------------------
+//
+// The WN-2 sends 1050-byte fast-sample frames (1045 8-bit samples) for its
+// scope/analyser.  WaveNodeUsb forwards them as UDP "WNFS" packets (seq,
+// count, samples) on FastSamples/Port.  This panel FFTs the selected
+// amp-out channel and draws the result centred on the carrier (0 Hz), so
+// the transmit signal and its IMD products are symmetric around the middle.
+// NereusSDR-original; the WN-2 frame layout is the vendor's published
+// "WaveNode USB Data Format Rev.3" description.
+
+constexpr int kWnFastSamples = 1045;
+constexpr int kWnFftSize = 2048;
+constexpr double kWnDefaultRate = 40000.0;
+constexpr double kWnMinDb = -100.0;
+
+void fftInPlace(std::vector<std::complex<float>>& a)
+{
+    const std::size_t n = a.size();
+    for (std::size_t i = 1, j = 0; i < n; ++i) {
+        std::size_t bit = n >> 1;
+        for (; j & bit; bit >>= 1) { j ^= bit; }
+        j ^= bit;
+        if (i < j) { std::swap(a[i], a[j]); }
+    }
+    for (std::size_t len = 2; len <= n; len <<= 1) {
+        const float angle = -2.0f * 3.14159265358979323846f / float(len);
+        const std::complex<float> step(std::cos(angle), std::sin(angle));
+        for (std::size_t i = 0; i < n; i += len) {
+            std::complex<float> w(1.0f, 0.0f);
+            for (std::size_t j = 0; j < len / 2; ++j) {
+                const std::complex<float> u = a[i + j];
+                const std::complex<float> v = a[i + j + len / 2] * w;
+                a[i + j] = u + v;
+                a[i + j + len / 2] = u - v;
+                w *= step;
+            }
+        }
+    }
+}
+
+class SpectrumPlot : public QWidget {
+public:
+    explicit SpectrumPlot(QWidget* parent = nullptr) : QWidget(parent)
+    {
+        setMinimumHeight(220);
+        setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
+    }
+
+    void setData(const std::vector<float>& db, const std::vector<float>& peak,
+                 double spanHz, double sampleRateHz, bool demo,
+                 const QString& caption, const QString& status)
+    {
+        m_db = db;
+        m_peak = peak;
+        m_spanHz = spanHz > 0.0 ? spanHz : 20000.0;
+        m_rate = sampleRateHz > 0.0 ? sampleRateHz : kWnDefaultRate;
+        m_demo = demo;
+        m_caption = caption;
+        m_status = status;
+        update();
+    }
+
+protected:
+    void paintEvent(QPaintEvent*) override
+    {
+        QPainter p(this);
+        p.setRenderHint(QPainter::Antialiasing, true);
+        p.fillRect(rect(), QColor(8, 12, 18));
+
+        const QRectF plot = QRectF(rect()).adjusted(46.0, 22.0, -10.0, -22.0);
+        if (plot.width() < 20.0 || plot.height() < 20.0) { return; }
+
+        const QColor grid(38, 56, 74);
+        const QColor axis(120, 150, 175);
+        const QColor trace(64, 196, 255);
+        const QColor peakColour(255, 176, 64);
+        const QColor captionColour(200, 216, 232);
+
+        p.fillRect(plot, QColor(4, 8, 13));
+        p.setPen(QPen(grid, 1.0));
+        p.drawRect(plot);
+
+        // Horizontal dB grid: 0 at the top, kWnMinDb at the bottom.
+        for (int db = 0; db >= int(kWnMinDb); db -= 20) {
+            const double y = plot.top() + (0.0 - db) / (0.0 - kWnMinDb) * plot.height();
+            p.setPen(QPen(db == 0 ? axis : grid, 1.0));
+            p.drawLine(QPointF(plot.left(), y), QPointF(plot.right(), y));
+            p.setPen(QPen(axis, 1.0));
+            p.drawText(QRectF(0.0, y - 8.0, plot.left() - 4.0, 16.0),
+                       Qt::AlignRight | Qt::AlignVCenter, QString::number(db));
+        }
+
+        // Vertical frequency grid, labels in kHz.
+        for (int i = 0; i <= 8; ++i) {
+            const double x = plot.left() + plot.width() * i / 8.0;
+            p.setPen(QPen(i == 4 ? axis : grid, 1.0));
+            p.drawLine(QPointF(x, plot.top()), QPointF(x, plot.bottom()));
+            const double hz = -m_spanHz / 2.0 + m_spanHz * i / 8.0;
+            const QString label = QString::number(hz / 1000.0, 'f',
+                                                  std::abs(hz) < 5000.0 ? 1 : 0) + tr("k");
+            p.setPen(QPen(axis, 1.0));
+            p.drawText(QRectF(x - 28.0, plot.bottom() + 2.0, 56.0, 16.0),
+                       Qt::AlignHCenter | Qt::AlignVCenter, label);
+        }
+
+        if (m_db.empty()) {
+            p.setPen(QPen(captionColour, 1.0));
+            p.drawText(plot, Qt::AlignCenter, tr("Waiting for output samples"));
+        } else {
+            const int bins = int(m_db.size());
+            const auto pointFor = [&](int column, const std::vector<float>& values) {
+                const double offsetHz =
+                    (double(column) / double(std::max(1, int(plot.width()) - 1)) - 0.5) * m_spanHz;
+                const double absHz = std::abs(offsetHz);
+                int bin = int(std::lround(absHz * kWnFftSize / m_rate));
+                bin = std::clamp(bin, 0, bins - 1);
+                const double db = std::clamp(double(values[std::size_t(bin)]), kWnMinDb, 0.0);
+                const double y = plot.top() + (0.0 - db) / (0.0 - kWnMinDb) * plot.height();
+                return QPointF(plot.left() + column, y);
+            };
+
+            const int columns = std::max(2, int(plot.width()));
+            QPainterPath fill;
+            fill.moveTo(plot.left(), plot.bottom());
+            QPolygonF curve;
+            curve.reserve(columns);
+            for (int column = 0; column < columns; ++column) {
+                const QPointF pt = pointFor(column, m_db);
+                curve.append(pt);
+                fill.lineTo(pt);
+            }
+            fill.lineTo(plot.right(), plot.bottom());
+            fill.closeSubpath();
+            QColor fillColour = trace;
+            fillColour.setAlpha(45);
+            p.fillPath(fill, fillColour);
+
+            p.setPen(QPen(trace, 1.2));
+            p.drawPolyline(curve);
+
+            if (!m_peak.empty()) {
+                QPolygonF peakCurve;
+                peakCurve.reserve(columns);
+                for (int column = 0; column < columns; ++column) {
+                    peakCurve.append(pointFor(column, m_peak));
+                }
+                QColor peakLine = peakColour;
+                peakLine.setAlpha(190);
+                p.setPen(QPen(peakLine, 1.0, Qt::DashLine));
+                p.drawPolyline(peakCurve);
+            }
+        }
+
+        p.setPen(QPen(captionColour, 1.0));
+        QFont small = p.font();
+        small.setPointSizeF(std::max(7.5, small.pointSizeF() - 1.0));
+        p.setFont(small);
+        p.drawText(QRectF(plot.left() + 6.0, 3.0, plot.width() - 12.0, 16.0),
+                   Qt::AlignLeft | Qt::AlignVCenter, m_caption);
+        p.drawText(QRectF(plot.left() + 6.0, plot.bottom() + 18.0,
+                          plot.width() - 12.0, 16.0),
+                   Qt::AlignLeft | Qt::AlignVCenter, m_status);
+        if (m_demo) {
+            p.setPen(QPen(QColor(255, 210, 80), 1.0));
+            p.drawText(QRectF(plot.right() - 60.0, 3.0, 56.0, 16.0),
+                       Qt::AlignRight | Qt::AlignVCenter, tr("DEMO"));
+        }
+    }
+
+private:
+    std::vector<float> m_db;
+    std::vector<float> m_peak;
+    double m_spanHz = 20000.0;
+    double m_rate = kWnDefaultRate;
+    bool m_demo = false;
+    QString m_caption;
+    QString m_status;
+};
+
+class WaveNodeSpectrumPanel : public QWidget {
+    Q_OBJECT
+public:
+    explicit WaveNodeSpectrumPanel(QWidget* parent = nullptr, bool preview = false)
+        : QWidget(parent), m_preview(preview)
+    {
+        setObjectName(QStringLiteral("WaveNodeOutputSpectrumPanel"));
+        setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
+        buildUi();
+        loadSettings();
+
+        if (!m_preview) {
+            m_socket = new QUdpSocket(this);
+            m_socket->bind(QHostAddress::LocalHost, quint16(m_port),
+                           QUdpSocket::ShareAddress | QUdpSocket::ReuseAddressHint);
+            connect(m_socket, &QUdpSocket::readyRead, this, &WaveNodeSpectrumPanel::readPending);
+            m_powerTimer = new QTimer(this);
+            m_powerTimer->setInterval(500);
+            connect(m_powerTimer, &QTimer::timeout, this, &WaveNodeSpectrumPanel::tickPower);
+            m_powerTimer->start();
+            m_demoTimer = new QTimer(this);
+            m_demoTimer->setInterval(100);
+            connect(m_demoTimer, &QTimer::timeout, this, &WaveNodeSpectrumPanel::tickDemo);
+            if (m_demo->isChecked()) { m_demoTimer->start(); }
+        }
+        applyControls();
+        tickPower();
+    }
+
+    QSize sizeHint() const override { return QSize(720, 420); }
+    QSize minimumSizeHint() const override { return QSize(360, 240); }
+
+protected:
+    void showEvent(QShowEvent* event) override
+    {
+        QWidget::showEvent(event);
+        if (!m_preview) {
+            sendCommands();
+            if (m_powerTimer) { m_powerTimer->start(); }
+            if (m_demo->isChecked() && m_demoTimer) { m_demoTimer->start(); }
+        }
+    }
+
+    void hideEvent(QHideEvent* event) override
+    {
+        QWidget::hideEvent(event);
+        if (m_powerTimer) { m_powerTimer->stop(); }
+        if (m_demoTimer) { m_demoTimer->stop(); }
+    }
+
+private:
+    void buildUi()
+    {
+        auto* outer = new QVBoxLayout(this);
+        outer->setContentsMargins(4, 4, 4, 4);
+        outer->setSpacing(3);
+
+        auto* titleRow = new QHBoxLayout;
+        auto* title = new QLabel(tr("Output Spectrum"), this);
+        QFont titleFont = title->font();
+        titleFont.setBold(true);
+        title->setFont(titleFont);
+        titleRow->addWidget(title);
+        titleRow->addSpacing(10);
+        titleRow->addWidget(new QLabel(tr("Span"), this));
+        m_span = new QComboBox(this);
+        m_span->addItem(tr("5 kHz"), 5000);
+        m_span->addItem(tr("20 kHz"), 20000);
+        m_span->setToolTip(tr("Total span, centred on the carrier (0 Hz)."));
+        titleRow->addWidget(m_span);
+        titleRow->addWidget(new QLabel(tr("Sensor"), this));
+        m_sensor = new QComboBox(this);
+        m_sensor->addItem(tr("Ch. 1"), 0);
+        m_sensor->addItem(tr("Ch. 2"), 1);
+        m_sensor->setToolTip(tr("WN-2 high-speed channel (either input)."));
+        titleRow->addWidget(m_sensor);
+        titleRow->addWidget(new QLabel(tr("Range"), this));
+        m_range = new QComboBox(this);
+        m_range->addItem(tr("High 0-10 W"), 0);
+        m_range->addItem(tr("Med 0-150 W"), 1);
+        m_range->addItem(tr("Low 0-2400 W"), 2);
+        m_range->setToolTip(tr("WN-2 high-speed sampling range (vertical scale)."));
+        titleRow->addWidget(m_range);
+        titleRow->addStretch(1);
+        outer->addLayout(titleRow);
+
+        auto* controlRow = new QHBoxLayout;
+        controlRow->addWidget(new QLabel(tr("Average"), this));
+        m_avg = new QComboBox(this);
+        m_avg->addItem(tr("Off"), 1);
+        m_avg->addItem(tr("2"), 2);
+        m_avg->addItem(tr("4"), 4);
+        m_avg->addItem(tr("8"), 8);
+        m_avg->addItem(tr("16"), 16);
+        controlRow->addWidget(m_avg);
+        m_peakHold = new QCheckBox(tr("Peak hold"), this);
+        controlRow->addWidget(m_peakHold);
+        m_reset = new QPushButton(tr("Reset"), this);
+        m_reset->setToolTip(tr("Clear the peak-hold trace."));
+        controlRow->addWidget(m_reset);
+        m_run = new QPushButton(tr("Pause"), this);
+        m_run->setCheckable(true);
+        m_run->setToolTip(tr("Freeze the analyser."));
+        controlRow->addWidget(m_run);
+        m_demo = new QCheckBox(tr("Demo"), this);
+        m_demo->setToolTip(tr("Generate a two-tone test signal for display testing."));
+        controlRow->addWidget(m_demo);
+        controlRow->addStretch(1);
+        outer->addLayout(controlRow);
+
+        m_plot = new SpectrumPlot(this);
+        outer->addWidget(m_plot, 1);
+
+        m_statusLabel = new QLabel(this);
+        m_statusLabel->setObjectName(QStringLiteral("OutputSpectrumStatus"));
+        m_statusLabel->setStyleSheet(QStringLiteral("color: #8fa8c0; font-size: 10px;"));
+        m_statusLabel->setText(tr("Waiting for output samples"));
+        outer->addWidget(m_statusLabel);
+
+        m_caption = new QLabel(this);
+        m_caption->setTextFormat(Qt::PlainText);
+        m_caption->hide();
+        outer->addWidget(m_caption);
+
+        connect(m_span, qOverload<int>(&QComboBox::currentIndexChanged), this,
+                [this](int) { applyControls(); saveSettings(); });
+        connect(m_sensor, qOverload<int>(&QComboBox::currentIndexChanged), this,
+                [this](int) { applyControls(); saveSettings(); sendCommands(); });
+        connect(m_range, qOverload<int>(&QComboBox::currentIndexChanged), this,
+                [this](int) { applyControls(); saveSettings(); sendCommands(); });
+        connect(m_avg, qOverload<int>(&QComboBox::currentIndexChanged), this,
+                [this](int) { applyControls(); saveSettings(); });
+        connect(m_peakHold, &QCheckBox::toggled, this,
+                [this](bool) { applyControls(); saveSettings(); });
+        connect(m_reset, &QPushButton::clicked, this, [this] {
+            m_peakDb.clear();
+            rebuild();
+        });
+        connect(m_run, &QPushButton::toggled, this, [this](bool paused) {
+            m_run->setText(paused ? tr("Run") : tr("Pause"));
+        });
+        connect(m_demo, &QCheckBox::toggled, this, [this](bool on) {
+            saveSettings();
+            if (!m_demoTimer) { return; }
+            if (on) { m_demoTimer->start(); } else { m_demoTimer->stop(); }
+            if (!on) {
+                m_samples.clear();
+                m_seq = 0;
+                m_gotData = false;
+                m_averageHistory.clear();
+                m_peakDb.clear();
+                m_lastDb.clear();
+                if (m_plot) {
+                    m_plot->setData({}, {}, m_spanHz, kWnDefaultRate, false,
+                                    m_caption->text(), statusText());
+                }
+                if (m_statusLabel) { m_statusLabel->setText(statusText()); }
+            }
+        });
+    }
+
+    void loadSettings()
+    {
+        auto& s = AppSettings::instance();
+        const int span = s.value(QStringLiteral("wavenode/spectrum/spanHz"), 20000).toInt();
+        const int sensor = s.value(QStringLiteral("wavenode/spectrum/sensor"), 1).toInt();
+        const int range = s.value(QStringLiteral("wavenode/spectrum/range"), 0).toInt();
+        const int avg = s.value(QStringLiteral("wavenode/spectrum/averaging"), 1).toInt();
+        const bool peak = s.value(QStringLiteral("wavenode/spectrum/peakHold"), false).toBool();
+        const bool demo = s.value(QStringLiteral("wavenode/spectrum/demo"), false).toBool();
+        const int port = s.value(QStringLiteral("wavenode/spectrum/port"), 9390).toInt();
+        m_port = (port > 0 && port < 65536) ? port : 9390;
+
+        const auto select = [](QComboBox* box, int value) {
+            const int index = box->findData(value);
+            if (index >= 0) { box->setCurrentIndex(index); }
+        };
+        select(m_span, span == 5000 ? 5000 : 20000);
+        select(m_sensor, sensor == 0 ? 0 : 1);
+        select(m_range, std::clamp(range, 0, 2));
+        select(m_avg, std::clamp(avg, 1, 16));
+        m_peakHold->setChecked(peak);
+        m_demo->setChecked(demo);
+    }
+
+    void saveSettings()
+    {
+        auto& s = AppSettings::instance();
+        s.setValue(QStringLiteral("wavenode/spectrum/spanHz"), m_span->currentData().toInt());
+        s.setValue(QStringLiteral("wavenode/spectrum/sensor"), m_sensor->currentData().toInt());
+        s.setValue(QStringLiteral("wavenode/spectrum/range"), m_range->currentData().toInt());
+        s.setValue(QStringLiteral("wavenode/spectrum/averaging"), m_avg->currentData().toInt());
+        s.setValue(QStringLiteral("wavenode/spectrum/peakHold"), m_peakHold->isChecked());
+        s.setValue(QStringLiteral("wavenode/spectrum/demo"), m_demo->isChecked());
+    }
+
+    void applyControls()
+    {
+        m_spanHz = double(m_span->currentData().toInt());
+        m_average = std::max(1, m_avg->currentData().toInt());
+        while (int(m_averageHistory.size()) > m_average) { m_averageHistory.pop_front(); }
+        if (!m_peakHold->isChecked()) { m_peakDb.clear(); }
+        rebuild();
+    }
+
+    void sendCommands()
+    {
+        if (m_preview) { return; }
+        QUdpSocket socket;
+        const QString command = QStringLiteral("SCOPE=1; FAST=1; CHANNEL=%1; RANGE=%2")
+                                    .arg(m_sensor->currentData().toInt())
+                                    .arg(m_range->currentData().toInt());
+        socket.writeDatagram(command.toLatin1(), QHostAddress::LocalHost, 9389);
+    }
+
+    void readPending()
+    {
+        if (!m_socket) { return; }
+        // Demo is a test signal; it must not be overwritten by live frames.
+        if (m_demo->isChecked()) { return; }
+        while (m_socket->hasPendingDatagrams()) {
+            QByteArray datagram;
+            datagram.resize(int(m_socket->pendingDatagramSize()));
+            m_socket->readDatagram(datagram.data(), datagram.size());
+            if (datagram.size() < 10 || datagram.left(4) != QByteArrayLiteral("WNFS")) {
+                continue;
+            }
+            const quint32 seq = qFromLittleEndian<quint32>(
+                reinterpret_cast<const uchar*>(datagram.constData() + 4));
+            const quint16 count = qFromLittleEndian<quint16>(
+                reinterpret_cast<const uchar*>(datagram.constData() + 8));
+            const int available = datagram.size() - 10;
+            const int samples = std::min<int>({ int(count), available, kWnFastSamples });
+            if (samples <= 1) { continue; }
+            m_samples.assign(reinterpret_cast<const quint8*>(datagram.constData() + 10),
+                             reinterpret_cast<const quint8*>(datagram.constData() + 10 + samples));
+            m_seq = seq;
+            m_gotData = true;
+            if (!m_run->isChecked()) { rebuild(); }
+        }
+    }
+
+    void tickDemo()
+    {
+        if (!m_demo->isChecked() || m_run->isChecked()) { return; }
+        constexpr double rate = kWnDefaultRate;
+        m_samples.resize(kWnFastSamples);
+        for (int i = 0; i < kWnFastSamples; ++i) {
+            const double t = double(i) / rate;
+            const double v = 0.42 * std::sin(2.0 * 3.141592653589793 * 1000.0 * t)
+                           + 0.42 * std::sin(2.0 * 3.141592653589793 * 1300.0 * t)
+                           + 0.020 * std::sin(2.0 * 3.141592653589793 * 2300.0 * t)
+                           + 0.010 * std::sin(2.0 * 3.141592653589793 * 3000.0 * t)
+                           + 0.003 * std::sin(2.0 * 3.141592653589793 * (100.0 + 37.0 * i) * t);
+            m_samples[std::size_t(i)] = quint8(std::clamp(127.5 + v * 100.0, 0.0, 255.0));
+        }
+        rebuild();
+    }
+
+    void rebuild()
+    {
+        if (m_samples.size() < 8) { return; }
+
+        double mean = 0.0;
+        for (quint8 sample : m_samples) { mean += sample; }
+        mean /= double(m_samples.size());
+
+        std::vector<std::complex<float>> buffer(kWnFftSize, std::complex<float>(0.0f, 0.0f));
+        const int count = std::min<int>(int(m_samples.size()), kWnFftSize);
+        for (int i = 0; i < count; ++i) {
+            const double window = 0.5 - 0.5 * std::cos(
+                2.0 * 3.141592653589793 * double(i) / double(std::max(1, count - 1)));
+            buffer[std::size_t(i)] = std::complex<float>(
+                float((double(m_samples[std::size_t(i)]) - mean) * window), 0.0f);
+        }
+        fftInPlace(buffer);
+
+        std::vector<float> power(kWnFftSize / 2 + 1, 0.0f);
+        for (int k = 0; k <= kWnFftSize / 2; ++k) {
+            power[std::size_t(k)] = std::norm(buffer[std::size_t(k)]);
+        }
+
+        m_averageHistory.push_back(power);
+        while (int(m_averageHistory.size()) > m_average) { m_averageHistory.pop_front(); }
+
+        std::vector<float> averaged(power.size(), 0.0f);
+        for (const auto& frame : m_averageHistory) {
+            for (std::size_t i = 0; i < averaged.size(); ++i) { averaged[i] += frame[i]; }
+        }
+        const float frames = float(std::max<size_t>(1, m_averageHistory.size()));
+        for (float& value : averaged) { value /= frames; }
+
+        float peak = 0.0f;
+        for (float value : averaged) { peak = std::max(peak, value); }
+        if (!(peak > 0.0f)) { peak = 1.0f; }
+
+        std::vector<float> db(averaged.size(), float(kWnMinDb));
+        for (std::size_t i = 0; i < averaged.size(); ++i) {
+            db[i] = std::max(float(kWnMinDb),
+                             10.0f * std::log10(std::max(1e-12f, averaged[i] / peak)));
+        }
+
+        if (m_peakHold->isChecked()) {
+            if (m_peakDb.size() != db.size()) { m_peakDb.assign(db.size(), float(kWnMinDb)); }
+            for (std::size_t i = 0; i < db.size(); ++i) {
+                m_peakDb[i] = std::max(m_peakDb[i], db[i]);
+            }
+        }
+
+        m_lastDb = db;
+        m_plot->setData(db, m_peakHold->isChecked() ? m_peakDb : std::vector<float>(),
+                        m_spanHz, kWnDefaultRate, m_demo->isChecked(),
+                        m_caption->text(), statusText());
+        if (m_statusLabel) { m_statusLabel->setText(statusText()); }
+    }
+
+    QString statusText() const
+    {
+        if (m_demo->isChecked()) {
+            return tr("Demo two-tone: 1.0 / 1.3 kHz with IMD products (%1 bins)")
+                .arg(m_lastDb.size());
+        }
+        if (!m_gotData) {
+            return tr("Waiting for UDP %1 - enable FastSamples/Forward in WaveNodeUsb.ini")
+                .arg(m_port);
+        }
+        return tr("WNFS %1 - %2 samples - %3 ksps")
+            .arg(m_seq).arg(m_samples.size())
+            .arg(kWnDefaultRate / 1000.0, 0, 'f', 1);
+    }
+
+    void tickPower()
+    {
+        if (!m_caption) { return; }
+        if (!m_preview && !m_gotData) { sendCommands(); }
+        if (m_demo->isChecked() && m_demoTimer && !m_demoTimer->isActive()) {
+            m_demoTimer->start();
+        }
+        if (m_demo->isChecked() && m_samples.empty()) { tickDemo(); }
+        MmioEndpoint* endpoint = ExternalVariableEngine::instance()
+                                     .endpointByFourChar(QStringLiteral("Zjjg"));
+        const int channel = m_sensor->currentData().toInt() + 1;
+        QString caption = tr("Output - Ch. %1").arg(channel);
+        if (endpoint) {
+            const QVariant power = endpoint->valueForName(
+                QStringLiteral("fwdpwr%1").arg(channel));
+            const QVariant swr = endpoint->valueForName(
+                QStringLiteral("swr%1").arg(channel));
+            if (power.isValid()) {
+                caption += tr(" - %1 W").arg(power.toDouble(), 0, 'f', 1);
+            }
+            if (swr.isValid() && swr.toDouble() >= 1.0) {
+                caption += tr(" - SWR %1").arg(swr.toDouble(), 0, 'f', 2);
+            }
+        }
+        caption += tr(" - %1 kHz span - dBc").arg(m_spanHz / 1000.0, 0, 'f', 0);
+        m_caption->setText(caption);
+        if (m_statusLabel) { m_statusLabel->setText(statusText()); }
+        if (m_plot) {
+            m_plot->setData(m_lastDb, m_peakHold->isChecked() ? m_peakDb : std::vector<float>(),
+                            m_spanHz, kWnDefaultRate, m_demo->isChecked(),
+                            caption, statusText());
+        }
+    }
+
+    bool m_preview = false;
+    int m_port = 9390;
+    QUdpSocket* m_socket = nullptr;
+    SpectrumPlot* m_plot = nullptr;
+    QComboBox* m_span = nullptr;
+    QComboBox* m_sensor = nullptr;
+    QComboBox* m_range = nullptr;
+    QComboBox* m_avg = nullptr;
+    QCheckBox* m_peakHold = nullptr;
+    QCheckBox* m_demo = nullptr;
+    QPushButton* m_reset = nullptr;
+    QPushButton* m_run = nullptr;
+    QLabel* m_caption = nullptr;
+    QLabel* m_statusLabel = nullptr;
+    QTimer* m_powerTimer = nullptr;
+    QTimer* m_demoTimer = nullptr;
+
+    std::vector<quint8> m_samples;
+    std::deque<std::vector<float>> m_averageHistory;
+    std::vector<float> m_peakDb;
+    std::vector<float> m_lastDb;
+    quint32 m_seq = 0;
+    bool m_gotData = false;
+    double m_spanHz = 20000.0;
+    int m_average = 1;
+};
+
 } // namespace
 
 void registerHelperContent(ContainerContentRegistry& registry)
@@ -170,6 +758,17 @@ void registerHelperContent(ContainerContentRegistry& registry)
         HelperApps::Helper::WaveNode);
     add(QStringLiteral("helper.hfauto"), QStringLiteral("HF-Auto"),
         HelperApps::Helper::HfAuto);
+
+    ContentDescriptor spectrum;
+    spectrum.typeId = QStringLiteral("helper.wavenode_spectrum");
+    spectrum.title = QStringLiteral("Output Spectrum");
+    spectrum.singleton = false;
+    spectrum.available = true;
+    spectrum.group = ContentGroup::Panels;
+    registry.registerWidgetFactory(spectrum.typeId, spectrum,
+        [](const ContentEntry&, QWidget* parent, ContentRenderMode mode) -> QWidget* {
+            return new WaveNodeSpectrumPanel(parent, mode == ContentRenderMode::Preview);
+        });
 }
 
 } // namespace NereusSDR
