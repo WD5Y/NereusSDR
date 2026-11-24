@@ -42,10 +42,11 @@ $root = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 if (-not $BuildDir) { $BuildDir = Join-Path $root "build-vs" }
 if (-not $DeployDir) { $DeployDir = Join-Path $root "bin\$Config" }
 if (-not $Revision) {
-    # Follow the revision: take the date from the dated tree folder
-    # (NereusSDR_2026-11-21 -> 2026-11-21); otherwise the product version.
-    if ($root -match '(20\d{2})-(\d{2})-(\d{2})') { $Revision = "$($Matches[1]).$($Matches[2]).$($Matches[3])" }
-    else { $Revision = $Version }
+    # The product version is the release date and is authoritative. The tree
+    # folder keeps its original name across releases (NereusSDR_2026-11-21),
+    # so only fall back to it when no version was supplied.
+    if ($Version) { $Revision = $Version }
+    elseif ($root -match '(20\d{2})-(\d{2})-(\d{2})') { $Revision = "$($Matches[1]).$($Matches[2]).$($Matches[3])" }
 }
 if ($Revision -match '^(20\d{2})-(\d{2})-(\d{2})$') { $Revision = "$($Matches[1]).$($Matches[2]).$($Matches[3])" }
 if (-not $ShortcutName) { $ShortcutName = $Revision }
