@@ -378,7 +378,7 @@ Primary areas: `third_party/wdsp`, `src/gui/applets/TxApplet.cpp`,
 | Location | Contents |
 |---|---|
 | `WD5Y/Thetis` (public) | 55 WD5Y commits, 2023-01-14 → 2026-11-22 |
-| `wd5y/2026.11.21` (local PR tree) | 9 Nereus feature/fix commits on upstream `e56b3b44c`; PR #814 closed, not pushed |
+| `wd5y/2026.11.21` (local PR tree) | 10 Nereus feature/fix commits on upstream `e56b3b44c`; PR #814 closed, not pushed |
 | `WD5Y/Nereus_Base` (private, pushed) | base edition, helper source, build fixes, credits/notices, installers, feature mirrors |
 | `WD5Y/NereusSDR` (public fork) | main only; not used for this work |
 | Desktop hand-off tree | `Thetis_Wavenode_ThetisTunnel_HF-Auto_WD5Y-In_Use`, including `HFAuto-Nereus-handoff-2026-11-10` and the 11.7–11.11 Nereus snapshots |
@@ -571,6 +571,7 @@ When a change lands, add it to the matching part above and to the appendix.
 | `34b84210d` | 2026-11-22 | Add EQ display controls to the CFC panel |
 | `66a8b8722` | 2026-11-22 | Add CFC compression scale and TX waveform; fix range persistence |
 | `05fcdb2af` | 2026-11-23 | Add WaveNode output spectrum panel and fast-sample forwarding |
+| `95c144c44` | 2026-11-23 | Add output-spectrum tuning controls |
 
 ---
 
@@ -599,6 +600,7 @@ When a change lands, add it to the matching part above and to the appendix.
 | `ee03206` | 2026-11-22 | Add EQ display controls to the CFC panel |
 | `1d0221f` | 2026-11-22 | Add CFC compression scale and TX waveform; fix range persistence |
 | `e1f9d22` | 2026-11-23 | Add WaveNode output spectrum panel and fast-sample forwarding |
+| `c2188a2` | 2026-11-23 | Bump to 2026.11.23 and finish output-spectrum tuning |
 
 ---
 
