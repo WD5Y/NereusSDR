@@ -33,7 +33,10 @@ param(
     [string]$OpenSslBin = "C:/Program Files/OpenSSL-Win64/bin",
     [string]$MsvcBin = "C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/MSVC/14.51.36231/bin/Hostx64/x64",
     # Stage bin\<Config> only; used for the Debug tree, which is not packaged.
-    [switch]$SkipMsi
+    [switch]$SkipMsi,
+    # The installer is a Release artifact. A Debug/RelWithDebInfo package must
+    # be requested explicitly and gets its own file name, never the release one.
+    [switch]$AllowNonRelease
 )
 
 $ErrorActionPreference = "Stop"
@@ -52,6 +55,19 @@ if ($Revision -match '^(20\d{2})-(\d{2})-(\d{2})$') { $Revision = "$($Matches[1]
 if (-not $ShortcutName) { $ShortcutName = $Revision }
 if (-not $OutFile) {
     $OutFile = Join-Path $root "bin\Installers\NereusSDR-$Revision-Windows-x64.msi"
+}
+
+# Release-only guard: the MSI carries the deploy tree named by $Config. Debug
+# binaries with their debug CRT must never be packaged under the release file
+# name, so refuse anything but Release unless the caller opts in, and then give
+# the file a distinct name.
+if ($Config -ne 'Release' -and -not $AllowNonRelease) {
+    throw "NereusSDR-MSI packages the Release deploy tree only (Config='$Config'). Build Release, or pass -AllowNonRelease with a distinct -OutFile."
+}
+if ($Config -ne 'Release') {
+    $outDir = [IO.Path]::GetDirectoryName($OutFile)
+    $outBase = [IO.Path]::GetFileNameWithoutExtension($OutFile)
+    $OutFile = [IO.Path]::Combine($outDir, ($outBase + '-' + $Config + '.msi'))
 }
 
 # The dated tree keeps a visible helper set next to src\; solution builds write
