@@ -807,12 +807,16 @@ private:
         const bool settling = m_txSeqActive && m_txSettleFrames > 0;
         if (settling) { --m_txSettleFrames; }
         bool txArtifact = false;
-        if (m_txSeqActive && peakBin == 0) {
-            int nearTop = 0;
+        if (m_txSeqActive) {
+            // A settling step or DC jump appears as a broad, smooth lobe: most
+            // of the span sits within 20 dB of the peak. A real carrier or
+            // two-tone occupies a small fraction of the 20 kHz span, so treat
+            // the broad case as a settling frame and keep it out of the holds.
+            int nearPeak = 0;
             for (float value : db) {
-                if (value > -6.0f) { ++nearTop; }
+                if (value > -20.0f) { ++nearPeak; }
             }
-            txArtifact = nearTop > int(db.size() * 3 / 4);
+            txArtifact = nearPeak > int(db.size() / 2);
         }
         const bool captureFrame = !settling && !txArtifact;
 
