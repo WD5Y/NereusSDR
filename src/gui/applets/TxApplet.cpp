@@ -601,6 +601,29 @@ void TxApplet::buildUI()
         vbox->addWidget(m_micSourceBadge);
     }
 
+    // TX/N (audio check) banner. The mode produces no RF by design, and the
+    // TX/Y button alone is easy to miss, so say it plainly while it is on.
+    // Hidden by default; shown from the TX/Y/TX/N button state below.
+    {
+        m_txCheckBanner = new QLabel(this);
+        m_txCheckBanner->setObjectName(QStringLiteral("TxAudioCheckBanner"));
+        m_txCheckBanner->setAccessibleName(QStringLiteral("TX audio check active"));
+        m_txCheckBanner->setWordWrap(true);
+        m_txCheckBanner->setText(QStringLiteral(
+            "TX/N \u2014 TX audio check: no RF. MOX/PTT/VOX blocked. "
+            "Enable MON to hear it; press TX/N for TX/Y."));
+        m_txCheckBanner->setStyleSheet(QStringLiteral(
+            "QLabel { background: #5a1414; color: #ffd6d6;"
+            " border: 1px solid #a83232; padding: 3px; font-weight: 600; }"));
+        m_txCheckBanner->setToolTip(QStringLiteral(
+            "TX audio check (Thetis TX/N): the transmit chain runs with no "
+            "RF so EQ, CFC, leveler and ALC can be checked through MON. "
+            "MON is yours to switch on. Display duplex is lifted for the "
+            "check and restored afterwards."));
+        m_txCheckBanner->setVisible(false);
+        vbox->addWidget(m_txCheckBanner);
+    }
+
     // ── 1-4. The forward-power and SWR gauges and the RF Power and Tune Power
     // slider rows — all moved to TxPowerSection. The section is given this
     // column's own row spacing so the rows inside it keep the same gap they
@@ -3321,9 +3344,12 @@ void TxApplet::wireChainSection(TxChainSection* s)
 
     // TX audio check (TX/N): two-way with the persistent Settings option.
     if (s->txCheckButton()) {
-        const auto updateText = [s](bool on) {
+        const auto updateText = [this, s](bool on) {
             s->txCheckButton()->setText(on ? QStringLiteral("TX/N")
                                            : QStringLiteral("TX/Y"));
+            if (m_txCheckBanner) {
+                m_txCheckBanner->setVisible(on);
+            }
         };
         connectRow(s, s->txCheckButton(), &QPushButton::toggled,
                 [this, &tx, updateText](bool on) {

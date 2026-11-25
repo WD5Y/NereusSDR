@@ -991,6 +991,9 @@ void GeneralOptionsPage::buildOptionsGroup()
     }
     vbox->addWidget(m_chkTxAudioCheck);
 
+    // TX/N does not touch MON: the monitor keeps whatever on/off position the
+    // operator set, through the check and after it (Thetis behaviour).
+
     // ── Phase 3M-4 Task 11: PureSignal Info Bar checkboxes ─────────────────
     //
     // From Thetis setup.designer.cs:10567-10597 [v2.10.3.13] chkHideFeebackLevel:

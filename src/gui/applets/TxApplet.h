@@ -690,6 +690,7 @@ private:
 
     // 0. Mic-source badge (J.3 Phase 3M-1b) — read-only label above the gauges.
     QLabel*  m_micSourceBadge = nullptr;
+    QLabel*  m_txCheckBanner = nullptr;   // TX/N (audio check) warning strip
     bool     m_micSourceBadgeAmber = false;   // native audio plan Task 20
     // 1. Forward Power gauge
     // 2. SWR gauge

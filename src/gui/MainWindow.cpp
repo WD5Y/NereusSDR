@@ -1954,6 +1954,15 @@ MainWindow::MainWindow(const RemoteStationOptions& station, QWidget* parent,
     // RadioModel is already constructed via the member initializer list, so
     // it's safe to instantiate TciServer here. Auto-start is deferred to
     // after buildUI so the indicator + applets are ready to receive signals.
+    // Helper content panels (the WaveNode output spectrum) hold no model
+    // pointer; publish the local RadioModel on the application object so a
+    // panel can follow transmit state (for example, clear its hold on key)
+    // without depending on this window's header.
+    if (qApp != nullptr) {
+        qApp->setProperty("nereus.radioModel",
+                          QVariant::fromValue<QObject*>(m_radioModel));
+    }
+
 #ifdef HAVE_WEBSOCKETS
     {
         m_tciServer = new TciServer(m_radioModel, this);
@@ -5543,6 +5552,19 @@ void MainWindow::setDisplayDuplexSetting(bool on)
     }
     m_displayDuplexSetting = on;
     MoxDisplayController::saveDisplayDuplex(on);
+    applyDisplayDuplex();
+}
+
+// TX audio check (TX/N): clear display duplex without saving it. The operator
+// keeps DUP on for receiver-plus-transmit viewing; while the check runs the pan
+// has to show the transmit display, so DUP is lifted for the duration and put
+// back when TX/Y returns (see the txAudioCheckActiveChanged handler).
+void MainWindow::setDisplayDuplexForTxCheck(bool on)
+{
+    if (m_displayDuplexSetting == on) {
+        return;
+    }
+    m_displayDuplexSetting = on;
     applyDisplayDuplex();
 }
 
@@ -12950,12 +12972,46 @@ void MainWindow::buildUI()
                 if (!m_moxDisplay || !m_radioModel) { return; }
                 SliceModel* tx = m_radioModel->txBoundSlice();
                 if (tx == nullptr) { tx = m_radioModel->activeSlice(); }
-                m_moxDisplay->setTxAudioCheckDisplay(
-                    on, tx != nullptr ? tx->sliceIndex() : -1);
+                const int txSliceId = tx != nullptr ? tx->sliceIndex() : -1;
+                // Order matters. The pan's transmit view is chosen inside
+                // setTxAudioCheckDisplay(), and it declines to switch while
+                // display duplex is on (Thetis keeps the receiver then), so
+                // lift DUP first and put it back only after the check display
+                // has fallen. The DUP change is not saved. MON is never
+                // touched: it keeps whatever on/off position the operator set,
+                // through the check and after it.
+                if (on) {
+                    if (!m_txCheckDupOverride) {
+                        m_txCheckDupOverride = true;
+                        m_txCheckSavedDup = m_displayDuplexSetting;
+                    }
+                    if (m_displayDuplexSetting) {
+                        setDisplayDuplexForTxCheck(false);
+                    }
+                    m_moxDisplay->setTxAudioCheckDisplay(true, txSliceId);
+                } else {
+                    m_moxDisplay->setTxAudioCheckDisplay(false, txSliceId);
+                    if (m_txCheckDupOverride) {
+                        m_txCheckDupOverride = false;
+                        if (!m_displayDuplexSetting && m_txCheckSavedDup) {
+                            setDisplayDuplexForTxCheck(true);
+                        }
+                    }
+                }
             });
             if (m_radioModel->txAudioCheckActive()) {
                 SliceModel* tx = m_radioModel->txBoundSlice();
                 if (tx == nullptr) { tx = m_radioModel->activeSlice(); }
+                // The check was left on from the last session: lift DUP first
+                // (setTxAudioCheckDisplay only takes the transmit view with DUP
+                // off), then show the check. MON is never touched.
+                if (!m_txCheckDupOverride) {
+                    m_txCheckDupOverride = true;
+                    m_txCheckSavedDup = m_displayDuplexSetting;
+                }
+                if (m_displayDuplexSetting) {
+                    setDisplayDuplexForTxCheck(false);
+                }
                 m_moxDisplay->setTxAudioCheckDisplay(
                     true, tx != nullptr ? tx->sliceIndex() : -1);
             }

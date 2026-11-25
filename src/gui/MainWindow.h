@@ -2131,6 +2131,13 @@ private:
     bool m_displayDuplexSetting{false};
     QPointer<QAction> m_displayDuplexAction;
     void setDisplayDuplexSetting(bool on);
+    // TX audio check (TX/N) is a no-RF bench check: the pan shows the transmit
+    // display only with display duplex off, and the chain is audible only with
+    // MON on. This path changes DUP without persisting it, so the check can
+    // take it out of the way and put the operator's setting back afterwards.
+    void setDisplayDuplexForTxCheck(bool on);
+    bool m_txCheckDupOverride{false};
+    bool m_txCheckSavedDup{false};
     void applyDisplayDuplex();
     void wireImdMeasurementForwarding();
     void refreshImdMeasurementForwarding();

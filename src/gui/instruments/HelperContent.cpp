@@ -5,7 +5,10 @@
 #include "core/mmio/ExternalVariableEngine.h"
 #include "core/mmio/MmioEndpoint.h"
 #include "gui/HelperApps.h"
+#include "models/RadioModel.h"
+#include <QApplication>
 #include <QCheckBox>
+#include <QElapsedTimer>
 #include <QComboBox>
 #include <QDoubleSpinBox>
 #include <QSpinBox>
@@ -216,6 +219,13 @@ public:
         setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
     }
 
+    void setWaitingOnTx(bool on)
+    {
+        if (m_waitingOnTx == on) { return; }
+        m_waitingOnTx = on;
+        update();
+    }
+
     void setData(const std::vector<float>& db, const std::vector<float>& peak,
                  double spanHz, double sampleRateHz, bool demo, double floorDb,
                  const QString& caption, const QString& status)
@@ -274,7 +284,14 @@ protected:
                        Qt::AlignHCenter | Qt::AlignVCenter, label);
         }
 
-        if (m_db.empty()) {
+        if (m_waitingOnTx) {
+            QFont note = font();
+            note.setBold(true);
+            note.setPointSize(std::max(14, height() / 26));
+            p.setFont(note);
+            p.setPen(QPen(QColor(255, 198, 110)));
+            p.drawText(plot, Qt::AlignCenter, tr("WAITING ON TX"));
+        } else if (m_db.empty()) {
             p.setPen(QPen(captionColour, 1.0));
             p.drawText(plot, Qt::AlignCenter, tr("Waiting for output samples"));
         } else {
@@ -345,6 +362,7 @@ private:
     double m_rate = kWnDefaultRate;
     double m_floorDb = -100.0;
     bool m_demo = false;
+    bool m_waitingOnTx = false;
     QString m_caption;
     QString m_status;
 };
@@ -373,6 +391,52 @@ public:
             m_demoTimer->setInterval(100);
             connect(m_demoTimer, &QTimer::timeout, this, &WaveNodeSpectrumPanel::tickDemo);
             if (m_demo->isChecked()) { m_demoTimer->start(); }
+
+            // Hold is a capture of the transmitted waveform, not a live max:
+            // it arms and clears on the TX rising edge, accumulates while the
+            // radio is keyed (or the TX audio check runs), then freezes at
+            // unkey and stays on screen until the next transmission or Reset,
+            // the way the WaveNode and HF-Auto value holds behave.
+            if (qApp != nullptr) {
+                QObject* object = qApp->property("nereus.radioModel").value<QObject*>();
+                if (auto* radio = qobject_cast<RadioModel*>(object)) {
+                    const auto onTxState = [this](bool active) {
+                        if (active) {
+                            if (!m_txSeqActive) {
+                                m_txSeqActive = true;
+                                m_holdDb.clear();
+                                m_holdCaptured = false;
+                                m_peakDb.clear();
+                                // Skip the first two frames of every
+                                // transmission: the DC step as the chain and
+                                // the fast sampler settle would otherwise be
+                                // frozen into Hold/Peak hold as a mushroom.
+                                m_txSettleFrames = 2;
+                                m_holdFrames = 0;
+                                m_peakFrames = 0;
+                            }
+                        } else if (m_txSeqActive) {
+                            m_txSeqActive = false;
+                            if (m_hold->isChecked() && m_holdFrames > 0
+                                && !m_holdDb.empty()) {
+                                m_holdCaptured = true;
+                            }
+                        }
+                        if (!m_run->isChecked()) { rebuild(); }
+                        else if (m_plot) { m_plot->update(); }
+                    };
+                    connect(radio, &RadioModel::transmittingChanged, this,
+                            [this, onTxState](bool transmitting) {
+                        m_txMox = transmitting;
+                        onTxState(m_txMox || m_txCheck);
+                    });
+                    connect(radio, &RadioModel::txAudioCheckActiveChanged, this,
+                            [this, onTxState](bool active) {
+                        m_txCheck = active;
+                        onTxState(m_txMox || m_txCheck);
+                    });
+                }
+            }
         }
         applyControls();
         tickPower();
@@ -453,8 +517,15 @@ private:
         controlRow->addWidget(m_avg);
         m_peakHold = new QCheckBox(tr("Peak hold"), this);
         controlRow->addWidget(m_peakHold);
+        m_hold = new QCheckBox(tr("Hold"), this);
+        m_hold->setToolTip(tr(
+            "Capture the transmitted waveform and hold it. The capture "
+            "starts fresh at each transmission, follows the signal while "
+            "keyed, and freezes at unkey until the next transmission or "
+            "Reset."));
+        controlRow->addWidget(m_hold);
         m_reset = new QPushButton(tr("Reset"), this);
-        m_reset->setToolTip(tr("Clear the peak-hold trace."));
+        m_reset->setToolTip(tr("Clear the peak-hold and held traces."));
         controlRow->addWidget(m_reset);
         m_run = new QPushButton(tr("Pause"), this);
         m_run->setCheckable(true);
@@ -527,8 +598,20 @@ private:
                 [this](double) { applyControls(); saveSettings(); });
         connect(m_peakHold, &QCheckBox::toggled, this,
                 [this](bool) { applyControls(); saveSettings(); });
+        connect(m_hold, &QCheckBox::toggled, this,
+                [this](bool) {
+            m_holdDb.clear();
+            m_holdCaptured = false;
+            applyControls();
+            saveSettings();
+        });
         connect(m_reset, &QPushButton::clicked, this, [this] {
             m_peakDb.clear();
+            m_holdDb.clear();
+            m_holdCaptured = false;
+            m_holdFrames = 0;
+            m_peakFrames = 0;
+            m_lastTxDb.clear();
             rebuild();
         });
         connect(m_run, &QPushButton::toggled, this, [this](bool paused) {
@@ -562,6 +645,7 @@ private:
         const int range = s.value(QStringLiteral("wavenode/spectrum/range"), 0).toInt();
         const int avg = s.value(QStringLiteral("wavenode/spectrum/averaging"), 1).toInt();
         const bool peak = s.value(QStringLiteral("wavenode/spectrum/peakHold"), false).toBool();
+        const bool hold = s.value(QStringLiteral("wavenode/spectrum/hold"), false).toBool();
         const bool demo = s.value(QStringLiteral("wavenode/spectrum/demo"), false).toBool();
         const int floorDb = s.value(QStringLiteral("wavenode/spectrum/floorDb"), -100).toInt();
         const double rateKsps = s.value(QStringLiteral("wavenode/spectrum/sampleRateKsps"), 40.0).toDouble();
@@ -583,6 +667,7 @@ private:
         m_floorDb = double(floorSel);
         m_sampleRate = std::clamp(rateKsps, 20.0, 100.0) * 1000.0;
         m_peakHold->setChecked(peak);
+        m_hold->setChecked(hold);
         m_demo->setChecked(demo);
     }
 
@@ -594,6 +679,7 @@ private:
         s.setValue(QStringLiteral("wavenode/spectrum/range"), m_range->currentData().toInt());
         s.setValue(QStringLiteral("wavenode/spectrum/averaging"), m_avg->currentData().toInt());
         s.setValue(QStringLiteral("wavenode/spectrum/peakHold"), m_peakHold->isChecked());
+        s.setValue(QStringLiteral("wavenode/spectrum/hold"), m_hold->isChecked());
         s.setValue(QStringLiteral("wavenode/spectrum/demo"), m_demo->isChecked());
         s.setValue(QStringLiteral("wavenode/spectrum/floorDb"), m_floor->currentData().toInt());
         s.setValue(QStringLiteral("wavenode/spectrum/sampleRateKsps"), m_rate->value());
@@ -607,6 +693,7 @@ private:
         m_sampleRate = m_rate->value() * 1000.0;
         while (int(m_averageHistory.size()) > m_average) { m_averageHistory.pop_front(); }
         if (!m_peakHold->isChecked()) { m_peakDb.clear(); }
+        if (!m_hold->isChecked()) { m_holdDb.clear(); }
         rebuild();
     }
 
@@ -643,6 +730,7 @@ private:
                              reinterpret_cast<const quint8*>(datagram.constData() + 10 + samples));
             m_seq = seq;
             m_gotData = true;
+            m_lastFrame.restart();
             if (!m_run->isChecked()) { rebuild(); }
         }
     }
@@ -710,19 +798,74 @@ private:
                              10.0f * std::log10(std::max(1e-12f, averaged[i] / peak)));
         }
 
-        if (m_peakHold->isChecked()) {
+        // First-TX safety. The first frames after a key carry the radio and
+        // the fast sampler settling (a DC step the Hann window smears into a
+        // broad "mushroom" across the span). A max-hold would keep that shape
+        // for the whole capture, so skip the first frames of each transmission
+        // and reject a frame whose peak sits in the centre bin with a flat top
+        // across most of the span.
+        const bool settling = m_txSeqActive && m_txSettleFrames > 0;
+        if (settling) { --m_txSettleFrames; }
+        bool txArtifact = false;
+        if (m_txSeqActive && peakBin == 0) {
+            int nearTop = 0;
+            for (float value : db) {
+                if (value > -6.0f) { ++nearTop; }
+            }
+            txArtifact = nearTop > int(db.size() * 3 / 4);
+        }
+        const bool captureFrame = !settling && !txArtifact;
+
+        if (m_peakHold->isChecked() && m_txSeqActive && captureFrame) {
             if (m_peakDb.size() != db.size()) { m_peakDb.assign(db.size(), float(m_floorDb)); }
             for (std::size_t i = 0; i < db.size(); ++i) {
                 m_peakDb[i] = std::max(m_peakDb[i], db[i]);
             }
+            ++m_peakFrames;
         }
 
-        m_lastDb = db;
+        // Hold: the strongest reading per bin, captured while the radio is
+        // keyed. At unkey the capture freezes and stays on screen until the
+        // next transmission or Reset. Before the first key (and on startup)
+        // the panel shows the live receive view, not an accumulating RX max.
+        if (m_hold->isChecked() && m_txSeqActive && captureFrame) {
+            if (m_holdDb.size() != db.size()) { m_holdDb.assign(db.size(), float(m_floorDb)); }
+            for (std::size_t i = 0; i < db.size(); ++i) {
+                m_holdDb[i] = std::max(m_holdDb[i], db[i]);
+            }
+            ++m_holdFrames;
+        }
+        if (m_txSeqActive && captureFrame) { m_lastTxDb = db; }
+        const bool holdShown = m_hold->isChecked() && !m_holdDb.empty()
+            && (m_txSeqActive || m_holdCaptured);
+        const std::vector<float>* baseTrace = &db;
+        if (holdShown) {
+            baseTrace = &m_holdDb;
+        } else if (!m_txSeqActive && m_peakHold->isChecked()
+                   && m_peakFrames > 0 && !m_lastTxDb.empty()) {
+            // Peak hold alone: after unkey, keep the last transmit trace under
+            // the peak curve instead of swapping to live receive noise.
+            baseTrace = &m_lastTxDb;
+        }
+        const std::vector<float>& trace = *baseTrace;
+        const bool peakShown = m_peakHold->isChecked() && m_peakFrames > 0;
+
+        // Receive with nothing to show: a clear plot and a bold note. The
+        // panel is an output (TX) spectrum, so the live receive noise is not
+        // drawn unless a transmission is running or a hold has captured one.
+        const bool waitingOnTx = !m_demo->isChecked() && !m_txSeqActive
+            && !(m_hold->isChecked() && m_holdCaptured)
+            && !(m_peakHold->isChecked() && m_peakFrames > 0);
+        m_plot->setWaitingOnTx(waitingOnTx);
+        const std::vector<float> blank;
+
+        m_lastDb = trace;
         if (m_peakLabel) {
             const double peakHz = double(peakBin) * m_sampleRate / double(kWnFftSize);
             m_peakLabel->setText(tr("Peak %1 kHz").arg(peakHz / 1000.0, 0, 'f', 2));
         }
-        m_plot->setData(db, m_peakHold->isChecked() ? m_peakDb : std::vector<float>(),
+        m_plot->setData(waitingOnTx ? blank : trace,
+                        (waitingOnTx || !peakShown) ? blank : m_peakDb,
                         m_spanHz, m_sampleRate, m_demo->isChecked(), m_floorDb,
                         m_caption->text(), statusText());
         if (m_statusLabel) { m_statusLabel->setText(statusText()); }
@@ -738,14 +881,28 @@ private:
             return tr("Waiting for UDP %1 - enable FastSamples/Forward in WaveNodeUsb.ini")
                 .arg(m_port);
         }
-        return tr("WNFS %1 - %2 samples - %3 ksps")
+        return tr("WNFS %1 - %2 samples - %3 ksps%4")
             .arg(m_seq).arg(m_samples.size())
-            .arg(m_sampleRate / 1000.0, 0, 'f', 1);
+            .arg(m_sampleRate / 1000.0, 0, 'f', 1)
+            .arg(m_hold->isChecked()
+                     ? (m_holdCaptured ? tr(" - HOLD (TX captured)")
+                                       : tr(" - HOLD (armed for TX)"))
+                     : QString());
     }
 
     void tickPower()
     {
         if (!m_caption) { return; }
+        // Safety net (same idea as the helper meter-binding fix): a WaveNodeUsb
+        // restart or a stalled USB stream must not leave the panel stuck on an
+        // old trace or a stale "WNFS" status. After 3 s with no frame, drop to
+        // waiting and re-arm the helper; commands go out again below.
+        if (!m_preview && !m_demo->isChecked() && m_gotData
+            && m_lastFrame.isValid() && m_lastFrame.elapsed() > 3000) {
+            m_gotData = false;
+            m_seq = 0;
+            m_averageHistory.clear();
+        }
         if (!m_preview && !m_gotData) { sendCommands(); }
         if (m_demo->isChecked() && m_demoTimer && !m_demoTimer->isActive()) {
             m_demoTimer->start();
@@ -754,24 +911,47 @@ private:
         MmioEndpoint* endpoint = ExternalVariableEngine::instance()
                                      .endpointByFourChar(QStringLiteral("Zjjg"));
         const int channel = m_sensor->currentData().toInt() + 1;
+        const int rangeMaxW = m_range->currentData().toInt() == 0 ? 10
+                            : (m_range->currentData().toInt() == 1 ? 150 : 2400);
         QString caption = tr("Output - Ch. %1").arg(channel);
+        bool rangeWarning = false;
         if (endpoint) {
             const QVariant power = endpoint->valueForName(
                 QStringLiteral("fwdpwr%1").arg(channel));
             const QVariant swr = endpoint->valueForName(
                 QStringLiteral("swr%1").arg(channel));
             if (power.isValid()) {
-                caption += tr(" - %1 W").arg(power.toDouble(), 0, 'f', 1);
+                const double watts = power.toDouble();
+                caption += tr(" - %1 W").arg(watts, 0, 'f', 1);
+                if (m_txSeqActive && watts > double(rangeMaxW) * 1.05) {
+                    caption += tr(" - OVER RANGE (select Med/Low)");
+                    rangeWarning = true;
+                }
             }
             if (swr.isValid() && swr.toDouble() >= 1.0) {
                 caption += tr(" - SWR %1").arg(swr.toDouble(), 0, 'f', 2);
             }
         }
+        // A constant frame means the input is below this range's resolution:
+        // the FFT is empty and the trace looks stopped. Only meaningful while
+        // transmitting; in receive the panel already says "WAITING ON TX".
+        if (m_txSeqActive && !m_demo->isChecked() && m_samples.size() > 1) {
+            const auto spreadPair = std::minmax_element(m_samples.begin(), m_samples.end());
+            if (int(*spreadPair.second) - int(*spreadPair.first) <= 1) {
+                caption += tr(" - NO SIGNAL for this range (select Med/Low)");
+                rangeWarning = true;
+            }
+        }
         caption += tr(" - %1 kHz span - dBc").arg(m_spanHz / 1000.0, 0, 'f', 0);
+        m_caption->setStyleSheet(rangeWarning
+                                     ? QStringLiteral("color: #ffb020;")
+                                     : QString());
         m_caption->setText(caption);
         if (m_statusLabel) { m_statusLabel->setText(statusText()); }
         if (m_plot) {
-            m_plot->setData(m_lastDb, m_peakHold->isChecked() ? m_peakDb : std::vector<float>(),
+            m_plot->setData(m_lastDb,
+                            (m_peakHold->isChecked() && m_peakFrames > 0)
+                                ? m_peakDb : std::vector<float>(),
                             m_spanHz, m_sampleRate, m_demo->isChecked(), m_floorDb,
                             caption, statusText());
         }
@@ -788,6 +968,7 @@ private:
     QComboBox* m_floor = nullptr;
     QDoubleSpinBox* m_rate = nullptr;
     QCheckBox* m_peakHold = nullptr;
+    QCheckBox* m_hold = nullptr;
     QCheckBox* m_demo = nullptr;
     QPushButton* m_reset = nullptr;
     QPushButton* m_run = nullptr;
@@ -800,6 +981,16 @@ private:
     std::vector<quint8> m_samples;
     std::deque<std::vector<float>> m_averageHistory;
     std::vector<float> m_peakDb;
+    std::vector<float> m_holdDb;
+    bool m_txMox{false};
+    bool m_txCheck{false};
+    bool m_txSeqActive{false};
+    bool m_holdCaptured{false};
+    int m_txSettleFrames{0};
+    int m_holdFrames{0};
+    int m_peakFrames{0};
+    std::vector<float> m_lastTxDb;
+    QElapsedTimer m_lastFrame;
     std::vector<float> m_lastDb;
     quint32 m_seq = 0;
     bool m_gotData = false;
