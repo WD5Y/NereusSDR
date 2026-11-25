@@ -1,5 +1,5 @@
-cmake_minimum_required(VERSION 3.20)
-project(NereusSDR VERSION 2026.11.19 LANGUAGES C CXX)
+﻿cmake_minimum_required(VERSION 3.20)
+project(NereusSDR VERSION 2026.11.25 LANGUAGES C CXX)
 
 if(APPLE)
     enable_language(OBJCXX)
@@ -7,7 +7,7 @@ if(APPLE)
     set(CMAKE_OBJCXX_STANDARD_REQUIRED ON)
 endif()
 
-# ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ ccache compiler launcher (2026-07-25) ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬
+# ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ ccache compiler launcher (2026-07-25) ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬
 # CI has always configured ccache explicitly; local dev machines never
 # had it wired at all. Auto-detect and use it when present so branch
 # switches and reconfigures stop paying full compile cost (measured:
@@ -19,7 +19,7 @@ endif()
 #
 # PREREQUISITE: ccache needs `sloppiness=pch_defines,time_macros` or it
 # bypasses every TU compiled with -include-pch, which here is nearly all
-# of them (see the Ãƒâ€šÃ‚Â§PCH block later in this file).  The symptom is a
+# of them (see the ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â§PCH block later in this file).  The symptom is a
 # cheerful "ccache enabled" followed by a 0% hit rate.  Set it once with:
 #     ccache --set-config sloppiness=pch_defines,time_macros
 # CI does this in its "Configure ccache" step; see docs/development/
@@ -31,7 +31,7 @@ if(CCACHE_PROGRAM AND NOT DEFINED CMAKE_CXX_COMPILER_LAUNCHER)
 endif()
 # Report the resulting state, not the branch taken above. The set() calls
 # populate the CMake cache, so on every reconfigure after the first the
-# `NOT DEFINED` guard is false ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â reporting from inside that branch would
+# `NOT DEFINED` guard is false ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â reporting from inside that branch would
 # claim "not in use" on every run but the first, while ccache was in fact
 # working the whole time.
 if(CMAKE_CXX_COMPILER_LAUNCHER)
@@ -195,11 +195,11 @@ find_package(Qt6 QUIET COMPONENTS SerialPort)
 # WebSockets does above. Developer builds may leave it out.
 option(NEREUS_REQUIRE_SERIALPORT "Fail configure when Qt6::SerialPort is missing" OFF)
 if(Qt6SerialPort_FOUND)
-    message(STATUS "Qt6::SerialPort found ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â serial PTT/CW support enabled")
+    message(STATUS "Qt6::SerialPort found ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â serial PTT/CW support enabled")
 elseif(NEREUS_REQUIRE_SERIALPORT)
     message(FATAL_ERROR "Qt6::SerialPort not found and NEREUS_REQUIRE_SERIALPORT is ON")
 else()
-    message(STATUS "Qt6::SerialPort not found ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â serial PTT/CW support disabled")
+    message(STATUS "Qt6::SerialPort not found ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â serial PTT/CW support disabled")
 endif()
 
 # iPhone app Task 16 (D36): on Linux the Core advertises itself over Bonjour
@@ -217,7 +217,7 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
 endif()
 
 # --------------------------------------------------------------------------
-# zlib (Phase 3M-3a-ii follow-up ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â gzip+base64url envelope helper for
+# zlib (Phase 3M-3a-ii follow-up ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â gzip+base64url envelope helper for
 # the parametric-EQ blob round-trip with Thetis profile storage)
 # --------------------------------------------------------------------------
 # Hard-required because ParaEqEnvelope is in the always-on TX pipeline.
@@ -226,7 +226,7 @@ endif()
 # Linux:  distro package zlib1g-dev / zlib-devel
 # Windows MinGW: Qt's bundled mingw_64 toolchain has no findable zlib (ci.yml
 #   Windows job hits "Could NOT find ZLIB (missing: ZLIB_LIBRARY ...)" at
-#   configure time). Vendor zlib via FetchContent on Windows only ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â same
+#   configure time). Vendor zlib via FetchContent on Windows only ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â same
 #   approach the PortAudio block below uses for its dep.
 if(WIN32)
     include(FetchContent)
@@ -242,7 +242,7 @@ if(WIN32)
         # the conventional ZLIB::ZLIB name so call sites stay portable.
         add_library(ZLIB::ZLIB ALIAS zlibstatic)
     endif()
-    message(STATUS "zlib (vendored via FetchContent) ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â Windows MinGW build")
+    message(STATUS "zlib (vendored via FetchContent) ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â Windows MinGW build")
 else()
     find_package(ZLIB REQUIRED)
     message(STATUS "zlib ${ZLIB_VERSION_STRING} found at ${ZLIB_INCLUDE_DIRS}")
@@ -536,7 +536,7 @@ if(DEFINED OPENSSL_ROOT_DIR)
 endif()
 
 # --------------------------------------------------------------------------
-# PortAudio v19 (Phase 3O VAX ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â PortAudioBus fallback for IAudioBus)
+# PortAudio v19 (Phase 3O VAX ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â PortAudioBus fallback for IAudioBus)
 # --------------------------------------------------------------------------
 include(FetchContent)
 
@@ -561,12 +561,12 @@ set(PA_BUILD_SHARED OFF CACHE BOOL "PortAudio static" FORCE)
 set(PA_BUILD_STATIC ON  CACHE BOOL "PortAudio static" FORCE)
 set(PA_USE_ASIO    OFF CACHE BOOL "PortAudio ASIO host API, forced OFF: NereusSDR hosts ASIO itself" FORCE)
 
-# Linux audio backends ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â force ON so the static PortAudio actually contains
+# Linux audio backends ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â force ON so the static PortAudio actually contains
 # the host-API modules. PortAudio's CMake nominally auto-detects ALSA/JACK
 # via find_package, but the FetchContent path in 19.7.0 silently gives them
 # empty defaults if the option() calls fire before the auto-detect block.
 # Without these forces the resulting libportaudio.a has zero host APIs and
-# Pa_GetHostApiCount() returns 0 ÃƒÂ¢Ã¢â‚¬Â Ã¢â‚¬â„¢ all device dropdowns empty ÃƒÂ¢Ã¢â‚¬Â Ã¢â‚¬â„¢ no audio.
+# Pa_GetHostApiCount() returns 0 ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ all device dropdowns empty ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ no audio.
 if(UNIX AND NOT APPLE)
     set(PA_USE_ALSA ON CACHE BOOL "PortAudio ALSA host API" FORCE)
     set(PA_USE_JACK ON CACHE BOOL "PortAudio JACK host API" FORCE)
@@ -597,7 +597,7 @@ endif()
 # PortAudio's Windows host APIs (pa_win_ds.c, pa_win_wasapi.c, pa_win_wdmks.c)
 # call windows.h's min / max macros directly. The global NOMINMAX above
 # strips those macros, leading to MinGW link errors against libportaudio.a.
-# Undef NOMINMAX for portaudio_static only ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â same surgical pattern used for
+# Undef NOMINMAX for portaudio_static only ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â same surgical pattern used for
 # wdsp_static in third_party/wdsp/CMakeLists.txt.
 # NOMINMAX is applied only to Nereus targets, so these sources see the
 # macros naturally; no /UNOMINMAX is needed (and none is passed).
@@ -611,7 +611,7 @@ endif()
 include(cmake/NereusDependencyArchives.cmake)
 
 # --------------------------------------------------------------------------
-# FFTW3 (for client-side FFT ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â spectrum and waterfall)
+# FFTW3 (for client-side FFT ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â spectrum and waterfall)
 # --------------------------------------------------------------------------
 find_package(PkgConfig QUIET)
 if(WIN32)
@@ -682,11 +682,11 @@ if(WIN32)
         if(EXISTS "${FFTW3_ROOT}/lib/libfftw3f-3.a")
             list(APPEND FFTW3_LIBRARIES "${FFTW3_ROOT}/lib/libfftw3f-3.a")
             set(FFTW3F_DLL "${FFTW3_ROOT}/bin/libfftw3f-3.dll")
-            message(STATUS "FFTW3F (float) found ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â FFTEngine enabled")
+            message(STATUS "FFTW3F (float) found ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â FFTEngine enabled")
         elseif(EXISTS "${FFTW3_ROOT}/bin/libfftw3f-3.dll")
             list(APPEND FFTW3_LIBRARIES "${FFTW3_ROOT}/bin/libfftw3f-3.dll")
             set(FFTW3F_DLL "${FFTW3_ROOT}/bin/libfftw3f-3.dll")
-            message(STATUS "FFTW3F (float) found ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â FFTEngine enabled (DLL direct)")
+            message(STATUS "FFTW3F (float) found ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â FFTEngine enabled (DLL direct)")
         endif()
     else()
         message(STATUS "FFTW3 not found at ${FFTW3_ROOT}. Client-side FFT disabled.")
@@ -733,13 +733,13 @@ else()
     endif()
 endif()
 if(FFTW3_FOUND)
-    message(STATUS "FFTW3 found ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â client-side FFT enabled")
+    message(STATUS "FFTW3 found ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â client-side FFT enabled")
     # Also find fftw3f (single-precision) for FFTEngine display FFT
     if(NOT WIN32)
         find_library(FFTW3F_LIB fftw3f HINTS ${FFTW3_LIBRARY_DIRS})
         if(FFTW3F_LIB)
             list(APPEND FFTW3_LIBRARIES ${FFTW3F_LIB})
-            message(STATUS "FFTW3F (float) found ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â FFTEngine enabled")
+            message(STATUS "FFTW3F (float) found ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â FFTEngine enabled")
         endif()
         # R-R3-39: WDSP's FFT planning runs on more than one thread (the
         # receive DSP lane and the transmit side), so WdspEngine makes
@@ -764,7 +764,7 @@ if(FFTW3_FOUND)
             # Ahead of libfftw3, which it depends on (matters for static
             # archives only).
             list(PREPEND FFTW3_LIBRARIES ${FFTW3_THREADS_LIB})
-            message(STATUS "FFTW3 threads found ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â thread-safe FFT planner: ${FFTW3_THREADS_LIB}")
+            message(STATUS "FFTW3 threads found ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â thread-safe FFT planner: ${FFTW3_THREADS_LIB}")
         else()
             message(FATAL_ERROR
                 "libfftw3_threads not found beside libfftw3. WDSP plans FFTs on "
@@ -836,11 +836,11 @@ if(FFTW3_FOUND)
         APPEND PROPERTY COMPILE_DEFINITIONS
         "NEREUS_FFTW3_HEADER=\"${NEREUS_FFTW3_HEADER}\"")
 else()
-    message(STATUS "FFTW3 not found ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â client-side FFT disabled")
+    message(STATUS "FFTW3 not found ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â client-side FFT disabled")
 endif()
 
 # --------------------------------------------------------------------------
-# libpipewire-0.3 ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â optional native Linux audio bridge (Phase 3O PipeWire).
+# libpipewire-0.3 ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â optional native Linux audio bridge (Phase 3O PipeWire).
 # Detection-only here; actual PipeWire sources land behind NEREUS_HAVE_PIPEWIRE
 # in follow-up tasks. If the dev package is absent the Linux audio path stays
 # on the existing pactl / LinuxPipeBus FIFO route.
@@ -848,9 +848,9 @@ endif()
 if(UNIX AND NOT APPLE)
     pkg_check_modules(PIPEWIRE libpipewire-0.3>=0.3.50)
     if(PIPEWIRE_FOUND)
-        message(STATUS "PipeWire ${PIPEWIRE_VERSION} ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â native Linux audio bridge enabled")
+        message(STATUS "PipeWire ${PIPEWIRE_VERSION} ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â native Linux audio bridge enabled")
     else()
-        message(STATUS "libpipewire-0.3 >= 0.3.50 not found ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â Linux audio limited to pactl path")
+        message(STATUS "libpipewire-0.3 >= 0.3.50 not found ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â Linux audio limited to pactl path")
     endif()
     # libpulse: the PulseAudio engine (native audio plan Task 11, R-AUD-31):
     # one Linux build carries both engines and the sound server that answers
@@ -880,10 +880,10 @@ if(ENABLE_WDSP)
     set(WDSP_DIR ${CMAKE_SOURCE_DIR}/third_party/wdsp)
     if(EXISTS "${WDSP_DIR}/src/comm.h")
         set(WDSP_FOUND TRUE)
-        message(STATUS "WDSP found ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â DSP engine enabled")
+        message(STATUS "WDSP found ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â DSP engine enabled")
     else()
         set(WDSP_FOUND FALSE)
-        message(STATUS "WDSP not found at ${WDSP_DIR} ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â DSP engine disabled (stub mode)")
+        message(STATUS "WDSP not found at ${WDSP_DIR} ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â DSP engine disabled (stub mode)")
     endif()
 endif()
 
@@ -938,7 +938,7 @@ if(WIN32 AND FFTW3_FOUND AND NOT EXISTS "${FFTW3_ROOT}/lib/fftw3.lib")
 endif()
 
 # --------------------------------------------------------------------------
-# GPU-accelerated spectrum/waterfall (QRhi ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â requires Qt 6.7+)
+# GPU-accelerated spectrum/waterfall (QRhi ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â requires Qt 6.7+)
 #
 # History: v0.1.1 shipped a Windows installer that silently disabled
 # GPU spectrum because this block used `message(STATUS)` fallbacks when
@@ -953,7 +953,7 @@ endif()
 #   2. Captures a specific reason string when either component is
 #      missing so the error message can point the user at the fix.
 #   3. Promotes the fallback to FATAL_ERROR when the caller opted in
-#      to GPU spectrum (the default) ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â silently shipping a CPU-only
+#      to GPU spectrum (the default) ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â silently shipping a CPU-only
 #      binary is the exact footgun that caused v0.1.1. Users who
 #      genuinely want the CPU path must pass -DNEREUS_GPU_SPECTRUM=OFF
 #      explicitly to acknowledge it.
@@ -991,7 +991,7 @@ if(NEREUS_GPU_SPECTRUM)
         endif()
 
         if(_nereus_have_shadertools AND _nereus_have_guiprivate)
-            message(STATUS "QRhi support enabled ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â GPU spectrum/waterfall active")
+            message(STATUS "QRhi support enabled ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â GPU spectrum/waterfall active")
         else()
             set(_nereus_gpu_fail_reason "Qt6 private modules missing:")
             if(NOT _nereus_have_shadertools)
@@ -1747,12 +1747,12 @@ list(APPEND CORE_SOURCES
     src/core/session/media/DualPathAudio.cpp
 )
 
-# CoreAudioHalBus ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â macOS-only IAudioBus implementation bridging to the
+# CoreAudioHalBus ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â macOS-only IAudioBus implementation bridging to the
 # NereusSDRVAX HAL plugin via POSIX shared memory. The header is
 # cross-platform-safe (falls through to error stubs off macOS) but the .cpp
 # pulls in <sys/mman.h> / shm_open, so only compile it on Apple targets.
 #
-# MacMicPermission ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â Objective-C++ helper that calls
+# MacMicPermission ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â Objective-C++ helper that calls
 # AVCaptureDevice.requestAccessForMediaType:AVMediaTypeAudio at app launch so
 # macOS surfaces the microphone permission dialog deterministically (issue
 # #203). Without it, the prompt only fires as a side effect of opening a
@@ -1772,13 +1772,13 @@ if(APPLE)
         src/core/audio/CoreAudioInputStream.cpp)
 endif()
 
-# LinuxPipeBus ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â Linux-only IAudioBus implementation bridging to PulseAudio /
+# LinuxPipeBus ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â Linux-only IAudioBus implementation bridging to PulseAudio /
 # PipeWire virtual audio nodes via named FIFOs and pactl module-pipe-source /
 # module-pipe-sink. The header compiles on all platforms (falls through to
 # error stubs off Linux) but the .cpp uses mkfifo / QProcess(pactl), so only
 # compile it on Linux targets. Phase 3O Sub-Phase 6 Task 6.1.
 #
-# LinuxAudioBackend ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â pure detection logic for the PipeWire-native bridge.
+# LinuxAudioBackend ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â pure detection logic for the PipeWire-native bridge.
 # Uses only Qt + std (no PipeWire symbols) so it is NOT gated on
 # PIPEWIRE_FOUND. Linux-only because the whole decision tree is dead code
 # on macOS / Windows (which have their own IAudioBus impls).
@@ -2494,7 +2494,7 @@ qt_add_resources(CORE_RESOURCES resources/bandplans.qrc resources/pairing.qrc re
     resources/cat.qrc resources/cty.qrc)
 
 # --------------------------------------------------------------------------
-# App icon (per-platform) ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â from main (PR #11)
+# App icon (per-platform) ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â from main (PR #11)
 # --------------------------------------------------------------------------
 set(APP_ICON_SOURCES "")
 if(APPLE)
@@ -2710,7 +2710,7 @@ set_target_properties(NereusSDR PROPERTIES
     MACOSX_BUNDLE_GUI_IDENTIFIER "com.boydsoftprez.NereusSDR"
     MACOSX_BUNDLE_SHORT_VERSION_STRING "${PROJECT_VERSION}"
     MACOSX_BUNDLE_BUNDLE_VERSION "${PROJECT_VERSION}"
-    MACOSX_BUNDLE_COPYRIGHT "Ãƒâ€šÃ‚Â© 2026 J.J. Boyd (KG4VCF); GPL port of Thetis (ramdor/Thetis) and mi0bot/OpenHPSDR-Thetis; descends from FlexRadio PowerSDR lineage. GPLv3."
+    MACOSX_BUNDLE_COPYRIGHT "ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â© 2026 J.J. Boyd (KG4VCF); GPL port of Thetis (ramdor/Thetis) and mi0bot/OpenHPSDR-Thetis; descends from FlexRadio PowerSDR lineage. GPLv3."
 )
 
 # macOS: packaging/macos/Info.plist.in is the bundle's Info.plist template.
@@ -3257,7 +3257,7 @@ endif()
 add_subdirectory(third_party/r8brain)
 
 # --------------------------------------------------------------------------
-# DeepFilterNet3 DFNR ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â pre-built neural noise reduction library (MIT/Apache-2.0)
+# DeepFilterNet3 DFNR ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â pre-built neural noise reduction library (MIT/Apache-2.0)
 # Sub-epic C-1. Library is built by ./setup-deepfilter.sh (external to CMake
 # because the Rust build is slow + needs rustc). If the lib is absent at
 # configure time, ENABLE_DFNR falls back to OFF.
@@ -3296,10 +3296,10 @@ if(ENABLE_DFNR)
         set(DFNR_LIB "${DFNR_LIB_DIR}/libdeepfilter.a")
     endif()
     if(EXISTS ${DFNR_LIB})
-        message(STATUS "DFNR (DeepFilterNet3) enabled ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â ${DFNR_LIB}")
+        message(STATUS "DFNR (DeepFilterNet3) enabled ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â ${DFNR_LIB}")
     else()
         set(ENABLE_DFNR OFF)
-        message(STATUS "DFNR (DeepFilterNet3) disabled ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â library not found at ${DFNR_LIB} "
+        message(STATUS "DFNR (DeepFilterNet3) disabled ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â library not found at ${DFNR_LIB} "
                        "(run ./setup-deepfilter.sh before cmake to enable)")
     endif()
 endif()
@@ -3365,8 +3365,8 @@ if(ENABLE_DFNR)
 endif()
 
 # --------------------------------------------------------------------------
-# MNR ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â macOS Accelerate (vDSP) spectral noise reduction (Sub-epic C-1, Task 11).
-# Native Apple framework ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â no external build script or dependencies.
+# MNR ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â macOS Accelerate (vDSP) spectral noise reduction (Sub-epic C-1, Task 11).
+# Native Apple framework ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â no external build script or dependencies.
 # --------------------------------------------------------------------------
 option(ENABLE_MNR "Enable MNR Apple Accelerate noise reduction (macOS only)" ON)
 if(ENABLE_MNR AND APPLE)
@@ -3375,7 +3375,7 @@ if(ENABLE_MNR AND APPLE)
     message(STATUS "MNR (Apple Accelerate) enabled")
 elseif(ENABLE_MNR)
     set(ENABLE_MNR OFF)
-    message(STATUS "MNR (Apple Accelerate) disabled ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â macOS only")
+    message(STATUS "MNR (Apple Accelerate) disabled ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â macOS only")
 endif()
 
 nereus_apply_core_deps(NereusCore)
@@ -3588,7 +3588,7 @@ endif()
 #
 # ccache must be configured with sloppiness=pch_defines,time_macros for
 # PCH'd compiles to be cacheable; CI sets this in the "Configure ccache"
-# step. Local builds inherit ccache's defaults ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â fine for clean builds,
+# step. Local builds inherit ccache's defaults ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â fine for clean builds,
 # may have lower hit rates on incremental until ~/.config/ccache/ccache.conf
 # matches CI.
 # --------------------------------------------------------------------------
@@ -4026,7 +4026,7 @@ endif()
 
 # Bundle third-party license notices + NereusSDR's LICENSE into release artifacts.
 # LICENSE-DUAL-LICENSING is shipped alongside LICENSE because Thetis maintains
-# both at project root and GPL Ãƒâ€šÃ‚Â§1 "keep intact all notices that refer to this
+# both at project root and GPL ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â§1 "keep intact all notices that refer to this
 # License" extends to every license-related file upstream, not only the main
 # LICENSE text. A binary recipient obtaining the source is owed both files.
 install(DIRECTORY packaging/third-party-licenses/
@@ -4062,14 +4062,14 @@ if(NEREUS_BUILD_TESTS)
 endif()
 
 # --------------------------------------------------------------------------
-# macOS HAL Audio Server Plug-In (Phase 3O VAX ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â Sub-Phase 5)
+# macOS HAL Audio Server Plug-In (Phase 3O VAX ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â Sub-Phase 5)
 #
 # Builds NereusSDRVAX.driver, a standalone CoreAudio HAL plugin that
 # exposes 4 virtual RX devices ("NereusSDR VAX 1..4") plus 1 TX device
 # ("NereusSDR TX"). Off by default because the plugin pulls libASPL via
 # FetchContent and its preferred build is a separate cmake tree
-# (`cmake -B build-hal -S hal-plugin`) ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â see docs/architecture/
-# 2026-04-19-vax-design.md Ãƒâ€šÃ‚Â§8.1. Enable here only when you want the
+# (`cmake -B build-hal -S hal-plugin`) ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â see docs/architecture/
+# 2026-04-19-vax-design.md ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â§8.1. Enable here only when you want the
 # driver target wired into the main configure for IDE integration.
 # --------------------------------------------------------------------------
 option(NEREUSSDR_BUILD_HAL_PLUGIN "Build macOS CoreAudio HAL Audio Server plug-in" OFF)
@@ -4208,4 +4208,5 @@ if(WIN32)
         endif()
     endif()
 endif()
+
 
