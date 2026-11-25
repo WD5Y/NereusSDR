@@ -13546,6 +13546,18 @@ void MainWindow::buildUI()
                 m_meterPoller, &MeterPoller::setInTx,
                 Qt::QueuedConnection);
 
+        // TX audio check (TX/N) runs the same transmit chain without RF, so
+        // the transmit meters must feed while the check is active: the stage
+        // badges already do, and this keeps the compression gauge and the
+        // meter panel consistent between TX/N and TX/Y.
+        connect(m_radioModel, &RadioModel::txAudioCheckActiveChanged,
+                m_meterPoller, [this](bool on) {
+            if (!m_meterPoller || !m_radioModel) { return; }
+            m_meterPoller->setInTx(
+                on || (m_radioModel->moxController()
+                       && m_radioModel->moxController()->isMox()));
+        });
+
         // â”€â”€ Phase 3M-1b K.2: MOX rejection â†’ toast â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
         // moxRejected fires when BandPlanGuard::checkMoxAllowed() rejects a
         // setMox(true) request (wrong mode, out-of-band freq, cross-band TX).
