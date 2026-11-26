@@ -54,6 +54,9 @@ TxAudioRecorder::TxAudioRecorder(QObject* parent) : QObject(parent)
 {
     m_flushTimer.setInterval(100);
     connect(&m_flushTimer, &QTimer::timeout, this, &TxAudioRecorder::flush);
+    connect(&m_playWatchdog, &QTimer::timeout, this, [this] {
+        if (m_sink) { stopPlayback(); }
+    });
 }
 
 TxAudioRecorder::~TxAudioRecorder()
@@ -359,6 +362,9 @@ bool TxAudioRecorder::playLast(QString* error)
     m_sink = std::make_unique<QAudioSink>(device, target);
     connect(m_sink.get(), &QAudioSink::stateChanged,
             this, &TxAudioRecorder::onSinkStateChanged);
+    qInfo() << "TX recording playback: device" << device.description()
+            << "rate" << target.sampleRate() << "ch" << target.channelCount()
+            << "format" << int(target.sampleFormat()) << "bytes" << playable.size();
     m_sink->start(m_buffer.get());
     if (m_sink->error() != QAudio::NoError) {
         if (error) {
@@ -370,12 +376,22 @@ bool TxAudioRecorder::playLast(QString* error)
         stopPlayback();
         return false;
     }
+    // Re-enable PLAY on time even if the sink never reports Idle: a WDM
+    // endpoint held by an ASIO client consumes samples without reaching Idle,
+    // which otherwise leaves the PLAY button disabled forever.
+    const int frameBytes = target.bytesPerFrame() > 0 ? target.bytesPerFrame() : 4;
+    const int rate = target.sampleRate() > 0 ? target.sampleRate() : 48000;
+    const int frames = int(playable.size() / frameBytes);
+    const int clipMs = int((1000.0 * frames) / rate);
+    m_playWatchdog.setSingleShot(true);
+    m_playWatchdog.start(std::max(500, clipMs + 750));
     emit playbackChanged(true);
     return true;
 }
 
 void TxAudioRecorder::stopPlayback()
 {
+    m_playWatchdog.stop();
     if (!m_sink) {
         return;
     }

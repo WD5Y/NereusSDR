@@ -68,6 +68,10 @@ private:
     QMutex m_mutex;
     QByteArray m_pending;
     QTimer m_flushTimer;
+    // Playback watchdog: a WDM endpoint can stay "active" without ever
+    // reaching Idle while another driver (ASIO) owns the interface. Stop the
+    // clip on time anyway so PLAY re-enables instead of sticking disabled.
+    QTimer m_playWatchdog;
     std::atomic<bool> m_recording{false};
     int m_sampleRate{48000};
     qint64 m_dataBytes{0};
