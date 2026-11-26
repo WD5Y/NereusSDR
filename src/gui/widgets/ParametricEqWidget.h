@@ -193,6 +193,12 @@ public:
     void setSpectrumVisible(bool on);
     bool spectrumVisible() const { return m_spectrumVisible; }
     void setSpectrumSamples(const std::vector<float>& samples, double sampleRateHz);
+    /// Peak-hold trace over the live overlay: each bin keeps its highest
+    /// reading and falls at this rate (dB/s). Off clears the held trace.
+    void setSpectrumHoldEnabled(bool on);
+    bool spectrumHoldEnabled() const { return m_spectrumHoldEnabled; }
+    void setSpectrumHoldDecayDbPerSec(int dbPerSec);
+    int spectrumHoldDecayDbPerSec() const { return m_spectrumHoldDecayDbPerSec; }
     /// Measured audio floor from the last live spectrum: the 10th percentile
     /// of its dBFS bins. -400 when no spectrum has been drawn.
     double spectrumFloorMeasuredDb() const;
@@ -482,6 +488,10 @@ private:
     double           m_spectrumRate             = 48000.0;
     bool             m_spectrumVisible          = false;
     int              m_spectrumFloorDb          = -80;
+    QVector<float>   m_spectrumHoldDb;
+    bool             m_spectrumHoldEnabled      = false;
+    int              m_spectrumHoldDecayDbPerSec = 6;
+    qint64           m_spectrumLastMs           = 0;
     double           m_dbMax                   =  24.0;
 
     double           m_globalGainDb            = 0.0;

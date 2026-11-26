@@ -366,7 +366,9 @@ private:
     QDoubleSpinBox* m_paraHighSpin        = nullptr;
     QDoubleSpinBox* m_paraGainMaxSpin     = nullptr;
     QCheckBox*      m_spectrumChk          = nullptr;
+    QCheckBox*      m_spectrumHoldChk      = nullptr;
     QSpinBox*       m_spectrumFloorSpin   = nullptr;
+    QSpinBox*       m_spectrumHoldDecaySpin = nullptr;
     QLabel*         m_audioFloorLabel     = nullptr;
     QTimer*         m_spectrumTimer        = nullptr;
     QDoubleSpinBox* m_paraGainMinSpin     = nullptr;

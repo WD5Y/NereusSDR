@@ -1097,6 +1097,22 @@ QWidget* RxEqDialog::buildParametricPanel()
         m_spectrumFloorSpin->setToolTip(tr(
             "Bottom of the live audio scale in dBFS (the top is 0 dBFS)."));
         scaleRow->addWidget(m_spectrumFloorSpin);
+        scaleRow->addSpacing(10);
+        m_spectrumHoldChk = new QCheckBox(tr("Hold"), panel);
+        m_spectrumHoldChk->setObjectName(QStringLiteral("RxEqSpectrumHoldChk"));
+        m_spectrumHoldChk->setToolTip(tr(
+            "Peak-hold the live spectrum so a narrow EQ notch stays visible "
+            "between speech peaks. Falls at the rate set beside it."));
+        scaleRow->addWidget(m_spectrumHoldChk);
+        m_spectrumHoldDecaySpin = new QSpinBox(panel);
+        m_spectrumHoldDecaySpin->setObjectName(QStringLiteral("RxEqSpectrumHoldDecaySpin"));
+        m_spectrumHoldDecaySpin->setRange(0, 60);
+        m_spectrumHoldDecaySpin->setValue(6);
+        m_spectrumHoldDecaySpin->setSuffix(tr(" dB/s"));
+        m_spectrumHoldDecaySpin->setMinimumWidth(74);
+        m_spectrumHoldDecaySpin->setToolTip(tr(
+            "How fast the held peaks fall, in dB per second (0 keeps them)."));
+        scaleRow->addWidget(m_spectrumHoldDecaySpin);
         scaleRow->addSpacing(4);
         m_audioFloorLabel = new QLabel(tr("Live --"), panel);
         m_audioFloorLabel->setObjectName(QStringLiteral("RxEqAudioFloorLabel"));
@@ -1118,7 +1134,7 @@ QWidget* RxEqDialog::buildParametricPanel()
             if (RxChannel* channel = m_radio->rxChannelForSlice(slice->sliceIndex())) {
                 std::vector<float> samples;
                 channel->readSiphonSamples(samples, 1024);
-                m_parametricWidget->setSpectrumSamples(samples, 48000.0);
+                m_parametricWidget->setSpectrumSamples(samples, double(channel->sampleRate()));
                 if (m_audioFloorLabel) {
                     const double floorDb =
                         m_parametricWidget->spectrumFloorMeasuredDb();
@@ -1138,6 +1154,24 @@ QWidget* RxEqDialog::buildParametricPanel()
         m_spectrumChk->setChecked(showAudio);
         m_parametricWidget->setSpectrumVisible(showAudio);
         if (showAudio) { m_spectrumTimer->start(); }
+        const bool spectrumHold = AppSettings::instance()
+            .value(QStringLiteral("Audio/RxEq/SpectrumHold"), false).toBool();
+        const int holdDecay = AppSettings::instance()
+            .value(QStringLiteral("Audio/RxEq/SpectrumHoldDecayDbPerSec"), 6).toInt();
+        m_spectrumHoldChk->setChecked(spectrumHold);
+        m_spectrumHoldDecaySpin->setValue(std::clamp(holdDecay, 0, 60));
+        m_parametricWidget->setSpectrumHoldEnabled(spectrumHold);
+        m_parametricWidget->setSpectrumHoldDecayDbPerSec(std::clamp(holdDecay, 0, 60));
+        connect(m_spectrumHoldChk, &QCheckBox::toggled, this, [this](bool on) {
+            m_parametricWidget->setSpectrumHoldEnabled(on);
+            AppSettings::instance().setValue(QStringLiteral("Audio/RxEq/SpectrumHold"), on);
+        });
+        connect(m_spectrumHoldDecaySpin, qOverload<int>(&QSpinBox::valueChanged), this,
+                [this](int value) {
+            m_parametricWidget->setSpectrumHoldDecayDbPerSec(value);
+            AppSettings::instance().setValue(
+                QStringLiteral("Audio/RxEq/SpectrumHoldDecayDbPerSec"), value);
+        });
         connect(m_spectrumFloorSpin, qOverload<int>(&QSpinBox::valueChanged), this,
                 [this](int value) {
             m_parametricWidget->setSpectrumFloorDb(value);

@@ -2391,11 +2391,28 @@ void ParametricEqWidget::setSpectrumFloorDb(int dbfs)
     update();
 }
 
+void ParametricEqWidget::setSpectrumHoldEnabled(bool on)
+{
+    if (on == m_spectrumHoldEnabled) { return; }
+    m_spectrumHoldEnabled = on;
+    if (!on) { m_spectrumHoldDb.clear(); }
+    update();
+}
+
+void ParametricEqWidget::setSpectrumHoldDecayDbPerSec(int dbPerSec)
+{
+    // 0 holds the trace indefinitely; higher values fall faster.
+    m_spectrumHoldDecayDbPerSec = std::clamp(dbPerSec, 0, 60);
+}
+
 void ParametricEqWidget::setSpectrumSamples(const std::vector<float>& samples,
                                             double sampleRateHz)
 {
     constexpr std::size_t kN = 1024;
-    if (!m_spectrumVisible || samples.size() < 64 || sampleRateHz <= 0.0) { return; }
+    if (!m_spectrumVisible || samples.size() < 64) { return; }
+    if (!std::isfinite(sampleRateHz) || sampleRateHz <= 0.0) { return; }
+    // Safety net for a future engine/mode rate: clamp rather than mis-scale.
+    sampleRateHz = std::clamp(sampleRateHz, 8000.0, 192000.0);
     m_spectrumRate = sampleRateHz;
     std::vector<std::complex<double>> buf(kN);
     const std::size_t take = std::min(kN, samples.size());
@@ -2413,6 +2430,28 @@ void ParametricEqWidget::setSpectrumSamples(const std::vector<float>& samples,
         const double mag = std::abs(buf[i]) * 2.0 / static_cast<double>(kN);
         m_spectrumDb[static_cast<int>(i)] =
             static_cast<float>(20.0 * std::log10(mag + 1e-9));
+    }
+
+    // Peak hold: each bin keeps its highest reading and falls at the
+    // operator's decay rate (dB/s); 0 keeps it indefinitely. This is what
+    // makes a narrow EQ notch easy to see on a moving speech signal.
+    const qint64 nowMs = QDateTime::currentMSecsSinceEpoch();
+    const double dtSec = m_spectrumLastMs > 0
+        ? std::clamp(double(nowMs - m_spectrumLastMs) / 1000.0, 0.0, 0.5)
+        : 0.05;
+    m_spectrumLastMs = nowMs;
+    if (m_spectrumHoldEnabled) {
+        if (m_spectrumHoldDb.size() != int(bins)) {
+            m_spectrumHoldDb.resize(int(bins));
+            m_spectrumHoldDb.fill(-400.0f);
+        }
+        const double fall = double(m_spectrumHoldDecayDbPerSec) * dtSec;
+        for (std::size_t i = 0; i < bins; ++i) {
+            const float held = m_spectrumHoldDb[int(i)] - float(fall);
+            m_spectrumHoldDb[int(i)] = std::max(m_spectrumDb[int(i)], held);
+        }
+    } else if (!m_spectrumHoldDb.isEmpty()) {
+        m_spectrumHoldDb.clear();
     }
     update();
 }
@@ -2462,6 +2501,28 @@ void ParametricEqWidget::drawSpectrum(QPainter& g, const QRect& plot)
     g.fillPath(path, QColor(0, 190, 235, 55));
     g.setPen(QPen(QColor(0, 190, 235, 120), 1.0));
     g.drawPath(path);
+
+    // Held peaks: a bright trace above the live fill, falling at the decay
+    // rate, so a narrow notch stays visible between speech peaks.
+    if (m_spectrumHoldEnabled && m_spectrumHoldDb.size() == bins) {
+        QPainterPath holdPath;
+        bool started = false;
+        for (int i = 1; i < bins; ++i) {
+            const double f = nyquist * static_cast<double>(i) / static_cast<double>(bins - 1);
+            if (f < m_frequencyMinHz) { continue; }
+            if (f > fMax) { break; }
+            const double dbfs = static_cast<double>(m_spectrumHoldDb[i]);
+            if (dbfs <= floorDb) { continue; }
+            const double norm = std::clamp((dbfs - floorDb) / spanDb, 0.0, 1.0);
+            const QPointF pt(xFromFreq(plot, f), plot.bottom() - norm * plot.height());
+            if (!started) { holdPath.moveTo(pt); started = true; }
+            else { holdPath.lineTo(pt); }
+        }
+        if (started) {
+            g.setPen(QPen(QColor(255, 176, 64, 210), 1.4));
+            g.drawPath(holdPath);
+        }
+    }
     g.restore();
 }
 

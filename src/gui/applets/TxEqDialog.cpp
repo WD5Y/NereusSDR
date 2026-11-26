@@ -3,19 +3,19 @@
 // =================================================================
 //
 // Ported from Thetis source:
-//   Project Files/Source/Console/eqform.cs (legacy 10-band TX EQ —
-//   grpTXEQ, lines 1021-1561 [v2.10.3.13]; parametric panel —
+//   Project Files/Source/Console/eqform.cs (legacy 10-band TX EQ Ã¢â‚¬â€
+//   grpTXEQ, lines 1021-1561 [v2.10.3.13]; parametric panel Ã¢â‚¬â€
 //   lines 235-2911 [v2.10.3.13]).  Original licence from Thetis
 //   source is included below.
 //
 // Layout faithfully mirrors Thetis grpTXEQ for the legacy panel:
-//   - 1 Enable checkbox  (chkTXEQEnabled — eqform.cs:74)
+//   - 1 Enable checkbox  (chkTXEQEnabled Ã¢â‚¬â€ eqform.cs:74)
 //   - 1 preamp slider    (tbTXEQPre, range -12..+15 dB, eqform.cs:1549-1561)
 //   - 10 band gain sliders (tbTXEQ0..9, range -12..+15 dB, eqform.cs:1496-1546)
 //   - 10 band freq spinboxes (udTXEQ0..9, range 0..20000 Hz, eqform.cs:1329)
 //
 // Thetis pairs the spinbox (numeric) with the slider (visual) per
-// band — the spinbox is the FREQUENCY of that band's center, NOT a
+// band Ã¢â‚¬â€ the spinbox is the FREQUENCY of that band's center, NOT a
 // gain mirror.  We keep that semantics verbatim and ALSO add a
 // lightweight gain-spinbox mirror under each gain slider so users
 // can type exact dB values (NereusSDR-spin, common Qt6 idiom).
@@ -36,29 +36,29 @@
 //     radParaEQ_5/10/18 at eqform.cs:241-275 + 402-600 [v2.10.3.13])
 //
 // Out-of-scope permanently (handled elsewhere):
-//   - RX EQ controls — Thetis EQForm hosts both; NereusSDR splits them.
+//   - RX EQ controls Ã¢â‚¬â€ Thetis EQForm hosts both; NereusSDR splits them.
 //     The RX EQ widget lives in EqApplet.
-//   - Profile management — Thetis hosts the same profile bank on EQForm;
+//   - Profile management Ã¢â‚¬â€ Thetis hosts the same profile bank on EQForm;
 //     NereusSDR exposes it on the TxApplet's TX-Profile combo and the
-//     Console / Setup → Audio → TX Profile editor.  Re-introducing a
+//     Console / Setup Ã¢â€ â€™ Audio Ã¢â€ â€™ TX Profile editor.  Re-introducing a
 //     redundant copy on this dialog would only confuse users.
 //
 // =================================================================
 // Modification history (NereusSDR):
-//   2026-11-03 — Native frequency editor sizing by J.J. Boyd (KG4VCF),
+//   2026-11-03 Ã¢â‚¬â€ Native frequency editor sizing by J.J. Boyd (KG4VCF),
 //                 assisted by OpenAI Codex.
-//   2026-10-02 — Native dual-mode editor and exact session history by
+//   2026-10-02 Ã¢â‚¬â€ Native dual-mode editor and exact session history by
 //                 J.J. Boyd (KG4VCF), assisted by OpenAI Codex.
-//   2026-04-29 — Phase 3M-3a-i Batch 3 (Task A.1): created by
+//   2026-04-29 Ã¢â‚¬â€ Phase 3M-3a-i Batch 3 (Task A.1): created by
 //                 J.J. Boyd (KG4VCF), with AI-assisted transformation
 //                 via Anthropic Claude Code.
-//   2026-04-29 — Phase 3M-3a-i Batch 4 (Task A.2): TX profile combo
+//   2026-04-29 Ã¢â‚¬â€ Phase 3M-3a-i Batch 4 (Task A.2): TX profile combo
 //                 + Save / Save As / Delete buttons added, wired to
 //                 RadioModel::micProfileManager().  Mirrored the Thetis
 //                 setup.cs:9505-9656 [v2.10.3.13] handler set
 //                 (comboTXProfileName_SelectedIndexChanged,
 //                  btnTXProfileSave_Click, btnTXProfileDelete_Click).
-//   2026-04-30 — Phase 3M-3a-ii follow-up Batch 9: legacy /
+//   2026-04-30 Ã¢â‚¬â€ Phase 3M-3a-ii follow-up Batch 9: legacy /
 //                 parametric panel toggle added by J.J. Boyd (KG4VCF),
 //                 with AI-assisted transformation via Anthropic Claude
 //                 Code.  Profile combo + Save / Save As / Delete
@@ -74,9 +74,9 @@
 //                 the entry below.)
 //                 Legacy band-column sliders / spinboxes / headers now
 //                 pick up Style::sliderVStyle() + kSpinBoxStyle +
-//                 kTextPrimary — fixes a styling regression where they
+//                 kTextPrimary Ã¢â‚¬â€ fixes a styling regression where they
 //                 rendered with the system default look-and-feel.
-//   2026-04-30 — Phase 3M-3a-ii follow-up sub-PR style fix: added a
+//   2026-04-30 Ã¢â‚¬â€ Phase 3M-3a-ii follow-up sub-PR style fix: added a
 //                 dialog-level QSS block in the constructor so the
 //                 parametric panel's default Qt6 widgets (spinboxes,
 //                 combos, radios, checkboxes, group-boxes, labels,
@@ -175,6 +175,7 @@
 #include "gui/widgets/ParametricEqWidget.h"
 #include "gui/widgets/EqEditHistory.h"
 #include "models/RadioModel.h"
+#include "core/WdspEngine.h"
 #include "models/TransmitModel.h"
 
 #include <algorithm>
@@ -231,7 +232,7 @@ constexpr const char* kBandIndexProp = "txEqBandIndex";
 bool    s_settingsPermitted = true;
 QString s_settingsReason;
 
-// Parametric panel widget defaults — sourced byte-for-byte from
+// Parametric panel widget defaults Ã¢â‚¬â€ sourced byte-for-byte from
 // eqform.cs:928-967 [v2.10.3.13] (ucParametricEq1 widget property
 // block in the InitializeComponent generated code).
 constexpr double kParaDefaultDbMin       = -24.0;          // cs:944
@@ -254,7 +255,7 @@ constexpr double kParaAxisDefaultMinDb = -24.0;
 constexpr double kParaAxisDefaultMaxDb =  24.0;
 constexpr double kParaAxisMinSpanDb    =   4.0;
 
-// Right-column controls — sourced byte-for-byte from
+// Right-column controls Ã¢â‚¬â€ sourced byte-for-byte from
 // eqform.cs:540-600 [v2.10.3.13] (udParaEQ_low / udParaEQ_high) and
 // cs:493-526 (radParaEQ_5/10/18 default 10).
 constexpr int    kParaLowMinHz           =      0;         // cs:559
@@ -265,20 +266,20 @@ constexpr int    kParaHighMaxHz          =  20000;         // cs:581
 constexpr int    kParaHighDefaultHz      =  16000;         // cs:595
 
 // 1 kHz minimum spread between Low and High.
-// From Thetis eqform.cs:3543, 3545, 3563, 3565 [v2.10.3.15] — the literal
+// From Thetis eqform.cs:3543, 3545, 3563, 3565 [v2.10.3.15] Ã¢â‚¬â€ the literal
 // 1000 in nudParaEQ_low_ValueChanged / nudParaEQ_high_ValueChanged.
 constexpr int    kMinFreqSpreadHz        = 1000;
 
-// Edit-row preamp (nudParaEQ_preamp) — eqform.cs:671-699 [v2.10.3.13].
+// Edit-row preamp (nudParaEQ_preamp) Ã¢â‚¬â€ eqform.cs:671-699 [v2.10.3.13].
 constexpr double kParaPreampMinDb        = -24.0;          // cs:685-689
 constexpr double kParaPreampMaxDb        =  24.0;          // cs:680-684
 
 
 } // namespace
 
-// ─────────────────────────────────────────────────────────────────────
+// Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
 // Construction
-// ─────────────────────────────────────────────────────────────────────
+// Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
 
 TxEqDialog::TxEqDialog(RadioModel* radio, QWidget* parent)
     : QDialog(parent)
@@ -288,12 +289,12 @@ TxEqDialog::TxEqDialog(RadioModel* radio, QWidget* parent)
     setObjectName(QStringLiteral("TxEqDialog"));
     // Modeless: don't block other interaction.
     setModal(false);
-    // Singleton lifecycle — caller owns the pointer via instance().
+    // Singleton lifecycle Ã¢â‚¬â€ caller owns the pointer via instance().
     // Default WA_DeleteOnClose is false, but make it explicit so the
     // singleton survives close/hide cycles.
     setAttribute(Qt::WA_DeleteOnClose, false);
 
-    // Dialog-level QSS — without this, default Qt6 widgets (spinboxes,
+    // Dialog-level QSS Ã¢â‚¬â€ without this, default Qt6 widgets (spinboxes,
     // combos, radios, checkboxes, group-boxes, labels) render with the
     // system default theme inside an otherwise-dark dialog, producing the
     // dark-on-dark "invisible boxes" reported during the 3M-3a-ii
@@ -342,9 +343,9 @@ TxEqDialog* TxEqDialog::instance(RadioModel* radio, QWidget* parent)
     return s_instance.data();
 }
 
-// ─────────────────────────────────────────────────────────────────────
+// Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
 // UI build-out
-// ─────────────────────────────────────────────────────────────────────
+// Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
 
 void TxEqDialog::buildUi()
 {
@@ -362,7 +363,7 @@ void TxEqDialog::buildUi()
     m_modeSelector->setObjectName(QStringLiteral("TxEqModeSelector"));
     const bool legacy = m_radio ? m_radio->transmitModel().txEqUseLegacy() : true;
     for (int i = 0; i < 2; ++i) {
-        auto* button = new QPushButton(i == 0 ? tr("Graphic · Legacy") : tr("Parametric"), this);
+        auto* button = new QPushButton(i == 0 ? tr("Graphic Ã‚Â· Legacy") : tr("Parametric"), this);
         button->setCheckable(true); button->setAutoDefault(false);
         button->setAccessibleName(i == 0 ? tr("Graphic EQ mode") : tr("Parametric EQ mode"));
         m_modeSelector->addButton(button, i); button->setChecked(i == (legacy ? 0 : 1));
@@ -427,7 +428,7 @@ void TxEqDialog::buildUi()
     enableRow->addWidget(m_rangeRow);
 
     enableRow->addStretch();
-    auto* advancedToggle = new QPushButton(tr("Advanced ▸"), this);
+    auto* advancedToggle = new QPushButton(tr("Advanced Ã¢â€“Â¸"), this);
     advancedToggle->setObjectName(QStringLiteral("TxEqAdvancedToggle"));
     advancedToggle->setCheckable(true); advancedToggle->setAutoDefault(false);
     advancedToggle->setSizePolicy(QSizePolicy::Maximum, QSizePolicy::Fixed);
@@ -448,10 +449,10 @@ void TxEqDialog::buildUi()
     connect(advancedToggle, &QPushButton::toggled, this, [this, advancedToggle](bool on) {
         refreshAdvancedHeight();
         m_advancedScroll->setVisible(on);
-        advancedToggle->setText(on ? tr("Advanced ▾") : tr("Advanced ▸"));
+        advancedToggle->setText(on ? tr("Advanced Ã¢â€“Â¾") : tr("Advanced Ã¢â€“Â¸"));
     });
 
-    // ── Top strip: Enable + WDSP filter combos ──────────────────────
+    // Ã¢â€â‚¬Ã¢â€â‚¬ Top strip: Enable + WDSP filter combos Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
     QHBoxLayout* topRow = new QHBoxLayout;
     topRow->setSpacing(10);
 
@@ -521,7 +522,7 @@ void TxEqDialog::buildUi()
     sep->setFrameShadow(QFrame::Sunken);
     outer->addWidget(sep);
 
-    // ── Stacked legacy + parametric panels.  The chkLegacyEQ checkbox
+    // Ã¢â€â‚¬Ã¢â€â‚¬ Stacked legacy + parametric panels.  The chkLegacyEQ checkbox
     // toggles which one is visible.
     m_panelStack = new QStackedWidget(this);
     m_panelStack->setObjectName(QStringLiteral("TxEqPanelStack"));
@@ -576,20 +577,20 @@ void TxEqDialog::buildUi()
     resize(qMin(1000, available.width() - 40), qMin(720, available.height() - 60));
 }
 
-// ─────────────────────────────────────────────────────────────────────
-// Legacy panel build — From Thetis grpTXEQ at eqform.cs:1021-1561 [v2.10.3.13].
+// Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
+// Legacy panel build Ã¢â‚¬â€ From Thetis grpTXEQ at eqform.cs:1021-1561 [v2.10.3.13].
 // Preserved verbatim from the Phase 3M-3a-i Batch 3 implementation; the
 // only change in Batch 9 is the per-column slider/spinbox style fix
 // applied below.
-// ─────────────────────────────────────────────────────────────────────
+// Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
 
 namespace {
 
 // Build a vertical column for one band (or the preamp).  Returns the
 // outer column widget; populates *outSlider / *outDbSpin / *outFreqSpin
-// (any may be null — the preamp column has no freq spin).
+// (any may be null Ã¢â‚¬â€ the preamp column has no freq spin).
 //
-// Batch 9 styling fix — applies Style::sliderVStyle() to the slider,
+// Batch 9 styling fix Ã¢â‚¬â€ applies Style::sliderVStyle() to the slider,
 // Style::kSpinBoxStyle to both spinboxes, and a kTextPrimary colour
 // override to the header label.  Without this, the band columns
 // rendered with the system default theme inside an otherwise-dark
@@ -613,7 +614,7 @@ QWidget* buildBandColumn(const QString& headerLabel,
     QFont f = hdr->font();
     f.setBold(true);
     hdr->setFont(f);
-    // Batch 9 — apply project text colour so the band header reads
+    // Batch 9 Ã¢â‚¬â€ apply project text colour so the band header reads
     // against the dark dialog background.
     hdr->setStyleSheet(QStringLiteral("color: %1;")
                           .arg(NereusSDR::Style::kTextPrimary));
@@ -626,7 +627,7 @@ QWidget* buildBandColumn(const QString& headerLabel,
     s->setPageStep(3);              // matches LargeChange = 3
     s->setFixedHeight(180);
     s->setProperty(kBandIndexProp, bandIndex);
-    // Batch 9 — apply the project vertical slider style.
+    // Batch 9 Ã¢â‚¬â€ apply the project vertical slider style.
     s->setStyleSheet(NereusSDR::Style::sliderVStyle() + QStringLiteral("QSlider::handle:vertical { height: 4px; border-radius: 1px; margin: 0 -6px; }"));
     v->addWidget(s, 1, Qt::AlignHCenter);
     *outSlider = s;
@@ -636,7 +637,7 @@ QWidget* buildBandColumn(const QString& headerLabel,
     db->setSuffix(QString());
     db->setFixedWidth(62);
     db->setProperty(kBandIndexProp, bandIndex);
-    // Batch 9 — apply the project spinbox style.
+    // Batch 9 Ã¢â‚¬â€ apply the project spinbox style.
     db->setStyleSheet(NereusSDR::Style::kSpinBoxStyle);
     v->addWidget(db);
     auto* dbUnit = new QLabel(QObject::tr("dB"), col); dbUnit->setAlignment(Qt::AlignHCenter); v->addWidget(dbUnit);
@@ -648,7 +649,7 @@ QWidget* buildBandColumn(const QString& headerLabel,
                      TransmitModel::kTxEqFreqHzMax);
         hz->setSuffix(QString());
         hz->setProperty(kBandIndexProp, bandIndex);
-        // Batch 9 — apply the project spinbox style.
+        // Batch 9 Ã¢â‚¬â€ apply the project spinbox style.
         hz->setStyleSheet(NereusSDR::Style::kSpinBoxStyle);
         hz->ensurePolished();
         // Keep the arrows: Qt 6.12 collapses the padded NoButtons editor
@@ -689,7 +690,7 @@ QWidget* TxEqDialog::buildLegacyPanel()
     legacy->setContentsMargins(0, 0, 0, 0);
     legacy->setSpacing(6);
 
-    // ── Band columns row (preamp + 10 bands + dB scale label) ───────
+    // Ã¢â€â‚¬Ã¢â€â‚¬ Band columns row (preamp + 10 bands + dB scale label) Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
     QGroupBox* bandGroup = new QGroupBox(tr("TX EQ Bands"), panel);
     bandGroup->setMaximumHeight(380);
     QHBoxLayout* bandRow = new QHBoxLayout(bandGroup);
@@ -739,7 +740,7 @@ QWidget* TxEqDialog::buildLegacyPanel()
         bandRow->addWidget(col);
     }
 
-    // dB scale labels at the right edge — matches Thetis lblTXEQ15db /
+    // dB scale labels at the right edge Ã¢â‚¬â€ matches Thetis lblTXEQ15db /
     // lblTXEQ0dB / lblTXEQminus12db markers (eqform.cs:1358-1397).
     {
         QWidget* scaleCol = new QWidget(bandGroup);
@@ -752,7 +753,7 @@ QWidget* TxEqDialog::buildLegacyPanel()
         top->setAlignment(Qt::AlignLeft | Qt::AlignTop);
         mid->setAlignment(Qt::AlignLeft | Qt::AlignVCenter);
         bot->setAlignment(Qt::AlignLeft | Qt::AlignBottom);
-        // Batch 9 — match the band-column header styling so all dB
+        // Batch 9 Ã¢â‚¬â€ match the band-column header styling so all dB
         // labels read against the dark dialog background.
         const QString scaleStyle = QStringLiteral("color: %1;")
                                        .arg(NereusSDR::Style::kTextPrimary);
@@ -784,14 +785,14 @@ QWidget* TxEqDialog::buildLegacyPanel()
     return root;
 }
 
-// ─────────────────────────────────────────────────────────────────────
-// Parametric panel build — From Thetis pnlParaEQ + pnlParaEQ2 +
+// Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
+// Parametric panel build Ã¢â‚¬â€ From Thetis pnlParaEQ + pnlParaEQ2 +
 // ucParametricEq1 at eqform.cs:235-967 [v2.10.3.13].
 //
 // Native editor presentation keeps the configured graph above the selected
 // controls and preserves the existing Thetis values/ranges. Advanced controls
 // collapse; the independent band-button strip and numeric controls can scroll.
-// ─────────────────────────────────────────────────────────────────────
+// Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
 
 QWidget* TxEqDialog::buildParametricPanel()
 {
@@ -803,13 +804,13 @@ QWidget* TxEqDialog::buildParametricPanel()
     col->setSpacing(6);
 
     QHBoxLayout* editRow = nullptr;
-    // ── Edit row — eqform.cs:235-273 + 651-740 [v2.10.3.13].
+    // Ã¢â€â‚¬Ã¢â€â‚¬ Edit row Ã¢â‚¬â€ eqform.cs:235-273 + 651-740 [v2.10.3.13].
     // Designer order: # / f / dB (gain) / Q / Preamp / Reset.
     {
         QHBoxLayout* row = new QHBoxLayout;
         row->setSpacing(6);
 
-        // f — nudParaEQ_f (cs:267, max 20000 Hz).
+        // f Ã¢â‚¬â€ nudParaEQ_f (cs:267, max 20000 Hz).
         row->addSpacing(6);
         row->addWidget(new QLabel(tr("Frequency"), panel));
         m_paraFreqSpin = new QSpinBox(panel);
@@ -821,7 +822,7 @@ QWidget* TxEqDialog::buildParametricPanel()
             "Center frequency of the selected band in Hz."));
         row->addWidget(m_paraFreqSpin);
 
-        // Gain — nudParaEQ_gain (cs:271, ±24 dB).
+        // Gain Ã¢â‚¬â€ nudParaEQ_gain (cs:271, Ã‚Â±24 dB).
         row->addSpacing(6);
         row->addWidget(new QLabel(tr("Gain"), panel));
         m_paraGainSpin = new QDoubleSpinBox(panel);
@@ -834,7 +835,7 @@ QWidget* TxEqDialog::buildParametricPanel()
             "Gain of the selected band in dB.  Range -24 to +24 dB."));
         row->addWidget(m_paraGainSpin);
 
-        // Q — nudParaEQ_q (cs:269, range 0.2..20).
+        // Q Ã¢â‚¬â€ nudParaEQ_q (cs:269, range 0.2..20).
         row->addSpacing(6);
         row->addWidget(new QLabel(tr("Width (Q)"), panel));
         m_paraQSpin = new QDoubleSpinBox(panel);
@@ -847,7 +848,7 @@ QWidget* TxEqDialog::buildParametricPanel()
             "Range 0.2 (very wide) to 20 (very narrow)."));
         row->addWidget(m_paraQSpin);
 
-        // Preamp — nudParaEQ_preamp (cs:671-699, ±24 dB).
+        // Preamp Ã¢â‚¬â€ nudParaEQ_preamp (cs:671-699, Ã‚Â±24 dB).
         row->addSpacing(6);
         row->addWidget(new QLabel(tr("Preamp"), panel));
         m_paraPreampSpin = new QDoubleSpinBox(panel);
@@ -862,7 +863,7 @@ QWidget* TxEqDialog::buildParametricPanel()
 
         row->addStretch(1);
 
-        // Reset — btnParaEQReset (cs:731-740).
+        // Reset Ã¢â‚¬â€ btnParaEQReset (cs:731-740).
         m_paraResetBtn = new QPushButton(tr("Reset"), panel);
         m_paraResetBtn->setObjectName(QStringLiteral("TxEqParaResetBtn"));
         m_paraResetBtn->setToolTip(tr(
@@ -872,14 +873,14 @@ QWidget* TxEqDialog::buildParametricPanel()
         editRow = row;
     }
 
-    // ── Widget + right column ──────────────────────────────────────
+    // Ã¢â€â‚¬Ã¢â€â‚¬ Widget + right column Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
     QHBoxLayout* mainRow = new QHBoxLayout;
     mainRow->setSpacing(8);
 
     // ParametricEqWidget centered (replaces ucParametricEq1).
     m_parametricWidget = new ParametricEqWidget(panel);
     m_parametricWidget->setObjectName(QStringLiteral("TxEqParametricWidget"));
-    // Apply Thetis defaults — ucParametricEq1 widget property block at
+    // Apply Thetis defaults Ã¢â‚¬â€ ucParametricEq1 widget property block at
     // eqform.cs:928-967 [v2.10.3.13].
     m_parametricWidget->setDbMin(kParaDefaultDbMin);
     m_parametricWidget->setDbMax(kParaDefaultDbMax);
@@ -903,7 +904,7 @@ QWidget* TxEqDialog::buildParametricPanel()
     m_parametricWidget->setEditorPresentationEnabled(true);
     mainRow->addWidget(m_parametricWidget, 1);
 
-    // Right column — eqform.cs:241-275 + 402-600 [v2.10.3.13]:
+    // Right column Ã¢â‚¬â€ eqform.cs:241-275 + 402-600 [v2.10.3.13]:
     //   Log scale + Use Q Factors + Live Update + warning icon
     //   + Low / High freq spinboxes
     //   + 5/10/18 band radios
@@ -912,14 +913,14 @@ QWidget* TxEqDialog::buildParametricPanel()
     QVBoxLayout* rightCol = new QVBoxLayout(paraAdvanced);
     rightCol->setSpacing(6);
 
-    // chkLogScale — eqform.cs:468-478 (default unchecked).
+    // chkLogScale Ã¢â‚¬â€ eqform.cs:468-478 (default unchecked).
     m_paraLogScaleChk = new QCheckBox(tr("Log scale"), panel);
     m_paraLogScaleChk->setObjectName(QStringLiteral("TxEqParaLogScaleChk"));
     m_paraLogScaleChk->setToolTip(tr(
         "Render the parametric curve on a log frequency axis."));
     rightCol->addWidget(m_paraLogScaleChk);
 
-    // chkUseQFactors — eqform.cs:528-540 (default checked).
+    // chkUseQFactors Ã¢â‚¬â€ eqform.cs:528-540 (default checked).
     m_paraUseQFactorsChk = new QCheckBox(tr("Use Q Factors"), panel);
     m_paraUseQFactorsChk->setObjectName(QStringLiteral("TxEqParaUseQFactorsChk"));
     m_paraUseQFactorsChk->setChecked(true);
@@ -928,7 +929,7 @@ QWidget* TxEqDialog::buildParametricPanel()
         "the Q columns are ignored and the curve degenerates to flat-band."));
 
 
-    // chkPanaEQ_live + warning icon — eqform.cs:402-414 + 388-400.
+    // chkPanaEQ_live + warning icon Ã¢â‚¬â€ eqform.cs:402-414 + 388-400.
     {
         QHBoxLayout* liveRow = new QHBoxLayout;
         liveRow->setSpacing(4);
@@ -942,7 +943,7 @@ QWidget* TxEqDialog::buildParametricPanel()
             "When off, the WDSP profile is updated only on mouse-release."));
         liveRow->addWidget(m_paraLiveUpdateChk);
 
-        // Warning icon — eqform.cs:388-400 (pbParaEQ_live_warning.Visible
+        // Warning icon Ã¢â‚¬â€ eqform.cs:388-400 (pbParaEQ_live_warning.Visible
         // = false until live mode is engaged).  Use the system warning
         // icon as a stand-in for Thetis's bundled bitmap.
         QLabel* warnIcon = new QLabel(panel);
@@ -960,7 +961,7 @@ QWidget* TxEqDialog::buildParametricPanel()
 
     rightCol->addSpacing(6);
 
-    // 5 / 10 / 18 band radios — eqform.cs:493-526 [v2.10.3.13]
+    // 5 / 10 / 18 band radios Ã¢â‚¬â€ eqform.cs:493-526 [v2.10.3.13]
     // (panelTS1 wraps the three radios; default 10-band).
     {
         QGroupBox* grp = new QGroupBox(tr("Bands"), panel);
@@ -1094,6 +1095,22 @@ QWidget* TxEqDialog::buildParametricPanel()
         m_spectrumFloorSpin->setToolTip(tr(
             "Bottom of the live audio scale in dBFS (the top is 0 dBFS)."));
         scaleRow->addWidget(m_spectrumFloorSpin);
+        scaleRow->addSpacing(10);
+        m_spectrumHoldChk = new QCheckBox(tr("Hold"), panel);
+        m_spectrumHoldChk->setObjectName(QStringLiteral("TxEqSpectrumHoldChk"));
+        m_spectrumHoldChk->setToolTip(tr(
+            "Peak-hold the live transmitted spectrum so a narrow EQ notch stays "
+            "visible between speech peaks. Falls at the rate set beside it."));
+        scaleRow->addWidget(m_spectrumHoldChk);
+        m_spectrumHoldDecaySpin = new QSpinBox(panel);
+        m_spectrumHoldDecaySpin->setObjectName(QStringLiteral("TxEqSpectrumHoldDecaySpin"));
+        m_spectrumHoldDecaySpin->setRange(0, 60);
+        m_spectrumHoldDecaySpin->setValue(6);
+        m_spectrumHoldDecaySpin->setSuffix(tr(" dB/s"));
+        m_spectrumHoldDecaySpin->setMinimumWidth(74);
+        m_spectrumHoldDecaySpin->setToolTip(tr(
+            "How fast the held peaks fall, in dB per second (0 keeps them)."));
+        scaleRow->addWidget(m_spectrumHoldDecaySpin);
         scaleRow->addSpacing(4);
         m_audioFloorLabel = new QLabel(tr("Live --"), panel);
         m_audioFloorLabel->setObjectName(QStringLiteral("TxEqAudioFloorLabel"));
@@ -1119,7 +1136,7 @@ QWidget* TxEqDialog::buildParametricPanel()
             if (!channel->isRunning() && !m_radio->txAudioCheckActive()) { return; }
             std::vector<float> samples;
             channel->readSiphonSamples(samples, 1024);
-            m_parametricWidget->setSpectrumSamples(samples, 48000.0);
+            m_parametricWidget->setSpectrumSamples(samples, double(channel->txDspRate()));
             if (m_audioFloorLabel) {
                 const double floorDb =
                     m_parametricWidget->spectrumFloorMeasuredDb();
@@ -1138,6 +1155,24 @@ QWidget* TxEqDialog::buildParametricPanel()
         m_spectrumChk->setChecked(showAudio);
         m_parametricWidget->setSpectrumVisible(showAudio);
         if (showAudio) { m_spectrumTimer->start(); }
+        const bool txSpectrumHold = AppSettings::instance()
+            .value(QStringLiteral("Audio/TxEq/SpectrumHold"), false).toBool();
+        const int txHoldDecay = AppSettings::instance()
+            .value(QStringLiteral("Audio/TxEq/SpectrumHoldDecayDbPerSec"), 6).toInt();
+        m_spectrumHoldChk->setChecked(txSpectrumHold);
+        m_spectrumHoldDecaySpin->setValue(std::clamp(txHoldDecay, 0, 60));
+        m_parametricWidget->setSpectrumHoldEnabled(txSpectrumHold);
+        m_parametricWidget->setSpectrumHoldDecayDbPerSec(std::clamp(txHoldDecay, 0, 60));
+        connect(m_spectrumHoldChk, &QCheckBox::toggled, this, [this](bool on) {
+            m_parametricWidget->setSpectrumHoldEnabled(on);
+            AppSettings::instance().setValue(QStringLiteral("Audio/TxEq/SpectrumHold"), on);
+        });
+        connect(m_spectrumHoldDecaySpin, qOverload<int>(&QSpinBox::valueChanged), this,
+                [this](int value) {
+            m_parametricWidget->setSpectrumHoldDecayDbPerSec(value);
+            AppSettings::instance().setValue(
+                QStringLiteral("Audio/TxEq/SpectrumHoldDecayDbPerSec"), value);
+        });
         connect(m_spectrumFloorSpin, qOverload<int>(&QSpinBox::valueChanged), this,
                 [this](int value) {
             m_parametricWidget->setSpectrumFloorDb(value);
@@ -1190,13 +1225,13 @@ QWidget* TxEqDialog::buildParametricPanel()
     return root;
 }
 
-// ─────────────────────────────────────────────────────────────────────
+// Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
 // Signal wiring
-// ─────────────────────────────────────────────────────────────────────
+// Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
 
 void TxEqDialog::wireSignals()
 {
-    // ── chkLegacyEQ toggle — From eqform.cs:981 + 2862-2911 [v2.10.3.13].
+    // Ã¢â€â‚¬Ã¢â€â‚¬ chkLegacyEQ toggle Ã¢â‚¬â€ From eqform.cs:981 + 2862-2911 [v2.10.3.13].
     connect(m_modeSelector, &QButtonGroup::idClicked, this, [this](int id) { onLegacyToggled(id == 0); });
     connect(m_undoBtn, &QPushButton::clicked, this, &TxEqDialog::undoEdit);
     connect(m_redoBtn, &QPushButton::clicked, this, &TxEqDialog::redoEdit);
@@ -1223,11 +1258,11 @@ void TxEqDialog::wireSignals()
     connect(m_parametricWidget, &ParametricEqWidget::editStarted, this, [this] { beginEdit(); m_gestureActive = true; });
     connect(m_parametricWidget, &ParametricEqWidget::editFinished, this, [this] { m_gestureActive = false; finishEdit(); });
 
-    // ── Legacy panel: UI → model ────────────────────────────────────
+    // Ã¢â€â‚¬Ã¢â€â‚¬ Legacy panel: UI Ã¢â€ â€™ model Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
     connect(m_enableChk, &QCheckBox::toggled,
             this, &TxEqDialog::onEnableToggled);
 
-    // Slider/spin pair for preamp — use shared onPreampChanged.
+    // Slider/spin pair for preamp Ã¢â‚¬â€ use shared onPreampChanged.
     connect(m_preampSlider, &QSlider::valueChanged,
             this, &TxEqDialog::onPreampChanged);
     connect(m_preampSpin, qOverload<int>(&QSpinBox::valueChanged),
@@ -1251,7 +1286,7 @@ void TxEqDialog::wireSignals()
     connect(m_wintypeCombo, qOverload<int>(&QComboBox::currentIndexChanged),
             this, &TxEqDialog::onWintypeChanged);
 
-    // ── Parametric panel wiring ─────────────────────────────────────
+    // Ã¢â€â‚¬Ã¢â€â‚¬ Parametric panel wiring Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
     if (m_parametricWidget) {
         connect(m_parametricWidget, &ParametricEqWidget::pointsChanged,
                 this, &TxEqDialog::onParametricPointsChanged);
@@ -1318,7 +1353,7 @@ void TxEqDialog::wireSignals()
     connect(m_paraPreampSpin, qOverload<double>(&QDoubleSpinBox::valueChanged),
             this, &TxEqDialog::onParametricPreampSpinChanged);
 
-    // ── Model → UI ────────────────────────────────────────────────
+    // Ã¢â€â‚¬Ã¢â€â‚¬ Model Ã¢â€ â€™ UI Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
     if (!m_radio) {
         return;
     }
@@ -1358,9 +1393,9 @@ void TxEqDialog::wireSignals()
             this, &TxEqDialog::syncLegacyFromModel);
 }
 
-// ─────────────────────────────────────────────────────────────────────
-// User-driven slots — Legacy panel
-// ─────────────────────────────────────────────────────────────────────
+// Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
+// User-driven slots Ã¢â‚¬â€ Legacy panel
+// Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
 
 void TxEqDialog::onEnableToggled(bool on)
 {
@@ -1433,10 +1468,10 @@ void TxEqDialog::onWintypeChanged(int /*wintype*/)
     changed();
 }
 
-// ─────────────────────────────────────────────────────────────────────
+// Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
 // Legacy <-> Parametric panel toggle.
 // From Thetis chkLegacyEQ_CheckedChanged at eqform.cs:2862-2911 [v2.10.3.13].
-// We don't need to swap WDSP DSPRX paths (Thetis cs:2869-2871) — that
+// We don't need to swap WDSP DSPRX paths (Thetis cs:2869-2871) Ã¢â‚¬â€ that
 // belongs to the DSP layer, not to this TX-only dialog.
 // R-R3-49 (parity Task 4): the box writes the model's txEqUseLegacy;
 // RadioModel puts the curve it picks on the TX channel (Thetis's handler
@@ -1444,7 +1479,7 @@ void TxEqDialog::onWintypeChanged(int /*wintype*/)
 // panel follows the model (syncLegacyFromModel), so a profile load or the
 // Core's value moves it too. NereusSDR's RX EQ has no parametric path, so
 // Thetis's GetDSPRX(..).LegacyEQ lines (cs:2887-2889) have nothing to set.
-// ─────────────────────────────────────────────────────────────────────
+// Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
 
 void TxEqDialog::onLegacyToggled(bool legacy)
 {
@@ -1523,9 +1558,9 @@ void TxEqDialog::applySettingsPermitted()
     }
 }
 
-// ─────────────────────────────────────────────────────────────────────
+// Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
 // Parametric panel slots
-// ─────────────────────────────────────────────────────────────────────
+// Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
 
 void TxEqDialog::onParametricPointsChanged(bool isDragging)
 {
@@ -1595,7 +1630,7 @@ void TxEqDialog::onParametricBandCountChanged()
         QSignalBlocker blocker(m_bandCountGroup);
         m_bandCountGroup->button(m_parametricWidget->bandCount())->setChecked(true);
     }
-    m_countMessage->setText(tr("Currently %1 bands → %2 requested. Applying resets frequencies, gains and widths.")
+    m_countMessage->setText(tr("Currently %1 bands Ã¢â€ â€™ %2 requested. Applying resets frequencies, gains and widths.")
                            .arg(m_parametricWidget->bandCount()).arg(count));
     m_applyCountBtn->setText(tr("Apply %1 bands").arg(count));
     m_countNotice->show();
@@ -1604,7 +1639,7 @@ void TxEqDialog::onParametricBandCountChanged()
 void TxEqDialog::onParametricLowFreqChanged(double hz)
 {
     if (!m_parametricWidget || !m_paraHighSpin) { return; }
-    // Enforce the 1 kHz spread guard — clamp Low so it stays at least
+    // Enforce the 1 kHz spread guard Ã¢â‚¬â€ clamp Low so it stays at least
     // kMinFreqSpreadHz below High.
     const double hi = m_parametricWidget->frequencyMaxHz();
     if (hz + kMinFreqSpreadHz > hi) {
@@ -1929,9 +1964,9 @@ void TxEqDialog::onParametricPreampSpinChanged(double db)
     changed();
 }
 
-// ─────────────────────────────────────────────────────────────────────
+// Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
 // Edit-row sync helpers
-// ─────────────────────────────────────────────────────────────────────
+// Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
 
 void TxEqDialog::updateEditRowFromSelection()
 {
@@ -1960,7 +1995,7 @@ void TxEqDialog::updateEditRowFromSelection()
     const auto point = m_parametricWidget->points()[idx];
     f = point.frequencyHz; g = point.gainDb; q = point.q;
 
-    m_selectedLabel->setText(tr("Band %1 · %2 Hz").arg(point.bandId).arg(f, 0, 'f', 0));
+    m_selectedLabel->setText(tr("Band %1 Ã‚Â· %2 Hz").arg(point.bandId).arg(f, 0, 'f', 0));
     { QSignalBlocker b(m_widthSlider); m_widthSlider->setValue(qRound(1000 * std::log(q / .2) / std::log(100.0))); }
     m_ignoreUpdates = true;
     if (m_paraFreqSpin) {
@@ -1993,7 +2028,7 @@ void TxEqDialog::pushParametricToModel()
     // 1. Persist the parametric blob (consumed by profile save / load
     //    and by syncParametricFromModel on the next active-profile flip).
     // From Thetis eqform.cs:3254-3256 + Common.cs:1745-1762
-    // [v2.10.3.13] — SaveToJsonFromPoints(...) then Compress_gzip(json).
+    // [v2.10.3.13] Ã¢â‚¬â€ SaveToJsonFromPoints(...) then Compress_gzip(json).
     tx.setTxEqParaEqData(
         ParaEqEnvelope::encode(m_parametricWidget->saveToJson()));
 
@@ -2097,9 +2132,9 @@ void TxEqDialog::syncParametricControlsFromWidget()
     m_eqSynced = true;
 }
 
-// ─────────────────────────────────────────────────────────────────────
-// Model → UI sync (echo-guarded)
-// ─────────────────────────────────────────────────────────────────────
+// Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
+// Model Ã¢â€ â€™ UI sync (echo-guarded)
+// Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
 
 void TxEqDialog::syncFromModel()
 {
@@ -2159,10 +2194,10 @@ void TxEqDialog::syncFromModel()
     m_eqSynced = true;
 }
 
-// ─────────────────────────────────────────────────────────────────────
-// Hide-on-close — From Thetis frmCFCConfig.cs:477-482 [v2.10.3.13]
+// Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
+// Hide-on-close Ã¢â‚¬â€ From Thetis frmCFCConfig.cs:477-482 [v2.10.3.13]
 // pattern.  TxApplet keeps the singleton alive for fast re-show.
-// ─────────────────────────────────────────────────────────────────────
+// Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
 
 // NereusSDR-original editor transaction plumbing. Runtime snapshots preserve
 // doubles and stable IDs; the existing saved JSON and WDSP conversion stay intact.
@@ -2447,3 +2482,6 @@ void TxEqDialog::closeEvent(QCloseEvent* event)
 }
 
 } // namespace NereusSDR
+
+
+

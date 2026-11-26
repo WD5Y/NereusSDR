@@ -627,6 +627,13 @@ public:
 
     int channelId() const noexcept { return m_channelId; }
 
+    /// The transmit lane's DSP sample rate. The EQ/CFC audio overlays scale
+    /// their frequency axis with it, so they read it instead of assuming a
+    /// rate; a future engine/mode change then cannot mis-scale them.
+    /// Matches WdspEngine::kTxDspSampleRate.
+    static constexpr int kDspRate = 96000;
+    int txDspRate() const noexcept { return kDspRate; }
+
     // WDSP keeps its DEXP (VOX / downward expander) objects in a lookup table
     // with only four slots, separate from the channel table. The TX WDSP
     // channel id (WdspEngine::kTxChannelId, 5) is past its end, so DEXP is

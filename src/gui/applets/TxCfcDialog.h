@@ -407,9 +407,11 @@ private:
     QDoubleSpinBox* m_gainMaxSpin       = nullptr;
     QDoubleSpinBox* m_gainMinSpin       = nullptr;
     QCheckBox*      m_spectrumChk       = nullptr;
+    QCheckBox*      m_spectrumHoldChk   = nullptr;
     QWidget*        m_waveHost          = nullptr;
     TxWaveformStrip* m_waveStrip        = nullptr;
     QSpinBox*       m_spectrumFloorSpin = nullptr;
+    QSpinBox*       m_spectrumHoldDecaySpin = nullptr;
     QLabel*         m_audioFloorLabel   = nullptr;
     QTimer*         m_spectrumTimer     = nullptr;
     int             m_manualRangeLowHz  = 0;
