@@ -40,6 +40,10 @@ public:
     bool playLast(QString* error = nullptr);
     void stopPlayback();
     bool isPlaying() const { return m_sink != nullptr; }
+    /// Length of the last clip in ms, read from its WAV header and data size.
+    /// The engine playback path needs it before the clip is decoded; 0 when
+    /// there is no readable clip.
+    qint64 lastClipLengthMs() const;
 
 public slots:
     // DirectConnection from TxChannel::sip1OutputReady: copy only, under a

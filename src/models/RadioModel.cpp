@@ -3146,6 +3146,22 @@ RadioModel::RadioModel(Role role, std::unique_ptr<CwxSender> senderForTest, QObj
     }
     m_recordingsFacade = new RecordingsFacade(this);
     m_recordingsFacade->bind(m_recordingService.get());
+    if (m_recordingService) {
+        // The TX applet's PLAY uses the engine's local playback slot, so it is
+        // heard on the same output as RX/MON. The service ends the clip and
+        // reports it here, which re-enables the button.
+        connect(m_recordingService.get(), &RecordingService::playbackChanged, this,
+                [this](const ListenerId& who) {
+            if (who != QString::fromLatin1(RecordingService::kLocalListener)) {
+                return;
+            }
+            const std::optional<PlaybackState> state =
+                m_recordingService->playback(who);
+            const bool playingTx = state.has_value() && state->playing
+                && state->recordingId.startsWith(QStringLiteral("txAudio:"));
+            emit txAudioPlaybackChanged(playingTx);
+        });
+    }
     if (m_role == Role::Remote) {
         m_recordingsAccess = new RemoteRecordingsAccess(this);
     } else {
@@ -9500,11 +9516,45 @@ bool RadioModel::playLastTxAudioRecording(QString* error)
         if (error) { *error = tr("The TX audio recorder is not available."); }
         return false;
     }
+    // Playing through the audio engine, not Qt's default WDM endpoint: the
+    // ASIO client that owns the interface leaves a second WDM stream silent.
+    // The engine path is the one the operator already hears (RX, MON), and
+    // RecordingService ends the clip on its own and tells us so PLAY
+    // re-enables without a watchdog.
+    if (m_recordingService) {
+        const QString path = m_txAudioRecorder->lastFile();
+        if (path.isEmpty() || !QFileInfo::exists(path)) {
+            if (error) { *error = tr("There is no TX audio recording to play yet."); }
+            return false;
+        }
+        const QString who = QString::fromLatin1(RecordingService::kLocalListener);
+        const QString id = QStringLiteral("txAudio:") + QFileInfo(path).fileName();
+        m_recordingService->playFile(who, id, path,
+                                     m_txAudioRecorder->lastClipLengthMs());
+        const std::optional<PlaybackState> state =
+            m_recordingService->playback(who);
+        if (!state.has_value() || state->recordingId != id || !state->playing) {
+            if (error) { *error = tr("The TX audio recording could not be played."); }
+            return false;
+        }
+        qInfo() << "TX recording playback: audio engine speaker path" << path
+                << state->lengthMs << "ms";
+        emit txAudioPlaybackChanged(true);
+        return true;
+    }
     return m_txAudioRecorder->playLast(error);
 }
 
 void RadioModel::stopTxAudioPlayback()
 {
+    if (m_recordingService) {
+        const QString who = QString::fromLatin1(RecordingService::kLocalListener);
+        const std::optional<PlaybackState> state = m_recordingService->playback(who);
+        if (state.has_value() && state->playing
+            && state->recordingId.startsWith(QStringLiteral("txAudio:"))) {
+            m_recordingService->stopPlayback(who);
+        }
+    }
     if (m_txAudioRecorder) {
         m_txAudioRecorder->stopPlayback();
     }
@@ -9517,6 +9567,14 @@ bool RadioModel::isTxAudioRecording() const
 
 bool RadioModel::isTxAudioPlaying() const
 {
+    if (m_recordingService) {
+        const QString who = QString::fromLatin1(RecordingService::kLocalListener);
+        const std::optional<PlaybackState> state = m_recordingService->playback(who);
+        if (state.has_value() && state->playing
+            && state->recordingId.startsWith(QStringLiteral("txAudio:"))) {
+            return true;
+        }
+    }
     return m_txAudioRecorder && m_txAudioRecorder->isPlaying();
 }
 

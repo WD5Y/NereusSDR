@@ -242,12 +242,14 @@ m_recBtn->setToolTip(QStringLiteral(
 recRow->addWidget(m_recBtn, 1);
 
 m_playBtn = new QPushButton(QStringLiteral("PLAY"), this);
+m_playBtn->setCheckable(true);
 m_playBtn->setFixedHeight(22);
 m_playBtn->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
-m_playBtn->setStyleSheet(Style::buttonBaseStyle());
+m_playBtn->setStyleSheet(Style::buttonBaseStyle() + Style::redCheckedStyle());
 m_playBtn->setAccessibleName(QStringLiteral("Play last TX audio recording"));
 m_playBtn->setToolTip(QStringLiteral(
-    "Play the last TX audio recording on this computer's default output."));
+    "Play the last TX audio recording through this computer's audio output "
+    "(the RX/MON speakers). Click again to stop."));
 recRow->addWidget(m_playBtn, 1);
 
 m_stopBtn = new QPushButton(QStringLiteral("STOP"), this);

@@ -255,6 +255,23 @@ bool TxAudioRecorder::readWav(const QString& path, QByteArray& pcm,
     return true;
 }
 
+qint64 TxAudioRecorder::lastClipLengthMs() const
+{
+    if (m_lastFile.isEmpty()) {
+        return 0;
+    }
+    QByteArray pcm;
+    QAudioFormat source;
+    if (!readWav(m_lastFile, pcm, source, nullptr)) {
+        return 0;
+    }
+    const int frameBytes = 2 * source.channelCount();
+    if (frameBytes <= 0 || source.sampleRate() <= 0) {
+        return 0;
+    }
+    return qint64(pcm.size() / frameBytes) * 1000 / source.sampleRate();
+}
+
 QByteArray TxAudioRecorder::convertForDevice(const QByteArray& pcm,
                                              const QAudioFormat& source,
                                              const QAudioFormat& target)

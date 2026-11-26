@@ -2805,14 +2805,25 @@ void TxApplet::wireMonitorSection(TxMonitorSection* s)
         });
     }
     if (auto* playBtn = s->playButton()) {
-        connectRow(s, playBtn, &QPushButton::clicked, [this](bool) {
+        connectRow(s, playBtn, &QPushButton::clicked, [this, playBtn](bool checked) {
+            if (!checked) {
+                m_model->stopTxAudioPlayback();
+                return;
+            }
             QString error;
             if (!m_model->playLastTxAudioRecording(&error)) {
+                QSignalBlocker b(playBtn);
+                playBtn->setChecked(false);
                 QMessageBox::warning(this, tr("TX audio playback"), error);
             }
         });
         connectRow(s, m_model, &RadioModel::txAudioPlaybackChanged,
-                [playBtn](bool playing) { playBtn->setEnabled(!playing); });
+                [playBtn](bool playing) {
+            // The clip lights PLAY while it plays and releases it at the end,
+            // the way REC shows its state.
+            QSignalBlocker b(playBtn);
+            playBtn->setChecked(playing);
+        });
     }
     if (auto* stopBtn = s->stopButton()) {
         connectRow(s, stopBtn, &QPushButton::clicked, [this](bool) {
