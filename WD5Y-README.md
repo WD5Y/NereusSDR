@@ -83,6 +83,7 @@ WaveNode helper safety and Output Spectrum
 | 2026-11-23 | Nereus | WaveNode **Output-Spectrum** panel, fast-sample forwarding and the span/floor/peak/rate tuning controls |
 | 2026-11-25 | Nereus | TX/N shows the transmit trace/waterfall (DUP lifted before the switch, MON untouched); Output Spectrum Hold, WAITING ON TX receive view, first-TX guards |
 | 2026-11-26 | Nereus | EQ/CFC live-audio **Hold** with adjustable decay; overlays read the channel DSP rate (48 kHz RX, 96 kHz TX) with an 8-192 kHz clamp |
+| 2026-11-26 | Nereus | TX REC/PLAY: PLAY checkable, engine speaker path, newest-clip fallback, REC then PLAY finalizes |
 
 ---
 
@@ -581,6 +582,9 @@ When a change lands, add it to the matching part above and to the appendix.
 | `95c144c44` | 2026-11-23 | Add output-spectrum tuning controls |
 | `03cc125d0` | 2026-11-25 | Fix TX/N transmit display; add output-spectrum hold and waiting view |
 | `df63f5a61` | 2026-11-26 | Add EQ/CFC audio hold and channel-rate-safe overlays |
+| `d74432ab9` | 2026-11-26 | Release PLAY from a stuck WDM sink |
+| `6db4209b8` | 2026-11-26 | Play TX audio through the engine speaker path |
+| `ad1f432fe` | 2026-11-26 | Keep the last TX clip playable across restarts |
 
 ---
 
@@ -612,6 +616,7 @@ When a change lands, add it to the matching part above and to the appendix.
 | `c2188a2` | 2026-11-23 | Bump to 2026.11.23 and finish output-spectrum tuning |
 | `5ec93fa` | 2026-11-25 | Release 2026.11.25: TX/N transmit display and output-spectrum hold |
 | `15535fe` | 2026-11-26 | Release 2026.11.26: EQ/CFC audio hold and rate-safe overlays |
+| `312b0bf` | 2026-11-26 | Play TX audio through the engine and keep the last clip |
 
 ---
 
