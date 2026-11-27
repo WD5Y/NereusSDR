@@ -3145,6 +3145,7 @@ RadioModel::RadioModel(Role role, std::unique_ptr<CwxSender> senderForTest, QObj
     autoAgcTick->setInterval(500);
     connect(autoAgcTick, &QTimer::timeout, this, [this]() {
         if (m_moxController && m_moxController->isMox()) { return; }
+        if (m_slices.isEmpty()) { return; }
         const QList<SliceModel*> slices = m_slices;
         for (SliceModel* slice : slices) {
             if (!slice || !slice->autoAgcEnabled()
@@ -3165,7 +3166,10 @@ RadioModel::RadioModel(Role role, std::unique_ptr<CwxSender> senderForTest, QObj
             }
         }
     });
-    autoAgcTick->start();
+    // Start well after the window and radio are up. Starting it in the
+    // constructor let it fire while the UI/slices were still being built,
+    // which crashed on the first readback.
+    QTimer::singleShot(10000, this, [autoAgcTick]() { autoAgcTick->start(500); });
     // Recordings (imported feature): created after the MOX controller, which
     // the voice keyer keys through (a null controller refuses every send).
     if (m_role == Role::Local) {
