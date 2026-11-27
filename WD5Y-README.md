@@ -85,6 +85,7 @@ WaveNode helper safety and Output Spectrum
 | 2026-11-26 | Nereus | EQ/CFC live-audio **Hold** with adjustable decay; overlays read the channel DSP rate (48 kHz RX, 96 kHz TX) with an 8-192 kHz clamp |
 | 2026-11-26 | Nereus | TX REC/PLAY: PLAY checkable, engine speaker path, newest-clip fallback, REC then PLAY finalizes |
 | 2026-11-26 | Nereus | Output-Spectrum: key-up/marker rejection, mode-aware view (AM/CW centred, USB/LSB one-sided), UDP re-arm |
+| 2026-11-27 | Nereus | Audio Chain inspector (RX/TX STG), real TX EQ/leveler/CFC/comp meters, VAX TX gain, TX DEXP audio, measurement procedure |
 
 ---
 
@@ -622,6 +623,8 @@ When a change lands, add it to the matching part above and to the appendix.
 | `15535fe` | 2026-11-26 | Release 2026.11.26: EQ/CFC audio hold and rate-safe overlays |
 | `312b0bf` | 2026-11-26 | Play TX audio through the engine and keep the last clip |
 | `3d4e22f` | 2026-11-26 | Output spectrum: mode view, key-up guard and UDP re-arm |
+| `839384d` | 2026-11-27 | Release 2026.11.27: audio chain inspector and audio-path fixes |
+| `00a989dd2` | 2026-11-27 | Add the audio chain inspector and audio-path fixes |
 
 ---
 
