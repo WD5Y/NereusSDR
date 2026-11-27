@@ -761,6 +761,20 @@ private:
         socket.writeDatagram(command.toLatin1(), QHostAddress::LocalHost, 9389);
     }
 
+    // A panel opened before the helper (or after a helper restart) can hold a
+    // socket the operating system no longer delivers to. Drop and bind it
+    // again while no frame arrives; the command resend follows.
+    void rebindSocket()
+    {
+        if (!m_socket) { return; }
+        m_socket->close();
+        const bool bound = m_socket->bind(QHostAddress::LocalHost, quint16(m_port),
+                                          QUdpSocket::ShareAddress
+                                              | QUdpSocket::ReuseAddressHint);
+        qInfo() << "Output spectrum: UDP" << m_port
+                << (bound ? "re-armed" : "rebind failed");
+    }
+
     void readPending()
     {
         if (!m_socket) { return; }
@@ -993,8 +1007,7 @@ private:
     // 0 centred (AM/CW), 1 USB (0 Hz at the left edge), 2 LSB (0 Hz at the
     // right edge). Auto follows the transmit mode; the manual choices keep
     // either the centred or the real-sideband view.
-    int resolveView() const
-    {
+    int resolveView() const    {
         const int selection = m_view ? m_view->currentData().toInt() : 0;
         if (selection == 1) { return 0; }
         const DSPMode mode = currentTxMode();
@@ -1038,6 +1051,9 @@ private:
     void tickPower()
     {
         if (!m_caption) { return; }
+        // Follow the transmit mode even when no frame is arriving, so an
+        // LSB/USB change repaints the axis at once instead of waiting for RF.
+        m_viewMode = resolveView();
         // Safety net (same idea as the helper meter-binding fix): a WaveNodeUsb
         // restart or a stalled USB stream must not leave the panel stuck on an
         // old trace or a stale "WNFS" status. After 3 s with no frame, drop to
@@ -1047,6 +1063,11 @@ private:
             m_gotData = false;
             m_seq = 0;
             m_averageHistory.clear();
+        }
+        if (!m_preview && !m_gotData && (m_txSeqActive || m_seq == 0)
+            && (!m_rearmClock.isValid() || m_rearmClock.elapsed() > 5000)) {
+            rebindSocket();
+            m_rearmClock.restart();
         }
         if (!m_preview && !m_gotData) { sendCommands(); }
         if (m_demo->isChecked() && m_demoTimer && !m_demoTimer->isActive()) {
@@ -1139,6 +1160,7 @@ private:
     bool m_txSeqActive{false};
     bool m_holdCaptured{false};
     QElapsedTimer m_txClock;
+    QElapsedTimer m_rearmClock;
     int m_txLogFrames{0};
     RadioModel* m_radio{nullptr};
     int m_viewMode{0};
