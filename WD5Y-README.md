@@ -643,6 +643,8 @@ When a change lands, add it to the matching part above and to the appendix.
 | `4c47f5b58` | 2026-11-27 | Show the full pre/post-AGC notation in the NR chain row (PR) |
 | `b1205c4` | 2026-11-27 | Stabilize Auto AGC-T and add the floor calibration |
 | `3a4bae348` | 2026-11-27 | Stabilize Auto AGC-T and add the floor calibration (PR) |
+| `5dfb660` | 2026-11-27 | Open AGC/ALC setup from the live AGC line |
+| `3a258c276` | 2026-11-27 | Open AGC/ALC setup from the live AGC line (PR) |
 
 ---
 
