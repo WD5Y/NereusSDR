@@ -637,6 +637,8 @@ When a change lands, add it to the matching part above and to the appendix.
 | `c4b38d110` | 2026-11-27 | Add Auto AGC-T hysteresis and RX stage placement (PR) |
 | `21176ae` | 2026-11-27 | Track the applied RX EQ placement |
 | `6b9582b3f` | 2026-11-27 | Track the applied RX EQ placement (PR) |
+| `83681be` | 2026-11-27 | Show the full pre/post-AGC notation in the NR chain row |
+| `4c47f5b58` | 2026-11-27 | Show the full pre/post-AGC notation in the NR chain row (PR) |
 
 ---
 
