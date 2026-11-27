@@ -86,6 +86,7 @@ WaveNode helper safety and Output Spectrum
 | 2026-11-26 | Nereus | TX REC/PLAY: PLAY checkable, engine speaker path, newest-clip fallback, REC then PLAY finalizes |
 | 2026-11-26 | Nereus | Output-Spectrum: key-up/marker rejection, mode-aware view (AM/CW centred, USB/LSB one-sided), UDP re-arm |
 | 2026-11-27 | Nereus | Audio Chain inspector (RX/TX STG), real TX EQ/leveler/CFC/comp meters, VAX TX gain, TX DEXP audio, measurement procedure |
+| 2026-11-27 | Nereus | RX stage probes (true dBFS), AGC-T -100 dBm default/migration, Auto AGC-T applied and persistent |
 
 ---
 
@@ -625,6 +626,8 @@ When a change lands, add it to the matching part above and to the appendix.
 | `3d4e22f` | 2026-11-26 | Output spectrum: mode view, key-up guard and UDP re-arm |
 | `839384d` | 2026-11-27 | Release 2026.11.27: audio chain inspector and audio-path fixes |
 | `00a989dd2` | 2026-11-27 | Add the audio chain inspector and audio-path fixes |
+| `0a032a1` | 2026-11-27 | Add RX stage probes, fix AGC-T and apply Auto AGC |
+| `62cf72b2f` | 2026-11-27 | Add RX stage probes, fix AGC-T and apply Auto AGC (PR) |
 
 ---
 
