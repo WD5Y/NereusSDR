@@ -628,6 +628,8 @@ When a change lands, add it to the matching part above and to the appendix.
 | `00a989dd2` | 2026-11-27 | Add the audio chain inspector and audio-path fixes |
 | `0a032a1` | 2026-11-27 | Add RX stage probes, fix AGC-T and apply Auto AGC |
 | `62cf72b2f` | 2026-11-27 | Add RX stage probes, fix AGC-T and apply Auto AGC (PR) |
+| `4632777` | 2026-11-27 | Refresh the AGC top and damp its console display |
+| `6f276c33d` | 2026-11-27 | Refresh the AGC top and damp its console display (PR) |
 
 ---
 
