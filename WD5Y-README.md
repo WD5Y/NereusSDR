@@ -89,6 +89,7 @@ WaveNode helper safety and Output Spectrum
 | 2026-11-27 | Nereus | RX stage probes (true dBFS), AGC-T -100 dBm default/migration, Auto AGC-T applied and persistent |
 | 2026-11-27 | Nereus | Auto AGC-T 20 dB trim + 2 dB/1 s hysteresis; RX EQ pre/post-AGC and NR placement selectors with Reset |
 | 2026-11-27 | Nereus | Auto AGC-T single writer, 4096-referred floor + adjustable CAL, live AGC-T/RF ptbs locked while AUTO is on |
+| 2026-11-27 | Nereus | Click or right-click the live NF/CAL/offset line to open Setup → AGC/ALC |
 
 ---
 

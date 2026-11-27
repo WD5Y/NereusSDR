@@ -183,6 +183,7 @@ class QMenu;
 class QSlider;
 class QTimer;
 class QSpinBox;
+class QEvent;
 class QStackedWidget;
 class QToolButton;
 class QWidget;
@@ -371,6 +372,7 @@ signals:
     void stopListeningRequested(int sliceId);
 
 private:
+    bool eventFilter(QObject* watched, QEvent* event) override;
     void buildUi();
     void connectSlice(SliceModel* s);
     void disconnectSlice(SliceModel* s);

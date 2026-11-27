@@ -263,6 +263,7 @@
 
 #include <QFontMetrics>
 #include <QEvent>
+#include <QMouseEvent>
 #include <QGuiApplication>
 
 #include "core/BoardCapabilities.h"
@@ -1456,6 +1457,12 @@ void RxApplet::buildUi()
         // Not in StyleConstants; distinct from kGreenBg/kGreenText. Kept as one-off.
         m_agcInfoLabel->setStyleSheet(QStringLiteral("color: #33aa33; font-size: 7px; padding: 0 2px;"));
         m_agcInfoLabel->hide();
+        // Click the live values to reach the ± Offset in Setup. Right-click
+        // follows the same path as the AGC-T slider and the AUTO button.
+        m_agcInfoLabel->installEventFilter(this);
+        m_agcInfoLabel->setCursor(Qt::PointingHandCursor);
+        m_agcInfoLabel->setToolTip(tr("Click to open Setup \u2192 DSP \u2192 AGC/ALC "
+                                      "and adjust the \u00b1 Offset."));
         containerLayout->addWidget(m_agcInfoLabel);
 
         // Slider row: full container width — no sibling widgets.
@@ -3736,6 +3743,21 @@ void RxApplet::pollRxEqMeters()
                                           : 2;
     }
     paintRxEqBadge(m_rxEqLevelBadge, QStringLiteral("LVL"), value, level);
+}
+
+bool RxApplet::eventFilter(QObject* watched, QEvent* event)
+{
+    // The live NF / CAL / offset line is the natural shortcut to the Setup
+    // page that holds the ± Offset. Both left and right click go there; the
+    // AGC-T slider and AUTO button already use the same signal.
+    if (watched == m_agcInfoLabel && event->type() == QEvent::MouseButtonRelease) {
+        auto* mouse = static_cast<QMouseEvent*>(event);
+        if (mouse->button() == Qt::LeftButton || mouse->button() == Qt::RightButton) {
+            emit openSetupRequested();
+            return true;
+        }
+    }
+    return QWidget::eventFilter(watched, event);
 }
 
 } // namespace NereusSDR
