@@ -35,7 +35,10 @@ public:
     bool start(int sampleRate, QString* error = nullptr);
     void stop();
     bool isRecording() const { return m_recording.load(std::memory_order_acquire); }
-    QString lastFile() const { return m_lastFile; }
+    /// The clip REC last wrote, or the newest tx-audio-*.wav in the
+    /// recordings folder when this session has not recorded yet (a restart
+    /// must not leave PLAY with nothing to play).
+    QString lastFile() const;
 
     bool playLast(QString* error = nullptr);
     void stopPlayback();
@@ -62,6 +65,8 @@ private slots:
 private:
     void writeHeader();
     void rewriteSizes();
+    static QString recordingsDirectory();
+    static bool hasAudio(const QString& path);
     static bool readWav(const QString& path, QByteArray& pcm,
                         QAudioFormat& format, QString* error);
     static QByteArray convertForDevice(const QByteArray& pcm,

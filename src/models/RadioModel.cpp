@@ -9516,6 +9516,11 @@ bool RadioModel::playLastTxAudioRecording(QString* error)
         if (error) { *error = tr("The TX audio recorder is not available."); }
         return false;
     }
+    // REC then PLAY is a normal gesture: close the clip first so its sizes are
+    // patched and PLAY offers what was just recorded, not a header-only file.
+    if (m_txAudioRecorder->isRecording()) {
+        m_txAudioRecorder->stop();
+    }
     // Playing through the audio engine, not Qt's default WDM endpoint: the
     // ASIO client that owns the interface leaves a second WDM stream silent.
     // The engine path is the one the operator already hears (RX, MON), and

@@ -17,6 +17,18 @@ namespace NereusSDR {
 
 namespace {
 
+QString musicRoot()
+{
+    QString root = QStandardPaths::writableLocation(QStandardPaths::MusicLocation);
+    if (root.isEmpty()) {
+        root = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
+    }
+    if (root.isEmpty()) {
+        root = QDir::homePath();
+    }
+    return root;
+}
+
 void putLe16(QByteArray& out, quint16 value)
 {
     char bytes[2];
@@ -74,14 +86,7 @@ bool TxAudioRecorder::start(int sampleRate, QString* error)
         m_file.close();
     }
 
-    QString root = QStandardPaths::writableLocation(QStandardPaths::MusicLocation);
-    if (root.isEmpty()) {
-        root = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
-    }
-    if (root.isEmpty()) {
-        root = QDir::homePath();
-    }
-    const QString directory = root + QStringLiteral("/NereusSDR");
+    const QString directory = recordingsDirectory();
     if (!QDir().mkpath(directory)) {
         if (error) { *error = tr("Could not create the recording folder: %1").arg(directory); }
         return false;
@@ -240,8 +245,14 @@ bool TxAudioRecorder::readWav(const QString& path, QByteArray& pcm,
             source.setSampleFormat(QAudioFormat::Int16);
         } else if (id == "data") {
             dataOffset = body;
-            dataSize = static_cast<int>(std::min<quint32>(
-                size, static_cast<quint32>(all.size() - body)));
+            const qint64 available = all.size() - body;
+            // A writer that has not patched its sizes yet (or a session that
+            // ended mid-recording) leaves 0 here; the bytes on disk are the
+            // truth then.
+            dataSize = size == 0
+                ? static_cast<int>(std::max<qint64>(0, available))
+                : static_cast<int>(std::min<qint64>(
+                      size, std::max<qint64>(0, available)));
         }
         offset = body + static_cast<int>(size) + (size & 1u);
     }
@@ -257,12 +268,13 @@ bool TxAudioRecorder::readWav(const QString& path, QByteArray& pcm,
 
 qint64 TxAudioRecorder::lastClipLengthMs() const
 {
-    if (m_lastFile.isEmpty()) {
+    const QString file = lastFile();
+    if (file.isEmpty()) {
         return 0;
     }
     QByteArray pcm;
     QAudioFormat source;
-    if (!readWav(m_lastFile, pcm, source, nullptr)) {
+    if (!readWav(file, pcm, source, nullptr)) {
         return 0;
     }
     const int frameBytes = 2 * source.channelCount();
@@ -270,6 +282,72 @@ qint64 TxAudioRecorder::lastClipLengthMs() const
         return 0;
     }
     return qint64(pcm.size() / frameBytes) * 1000 / source.sampleRate();
+}
+
+QString TxAudioRecorder::recordingsDirectory()
+{
+    return musicRoot() + QStringLiteral("/NereusSDR");
+}
+
+QString TxAudioRecorder::lastFile() const
+{
+    // The newest clip that actually holds audio. A recording that was just
+    // started (or ended with no input) can leave a header-only WAV; offering
+    // it would make PLAY run for 0 ms.
+    QStringList candidates;
+    if (!m_lastFile.isEmpty() && QFile::exists(m_lastFile)) {
+        candidates.append(m_lastFile);
+    }
+    QDir dir(recordingsDirectory());
+    if (dir.exists()) {
+        const QStringList names = dir.entryList(
+            {QStringLiteral("tx-audio-*.wav")}, QDir::Files, QDir::Time);
+        for (const QString& name : names) {
+            const QString path = dir.filePath(name);
+            if (!candidates.contains(path)) {
+                candidates.append(path);
+            }
+        }
+    }
+    for (const QString& path : candidates) {
+        if (hasAudio(path)) {
+            return path;
+        }
+    }
+    return {};
+}
+
+bool TxAudioRecorder::hasAudio(const QString& path)
+{
+    QFile file(path);
+    if (!file.open(QIODevice::ReadOnly) || file.size() <= 44) {
+        return false;
+    }
+    const QByteArray head = file.read(12);
+    if (head.size() < 12 || head.mid(0, 4) != "RIFF" || head.mid(8, 4) != "WAVE") {
+        return false;
+    }
+    qint64 offset = 12;
+    while (offset + 8 <= file.size()) {
+        if (file.seek(offset) == false) {
+            return false;
+        }
+        const QByteArray id = file.read(4);
+        const QByteArray sizeBytes = file.read(4);
+        if (id.size() < 4 || sizeBytes.size() < 4) {
+            return false;
+        }
+        const quint32 size = readLe32(sizeBytes, 0);
+        const qint64 body = offset + 8;
+        if (id == "data") {
+            const qint64 available = file.size() - body;
+            return available > 0
+                && (size == 0
+                    || std::min<qint64>(size, available) > 0);
+        }
+        offset = body + size + (size & 1);
+    }
+    return false;
 }
 
 QByteArray TxAudioRecorder::convertForDevice(const QByteArray& pcm,
@@ -335,13 +413,14 @@ QByteArray TxAudioRecorder::convertForDevice(const QByteArray& pcm,
 
 bool TxAudioRecorder::playLast(QString* error)
 {
-    if (m_lastFile.isEmpty() || !QFile::exists(m_lastFile)) {
+    const QString file = lastFile();
+    if (file.isEmpty()) {
         if (error) { *error = tr("There is no TX audio recording to play yet."); }
         return false;
     }
     QByteArray pcm;
     QAudioFormat source;
-    if (!readWav(m_lastFile, pcm, source, error)) {
+    if (!readWav(file, pcm, source, error)) {
         return false;
     }
 
