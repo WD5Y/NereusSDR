@@ -27359,7 +27359,7 @@ void RadioModel::wireSliceSignals(SliceModel* slice)
         if (m_syncingAgc) { return; }
 
         // From Thetis v2.10.3.13 console.cs:49129-49130 â€” manual drag disables auto
-        if (slice->autoAgcEnabled()) {
+        if (slice->autoAgcEnabled() && !slice->autoAgcApplying()) {
             slice->setAutoAgcEnabled(false);
         }
 

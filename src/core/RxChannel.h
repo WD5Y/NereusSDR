@@ -769,6 +769,12 @@ public:
     // WDSP: third_party/wdsp/src/apfshadow.c
     bool apfEnabled() const { return m_apfEnabled.load(); }
     void setApfEnabled(bool enabled);
+    /// Read-only stage probes for the Audio Chain inspector. On only while
+    /// that window is open; they copy no samples and change no audio.
+    bool rxProbesEnabled() const { return m_rxProbesEnabled.load(); }
+    void setRxProbesEnabled(bool enabled);
+    /// dBFS peak at probe index 0..8 (see wdsp_api.h); -400 when no signal.
+    double rxProbeDb(int index) const;
     void setApfFreq(double hz);
     // The value last handed to setApfFreq, in Hz (0 before the first one).
     // WDSP has no getter for the SPCW frequency; carried so the APF centre
@@ -1506,6 +1512,7 @@ private:
     // apf: Audio Peak Filter — off by default
     // From Thetis radio.cs:1910 — rx_apf_run default = false
     std::atomic<bool> m_apfEnabled{false};
+    std::atomic<bool> m_rxProbesEnabled{false};
     // ssql: SSB syllabic squelch — off by default
     // From Thetis radio.cs:1185 — _bSSqlOn default = false
     // Upstream inline attribution preserved verbatim (radio.cs:1183):

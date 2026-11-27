@@ -2379,6 +2379,7 @@ set(GUI_SOURCES
     src/gui/applets/TxPowerSection.cpp
     src/gui/applets/TxVoxSection.cpp
     src/gui/applets/TxEqDialog.cpp
+    src/gui/applets/AudioChainDialog.cpp
     src/gui/applets/RxEqDialog.cpp
     src/gui/applets/TxCfcDialog.cpp
     src/gui/applets/PhoneCwApplet.cpp

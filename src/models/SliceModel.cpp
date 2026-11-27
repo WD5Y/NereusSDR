@@ -1442,6 +1442,7 @@ void SliceModel::setStationAutoAgcNoiseFloor(double dbm, bool valid, quint64 gen
     m_stationAutoAgcNoiseFloorValid = valid;
     m_stationAutoAgcNoiseFloorGeneration = generation;
     emit stationAutoAgcNoiseFloorChanged();
+    applyAutoAgcThreshold();
 }
 
 // ── Remote Daemon R2 Task 8: inbound mirror hook ─────────────────────────────
@@ -1889,6 +1890,7 @@ void SliceModel::setAutoAgcEnabled(bool on)
         m_autoAgcEnabled = on;
         emit autoAgcEnabledChanged(on);
     }
+    if (on) { applyAutoAgcThreshold(); }
 }
 
 void SliceModel::setAutoAgcOffset(double dB)
@@ -1897,6 +1899,20 @@ void SliceModel::setAutoAgcOffset(double dB)
     if (!qFuzzyCompare(m_autoAgcOffset, dB)) {
         m_autoAgcOffset = dB;
         emit autoAgcOffsetChanged(dB);
+    }
+    applyAutoAgcThreshold();
+}
+
+void SliceModel::applyAutoAgcThreshold()
+{
+    if (!m_autoAgcEnabled || !m_stationAutoAgcNoiseFloorValid) { return; }
+    const int threshold = std::clamp(
+        int(std::lround(m_stationAutoAgcNoiseFloorDbm + m_autoAgcOffset)),
+        -160, 2);
+    if (threshold != m_agcThreshold) {
+        m_autoAgcApplying = true;
+        setAgcThreshold(threshold);
+        m_autoAgcApplying = false;
     }
 }
 
@@ -3976,7 +3992,15 @@ void SliceModel::restoreFromSettings(Band band, bool restoreTuning)
         }
     }
     if (s.contains(bp + QStringLiteral("AgcThreshold"))) {
-        setAgcThreshold(s.value(bp + QStringLiteral("AgcThreshold")).toInt());
+        int threshold = s.value(bp + QStringLiteral("AgcThreshold")).toInt();
+        // 2026-11-27: the old -20 dBu placeholder (and values near it) held
+        // the AGC at maximum gain. Migrate the placeholder range to the
+        // Thetis-like -100 dBm operating point once.
+        if (threshold > -40) {
+            threshold = -100;
+            s.setValue(bp + QStringLiteral("AgcThreshold"), threshold);
+        }
+        setAgcThreshold(threshold);
     }
     if (s.contains(bp + QStringLiteral("AgcHang"))) {
         setAgcHang(s.value(bp + QStringLiteral("AgcHang")).toInt());

@@ -1404,7 +1404,7 @@ void RxApplet::buildUi()
 
         headerRow->addStretch(1);
 
-        m_agcTLabel = new QLabel(QStringLiteral("-20"), m_agcTContainer);
+        m_agcTLabel = new QLabel(QStringLiteral("-100"), m_agcTContainer);
         m_agcTLabel->setStyleSheet(QStringLiteral("color: %1; font-size: 11px;").arg(Style::kTextPrimary));
         m_agcTLabel->setFixedWidth(32);
         m_agcTLabel->setAlignment(Qt::AlignRight);
@@ -1456,14 +1456,14 @@ void RxApplet::buildUi()
         m_agcTSlider->setRange(ControlRanges::kAgcThresholdMinDb,
                                ControlRanges::kAgcThresholdMaxDb);
         m_agcTSlider->setSingleStep(ControlRanges::kAgcThresholdStepDb);
-        m_agcTSlider->setValue(-20);
+        m_agcTSlider->setValue(-100);
         m_agcTSlider->setFixedHeight(18);
         m_agcTSlider->setStyleSheet(
             QStringLiteral("QSlider::groove:horizontal { background: %1; height: 6px; border-radius: 3px; }"
                             "QSlider::handle:horizontal { background: %2; width: 12px; margin: -3px 0; border-radius: 6px; }")
                 .arg(Style::kButtonBg, Style::kAccent));
         // From Thetis console.resx:8397 — ptbRF.ToolTip (ptbRF is the AGC-T slider)
-        m_agcTSlider->setToolTip(QStringLiteral("AGC Max Gain - Operates similarly to traditional RF Gain. Right click AUTO based on noise floor."));
+        m_agcTSlider->setToolTip(QStringLiteral("AGC-T threshold in dBm (Thetis range -160..+2). Lower = more gain, higher = less. Right-click AUTO from the noise floor."));
         containerLayout->addWidget(m_agcTSlider);
 
         // Second row: info sub-line (hidden by default)

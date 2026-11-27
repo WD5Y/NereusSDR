@@ -2069,6 +2069,31 @@ void RxChannel::setApfEnabled(bool enabled)
 #endif
 }
 
+void RxChannel::setRxProbesEnabled(bool enabled)
+{
+    if (enabled == m_rxProbesEnabled.load()) {
+        return;
+    }
+    m_rxProbesEnabled.store(enabled);
+#ifdef HAVE_WDSP
+    runKeyed(laneParameter("setRxProbesEnabled"), 0, [=, this]() {
+        SetRXAProbeRun(m_channelId, enabled ? 1 : 0);
+    });
+#else
+    Q_UNUSED(enabled);
+#endif
+}
+
+double RxChannel::rxProbeDb(int index) const
+{
+#ifdef HAVE_WDSP
+    return GetRXAProbe(m_channelId, index);
+#else
+    Q_UNUSED(index);
+    return -400.0;
+#endif
+}
+
 void RxChannel::setApfFreq(double hz)
 {
     m_apfFreqHz = hz;

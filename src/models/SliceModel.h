@@ -1249,6 +1249,11 @@ public:
     // From Thetis v2.10.3.13 console.cs:45913 — m_dAutoAGCOffsetRX1
     double autoAgcOffset()   const { return m_autoAgcOffset; }
     void   setAutoAgcOffset(double dB);
+    /// AUTO: threshold = measured noise floor + offset (Thetis Auto AGC-T).
+    void   applyAutoAgcThreshold();
+    /// True only while applyAutoAgcThreshold() writes the threshold, so the
+    /// manual-drag rule does not switch AUTO off behind its own back.
+    bool   autoAgcApplying() const { return m_autoAgcApplying; }
 
     // From Thetis v2.10.3.13 setup.designer.cs:39320 — udDSPAGCFixedGaindB
     int    agcFixedGain()    const { return m_agcFixedGain; }
@@ -2089,12 +2094,15 @@ private:
     double m_amsqThresh{-150.0};      // From Thetis radio.cs:1164-1165 — rx_squelch_threshold = -150.0f (AM reuses same field)
     bool   m_fmsqEnabled{false};      // Neutral default — feature off at start
     double m_fmsqThresh{0.0};         // From Thetis console.cs:171 [v2.10.3.15] (rx1_fm_squelch_threshold_scroll = 0) and console.Designer.cs:7578 (ptbSquelch.Value = 0): -160..0 squelch slider position; RxChannel::fmsqThresholdForWdsp maps it to WDSP's linear threshold as console.cs:47295-47304 does, so 0 sends 0.01.
-    int    m_agcThreshold{-20};       // Thetis default — citation pending Stage 2 gate (no explicit default found in radio.cs AGCThreshold)
+    int    m_agcThreshold{-100};      // AGC-T threshold in dBm (Thetis range -160..+2).
+                                      // -100 is the Thetis-like operating point; the old
+                                      // -20 placeholder held the AGC near maximum gain.
     int    m_agcHang{250};            // From Thetis radio.cs:1056-1057 — rx_agc_hang = 250 ms
     int    m_agcSlope{0};             // From Thetis radio.cs:1107-1108 — rx_agc_slope = 0 dB
     int    m_agcAttack{2};            // Thetis default — citation pending Stage 2 gate (AGC attack not exposed as explicit property in radio.cs)
     int    m_agcDecay{250};           // From Thetis radio.cs:1037-1038 — rx_agc_decay = 250 ms
-    bool   m_autoAgcEnabled{false};   // From Thetis v2.10.3.13 console.cs:45926 — m_bAutoAGCRX1
+    bool   m_autoAgcEnabled{false};   // From Thetis v2.10.3.13 console.cs:45926 - m_bAutoAGCRX1
+    bool   m_autoAgcApplying{false};
     double m_autoAgcOffset{20.0};     // From Thetis v2.10.3.13 setup.designer.cs:38630 — udRX1AutoAGCOffset
     int    m_agcFixedGain{20};        // From Thetis v2.10.3.13 setup.designer.cs:39320 — udDSPAGCFixedGaindB
     int    m_agcHangThreshold{0};     // From Thetis v2.10.3.13 setup.designer.cs:39418 — tbDSPAGCHangThreshold

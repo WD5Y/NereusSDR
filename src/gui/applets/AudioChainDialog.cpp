@@ -13,12 +13,14 @@
 
 #include <QFont>
 #include <QFrame>
+#include <QHideEvent>
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QPointer>
 #include <QProgressBar>
 #include <QPushButton>
 #include <QScrollArea>
+#include <QShowEvent>
 #include <QStringList>
 #include <QTimer>
 #include <QVBoxLayout>
@@ -108,9 +110,10 @@ AudioChainDialog::AudioChainDialog(RadioModel* model, Path path, QWidget* parent
         tr("Mic / panel gain"), tr("TX EQ"), tr("Leveler"), tr("CFC"),
         tr("TX bandpass"), tr("ALC"), tr("TX output"), tr("MON / monitor") };
     const QStringList rxStages = {
-        tr("NB"), tr("NB2"), tr("SNB"), tr("ANF"), tr("Noise reduction"),
-        tr("Bandpass"), tr("AGC"), tr("RX EQ"), tr("APF"), tr("Dolly"),
-        tr("AF (slice)"), tr("Master volume") };
+        tr("NB"), tr("NB2"), tr("SNB"), tr("ANF"), tr("Bandpass (pre-AGC)"),
+        tr("AGC"), tr("Noise reduction"), tr("Bandpass (post-AGC)"), tr("RX EQ"),
+        tr("APF"), tr("Dolly"), tr("AF (slice)"), tr("Master volume"),
+        tr("Output (post-resampler)") };
 
     for (const QString& name : (path == Path::Tx ? txStages : rxStages)) {
         addRow(name, QString());
@@ -134,6 +137,30 @@ AudioChainDialog::AudioChainDialog(RadioModel* model, Path path, QWidget* parent
 }
 
 AudioChainDialog::~AudioChainDialog() = default;
+
+void AudioChainDialog::showEvent(QShowEvent* event)
+{
+    QDialog::showEvent(event);
+    if (m_model) {
+        SliceModel* slice = m_model->activeSlice();
+        if (RxChannel* rx = slice ? m_model->rxChannelForSlice(slice->sliceIndex())
+                                  : nullptr) {
+            rx->setRxProbesEnabled(true);
+        }
+    }
+}
+
+void AudioChainDialog::hideEvent(QHideEvent* event)
+{
+    if (m_model) {
+        SliceModel* slice = m_model->activeSlice();
+        if (RxChannel* rx = slice ? m_model->rxChannelForSlice(slice->sliceIndex())
+                                  : nullptr) {
+            rx->setRxProbesEnabled(false);
+        }
+    }
+    QDialog::hideEvent(event);
+}
 
 void AudioChainDialog::addRow(const QString& name, const QString& detail)
 {
@@ -219,12 +246,10 @@ void AudioChainDialog::refresh()
 
     SliceModel* slice = m_model->activeSlice();
     RxChannel* rx = slice ? m_model->rxChannelForSlice(slice->sliceIndex()) : nullptr;
-    AudioEngine* engine = m_model->audioEngine();
-    const int sliceId = slice ? slice->sliceIndex() : 0;
-    const double agc = rx ? rx->getMeter(RxMeterType::AgcGain) : -400.0;
-    const float postEqLinear = engine ? engine->sliceRxPeak(sliceId) : 0.0f;
-    const double postEq = postEqLinear > 0.0f
-        ? 20.0 * std::log10(double(postEqLinear)) : -400.0;
+    if (rx && !rx->rxProbesEnabled()) { rx->setRxProbesEnabled(true); }
+    const auto probe = [rx](int index) {
+        return rx ? rx->rxProbeDb(index) : -400.0;
+    };
 
     const auto nrName = [](NrSlot slot) {
         switch (slot) {
@@ -241,23 +266,47 @@ void AudioChainDialog::refresh()
         }
     };
 
+    const bool snbOn = slice && slice->snbEnabled();
+    const bool anfOn = slice && slice->anfEnabled();
+    const bool nrOn = slice && slice->activeNr() != NrSlot::Off;
+    const bool apfOn = rx && rx->apfEnabled();
+
     setRow(0, false, -400.0, tr("see DSP controls"));
     setRow(1, false, -400.0, tr("see DSP controls"));
-    setRow(2, slice != nullptr, -400.0,
-           slice && slice->snbEnabled() ? tr("on") : tr("off"));
-    setRow(3, slice != nullptr, -400.0,
-           slice && slice->anfEnabled() ? tr("on") : tr("off"));
-    setRow(4, slice != nullptr, -400.0,
-           slice ? nrName(slice->activeNr()) : tr("off"));
-    setRow(5, false, -400.0, tr("RX filter edges"));
-    setRow(6, rx != nullptr, agc, tr("AGC gain"));
-    setRow(7, rx != nullptr, postEq,
+    setRow(2, rx != nullptr && snbOn, probe(0),
+           snbOn ? tr("on") : tr("off"));
+    setRow(3, rx != nullptr && anfOn, probe(1),
+           anfOn ? tr("on") : tr("off"));
+    setRow(4, rx != nullptr, probe(1), tr("pre-AGC"));
+    const double agcApplied = probe(3) - probe(1);
+    setRow(5, rx != nullptr, probe(3),
+           [&]() {
+               QString detail = (probe(3) < -200.0 || probe(1) < -200.0)
+                   ? tr("gain —")
+                   : tr("gain %1%2 dB")
+                         .arg(agcApplied >= 0.0 ? QStringLiteral("+")
+                                                : QString())
+                         .arg(agcApplied, 0, 'f', 1);
+               if (slice && slice->autoAgcEnabled()) {
+                   detail += slice->stationAutoAgcNoiseFloorValid()
+                       ? tr(" · NF %1 dB · offset +%2")
+                             .arg(int(std::lround(slice->stationAutoAgcNoiseFloorDbm())))
+                             .arg(int(std::lround(slice->autoAgcOffset())))
+                       : tr(" · NF awaiting");
+               }
+               return detail;
+           }());
+    setRow(6, rx != nullptr && nrOn, probe(4),
+           nrOn ? nrName(slice->activeNr()) + tr(" (post)") : tr("off"));
+    setRow(7, rx != nullptr, probe(5), tr("post-AGC"));
+    setRow(8, rx != nullptr, probe(6),
            m_model->rxEqModel().rxEqEnabled() ? tr("on, post-AGC") : tr("off"));
-    setRow(8, rx != nullptr, -400.0,
-           rx && rx->apfEnabled() ? tr("on") : tr("off"));
-    setRow(9, false, -400.0, tr("not exposed yet"));
-    setRow(10, false, -400.0, tr("slice AF"));
-    setRow(11, false, -400.0, tr("master"));
+    setRow(9, rx != nullptr && apfOn, probe(7),
+           apfOn ? tr("on") : tr("off"));
+    setRow(10, false, -400.0, tr("not exposed yet"));
+    setRow(11, false, -400.0, tr("slice AF"));
+    setRow(12, false, -400.0, tr("master"));
+    setRow(13, rx != nullptr, probe(8), tr("post-resampler"));
 }
 
 } // namespace NereusSDR

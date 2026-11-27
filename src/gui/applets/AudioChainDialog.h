@@ -33,6 +33,10 @@ public:
 public slots:
     void refresh();
 
+protected:
+    void showEvent(QShowEvent* event) override;
+    void hideEvent(QHideEvent* event) override;
+
 private:
     struct Row {
         QLabel* detail = nullptr;

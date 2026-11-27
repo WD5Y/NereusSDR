@@ -43,9 +43,57 @@ warren@pratt.one
 
 struct _rxa rxa[MAX_CHANNELS];
 
+// 2026-11-27: read-only audio level probes for the Audio Chain inspector.
+// They measure the peak at each stage boundary; they never alter the samples
+// and cost nothing unless the inspector is open (SetRXAProbeRun).
+#define RXA_PROBE_COUNT 9
+static int rxa_probe_run[MAX_CHANNELS];
+static float rxa_probe_peak[MAX_CHANNELS][RXA_PROBE_COUNT];
+
+void SetRXAProbeRun (int channel, int run)
+{
+	int i;
+	if (channel < 0 || channel >= MAX_CHANNELS) return;
+	rxa_probe_run[channel] = run ? 1 : 0;
+	if (!run)
+		for (i = 0; i < RXA_PROBE_COUNT; i++)
+			rxa_probe_peak[channel][i] = 0.0f;
+}
+
+double GetRXAProbe (int channel, int index)
+{
+	float peak;
+	if (channel < 0 || channel >= MAX_CHANNELS ||
+		index < 0 || index >= RXA_PROBE_COUNT) return -400.0;
+	peak = rxa_probe_peak[channel][index];
+	if (peak <= 0.0f) return -400.0;
+	return 20.0 * log10 ((double)peak);
+}
+
+static void rxa_probe (int channel, int index, const double* buf)
+{
+	int i, n;
+	float peak = 0.0f;
+	if (channel < 0 || channel >= MAX_CHANNELS ||
+		index < 0 || index >= RXA_PROBE_COUNT) return;
+	if (!rxa_probe_run[channel] || buf == NULL) return;
+	n = ch[channel].dsp_size;
+	for (i = 0; i < n; i++) {
+		double a = fabs (buf[2 * i]);
+		double b = fabs (buf[2 * i + 1]);
+		if (a > peak) peak = (float)a;
+		if (b > peak) peak = (float)b;
+	}
+	rxa_probe_peak[channel][index] = peak;
+}
+
 void create_rxa (int channel)
 {
+	int probe;
 	rxa[channel].mode = RXA_LSB;
+	for (probe = 0; probe < RXA_PROBE_COUNT; probe++)
+		rxa_probe_peak[channel][probe] = 0.0f;
+	rxa_probe_run[channel] = 0;
 	rxa[channel].inbuff  = (double *) malloc0 (1 * ch[channel].dsp_insize  * sizeof (complex));
 	rxa[channel].outbuff = (double *) malloc0 (1 * ch[channel].dsp_outsize * sizeof (complex));
 	rxa[channel].midbuff = (double *) malloc0 (2 * ch[channel].dsp_size    * sizeof (complex));
@@ -729,6 +777,7 @@ void xrxa (int channel)
 		xbpsnbain (rxa[channel].bpsnba.p,     1  );
 		xbpsnbaout(rxa[channel].bpsnba.p,     1  );
 		xsnba     (rxa[channel].snba.p           );
+		rxa_probe (channel, 0, rxa[channel].midbuff);
 		xanf      (rxa[channel].anf.p,        0  );
 		xanr      (rxa[channel].anr.p,        0  );
 		xemnr     (rxa[channel].emnr.p,       0  );
@@ -745,7 +794,9 @@ void xrxa (int channel)
 			nr_stages | rxa_nr_limit_bits (nnr_state, nnr_log_state (rxa[channel].nnr.p)));
 	}
 	xbandpass     (rxa[channel].bp1.p,        0  );
+	rxa_probe     (channel, 1, rxa[channel].midbuff);
 	xwcpagc       (rxa[channel].agc.p            );
+	rxa_probe     (channel, 3, rxa[channel].midbuff);
 	xanf          (rxa[channel].anf.p,        1  );
 	xanr          (rxa[channel].anr.p,        1  );
 	xemnr         (rxa[channel].emnr.p,       1  );
@@ -759,7 +810,9 @@ void xrxa (int channel)
 		WdspNrCallEnd (channel, nr_start,
 			nr_stages | rxa_nr_limit_bits (nnr_state, nnr_log_state (rxa[channel].nnr.p)));
 	}
+	rxa_probe     (channel, 4, rxa[channel].midbuff);
 	xbandpass     (rxa[channel].bp1.p,        1  );
+	rxa_probe     (channel, 5, rxa[channel].midbuff);
 	xmeter        (rxa[channel].agcmeter.p       );
 	// Receive equalizer after NR and AGC: shaping the audio here keeps the
 	// NNR's noise estimate and AGC level off the operator's curve, which is
@@ -767,6 +820,7 @@ void xrxa (int channel)
 	// placement retained across the 2.11 merge (stock 2.11 ran it in the
 	// standard chain and skipped it whenever the NNR bypass was active).
 	xeqp          (rxa[channel].eqp.p            );
+	rxa_probe     (channel, 6, rxa[channel].midbuff);
 	xsiphon       (rxa[channel].sip1.p,       0  );
 	xcbl          (rxa[channel].cbl.p            );
 	xdoublepole   (rxa[channel].doublepole.p, 0  );
@@ -774,10 +828,12 @@ void xrxa (int channel)
 	xgaussian     (rxa[channel].gaussian.p,   0  );
 	xspeak        (rxa[channel].speak.p          );
 	xmpeak        (rxa[channel].mpeak.p          );
+	rxa_probe     (channel, 7, rxa[channel].midbuff);
 	xssql         (rxa[channel].ssql.p           );
 	xpanel        (rxa[channel].panel.p          );
 	xamsq         (rxa[channel].amsq.p           );
 	xresample     (rxa[channel].rsmpout.p        );
+	rxa_probe     (channel, 8, rxa[channel].outbuff);
 }
 
 void setInputSamplerate_rxa (int channel)

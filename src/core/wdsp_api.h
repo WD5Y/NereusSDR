@@ -1310,6 +1310,11 @@ void SetTXAAMSQRun(int channel, int run);
 // WDSP to the demodulated receive audio before it leaves the channel.
 // From Thetis wdsp/eq.c:656-813 [v2.10.3.15].
 void SetRXAEQRun(int channel, int run);
+// Read-only stage probes for the audio chain inspector (2026-11-27).
+// index 0..8: post-SNB, post-pre-AGC-NR, post-pre-AGC-bp, post-AGC,
+// post-post-AGC-NR, post-post-AGC-bp, post-RX-EQ, post-APF, post-resampler.
+void SetRXAProbeRun(int channel, int run);
+double GetRXAProbe(int channel, int index);
 void SetRXAEQNC(int channel, int nc);
 void SetRXAEQMP(int channel, int mp);
 void SetRXAEQProfile(int channel, int nfreqs, double* F, double* G);
