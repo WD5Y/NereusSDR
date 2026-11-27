@@ -630,6 +630,8 @@ When a change lands, add it to the matching part above and to the appendix.
 | `62cf72b2f` | 2026-11-27 | Add RX stage probes, fix AGC-T and apply Auto AGC (PR) |
 | `4632777` | 2026-11-27 | Refresh the AGC top and damp its console display |
 | `6f276c33d` | 2026-11-27 | Refresh the AGC top and damp its console display (PR) |
+| `6436d49` | 2026-11-27 | Delay the AUTO AGC tick until the UI and radio are up |
+| `3d024c3ee` | 2026-11-27 | Delay the AUTO AGC tick until the UI and radio are up (PR) |
 
 ---
 
