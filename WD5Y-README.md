@@ -90,6 +90,7 @@ WaveNode helper safety and Output Spectrum
 | 2026-11-27 | Nereus | Auto AGC-T 20 dB trim + 2 dB/1 s hysteresis; RX EQ pre/post-AGC and NR placement selectors with Reset |
 | 2026-11-27 | Nereus | Auto AGC-T single writer, 4096-referred floor + adjustable CAL, live AGC-T/RF ptbs locked while AUTO is on |
 | 2026-11-27 | Nereus | Click or right-click the live NF/CAL/offset line to open Setup → AGC/ALC |
+| 2026-11-27 | Nereus | Master volume ships at 50% (Thetis Master AF 50); saved levels unchanged |
 
 ---
 
