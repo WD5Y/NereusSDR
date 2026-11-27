@@ -322,6 +322,7 @@ void create_rxa (int channel)
 		5400.0);										// output resampler high cutoff
 
 	// EQ
+	rxa[channel].eq_position = 1;						// post-AGC (Nereus default)
 	{
 	double default_F[11] = {0.0,  32.0,  63.0, 125.0, 250.0, 500.0, 1000.0, 2000.0, 4000.0, 8000.0, 16000.0};
 	//double default_G[11] = {0.0, -12.0, -12.0, -12.0,  -1.0,  +1.0,   +4.0,   +9.0,  +12.0,  -10.0,   -10.0};
@@ -795,6 +796,13 @@ void xrxa (int channel)
 	}
 	xbandpass     (rxa[channel].bp1.p,        0  );
 	rxa_probe     (channel, 1, rxa[channel].midbuff);
+	// Pre-AGC placement: the AGC (and post-AGC NR) sees the curve, which is
+	// Thetis's stock order. The EQ output probe still follows the stage.
+	if (rxa[channel].eq_position == 0)
+	{
+		xeqp      (rxa[channel].eqp.p            );
+		rxa_probe (channel, 6, rxa[channel].midbuff);
+	}
 	xwcpagc       (rxa[channel].agc.p            );
 	rxa_probe     (channel, 3, rxa[channel].midbuff);
 	xanf          (rxa[channel].anf.p,        1  );
@@ -814,13 +822,16 @@ void xrxa (int channel)
 	xbandpass     (rxa[channel].bp1.p,        1  );
 	rxa_probe     (channel, 5, rxa[channel].midbuff);
 	xmeter        (rxa[channel].agcmeter.p       );
-	// Receive equalizer after NR and AGC: shaping the audio here keeps the
-	// NNR's noise estimate and AGC level off the operator's curve, which is
-	// what produced hiss when the EQ fed the NR stages and the AGC. Nereus
-	// placement retained across the 2.11 merge (stock 2.11 ran it in the
-	// standard chain and skipped it whenever the NNR bypass was active).
-	xeqp          (rxa[channel].eqp.p            );
-	rxa_probe     (channel, 6, rxa[channel].midbuff);
+	// Receive equalizer: Nereus's default is after NR and AGC, which keeps the
+	// NNR's noise estimate and AGC level off the operator's curve (that is what
+	// produced hiss when the EQ fed the NR stages and the AGC). Thetis's stock
+	// chain places it before the AGC; SetRXAEQPosition selects between them.
+	// The pre-AGC call site is above, just before xwcpagc().
+	if (rxa[channel].eq_position != 0)
+	{
+		xeqp      (rxa[channel].eqp.p            );
+		rxa_probe (channel, 6, rxa[channel].midbuff);
+	}
 	xsiphon       (rxa[channel].sip1.p,       0  );
 	xcbl          (rxa[channel].cbl.p            );
 	xdoublepole   (rxa[channel].doublepole.p, 0  );

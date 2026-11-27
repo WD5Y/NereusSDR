@@ -138,6 +138,10 @@ struct _rxa
 	{
 		EQP p;
 	} eqp;
+	// 2026-11-27: RX EQ placement. 0 = pre-AGC (Thetis's stock position: the
+	// AGC sees the curve), 1 = post-AGC (Nereus's default: keeps the curve out
+	// of the AGC/NR loop). Set with SetRXAEQPosition and read by the run loop.
+	int eq_position;
 	struct
 	{
 		ANF p;

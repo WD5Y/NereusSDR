@@ -13,6 +13,9 @@
 
 #include <QFont>
 #include <QFrame>
+#include <QGridLayout>
+#include <QGroupBox>
+#include <QComboBox>
 #include <QHideEvent>
 #include <QHBoxLayout>
 #include <QLabel>
@@ -21,6 +24,7 @@
 #include <QPushButton>
 #include <QScrollArea>
 #include <QShowEvent>
+#include <QSignalBlocker>
 #include <QStringList>
 #include <QTimer>
 #include <QVBoxLayout>
@@ -93,10 +97,85 @@ AudioChainDialog::AudioChainDialog(RadioModel* model, Path path, QWidget* parent
         ? tr("Meters read the WDSP TX chain. A flat meter on an enabled stage means "
              "that stage is not contributing; mic gain, EQ, CFC and leveler adjust on "
              "their existing controls. ALC and the bandpass are always in line.")
-        : tr("Meters read the selected receiver. RX EQ sits after AGC/NR in Nereus "
-             "(Thetis places it before); NR and RX EQ adjust on their existing "
-             "controls. AF and master volume are the last two stages."));
+        : tr("Meters read the selected receiver. RX EQ placement (pre/post-AGC) "
+             "and the active NR stage's position are set in Placement; defaults "
+             "keep the Nereus order. AF and master volume are the last two stages."));
     outer->addWidget(m_note);
+
+    if (path == Path::Rx) {
+        auto* placement = new QGroupBox(tr("Placement"), this);
+        auto* grid = new QGridLayout(placement);
+        grid->setContentsMargins(8, 6, 8, 6);
+        grid->setHorizontalSpacing(8);
+        grid->setVerticalSpacing(4);
+        grid->setColumnStretch(1, 1);
+
+        grid->addWidget(new QLabel(tr("RX EQ"), placement), 0, 0);
+        m_rxEqPlacement = new QComboBox(placement);
+        m_rxEqPlacement->setAccessibleName(tr("RX EQ placement"));
+        m_rxEqPlacement->addItem(tr("Post-AGC (default)"), 1);
+        m_rxEqPlacement->addItem(tr("Pre-AGC"), 0);
+        m_rxEqPlacement->setToolTip(tr("Pre-AGC puts the curve in the AGC's path. "
+                                       "Post-AGC keeps the curve, the NR estimate "
+                                       "and the AGC independent."));
+        grid->addWidget(m_rxEqPlacement, 0, 1);
+        m_rxEqPlacementNote = new QLabel(tr("applies at next key"), placement);
+        m_rxEqPlacementNote->setStyleSheet(QStringLiteral("color: #8fa8c0; font-size: 10px;"));
+        grid->addWidget(m_rxEqPlacementNote, 0, 2);
+        connect(m_rxEqPlacement, QOverload<int>::of(&QComboBox::activated), this,
+                [this](int index) {
+            if (!m_model) { return; }
+            m_model->rxEqModel().setRxEqPosition(
+                m_rxEqPlacement->itemData(index).toInt());
+        });
+
+        grid->addWidget(new QLabel(tr("Noise reduction"), placement), 1, 0);
+        m_nrPlacement = new QComboBox(placement);
+        m_nrPlacement->setAccessibleName(tr("Noise reduction placement"));
+        m_nrPlacement->addItem(tr("Post-AGC (default)"), 1);
+        m_nrPlacement->addItem(tr("Pre-AGC"), 0);
+        m_nrPlacement->setToolTip(tr("Live. Sets the position of the active NR "
+                                     "stage (NR1, NR2 or NR3); the other NR "
+                                     "stages keep their own setting."));
+        grid->addWidget(m_nrPlacement, 1, 1);
+        auto* nrNote = new QLabel(tr("live"), placement);
+        nrNote->setStyleSheet(QStringLiteral("color: #8fa8c0; font-size: 10px;"));
+        grid->addWidget(nrNote, 1, 2);
+        connect(m_nrPlacement, QOverload<int>::of(&QComboBox::activated), this,
+                [this](int index) {
+            if (!m_model) { return; }
+            SliceModel* slice = m_model->activeSlice();
+            if (!slice) { return; }
+            const NrPosition position = m_nrPlacement->itemData(index).toInt() == 0
+                ? NrPosition::PreAgc
+                : NrPosition::PostAgc;
+            switch (slice->activeNr()) {
+            case NrSlot::NR1: slice->setNr1Position(position); break;
+            case NrSlot::NR2: slice->setNr2Position(position); break;
+            case NrSlot::NR3: slice->setNr3Position(position); break;
+            default: break;
+            }
+        });
+
+        auto* resetPlacement = new QPushButton(tr("Reset"), placement);
+        resetPlacement->setToolTip(tr("Set RX EQ and the active NR stage back to "
+                                       "Post-AGC."));
+        grid->addWidget(resetPlacement, 2, 0, 1, 3);
+        connect(resetPlacement, &QPushButton::clicked, this, [this]() {
+            if (!m_model) { return; }
+            m_model->rxEqModel().setRxEqPosition(1);
+            SliceModel* slice = m_model->activeSlice();
+            if (!slice) { return; }
+            switch (slice->activeNr()) {
+            case NrSlot::NR1: slice->setNr1Position(NrPosition::PostAgc); break;
+            case NrSlot::NR2: slice->setNr2Position(NrPosition::PostAgc); break;
+            case NrSlot::NR3: slice->setNr3Position(NrPosition::PostAgc); break;
+            default: break;
+            }
+        });
+
+        outer->addWidget(placement);
+    }
 
     auto* scroll = new QScrollArea(this);
     scroll->setWidgetResizable(true);
@@ -247,6 +326,38 @@ void AudioChainDialog::refresh()
     SliceModel* slice = m_model->activeSlice();
     RxChannel* rx = slice ? m_model->rxChannelForSlice(slice->sliceIndex()) : nullptr;
     if (rx && !rx->rxProbesEnabled()) { rx->setRxProbesEnabled(true); }
+
+    if (m_rxEqPlacement) {
+        QSignalBlocker block(m_rxEqPlacement);
+        const int index = m_rxEqPlacement->findData(m_model->rxEqModel().rxEqPosition());
+        if (index >= 0 && index != m_rxEqPlacement->currentIndex()) {
+            m_rxEqPlacement->setCurrentIndex(index);
+        }
+        if (m_rxEqPlacementNote) {
+            m_rxEqPlacementNote->setText(rx && rx->eqPositionPending()
+                ? tr("queued — applies at next key") : tr("applied"));
+        }
+    }
+    if (m_nrPlacement) {
+        QSignalBlocker block(m_nrPlacement);
+        NrPosition position = NrPosition::PostAgc;
+        bool supported = slice != nullptr;
+        if (slice) {
+            switch (slice->activeNr()) {
+            case NrSlot::NR1: position = slice->nr1Position(); break;
+            case NrSlot::NR2: position = slice->nr2Position(); break;
+            case NrSlot::NR3: position = slice->nr3Position(); break;
+            default: supported = false; break;
+            }
+        }
+        m_nrPlacement->setEnabled(supported);
+        if (supported) {
+            const int index = m_nrPlacement->findData(static_cast<int>(position));
+            if (index >= 0 && index != m_nrPlacement->currentIndex()) {
+                m_nrPlacement->setCurrentIndex(index);
+            }
+        }
+    }
     const auto probe = [rx](int index) {
         return rx ? rx->rxProbeDb(index) : -400.0;
     };
@@ -304,7 +415,11 @@ void AudioChainDialog::refresh()
            nrOn ? nrName(slice->activeNr()) + tr(" (post)") : tr("off"));
     setRow(7, rx != nullptr, probe(5), tr("post-AGC"));
     setRow(8, rx != nullptr, probe(6),
-           m_model->rxEqModel().rxEqEnabled() ? tr("on, post-AGC") : tr("off"));
+           m_model->rxEqModel().rxEqEnabled()
+               ? (m_model->rxEqModel().rxEqPosition() == 0
+                      ? tr("on, pre-AGC")
+                      : tr("on, post-AGC"))
+               : tr("off"));
     setRow(9, rx != nullptr && apfOn, probe(7),
            apfOn ? tr("on") : tr("off"));
     setRow(10, false, -400.0, tr("not exposed yet"));

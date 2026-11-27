@@ -38,6 +38,7 @@ void RxEqModel::load()
 {
     AppSettings& s = AppSettings::instance();
     m_enabled = s.value(QStringLiteral("Audio/RxEqEnabled"), false).toBool();
+    m_position = qBound(0, s.value(key("Position"), 1).toInt(), 1);
     m_preampDb = qBound(kPreampDbMin, s.value(key("Preamp"), 0).toInt(), kPreampDbMax);
     for (int i = 0; i < kBandCount; ++i) {
         m_bandsDb[static_cast<std::size_t>(i)] = qBound(
@@ -90,6 +91,16 @@ void RxEqModel::setRxEqEnabled(bool on)
                                      on ? QStringLiteral("True") : QStringLiteral("False"));
     if (m_saveTimer) { m_saveTimer->start(); }
     emit rxEqEnabledChanged(on);
+}
+
+void RxEqModel::setRxEqPosition(int position)
+{
+    position = qBound(0, position, 1);
+    if (m_position == position) { return; }
+    m_position = position;
+    AppSettings::instance().setValue(key("Position"), position);
+    if (m_saveTimer) { m_saveTimer->start(); }
+    emit rxEqPositionChanged(position);
 }
 
 void RxEqModel::applyBypassEnabled(bool on)

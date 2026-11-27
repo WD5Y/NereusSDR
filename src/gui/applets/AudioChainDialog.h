@@ -3,9 +3,9 @@
 //
 // Audio Chain inspector: the receive or transmit audio stages in signal
 // order, with a live meter at each observable stage and the stage's current
-// setting. Read-only measurement; adjustments stay on the existing controls
-// (mic gain, EQ, CFC, leveler, ALC, AF, volume, RX EQ, NR) so nothing in the
-// established path changes unless the operator moves it.
+// setting. Meters are read-only; the RX Placement group is the one place the
+// chain order is chosen (RX EQ pre/post-AGC and the active NR position), and
+// those changes are applied on unkey so they cannot click mid-signal.
 #pragma once
 
 #include <QDialog>
@@ -16,6 +16,7 @@ class QLabel;
 class QProgressBar;
 class QTimer;
 class QVBoxLayout;
+class QComboBox;
 
 namespace NereusSDR {
 
@@ -55,6 +56,9 @@ private:
     QVBoxLayout* m_rowsLayout = nullptr;
     QVector<Row> m_rows;
     QLabel* m_note = nullptr;
+    QComboBox* m_rxEqPlacement = nullptr;
+    QComboBox* m_nrPlacement = nullptr;
+    QLabel* m_rxEqPlacementNote = nullptr;
 };
 
 } // namespace NereusSDR

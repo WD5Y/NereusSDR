@@ -1890,7 +1890,7 @@ void SliceModel::setAutoAgcEnabled(bool on)
         m_autoAgcEnabled = on;
         emit autoAgcEnabledChanged(on);
     }
-    if (on) { applyAutoAgcThreshold(); }
+    if (on) { m_lastAutoAgcThreshold = -999; applyAutoAgcThreshold(); }
 }
 
 void SliceModel::setAutoAgcOffset(double dB)
@@ -1907,8 +1907,14 @@ void SliceModel::applyAutoAgcThreshold()
 {
     if (!m_autoAgcEnabled || !m_stationAutoAgcNoiseFloorValid) { return; }
     const int threshold = std::clamp(
-        int(std::lround(m_stationAutoAgcNoiseFloorDbm + m_autoAgcOffset)),
+        int(std::lround(m_stationAutoAgcNoiseFloorDbm + m_autoAgcOffset
+                        + kAutoAgcFloorTrimDb)),
         -160, 2);
+    if (m_lastAutoAgcThreshold != -999
+        && std::abs(threshold - m_lastAutoAgcThreshold) < kAutoAgcHysteresisDb) {
+        return;
+    }
+    m_lastAutoAgcThreshold = threshold;
     if (threshold != m_agcThreshold) {
         m_autoAgcApplying = true;
         setAgcThreshold(threshold);

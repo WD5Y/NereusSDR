@@ -1310,6 +1310,9 @@ void SetTXAAMSQRun(int channel, int run);
 // WDSP to the demodulated receive audio before it leaves the channel.
 // From Thetis wdsp/eq.c:656-813 [v2.10.3.15].
 void SetRXAEQRun(int channel, int run);
+// 2026-11-27: RX EQ placement. 0 = pre-AGC (Thetis's stock order), 1 =
+// post-AGC (Nereus default). csDSP-protected; takes effect next buffer.
+void SetRXAEQPosition(int channel, int position);
 // Read-only stage probes for the audio chain inspector (2026-11-27).
 // index 0..8: post-SNB, post-pre-AGC-NR, post-pre-AGC-bp, post-AGC,
 // post-post-AGC-NR, post-post-AGC-bp, post-RX-EQ, post-APF, post-resampler.

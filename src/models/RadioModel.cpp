@@ -3142,7 +3142,7 @@ RadioModel::RadioModel(Role role, std::unique_ptr<CwxSender> senderForTest, QObj
     // the AGC top back twice a second, so the RF/top readout follows the
     // signal. Manual AGC never runs this (autoAgcEnabled is false).
     auto* autoAgcTick = new QTimer(this);
-    autoAgcTick->setInterval(500);
+    autoAgcTick->setInterval(1000);
     connect(autoAgcTick, &QTimer::timeout, this, [this]() {
         if (m_moxController && m_moxController->isMox()) { return; }
         if (m_slices.isEmpty()) { return; }
@@ -3154,16 +3154,11 @@ RadioModel::RadioModel(Role role, std::unique_ptr<CwxSender> senderForTest, QObj
             }
             RxChannel* channel = rxChannelForSlice(slice->sliceIndex());
             if (!channel) { continue; }
-            const int threshold = std::clamp(
-                int(std::lround(slice->stationAutoAgcNoiseFloorDbm()
-                                + slice->autoAgcOffset())),
-                -160, 2);
-            if (threshold != slice->agcThreshold()) {
-                slice->applyAutoAgcThreshold();
-            } else {
-                channel->forceSetAgcThreshold(threshold);
-                syncRfGainFromAgcTop(slice, channel, false);
-            }
+            // Applies the floor-based threshold with the trim/hysteresis;
+            // then refresh the AGC top so the RF readout follows (Thetis).
+            slice->applyAutoAgcThreshold();
+            channel->forceSetAgcThreshold(slice->agcThreshold());
+            syncRfGainFromAgcTop(slice, channel, false);
         }
     });
     // Start well after the window and radio are up. Starting it in the
@@ -9219,6 +9214,24 @@ void RadioModel::wireTransmitProcessingChain()
     // the only place that can push the curve to each of them.
     connect(&m_rxEqModel, &RxEqModel::rxEqEnabledChanged, this,
             [this](bool) { applyRxEqToAllChannels(); });
+    // Placement changes are queued on every channel and applied on the next
+    // unkey (the EQ feeds the AGC, so it must not move while receiving).
+    connect(&m_rxEqModel, &RxEqModel::rxEqPositionChanged, this,
+            [this](int position) {
+        if (!m_wdspEngine) { return; }
+        for (int id = WdspEngine::kFirstSliceChannelId;
+             id < WdspEngine::kFirstSliceChannelId + WdspEngine::kMaxSliceChannels; ++id) {
+            if (RxChannel* channel = m_wdspEngine->rxChannel(id)) {
+                channel->setEqPosition(position);
+            }
+        }
+    });
+    if (m_moxController) {
+        connect(m_moxController, &MoxController::moxChanged, this,
+                [this](int, bool, bool on) {
+            if (!on) { applyPendingRxEqPlacements(); }
+        });
+    }
     // Slider drags change a band every step, and each SetRXAGrphEQ10 call
     // reallocates the impulse. Coalesce the graph pushes into one per gesture.
     m_rxEqApplyTimer = new QTimer(this);
@@ -13172,6 +13185,32 @@ void RadioModel::openRxChannelPool(int poolSize, int inputBufferSize,
     // RX equalizer is global: every channel in the pool starts with the
     // operator's curve (RXAEQ runs after demodulation, before audio out).
     applyRxEqToAllChannels();
+    // The saved placement is applied once the pool is up; later changes wait
+    // for an unkey.
+    applyRxEqPlacementToAllChannels();
+}
+
+void RadioModel::applyRxEqPlacementToAllChannels()
+{
+    if (!m_wdspEngine) { return; }
+    for (int id = WdspEngine::kFirstSliceChannelId;
+         id < WdspEngine::kFirstSliceChannelId + WdspEngine::kMaxSliceChannels; ++id) {
+        RxChannel* channel = m_wdspEngine->rxChannel(id);
+        if (!channel) { continue; }
+        channel->setEqPosition(m_rxEqModel.rxEqPosition());
+        channel->applyPendingEqPosition();
+    }
+}
+
+void RadioModel::applyPendingRxEqPlacements()
+{
+    if (!m_wdspEngine) { return; }
+    for (int id = WdspEngine::kFirstSliceChannelId;
+         id < WdspEngine::kFirstSliceChannelId + WdspEngine::kMaxSliceChannels; ++id) {
+        if (RxChannel* channel = m_wdspEngine->rxChannel(id)) {
+            channel->applyPendingEqPosition();
+        }
+    }
 }
 
 void RadioModel::applyRxEqToAllChannels()
@@ -13200,6 +13239,7 @@ void RadioModel::applyRxEqToChannel(RxChannel* channel)
     // the curve arrives at unity or below; the operator's stored preamp is
     // untouched, only the copy sent to WDSP changes. Cuts alone leave it as set.
     channel->setEqEnabled(m_rxEqModel.rxEqEnabled());
+    channel->setEqPosition(m_rxEqModel.rxEqPosition());
     channel->setEqCtfmode(m_rxEqModel.rxEqCtfmode());
     channel->setEqWintype(m_rxEqModel.rxEqWintype());
     if (m_rxEqModel.rxEqUseLegacy()) {

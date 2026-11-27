@@ -9647,6 +9647,10 @@ private:
     void applyRxEqToAllChannels();
     void applyRxEqToChannel(RxChannel* channel);
     void scheduleRxEqApply();
+    // RX EQ placement (pre/post-AGC). Changes queue on the channels and are
+    // applied at channel setup and on unkey, never while receiving.
+    void applyRxEqPlacementToAllChannels();
+    void applyPendingRxEqPlacements();
     QTimer* m_rxEqApplyTimer{nullptr};
     // TX audio check (TX/N): runs the TX DSP chain with no RF, saving the
     // operator's VOX/MON state so leaving the mode restores it.

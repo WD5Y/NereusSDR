@@ -1020,6 +1020,13 @@ public:
     void readSiphonSamples(std::vector<float>& out, int count);
     void setEqCtfmode(int mode);
     void setEqWintype(int wintype);
+    // RX EQ placement: 0 = pre-AGC, 1 = post-AGC (default). Because moving the
+    // EQ changes what the AGC sees, a change is queued and applied by
+    // applyPendingEqPosition() on the next unkey, never mid-signal.
+    void setEqPosition(int position);
+    void applyPendingEqPosition();
+    int  eqPosition() const noexcept { return m_eqPosition; }
+    bool eqPositionPending() const noexcept { return m_eqPositionPending; }
 
     // --- Squelch carry (single unified squelch for state round-trip) ---
     // Carry-only; per-mode squelch (SSQL/AMSQ/FMSQ) is still the primary API.
@@ -1653,6 +1660,8 @@ private:
     bool m_eqEnabled{false};
     int  m_eqPreampDb{0};
     int  m_eqBandsDb[10]{0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
+    int  m_eqPosition{1};             // 0 = pre-AGC, 1 = post-AGC
+    bool m_eqPositionPending{false};
 
     // Squelch unified carry (per-mode SSQL/AMSQ/FMSQ are still primary)
     bool m_squelchEnabled{false};

@@ -3690,6 +3690,26 @@ void RxChannel::setEqWintype(int wintype)
 #endif
 }
 
+void RxChannel::setEqPosition(int position)
+{
+    position = position ? 1 : 0;
+    if (position == m_eqPosition) { return; }
+    m_eqPosition = position;
+    m_eqPositionPending = true;
+}
+
+void RxChannel::applyPendingEqPosition()
+{
+    if (!m_eqPositionPending) { return; }
+    m_eqPositionPending = false;
+#ifdef HAVE_WDSP
+    // SetRXAEQPosition is csDSP-protected and only changes which call site
+    // runs the EQ, so it is safe once the operator has unkeyed.
+    const int position = m_eqPosition;
+    runOrdered([this, position]() { SetRXAEQPosition(m_channelId, position); });
+#endif
+}
+
 // ---------------------------------------------------------------------------
 // Squelch unified carry setters (Task 1.2)
 // Carry-only; per-mode SSQL/AMSQ/FMSQ are still the primary API.

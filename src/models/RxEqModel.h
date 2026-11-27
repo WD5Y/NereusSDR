@@ -49,6 +49,8 @@ public:
     void save();
 
     bool rxEqEnabled() const noexcept { return m_enabled; }
+    /// Placement: 0 = pre-AGC (Thetis stock), 1 = post-AGC (Nereus default).
+    int  rxEqPosition() const noexcept { return m_position; }
     int  rxEqPreamp() const noexcept { return m_preampDb; }
     int  rxEqBand(int index) const noexcept;
     int  rxEqFreq(int index) const noexcept;
@@ -64,6 +66,7 @@ public:
 
 public slots:
     void setRxEqEnabled(bool on);
+    void setRxEqPosition(int position);
     void setRxEqPreamp(int dB);
     void setRxEqBand(int index, int dB);
     void setRxEqFreq(int index, int hz);
@@ -80,6 +83,7 @@ public slots:
 
 signals:
     void rxEqEnabledChanged(bool on);
+    void rxEqPositionChanged(int position);
     void rxEqPreampChanged(int dB);
     void rxEqBandChanged(int index, int dB);
     void rxEqFreqChanged(int index, int hz);
@@ -92,6 +96,7 @@ signals:
 
 private:
     bool m_enabled{false};
+    int  m_position{1};   // 0 = pre-AGC, 1 = post-AGC
     int  m_preampDb{0};
     std::array<int, kBandCount> m_bandsDb{};
     std::array<int, kBandCount> m_freqsHz{};
