@@ -3693,15 +3693,20 @@ void RxChannel::setEqWintype(int wintype)
 void RxChannel::setEqPosition(int position)
 {
     position = position ? 1 : 0;
-    if (position == m_eqPosition) { return; }
+    if (position == m_eqPosition) {
+        // A second selection can undo a queued one before the next key.
+        m_eqPositionPending = (m_eqPosition != m_eqPositionApplied);
+        return;
+    }
     m_eqPosition = position;
-    m_eqPositionPending = true;
+    m_eqPositionPending = (m_eqPosition != m_eqPositionApplied);
 }
 
 void RxChannel::applyPendingEqPosition()
 {
     if (!m_eqPositionPending) { return; }
     m_eqPositionPending = false;
+    m_eqPositionApplied = m_eqPosition;
 #ifdef HAVE_WDSP
     // SetRXAEQPosition is csDSP-protected and only changes which call site
     // runs the EQ, so it is safe once the operator has unkeyed.

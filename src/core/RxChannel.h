@@ -1661,6 +1661,7 @@ private:
     int  m_eqPreampDb{0};
     int  m_eqBandsDb[10]{0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
     int  m_eqPosition{1};             // 0 = pre-AGC, 1 = post-AGC
+    int  m_eqPositionApplied{1};      // the position the channel is running
     bool m_eqPositionPending{false};
 
     // Squelch unified carry (per-mode SSQL/AMSQ/FMSQ are still primary)

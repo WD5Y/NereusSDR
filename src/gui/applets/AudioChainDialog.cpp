@@ -338,6 +338,8 @@ void AudioChainDialog::refresh()
                 ? tr("queued — applies at next key") : tr("applied"));
         }
     }
+    NrPosition nrPosition = NrPosition::PostAgc;
+    bool nrPositionKnown = false;
     if (m_nrPlacement) {
         QSignalBlocker block(m_nrPlacement);
         NrPosition position = NrPosition::PostAgc;
@@ -352,6 +354,8 @@ void AudioChainDialog::refresh()
         }
         m_nrPlacement->setEnabled(supported);
         if (supported) {
+            nrPosition = position;
+            nrPositionKnown = true;
             const int index = m_nrPlacement->findData(static_cast<int>(position));
             if (index >= 0 && index != m_nrPlacement->currentIndex()) {
                 m_nrPlacement->setCurrentIndex(index);
@@ -412,7 +416,11 @@ void AudioChainDialog::refresh()
                return detail;
            }());
     setRow(6, rx != nullptr && nrOn, probe(4),
-           nrOn ? nrName(slice->activeNr()) + tr(" (post)") : tr("off"));
+           nrOn ? nrName(slice->activeNr())
+                      + (nrPositionKnown && nrPosition == NrPosition::PreAgc
+                             ? tr(" (pre)")
+                             : tr(" (post)"))
+                : tr("off"));
     setRow(7, rx != nullptr, probe(5), tr("post-AGC"));
     setRow(8, rx != nullptr, probe(6),
            m_model->rxEqModel().rxEqEnabled()
