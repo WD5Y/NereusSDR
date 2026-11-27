@@ -6,6 +6,9 @@
 #include "core/mmio/MmioEndpoint.h"
 #include "gui/HelperApps.h"
 #include "models/RadioModel.h"
+#include "core/TxSliceArbiter.h"
+#include "core/WdspTypes.h"
+#include "models/SliceModel.h"
 #include <QApplication>
 #include <QCheckBox>
 #include <QDebug>
@@ -220,7 +223,7 @@ class SpectrumPlot : public QWidget {
 public:
     explicit SpectrumPlot(QWidget* parent = nullptr) : QWidget(parent)
     {
-        setMinimumHeight(220);
+        setMinimumHeight(170);
         setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
     }
 
@@ -232,13 +235,14 @@ public:
     }
 
     void setData(const std::vector<float>& db, const std::vector<float>& peak,
-                 double spanHz, double sampleRateHz, bool demo, double floorDb,
-                 const QString& caption, const QString& status)
+                 double spanHz, double sampleRateHz, int view, bool demo,
+                 double floorDb, const QString& caption, const QString& status)
     {
         m_db = db;
         m_peak = peak;
         m_spanHz = spanHz > 0.0 ? spanHz : 20000.0;
         m_rate = sampleRateHz > 0.0 ? sampleRateHz : kWnDefaultRate;
+        m_view = view;
         m_floorDb = std::clamp(floorDb, -120.0, -20.0);
         m_demo = demo;
         m_caption = caption;
@@ -276,14 +280,32 @@ protected:
                        Qt::AlignRight | Qt::AlignVCenter, QString::number(db));
         }
 
-        // Vertical frequency grid, labels in kHz.
+        // Vertical frequency grid, labels in kHz. The view decides where the
+        // carrier (0 Hz) sits: centre for AM/CW, the left edge for USB, the
+        // right edge for LSB. The one-sided views show the real sideband
+        // instead of mirroring it into a false second side.
         for (int i = 0; i <= 8; ++i) {
             const double x = plot.left() + plot.width() * i / 8.0;
-            p.setPen(QPen(i == 4 ? axis : grid, 1.0));
+            const bool carrierLine = (m_view == 1) ? (i == 0)
+                                   : (m_view == 2) ? (i == 8)
+                                                   : (i == 4);
+            p.setPen(QPen(carrierLine ? axis : grid, 1.0));
             p.drawLine(QPointF(x, plot.top()), QPointF(x, plot.bottom()));
-            const double hz = -m_spanHz / 2.0 + m_spanHz * i / 8.0;
+            double hz = 0.0;
+            if (m_view == 1) {
+                hz = m_spanHz * i / 8.0;
+            } else if (m_view == 2) {
+                hz = -m_spanHz + m_spanHz * i / 8.0;
+            } else {
+                hz = -m_spanHz / 2.0 + m_spanHz * i / 8.0;
+            }
+            // Keep a decimal when the grid step is not a whole kHz, so a
+            // 20 kHz span shows -17.5k / -12.5k / -7.5k instead of rounding
+            // them to -18k / -13k / -8k.
+            const bool fractional = std::abs(hz / 1000.0
+                - std::round(hz / 1000.0)) > 0.001;
             const QString label = QString::number(hz / 1000.0, 'f',
-                                                  std::abs(hz) < 5000.0 ? 1 : 0) + tr("k");
+                                                  fractional ? 1 : 0) + tr("k");
             p.setPen(QPen(axis, 1.0));
             p.drawText(QRectF(x - 28.0, plot.bottom() + 2.0, 56.0, 16.0),
                        Qt::AlignHCenter | Qt::AlignVCenter, label);
@@ -302,8 +324,15 @@ protected:
         } else {
             const int bins = int(m_db.size());
             const auto pointFor = [&](int column, const std::vector<float>& values) {
-                const double offsetHz =
-                    (double(column) / double(std::max(1, int(plot.width()) - 1)) - 0.5) * m_spanHz;
+                const double t = double(column) / double(std::max(1, int(plot.width()) - 1));
+                double offsetHz = 0.0;
+                if (m_view == 1) {
+                    offsetHz = t * m_spanHz;                 // USB: 0 at left
+                } else if (m_view == 2) {
+                    offsetHz = (t - 1.0) * m_spanHz;         // LSB: 0 at right
+                } else {
+                    offsetHz = (t - 0.5) * m_spanHz;         // AM/CW: 0 at centre
+                }
                 const double absHz = std::abs(offsetHz);
                 int bin = int(std::lround(absHz * kWnFftSize / m_rate));
                 bin = std::clamp(bin, 0, bins - 1);
@@ -350,9 +379,6 @@ protected:
         p.setFont(small);
         p.drawText(QRectF(plot.left() + 6.0, 3.0, plot.width() - 12.0, 16.0),
                    Qt::AlignLeft | Qt::AlignVCenter, m_caption);
-        p.drawText(QRectF(plot.left() + 6.0, plot.bottom() + 18.0,
-                          plot.width() - 12.0, 16.0),
-                   Qt::AlignLeft | Qt::AlignVCenter, m_status);
         if (m_demo) {
             p.setPen(QPen(QColor(255, 210, 80), 1.0));
             p.drawText(QRectF(plot.right() - 60.0, 3.0, 56.0, 16.0),
@@ -365,6 +391,7 @@ private:
     std::vector<float> m_peak;
     double m_spanHz = 20000.0;
     double m_rate = kWnDefaultRate;
+    int m_view = 0;               // 0 centred, 1 USB (0 left), 2 LSB (0 right)
     double m_floorDb = -100.0;
     bool m_demo = false;
     bool m_waitingOnTx = false;
@@ -405,6 +432,7 @@ public:
             if (qApp != nullptr) {
                 QObject* object = qApp->property("nereus.radioModel").value<QObject*>();
                 if (auto* radio = qobject_cast<RadioModel*>(object)) {
+                    m_radio = radio;
                     const auto onTxState = [this](bool active) {
                         if (active) {
                             if (!m_txSeqActive) {
@@ -493,7 +521,7 @@ private:
         m_spanSpin->setValue(20000);
         m_spanSpin->setSuffix(tr(" Hz"));
         m_spanSpin->setKeyboardTracking(false);
-        m_spanSpin->setMinimumWidth(94);
+        m_spanSpin->setMinimumWidth(104);
         m_spanSpin->setObjectName(QStringLiteral("OutputSpectrumSpan"));
         m_spanSpin->setToolTip(tr(
             "Total span, centred on the carrier (0 Hz).\n"
@@ -547,6 +575,18 @@ private:
         outer->addLayout(controlRow);
 
         auto* displayRow = new QHBoxLayout;
+        displayRow->addWidget(new QLabel(tr("View"), this));
+        m_view = new QComboBox(this);
+        m_view->setObjectName(QStringLiteral("OutputSpectrumView"));
+        m_view->addItem(tr("Auto (mode)"), 0);
+        m_view->addItem(tr("Centered"), 1);
+        m_view->addItem(tr("One-sided"), 2);
+        m_view->setToolTip(tr(
+            "Auto follows the transmit mode: AM/CW centred, USB with 0 Hz at "
+            "the left edge, LSB with 0 Hz at the right edge.\n"
+            "Centered mirrors both sides; One-sided shows the real sideband."));
+        displayRow->addWidget(m_view);
+        displayRow->addSpacing(12);
         displayRow->addWidget(new QLabel(tr("Floor"), this));
         m_floor = new QComboBox(this);
         m_floor->setObjectName(QStringLiteral("OutputSpectrumFloor"));
@@ -603,6 +643,8 @@ private:
                 [this](int) { applyControls(); saveSettings(); });
         connect(m_floor, qOverload<int>(&QComboBox::currentIndexChanged), this,
                 [this](int) { applyControls(); saveSettings(); });
+        connect(m_view, qOverload<int>(&QComboBox::currentIndexChanged), this,
+                [this](int) { applyControls(); saveSettings(); });
         connect(m_rate, qOverload<double>(&QDoubleSpinBox::valueChanged), this,
                 [this](double) { applyControls(); saveSettings(); });
         connect(m_peakHold, &QCheckBox::toggled, this,
@@ -638,7 +680,7 @@ private:
                 m_peakDb.clear();
                 m_lastDb.clear();
                 if (m_plot) {
-                    m_plot->setData({}, {}, m_spanHz, m_sampleRate, false, m_floorDb,
+                    m_plot->setData({}, {}, m_spanHz, m_sampleRate, m_viewMode, false, m_floorDb,
                                     m_caption->text(), statusText());
                 }
                 if (m_statusLabel) { m_statusLabel->setText(statusText()); }
@@ -672,6 +714,8 @@ private:
         const int floorSel = (floorDb == -80 || floorDb == -60 || floorDb == -40)
             ? floorDb : -100;
         select(m_floor, floorSel);
+        const int viewSel = s.value(QStringLiteral("wavenode/spectrum/view"), 0).toInt();
+        select(m_view, std::clamp(viewSel, 0, 2));
         m_rate->setValue(std::clamp(rateKsps, 20.0, 100.0));
         m_floorDb = double(floorSel);
         m_sampleRate = std::clamp(rateKsps, 20.0, 100.0) * 1000.0;
@@ -691,6 +735,7 @@ private:
         s.setValue(QStringLiteral("wavenode/spectrum/hold"), m_hold->isChecked());
         s.setValue(QStringLiteral("wavenode/spectrum/demo"), m_demo->isChecked());
         s.setValue(QStringLiteral("wavenode/spectrum/floorDb"), m_floor->currentData().toInt());
+        s.setValue(QStringLiteral("wavenode/spectrum/view"), m_view->currentData().toInt());
         s.setValue(QStringLiteral("wavenode/spectrum/sampleRateKsps"), m_rate->value());
     }
 
@@ -765,9 +810,26 @@ private:
     {
         if (m_samples.size() < 8) { return; }
 
+        m_viewMode = resolveView();
+
         double mean = 0.0;
         for (quint8 sample : m_samples) { mean += sample; }
         mean /= double(m_samples.size());
+
+        // The WN-2 occasionally emits a frame that is not RF at all: almost
+        // every sample zero with a short run of 0x01 (a marker/status burst).
+        // Its FFT is a comb, and a max hold would keep that comb for the whole
+        // PTT. The spread rule is the same one the caption calls NO SIGNAL.
+        const auto spreadPair = std::minmax_element(m_samples.begin(), m_samples.end());
+        const int sampleSpread = int(*spreadPair.second) - int(*spreadPair.first);
+        int longestRun = 1;
+        int run = 1;
+        for (std::size_t i = 1; i < m_samples.size(); ++i) {
+            run = (m_samples[i] == m_samples[i - 1]) ? run + 1 : 1;
+            longestRun = std::max(longestRun, run);
+        }
+        const bool noSignal = sampleSpread <= 1;
+        const bool markerBurst = longestRun > 64;
 
         std::vector<std::complex<float>> buffer(kWnFftSize, std::complex<float>(0.0f, 0.0f));
         const int count = std::min<int>(int(m_samples.size()), kWnFftSize);
@@ -834,7 +896,8 @@ private:
         // settling frame whose DC has already fallen back.
         const bool dcDominant = dcOverPeak > 8.0f;
         const bool broadLobe = nearPeak > int(db.size()) / 2;
-        const bool txArtifact = m_txSeqActive && (dcDominant || broadLobe);
+        const bool txArtifact = m_txSeqActive
+            && (dcDominant || broadLobe || noSignal || markerBurst);
         const bool captureFrame = !settling && !txArtifact;
 
         if (m_txSeqActive && (m_txLogFrames < 12 || m_txLogFrames % 40 == 0)) {
@@ -843,6 +906,8 @@ private:
                 << " peakBin=" << nonDcPeakBin
                 << " dcOverNonDc=" << QString::number(dcOverPeak, 'f', 1)
                 << "dB near20=" << nearPeak << "/" << int(db.size())
+                << " spread=" << sampleSpread
+                << " run=" << longestRun
                 << " settle=" << (settling ? 1 : 0)
                 << " artifact=" << (txArtifact ? 1 : 0)
                 << " captured=" << (captureFrame ? 1 : 0);
@@ -898,14 +963,49 @@ private:
 
         m_lastDb = trace;
         if (m_peakLabel) {
-            const double peakHz = double(nonDcPeakBin) * m_sampleRate / double(kWnFftSize);
+            double peakHz = double(nonDcPeakBin) * m_sampleRate / double(kWnFftSize);
+            if (m_viewMode == 2) { peakHz = -peakHz; }
             m_peakLabel->setText(tr("Peak %1 kHz").arg(peakHz / 1000.0, 0, 'f', 2));
         }
         m_plot->setData(waitingOnTx ? blank : trace,
                         (waitingOnTx || !peakShown) ? blank : m_peakDb,
-                        m_spanHz, m_sampleRate, m_demo->isChecked(), m_floorDb,
+                        m_spanHz, m_sampleRate, m_viewMode, m_demo->isChecked(), m_floorDb,
                         m_caption->text(), statusText());
         if (m_statusLabel) { m_statusLabel->setText(statusText()); }
+    }
+
+    DSPMode currentTxMode() const
+    {
+        if (!m_radio) { return DSPMode::USB; }
+        SliceModel* slice = nullptr;
+        if (TxSliceArbiter* arbiter = m_radio->txSliceArbiter()) {
+            slice = arbiter->txBoundSlice();
+        }
+        if (!slice) {
+            for (SliceModel* candidate : m_radio->slices()) {
+                if (candidate && candidate->isTxSlice()) { slice = candidate; break; }
+            }
+        }
+        if (!slice) { slice = m_radio->activeSlice(); }
+        return slice ? slice->dspMode() : DSPMode::USB;
+    }
+
+    // 0 centred (AM/CW), 1 USB (0 Hz at the left edge), 2 LSB (0 Hz at the
+    // right edge). Auto follows the transmit mode; the manual choices keep
+    // either the centred or the real-sideband view.
+    int resolveView() const
+    {
+        const int selection = m_view ? m_view->currentData().toInt() : 0;
+        if (selection == 1) { return 0; }
+        const DSPMode mode = currentTxMode();
+        const bool lsb = mode == DSPMode::LSB || mode == DSPMode::DIGL
+            || mode == DSPMode::RADE_L || mode == DSPMode::RADE2_L;
+        const bool usb = mode == DSPMode::USB || mode == DSPMode::DIGU
+            || mode == DSPMode::RADE_U || mode == DSPMode::RADE2_U;
+        if (selection == 2) { return lsb ? 2 : 1; }
+        if (lsb) { return 2; }
+        if (usb) { return 1; }
+        return 0;
     }
 
     QString statusText() const
@@ -918,13 +1018,21 @@ private:
             return tr("Waiting for UDP %1 - enable FastSamples/Forward in WaveNodeUsb.ini")
                 .arg(m_port);
         }
-        return tr("WNFS %1 - %2 samples - %3 ksps%4")
+        QString text = tr("WNFS %1 - %2 samples - %3 ksps%4")
             .arg(m_seq).arg(m_samples.size())
             .arg(m_sampleRate / 1000.0, 0, 'f', 1)
             .arg(m_hold->isChecked()
                      ? (m_holdCaptured ? tr(" - HOLD (TX captured)")
                                        : tr(" - HOLD (armed for TX)"))
                      : QString());
+        if (m_viewMode == 1) {
+            text += tr(" - USB");
+        } else if (m_viewMode == 2) {
+            text += tr(" - LSB");
+        } else {
+            text += tr(" - centred");
+        }
+        return text;
     }
 
     void tickPower()
@@ -979,7 +1087,13 @@ private:
                 rangeWarning = true;
             }
         }
-        caption += tr(" - %1 kHz span - dBc").arg(m_spanHz / 1000.0, 0, 'f', 0);
+        if (m_viewMode == 1) {
+            caption += tr(" - USB 0..+%1 kHz - dBc").arg(m_spanHz / 1000.0, 0, 'f', 0);
+        } else if (m_viewMode == 2) {
+            caption += tr(" - LSB -%1..0 kHz - dBc").arg(m_spanHz / 1000.0, 0, 'f', 0);
+        } else {
+            caption += tr(" - %1 kHz span (centred) - dBc").arg(m_spanHz / 1000.0, 0, 'f', 0);
+        }
         m_caption->setStyleSheet(rangeWarning
                                      ? QStringLiteral("color: #ffb020;")
                                      : QString());
@@ -989,7 +1103,7 @@ private:
             m_plot->setData(m_lastDb,
                             (m_peakHold->isChecked() && m_peakFrames > 0)
                                 ? m_peakDb : std::vector<float>(),
-                            m_spanHz, m_sampleRate, m_demo->isChecked(), m_floorDb,
+                            m_spanHz, m_sampleRate, m_viewMode, m_demo->isChecked(), m_floorDb,
                             caption, statusText());
         }
     }
@@ -1003,6 +1117,7 @@ private:
     QComboBox* m_range = nullptr;
     QComboBox* m_avg = nullptr;
     QComboBox* m_floor = nullptr;
+    QComboBox* m_view = nullptr;
     QDoubleSpinBox* m_rate = nullptr;
     QCheckBox* m_peakHold = nullptr;
     QCheckBox* m_hold = nullptr;
@@ -1025,6 +1140,8 @@ private:
     bool m_holdCaptured{false};
     QElapsedTimer m_txClock;
     int m_txLogFrames{0};
+    RadioModel* m_radio{nullptr};
+    int m_viewMode{0};
     int m_holdFrames{0};
     int m_peakFrames{0};
     std::vector<float> m_lastTxDb;
