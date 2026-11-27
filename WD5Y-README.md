@@ -646,6 +646,8 @@ When a change lands, add it to the matching part above and to the appendix.
 | `3a4bae348` | 2026-11-27 | Stabilize Auto AGC-T and add the floor calibration (PR) |
 | `5dfb660` | 2026-11-27 | Open AGC/ALC setup from the live AGC line |
 | `3a258c276` | 2026-11-27 | Open AGC/ALC setup from the live AGC line (PR) |
+| `722b009` | 2026-11-27 | Ship master volume at 50 percent |
+| `c094391e7` | 2026-11-27 | Ship master volume at 50 percent (PR) |
 
 ---
 
