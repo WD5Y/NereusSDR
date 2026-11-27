@@ -8,6 +8,7 @@
 #include "models/RadioModel.h"
 #include <QApplication>
 #include <QCheckBox>
+#include <QDebug>
 #include <QElapsedTimer>
 #include <QComboBox>
 #include <QDoubleSpinBox>
@@ -185,6 +186,10 @@ constexpr int kWnFastSamples = 1045;
 constexpr int kWnFftSize = 2048;
 constexpr double kWnDefaultRate = 40000.0;
 constexpr double kWnMinDb = -100.0;
+// The radio and the WaveNode's fast sampler settle after a key: a DC/noise
+// burst that a per-bin max hold would otherwise keep for the whole PTT. The
+// capture starts only after this much of the transmission has gone by.
+constexpr qint64 kWnTxSettleMs = 500;
 
 void fftInPlace(std::vector<std::complex<float>>& a)
 {
@@ -407,16 +412,20 @@ public:
                                 m_holdDb.clear();
                                 m_holdCaptured = false;
                                 m_peakDb.clear();
-                                // Skip the first two frames of every
-                                // transmission: the DC step as the chain and
-                                // the fast sampler settle would otherwise be
-                                // frozen into Hold/Peak hold as a mushroom.
-                                m_txSettleFrames = 2;
+                                // The first frames after a key carry the radio
+                                // and the fast sampler settling (a DC step the
+                                // Hann window smears into a broad "mushroom"
+                                // across the span). A max-hold would keep that
+                                // shape for the whole capture, so nothing is
+                                // captured until the burst has passed.
+                                m_txClock.start();
+                                m_txLogFrames = 0;
                                 m_holdFrames = 0;
                                 m_peakFrames = 0;
                             }
                         } else if (m_txSeqActive) {
                             m_txSeqActive = false;
+                            m_txClock.invalidate();
                             if (m_hold->isChecked() && m_holdFrames > 0
                                 && !m_holdDb.empty()) {
                                 m_holdCaptured = true;
@@ -786,9 +795,8 @@ private:
         for (float& value : averaged) { value /= frames; }
 
         float peak = 0.0f;
-        int peakBin = 0;
         for (std::size_t i = 0; i < averaged.size(); ++i) {
-            if (averaged[i] > peak) { peak = averaged[i]; peakBin = int(i); }
+            if (averaged[i] > peak) { peak = averaged[i]; }
         }
         if (!(peak > 0.0f)) { peak = 1.0f; }
 
@@ -799,32 +807,56 @@ private:
         }
 
         // First-TX safety. The first frames after a key carry the radio and
-        // the fast sampler settling (a DC step the Hann window smears into a
-        // broad "mushroom" across the span). A max-hold would keep that shape
-        // for the whole capture, so skip the first frames of each transmission
-        // and reject a frame whose peak sits in the centre bin with a flat top
-        // across most of the span.
-        const bool settling = m_txSeqActive && m_txSettleFrames > 0;
-        if (settling) { --m_txSettleFrames; }
-        bool txArtifact = false;
-        if (m_txSeqActive) {
-            // A settling step or DC jump appears as a broad, smooth lobe: most
-            // of the span sits within 20 dB of the peak. A real carrier or
-            // two-tone occupies a small fraction of the 20 kHz span, so treat
-            // the broad case as a settling frame and keep it out of the holds.
-            int nearPeak = 0;
-            for (float value : db) {
-                if (value > -20.0f) { ++nearPeak; }
+        // the fast sampler settling (a DC/noise burst the Hann window smears
+        // into a broad "mushroom" across the span). A max-hold would keep that
+        // shape for the whole capture, so nothing is captured until the burst
+        // has passed, and any later frame whose energy is still dominated by
+        // the DC bin is rejected the same way.
+        const bool settling = m_txSeqActive && m_txClock.isValid()
+            && m_txClock.elapsed() < kWnTxSettleMs;
+
+        // The meaningful peak is never the DC bin: the sampler's baseline step
+        // at key-up puts the whole frame's energy there.
+        int nonDcPeakBin = 2;
+        for (int i = 2; i < int(db.size()); ++i) {
+            if (db[std::size_t(i)] > db[std::size_t(nonDcPeakBin)]) {
+                nonDcPeakBin = i;
             }
-            txArtifact = nearPeak > int(db.size() / 2);
         }
+        const float nonDcPeak = db[std::size_t(nonDcPeakBin)];
+        const float dcOverPeak = db[0] - nonDcPeak;
+        int nearPeak = 0;
+        for (int i = 2; i < int(db.size()); ++i) {
+            if (db[std::size_t(i)] > nonDcPeak - 20.0f) { ++nearPeak; }
+        }
+        // DC-dominant frames are the key-up burst; a real two-tone or voice
+        // frame keeps its peak away from bin 0. The broad-lobe test catches a
+        // settling frame whose DC has already fallen back.
+        const bool dcDominant = dcOverPeak > 8.0f;
+        const bool broadLobe = nearPeak > int(db.size()) / 2;
+        const bool txArtifact = m_txSeqActive && (dcDominant || broadLobe);
         const bool captureFrame = !settling && !txArtifact;
+
+        if (m_txSeqActive && (m_txLogFrames < 12 || m_txLogFrames % 40 == 0)) {
+            qInfo().nospace()
+                << "Output spectrum frame seq=" << m_seq
+                << " peakBin=" << nonDcPeakBin
+                << " dcOverNonDc=" << QString::number(dcOverPeak, 'f', 1)
+                << "dB near20=" << nearPeak << "/" << int(db.size())
+                << " settle=" << (settling ? 1 : 0)
+                << " artifact=" << (txArtifact ? 1 : 0)
+                << " captured=" << (captureFrame ? 1 : 0);
+        }
+        if (m_txSeqActive) { ++m_txLogFrames; }
 
         if (m_peakHold->isChecked() && m_txSeqActive && captureFrame) {
             if (m_peakDb.size() != db.size()) { m_peakDb.assign(db.size(), float(m_floorDb)); }
-            for (std::size_t i = 0; i < db.size(); ++i) {
+            // Bin 0 is the sampler's DC offset, not an RF product: let it
+            // follow the live frame instead of max-holding a start-up needle.
+            for (std::size_t i = 1; i < db.size(); ++i) {
                 m_peakDb[i] = std::max(m_peakDb[i], db[i]);
             }
+            m_peakDb[0] = db[0];
             ++m_peakFrames;
         }
 
@@ -834,9 +866,10 @@ private:
         // the panel shows the live receive view, not an accumulating RX max.
         if (m_hold->isChecked() && m_txSeqActive && captureFrame) {
             if (m_holdDb.size() != db.size()) { m_holdDb.assign(db.size(), float(m_floorDb)); }
-            for (std::size_t i = 0; i < db.size(); ++i) {
+            for (std::size_t i = 1; i < db.size(); ++i) {
                 m_holdDb[i] = std::max(m_holdDb[i], db[i]);
             }
+            m_holdDb[0] = db[0];
             ++m_holdFrames;
         }
         if (m_txSeqActive && captureFrame) { m_lastTxDb = db; }
@@ -865,7 +898,7 @@ private:
 
         m_lastDb = trace;
         if (m_peakLabel) {
-            const double peakHz = double(peakBin) * m_sampleRate / double(kWnFftSize);
+            const double peakHz = double(nonDcPeakBin) * m_sampleRate / double(kWnFftSize);
             m_peakLabel->setText(tr("Peak %1 kHz").arg(peakHz / 1000.0, 0, 'f', 2));
         }
         m_plot->setData(waitingOnTx ? blank : trace,
@@ -990,7 +1023,8 @@ private:
     bool m_txCheck{false};
     bool m_txSeqActive{false};
     bool m_holdCaptured{false};
-    int m_txSettleFrames{0};
+    QElapsedTimer m_txClock;
+    int m_txLogFrames{0};
     int m_holdFrames{0};
     int m_peakFrames{0};
     std::vector<float> m_lastTxDb;
