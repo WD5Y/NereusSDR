@@ -635,6 +635,8 @@ When a change lands, add it to the matching part above and to the appendix.
 | `3d024c3ee` | 2026-11-27 | Delay the AUTO AGC tick until the UI and radio are up (PR) |
 | `525ea8b` | 2026-11-27 | Add Auto AGC-T hysteresis and RX stage placement |
 | `c4b38d110` | 2026-11-27 | Add Auto AGC-T hysteresis and RX stage placement (PR) |
+| `21176ae` | 2026-11-27 | Track the applied RX EQ placement |
+| `6b9582b3f` | 2026-11-27 | Track the applied RX EQ placement (PR) |
 
 ---
 
