@@ -294,6 +294,10 @@ void AudioChainDialog::refresh()
                              .arg(int(std::lround(slice->autoAgcOffset())))
                        : tr(" · NF awaiting");
                }
+               if (rx) {
+                   detail += tr(" · top %1 dB")
+                       .arg(rx->readBackAgcTop(), 0, 'f', 0);
+               }
                return detail;
            }());
     setRow(6, rx != nullptr && nrOn, probe(4),

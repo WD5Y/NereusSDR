@@ -3137,6 +3137,35 @@ RadioModel::RadioModel(Role role, std::unique_ptr<CwxSender> senderForTest, QObj
     //udRX2StepAttData.Enabled = true; //[2.10.3.6]MW0LGE att_fixes  [console.cs:29648]
     // Display.TXAttenuatorOffset = 0; //[2.10.3.6]MW0LGE att_fixes  [console.cs:29659]
     m_moxController = new MoxController(this);
+
+    // Thetis tmrAutoAGC_Tick: while AUTO runs, re-apply the threshold and read
+    // the AGC top back twice a second, so the RF/top readout follows the
+    // signal. Manual AGC never runs this (autoAgcEnabled is false).
+    auto* autoAgcTick = new QTimer(this);
+    autoAgcTick->setInterval(500);
+    connect(autoAgcTick, &QTimer::timeout, this, [this]() {
+        if (m_moxController && m_moxController->isMox()) { return; }
+        const QList<SliceModel*> slices = m_slices;
+        for (SliceModel* slice : slices) {
+            if (!slice || !slice->autoAgcEnabled()
+                || !slice->stationAutoAgcNoiseFloorValid()) {
+                continue;
+            }
+            RxChannel* channel = rxChannelForSlice(slice->sliceIndex());
+            if (!channel) { continue; }
+            const int threshold = std::clamp(
+                int(std::lround(slice->stationAutoAgcNoiseFloorDbm()
+                                + slice->autoAgcOffset())),
+                -160, 2);
+            if (threshold != slice->agcThreshold()) {
+                slice->applyAutoAgcThreshold();
+            } else {
+                channel->forceSetAgcThreshold(threshold);
+                syncRfGainFromAgcTop(slice, channel, false);
+            }
+        }
+    });
+    autoAgcTick->start();
     // Recordings (imported feature): created after the MOX controller, which
     // the voice keyer keys through (a null controller refuses every send).
     if (m_role == Role::Local) {

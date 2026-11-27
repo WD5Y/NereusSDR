@@ -255,6 +255,7 @@
 #include "RxApplet.h"
 #include "RxEqDialog.h"
 #include "AudioChainDialog.h"
+#include <QDateTime>
 #include "RxControlSections.h"
 #include "gui/ScopedChildWidget.h"
 #include "gui/styles/WorkspacePreview.h"
@@ -1466,6 +1467,41 @@ void RxApplet::buildUi()
         m_agcTSlider->setToolTip(QStringLiteral("AGC-T threshold in dBm (Thetis range -160..+2). Lower = more gain, higher = less. Right-click AUTO from the noise floor."));
         containerLayout->addWidget(m_agcTSlider);
 
+        // RF gain / AGC top (Thetis ptbRF). This is the value that moves as
+        // the AGC tracks the signal; the AGC-T slider above is the threshold.
+        auto* rfRow = new QHBoxLayout;
+        rfRow->setSpacing(2);
+        auto* rfCaption = new QLabel(QStringLiteral("RF"), m_agcTContainer);
+        rfCaption->setStyleSheet(QStringLiteral("color: %1; font-size: 8px;")
+                                     .arg(Style::kLabelMid));
+        rfCaption->setFixedWidth(14);
+        rfRow->addWidget(rfCaption);
+        m_rfGainSlider = new QSlider(Qt::Horizontal, m_agcTContainer);
+        m_rfGainSlider->setRange(-20, 120);
+        m_rfGainSlider->setSingleStep(1);
+        m_rfGainSlider->setValue(80);
+        m_rfGainSlider->setFixedHeight(12);
+        m_rfGainSlider->setStyleSheet(
+            QStringLiteral("QSlider::groove:horizontal { background: %1; height: 4px; border-radius: 2px; }"
+                            "QSlider::handle:horizontal { background: %2; width: 9px; margin: -3px 0; border-radius: 4px; }")
+                .arg(Style::kButtonBg, Style::kLabelMid));
+        m_rfGainSlider->setToolTip(QStringLiteral(
+            "RF gain / AGC top (Thetis ptbRF). Follows the AGC as it tracks the signal."));
+        rfRow->addWidget(m_rfGainSlider, 1);
+        m_rfGainLabel = new QLabel(QStringLiteral("80"), m_agcTContainer);
+        m_rfGainLabel->setFixedWidth(24);
+        m_rfGainLabel->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
+        m_rfGainLabel->setStyleSheet(
+            QStringLiteral("color: #8fa8c0; font-size: 8px; font-family: Consolas;"));
+        rfRow->addWidget(m_rfGainLabel);
+        containerLayout->addLayout(rfRow);
+
+        connect(m_rfGainSlider, &QSlider::valueChanged, this, [this](int v) {
+            if (m_rfGainLabel) { m_rfGainLabel->setText(QString::number(v)); }
+            if (m_updatingFromModel || !m_slice || isListening()) { return; }
+            m_slice->setRfGain(v);
+        });
+
         // Second row: info sub-line (hidden by default)
         m_agcInfoLabel = new QLabel(m_agcTContainer);
         // §A2 one-off: #33aa33 is NereusSDR-original AGC-info green (one location).
@@ -2441,7 +2477,12 @@ void RxApplet::connectSlice(SliceModel* s)
     // but omitted the reverse direction, leaving VfoWidget and RxApplet sliders
     // decoupled. Use QSignalBlocker to avoid the echo loop identical to the
     // muted/audioPan/ssqlThresh connects above.
-    connect(s, &SliceModel::agcThresholdChanged, this, [this](int v) {
+    connect(s, &SliceModel::agcThresholdChanged, this, [this, s](int v) {
+        if (s->autoAgcEnabled()) {
+            const qint64 now = QDateTime::currentMSecsSinceEpoch();
+            if (now - m_lastAgcDisplayMs < 1000) { return; }
+            m_lastAgcDisplayMs = now;
+        }
         if (m_agcTSlider) {
             QSignalBlocker bl(m_agcTSlider);
             m_agcTSlider->setValue(v);
@@ -2449,6 +2490,27 @@ void RxApplet::connectSlice(SliceModel* s)
                 m_agcTLabel->setText(QString::number(v));
             }
         }
+        pushStateToCopies();
+    });
+
+    // RF gain / AGC top → the slim RF slider (Thetis ptbRF). Wired from the
+    // slice so the lane readback that follows SetRXAAGCThresh moves it.
+    if (m_rfGainSlider) {
+        QSignalBlocker block(m_rfGainSlider);
+        m_rfGainSlider->setValue(s->rfGain());
+        if (m_rfGainLabel) { m_rfGainLabel->setText(QString::number(s->rfGain())); }
+    }
+    connect(s, &SliceModel::rfGainChanged, this, [this, s](int v) {
+        if (s->autoAgcEnabled()) {
+            const qint64 now = QDateTime::currentMSecsSinceEpoch();
+            if (now - m_lastAgcDisplayMs < 1000) { return; }
+            m_lastAgcDisplayMs = now;
+        }
+        if (m_rfGainSlider) {
+            QSignalBlocker block(m_rfGainSlider);
+            m_rfGainSlider->setValue(v);
+        }
+        if (m_rfGainLabel) { m_rfGainLabel->setText(QString::number(v)); }
         pushStateToCopies();
     });
 

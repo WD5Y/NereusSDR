@@ -375,6 +375,9 @@ private:
     void connectSlice(SliceModel* s);
     void disconnectSlice(SliceModel* s);
     void updateFilterLabel();
+    // AUTO refreshes the AGC threshold/top every 500 ms; the console display
+    // is limited to about once a second so the numbers do not flicker.
+    qint64 m_lastAgcDisplayMs{0};
 
     // RX EQ badges: the curve's maximum boost (headroom) and the live
     // post-EQ level of this slice.
@@ -575,6 +578,8 @@ private:
     // Controls 9 + 10: AGC
     QComboBox*   m_agcCombo    = nullptr;   // Control 9
     QSlider*     m_agcTSlider  = nullptr;   // Control 10
+    QSlider*     m_rfGainSlider = nullptr;  // RF gain / AGC top (Thetis ptbRF)
+    QLabel*      m_rfGainLabel = nullptr;   // numeric at the RF slider
     QWidget*     m_agcTContainer{nullptr};
     QLabel*      m_agcTLabelWidget{nullptr};
     QLabel*      m_agcTLabel{nullptr};       // dB value readout

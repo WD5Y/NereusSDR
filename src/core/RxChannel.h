@@ -479,6 +479,9 @@ public:
     // From Thetis Project Files/Source/Console/console.cs:45977
     int agcThreshold() const { return m_agcThreshold.load(); }
     void setAgcThreshold(int dBu);
+    /// Re-apply the current threshold so WDSP refreshes max_gain/AGC top
+    /// (Thetis re-applies every 500 ms while AUTO runs).
+    void forceSetAgcThreshold(int dBu);
 
     int agcHang() const { return m_agcHang.load(); }
     void setAgcHang(int ms);

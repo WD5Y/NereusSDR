@@ -852,6 +852,26 @@ void RxChannel::setAgcThreshold(int dBu)
 #endif
 }
 
+// Thetis tmrAutoAGC_Tick re-applies the same threshold twice a second; WDSP
+// recomputes max_gain inside SetRXAAGCThresh, and GetRXAAGCTop then reports
+// the AGC top that moves with the signal. The equality guard in
+// setAgcThreshold would skip that refresh, so the AUTO tick uses this.
+void RxChannel::forceSetAgcThreshold(int dBu)
+{
+    m_agcThreshold.store(dBu);
+#ifdef HAVE_WDSP
+    const int sampleRate = m_sampleRate;
+    runKeyed(laneParameter("forceSetAgcThreshold"), 0, [=, this]() {
+        static constexpr double kDspSize = 4096.0;
+        SetRXAAGCThresh(m_channelId, static_cast<double>(dBu),
+                        kDspSize,
+                        static_cast<double>(sampleRate));
+    });
+#else
+    Q_UNUSED(dBu);
+#endif
+}
+
 void RxChannel::setAgcHang(int ms)
 {
     if (ms == m_agcHang.load()) {
