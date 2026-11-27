@@ -611,8 +611,8 @@ public:
     static QString headphonesNotOpenedText();
 
     // --- Auto AGC-T visual update (Task 6) ---
-    void updateAgcAutoVisuals(bool autoOn, float noiseFloorDbm, double offset,
-                              bool noiseFloorValid = true);
+    void updateAgcAutoVisuals(bool autoOn, float noiseFloorDbm, double floorCalDb,
+                              double offset, bool noiseFloorValid = true);
 
     // --- Small filter display mode (Task 3.4 — Appearance > Meter Styles) ---
     // R-R3-21: open one of the flag's tabs (the status bar's badges do).

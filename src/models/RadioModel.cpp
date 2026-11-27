@@ -28052,6 +28052,7 @@ void RadioModel::wireSliceSignals(SliceModel* slice)
     // agcThresholdChanged handler above returns on it before its save.
     connect(slice, &SliceModel::autoAgcEnabledChanged, this, [this, slice]() { scheduleSettingsSave(slice); });
     connect(slice, &SliceModel::autoAgcOffsetChanged,  this, [this, slice]() { scheduleSettingsSave(slice); });
+    connect(slice, &SliceModel::autoAgcFloorCalDbChanged, this, [this, slice]() { scheduleSettingsSave(slice); });
 
     // XIT stored for 3M-1 (TX phase) to consume on keydown. No RX effect in 3G-10.
 
@@ -30207,9 +30208,6 @@ QString RadioModel::sharedLnaReason(const QList<const SliceModel*>& lna,
     return parts.join(QLatin1Char(' '));
 }
 
-// From Thetis console.cs:33357 [v2.10.3.15]: the constant term of
-// agc_cal_offset, `agc_cal_offset = 2.0f + (Display.RX1DisplayCalOffset +`.
-static constexpr float kAutoAgcCalOffsetDb = 2.0f;
 namespace {
 // DaemonAgcSource.cpp kFftDbmFloor: what the headless Core publishes with
 // a reading that is not valid.
@@ -30278,7 +30276,7 @@ void RadioModel::publishStationAutoAgcNoiseFloors()
         const quint64 generation = slice->stationAutoAgcNoiseFloorGeneration();
         if (receiving && streamReceives && tracker && tracker->isGood() && tracker->acquisitionCurrent()) {
             slice->setStationAutoAgcNoiseFloor(
-                static_cast<double>(tracker->noiseFloor()), true, generation);
+                static_cast<double>(tracker->agcNoiseFloor()), true, generation);
         } else if (slice->stationAutoAgcNoiseFloorValid()) {
             // The headless Core's stale value, and a new generation for
             // whatever is measured next.
@@ -30296,109 +30294,12 @@ void RadioModel::updateAutoAgc()
     // Before the guards: a dropped radio has to mark the floor stale.
     publishStationAutoAgcNoiseFloors();
 
-    // From Thetis v2.10.3.13 console.cs:46059 â€” guard: skip if not connected or MOX
-    if (!ownsLocalDsp() || !isConnected()) {
-        return;
-    }
-    // From Thetis v2.10.3.13 console.cs:46059 â€” if (!chkPower.Checked || _mox) return;
-    if (autoAgcAcquisitionInhibited()) {
-        return;
-    }
-
-    // EVERY slice with auto-AGC on, not just the active one. The tick used
-    // to open `SliceModel* slice = m_activeSlice;`, so arming AUTO on a
-    // flag other than the active slice's did nothing at all -- bench-caught
-    // 2026-07-26 as auto AGC not working on flags B-D.
-    for (SliceModel* slice : std::as_const(m_slices)) {
-        if (!slice || !slice->autoAgcEnabled()) {
-            continue;
-        }
-
-        // This slice's OWN stream noise floor. A shared tracker (stream 0's)
-        // would set a 20m slice's threshold from 40m's noise floor.
-        NoiseFloorTracker* nfTracker = noiseFloorTrackerForSlice(slice);
-        if (!nfTracker || !nfTracker->isGood() || !nfTracker->acquisitionCurrent()) {
-            continue;
-        }
-
-        // From Thetis v2.10.3.13 console.cs:46107-46115
-        //
-        // NereusSDR, based on Thetis: the floor referred to a 4096-point
-        // FFT (agcNoiseFloor), not the floor per bin at the running size.
-        // Thetis hands WDSP its real display FFT size
-        // (console.cs:46055-46056 [v2.10.3.15],
-        // `size = (double)specRX.GetSpecRX(0).FFTSize; // MW0LGE_21k7`; the
-        // old literal shows as `size/*4096.0*/` at display.cs:9879-9880
-        // [v2.10.3.15]), so its per-bin floor and its size agree. NereusSDR
-        // hands WDSP a fixed 4096 (RxChannel::setAgcThreshold) and its
-        // running FFT size follows the zoom, so each frame's floor is
-        // referred to 4096 instead: 10 * log10(N / 4096), 3.01 dB per
-        // doubling (NoiseFloorTracker::agcReferenceOffsetDb). The tracker is
-        // the slice's own stream's, so a slice on stream 1 or higher reads
-        // its own frames and nothing here reads stream 0's engine.
-        const double noiseFloor = static_cast<double>(nfTracker->agcNoiseFloor());
-
-        // From Thetis v2.10.3.13 console.cs:33292-33319 â€” agcCalOffset(rx)
-        // Full Thetis formula:
-        //   FIXD:    0.0
-        //   default: 2.0 + (DisplayCalOffset + PreampOffset - AlexPreampOffset
-        //                    - FFTSizeOffset)
-        //
-        // FFTSizeOffset (Display.cs:1389-1397 [v2.10.3.13]) is set to
-        // slider.Value * 2 dB on every FFT slider scroll (setup.cs:16154).
-        // Without subtracting it, the AGC threshold drifts up to 12 dB
-        // across the slider's 0..6 range (each step adds 2 dB to the
-        // visible noise floor as bin width halves).
-        //
-        // PreampOffset / AlexPreampOffset still TBD (separate scope: lands
-        // with the spectrum knee-line overlay work).  They sum to ~0 on
-        // most current radios so the AGC drift was negligible until the
-        // FFT slider made FFTSizeOffset user-tunable.
-        //
-        // NereusSDR, based on Thetis (maintainer's ruling, 2026-10-11):
-        // FFTSizeOffset is not subtracted here. Thetis keeps the term
-        // (console.cs:33346-33376 [v2.10.3.15],
-        // `agc_cal_offset = 2.0f + (... - Display.RX1FFTSizeOffset)`;
-        // setup.cs:16195 [v2.10.3.15],
-        // `Display.RX1FFTSizeOffset = tbDisplayFFTSize.Value * 2;`) beside
-        // the real size it hands WDSP. Here the floor above is already
-        // referred to the 4096 WDSP is given, which is the whole size
-        // correction, so the cal offset is the 2.0 alone: the same formula
-        // in a local window at any running size and in the Core, whose own
-        // FFT is 4096 (DaemonAgcSource).
-        float calOffset = 0.0f;
-        if (slice->agcMode() != AGCMode::Off) {
-            calOffset = kAutoAgcCalOffsetDb;
-        }
-
-        // From Thetis v2.10.3.13 console.cs:45965-45968 â€” apply cal offset
-        const double threshold = (noiseFloor + slice->autoAgcOffset())
-                                 - static_cast<double>(calOffset);
-
-        // From Thetis v2.10.3.13 console.cs:45969-45970 â€” clamp [-160, +2]
-        const double clamped = std::clamp(threshold, -160.0, 2.0);
-        const int threshInt = static_cast<int>(std::round(clamped));
-
-        // Update both WDSP and model. m_syncingAgc prevents the
-        // agcThresholdChanged handler from disabling auto mode AND from
-        // re-entering the WDSP call, so we must call RxChannel directly.
-        if (slice->agcThreshold() != threshInt) {
-            m_syncingAgc = true;
-
-            // Direct WDSP update â€” the signal handler is blocked by m_syncingAgc
-            RxChannel* rxCh = m_wdspEngine ? m_wdspEngine->rxChannel(slice->sliceIndex()) : nullptr;
-            if (rxCh) {
-                rxCh->setAgcThreshold(threshInt);
-                // From Thetis v2.10.3.13 console.cs:45978 â€” readback AGC top
-                // R-R3-39: read on the receive lane after the set.
-                syncRfGainFromAgcTop(slice, rxCh, false);
-            }
-
-            // Update model (UI sync) â€” handler won't re-enter WDSP
-            slice->setAgcThreshold(threshInt);
-            m_syncingAgc = false;
-        }
-    }  // for each slice with auto-AGC
+    // 2026-11-27: publishing the floor is the single AUTO writer now. The
+    // setter calls SliceModel::applyAutoAgcThreshold(), which adds the 20 dB
+    // display trim and the 2 dB hysteresis. This function used to repeat the
+    // calculation here without the trim, so the 500 ms tick and the 1 s AUTO
+    // tick flipped the threshold by 20 dB -- the pumping. The 1 s tick now
+    // forces the model threshold to WDSP and refreshes the AGC top.
 }
 
 void RadioModel::setReceiveLayoutRestoreStatus(const QString& state,

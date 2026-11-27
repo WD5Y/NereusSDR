@@ -10488,10 +10488,10 @@ QVector<Scene> fixedScenes()
             VfoWidget* flag = flagA(c);
             if (flag != nullptr) {
                 flag->showTab(VfoWidget::Tab::Audio);
-                flag->updateAgcAutoVisuals(true, -98.0f, 20.0);
+                flag->updateAgcAutoVisuals(true, -98.0f, 7.0, 20.0);
             }
             if (RxApplet* rx = c.window->findChild<RxApplet*>()) {
-                rx->updateAgcAutoVisuals(true, -98.0f, 20.0);
+                rx->updateAgcAutoVisuals(true, -98.0f, 7.0, 20.0);
             }
             pump(kFinalSettleMs);
         });

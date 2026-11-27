@@ -1900,6 +1900,21 @@ void SliceModel::setAutoAgcOffset(double dB)
         m_autoAgcOffset = dB;
         emit autoAgcOffsetChanged(dB);
     }
+    // A deliberate offset change must take effect now, not wait for the 2 dB
+    // floor-drift deadband.
+    m_lastAutoAgcThreshold = -999;
+    applyAutoAgcThreshold();
+}
+
+void SliceModel::setAutoAgcFloorCalDb(double dB)
+{
+    if (holdsListenerWrite(autoAgcFloorCalDb(), dB)) { return; }
+    dB = std::clamp(dB, kAutoAgcFloorCalMinDb, kAutoAgcFloorCalMaxDb);
+    if (qFuzzyCompare(m_autoAgcFloorCalDb, dB)) { return; }
+    m_autoAgcFloorCalDb = dB;
+    emit autoAgcFloorCalDbChanged(dB);
+    // 1 dB nudges must move the threshold immediately.
+    m_lastAutoAgcThreshold = -999;
     applyAutoAgcThreshold();
 }
 
@@ -1907,8 +1922,8 @@ void SliceModel::applyAutoAgcThreshold()
 {
     if (!m_autoAgcEnabled || !m_stationAutoAgcNoiseFloorValid) { return; }
     const int threshold = std::clamp(
-        int(std::lround(m_stationAutoAgcNoiseFloorDbm + m_autoAgcOffset
-                        + kAutoAgcFloorTrimDb)),
+        int(std::lround(m_stationAutoAgcNoiseFloorDbm + m_autoAgcFloorCalDb
+                        + m_autoAgcOffset)),
         -160, 2);
     if (m_lastAutoAgcThreshold != -999
         && std::abs(threshold - m_lastAutoAgcThreshold) < kAutoAgcHysteresisDb) {
@@ -2457,6 +2472,7 @@ void SliceModel::copyReceiverSettingsFrom(const SliceModel& source)
     setAgcDecay(source.agcDecay());
     setAutoAgcEnabled(source.autoAgcEnabled());
     setAutoAgcOffset(source.autoAgcOffset());
+    setAutoAgcFloorCalDb(source.autoAgcFloorCalDb());
     setAgcFixedGain(source.agcFixedGain());
     setAgcHangThreshold(source.agcHangThreshold());
     setAgcMaxGain(source.agcMaxGain());
@@ -3902,6 +3918,7 @@ void SliceModel::saveToSettings(Band band)
     // captureBandSettings, since they carry no band part.
     s.setValue(sp + QStringLiteral("AgcAutoEnabled"), m_autoAgcEnabled ? QStringLiteral("True") : QStringLiteral("False"));
     s.setValue(sp + QStringLiteral("AgcAutoOffset"), m_autoAgcOffset);
+    s.setValue(sp + QStringLiteral("AgcFloorCal"), m_autoAgcFloorCalDb);
 
     // Track the most recently saved band so RadioModel::loadSliceState() on
     // the next launch can land on the user's actual last-used frequency,
@@ -4048,6 +4065,18 @@ void SliceModel::restoreFromSettings(Band band, bool restoreTuning)
         restoreAutoAgcOffset(sp + QStringLiteral("AgcAutoOffset"));
     } else if (s.contains(bp + QStringLiteral("AgcAutoOffset"))) {
         restoreAutoAgcOffset(bp + QStringLiteral("AgcAutoOffset"));
+    }
+    // Floor calibration: default +7 dB; missing keys keep the default. A
+    // non-finite value also keeps the default, and the rest is clamped.
+    const auto restoreFloorCal = [this, &s](const QString& key) {
+        bool isNumber = false;
+        const double cal = s.value(key).toString().toDouble(&isNumber);
+        if (isNumber && std::isfinite(cal)) {
+            setAutoAgcFloorCalDb(cal);
+        }
+    };
+    if (s.contains(sp + QStringLiteral("AgcFloorCal"))) {
+        restoreFloorCal(sp + QStringLiteral("AgcFloorCal"));
     }
     if (s.contains(bp + QStringLiteral("AgcFixedGain"))) {
         setAgcFixedGain(s.value(bp + QStringLiteral("AgcFixedGain")).toInt());

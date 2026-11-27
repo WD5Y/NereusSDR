@@ -1449,6 +1449,14 @@ void RxApplet::buildUi()
         headerRow->addWidget(m_agcAutoLabel);
 
         containerLayout->addLayout(headerRow);
+        // AUTO info sub-line: above the slider so the applet bottom row is
+        // the RF control, which cannot clip text at the container edge.
+        m_agcInfoLabel = new QLabel(m_agcTContainer);
+        // §A2 one-off: #33aa33 is NereusSDR-original AGC-info green (one location).
+        // Not in StyleConstants; distinct from kGreenBg/kGreenText. Kept as one-off.
+        m_agcInfoLabel->setStyleSheet(QStringLiteral("color: #33aa33; font-size: 7px; padding: 0 2px;"));
+        m_agcInfoLabel->hide();
+        containerLayout->addWidget(m_agcInfoLabel);
 
         // Slider row: full container width — no sibling widgets.
         // From Thetis Project Files/Source/Console/console.cs:46048-46049 [v2.10.3.15] — agc_thresh_point, -160..+2
@@ -1465,7 +1473,27 @@ void RxApplet::buildUi()
                 .arg(Style::kButtonBg, Style::kAccent));
         // From Thetis console.resx:8397 — ptbRF.ToolTip (ptbRF is the AGC-T slider)
         m_agcTSlider->setToolTip(QStringLiteral("AGC-T threshold in dBm (Thetis range -160..+2). Lower = more gain, higher = less. Right-click AUTO from the noise floor."));
-        containerLayout->addWidget(m_agcTSlider);
+
+        // The floor calibration shares the AGC-T row so the applet does not
+        // grow a row at the bottom, where the container is already tight.
+        m_floorCalSpin = new QSpinBox(m_agcTContainer);
+        m_floorCalSpin->setRange(-30, 30);
+        m_floorCalSpin->setSingleStep(1);
+        m_floorCalSpin->setSuffix(QStringLiteral(" dB"));
+        m_floorCalSpin->setPrefix(QStringLiteral("CAL "));
+        m_floorCalSpin->setValue(7);
+        m_floorCalSpin->setFixedHeight(18);
+        m_floorCalSpin->setFixedWidth(80);
+        m_floorCalSpin->setAccessibleName(tr("AGC floor calibration"));
+        m_floorCalSpin->setToolTip(tr("Calibration added to the measured noise "
+                                      "floor before the AUTO offset. Nereus's "
+                                      "estimator reads low; +7 dB matches the "
+                                      "display-referred floor."));
+        auto* agcTRow = new QHBoxLayout;
+        agcTRow->setSpacing(2);
+        agcTRow->addWidget(m_agcTSlider, 1);
+        agcTRow->addWidget(m_floorCalSpin);
+        containerLayout->addLayout(agcTRow);
 
         // RF gain / AGC top (Thetis ptbRF). This is the value that moves as
         // the AGC tracks the signal; the AGC-T slider above is the threshold.
@@ -1496,23 +1524,34 @@ void RxApplet::buildUi()
         rfRow->addWidget(m_rfGainLabel);
         containerLayout->addLayout(rfRow);
 
+
+        connect(m_floorCalSpin, QOverload<int>::of(&QSpinBox::valueChanged),
+                this, [this](int v) {
+            if (m_updatingFromModel || !m_slice || isListening()) { return; }
+            m_slice->setAutoAgcFloorCalDb(static_cast<double>(v));
+        });
+
         connect(m_rfGainSlider, &QSlider::valueChanged, this, [this](int v) {
             if (m_rfGainLabel) { m_rfGainLabel->setText(QString::number(v)); }
             if (m_updatingFromModel || !m_slice || isListening()) { return; }
+            // A manual RF/top move is a manual AGC instruction. Without this,
+            // the next AUTO tick pulls the slider back to the computed top.
+            if (m_slice->autoAgcEnabled()) {
+                m_slice->setAutoAgcEnabled(false);
+            }
             m_slice->setRfGain(v);
         });
 
-        // Second row: info sub-line (hidden by default)
-        m_agcInfoLabel = new QLabel(m_agcTContainer);
-        // §A2 one-off: #33aa33 is NereusSDR-original AGC-info green (one location).
-        // Not in StyleConstants; distinct from kGreenBg/kGreenText. Kept as one-off.
-        m_agcInfoLabel->setStyleSheet(QStringLiteral("color: #33aa33; font-size: 7px; padding: 0 2px;"));
-        m_agcInfoLabel->hide();
-        containerLayout->addWidget(m_agcInfoLabel);
 
         connect(m_agcTSlider, &QSlider::valueChanged, this, [this](int v) {
             m_agcTLabel->setText(QString::number(v));
             if (m_updatingFromModel || !m_slice || isListening()) { return; }
+            // A manual AGC-T move releases AUTO immediately; the radio model
+            // also does this, but doing it here keeps the button and the
+            // slider consistent even before the model round-trip.
+            if (m_slice->autoAgcEnabled()) {
+                m_slice->setAutoAgcEnabled(false);
+            }
             m_slice->setAgcThreshold(v);
         });
 
@@ -1892,7 +1931,7 @@ void RxApplet::setSlice(SliceModel* slice)
     // AUTO and its noise floor line follow the slice shown. The floor comes
     // from the window (MainWindow::refreshAutoAgcVisuals), which listens for
     // sliceChanged; with no slice there is nothing to light.
-    if (!m_slice) { updateAgcAutoVisuals(false, m_noiseFloorDbm, 0.0, false); }
+    if (!m_slice) { updateAgcAutoVisuals(false, m_noiseFloorDbm, 7.0, 0.0, false); }
     emit sliceChanged();
 }
 
@@ -2477,12 +2516,7 @@ void RxApplet::connectSlice(SliceModel* s)
     // but omitted the reverse direction, leaving VfoWidget and RxApplet sliders
     // decoupled. Use QSignalBlocker to avoid the echo loop identical to the
     // muted/audioPan/ssqlThresh connects above.
-    connect(s, &SliceModel::agcThresholdChanged, this, [this, s](int v) {
-        if (s->autoAgcEnabled()) {
-            const qint64 now = QDateTime::currentMSecsSinceEpoch();
-            if (now - m_lastAgcDisplayMs < 1000) { return; }
-            m_lastAgcDisplayMs = now;
-        }
+    connect(s, &SliceModel::agcThresholdChanged, this, [this](int v) {
         if (m_agcTSlider) {
             QSignalBlocker bl(m_agcTSlider);
             m_agcTSlider->setValue(v);
@@ -2500,18 +2534,23 @@ void RxApplet::connectSlice(SliceModel* s)
         m_rfGainSlider->setValue(s->rfGain());
         if (m_rfGainLabel) { m_rfGainLabel->setText(QString::number(s->rfGain())); }
     }
-    connect(s, &SliceModel::rfGainChanged, this, [this, s](int v) {
-        if (s->autoAgcEnabled()) {
-            const qint64 now = QDateTime::currentMSecsSinceEpoch();
-            if (now - m_lastAgcDisplayMs < 1000) { return; }
-            m_lastAgcDisplayMs = now;
-        }
+    connect(s, &SliceModel::rfGainChanged, this, [this](int v) {
         if (m_rfGainSlider) {
             QSignalBlocker block(m_rfGainSlider);
             m_rfGainSlider->setValue(v);
         }
         if (m_rfGainLabel) { m_rfGainLabel->setText(QString::number(v)); }
         pushStateToCopies();
+    });
+
+    if (m_floorCalSpin) {
+        QSignalBlocker block(m_floorCalSpin);
+        m_floorCalSpin->setValue(static_cast<int>(s->autoAgcFloorCalDb()));
+    }
+    connect(s, &SliceModel::autoAgcFloorCalDbChanged, this, [this](double db) {
+        if (!m_floorCalSpin) { return; }
+        QSignalBlocker block(m_floorCalSpin);
+        m_floorCalSpin->setValue(static_cast<int>(db));
     });
 
     // Filter change → update label + buttons + passband widget
@@ -2746,8 +2785,8 @@ void RxApplet::disconnectSlice(SliceModel* s)
 }
 
 // --- Auto AGC-T visual update (Task 7 — exact match of VfoWidget) ---
-void RxApplet::updateAgcAutoVisuals(bool autoOn, float noiseFloorDbm, double offset,
-                                   bool noiseFloorValid)
+void RxApplet::updateAgcAutoVisuals(bool autoOn, float noiseFloorDbm, double floorCalDb,
+                                   double offset, bool noiseFloorValid)
 {
     m_autoAgcActive = autoOn;
     m_noiseFloorDbm = noiseFloorDbm;
@@ -2766,14 +2805,23 @@ void RxApplet::updateAgcAutoVisuals(bool autoOn, float noiseFloorDbm, double off
                                 "color: #adff2f; font-size: 7px; padding: 0 3px; border-radius: 2px; }"
                                 "QPushButton:hover { background: #2a3a2a; }"));
         }
+        // AUTO drives these; disable them so a brush cannot switch AUTO off.
+        // The values still follow the model (setValue works while disabled).
+        if (m_agcTSlider) { m_agcTSlider->setEnabled(false); }
+        if (m_rfGainSlider) { m_rfGainSlider->setEnabled(false); }
 
         // Show info sub-line
         if (m_agcInfoLabel) {
+            const int cal = static_cast<int>(floorCalDb);
+            const int off = static_cast<int>(offset);
             m_agcInfoLabel->setText(
                 noiseFloorValid
-                    ? QStringLiteral("NF %1 dB \u00b7 offset +%2")
+                    ? QStringLiteral("NF %1 dB \u00b7 cal %2%3 \u00b7 offset %4%5")
                           .arg(static_cast<int>(noiseFloorDbm))
-                          .arg(static_cast<int>(offset))
+                          .arg(cal >= 0 ? QStringLiteral("+") : QString())
+                          .arg(cal)
+                          .arg(off >= 0 ? QStringLiteral("+") : QString())
+                          .arg(off)
                     : QStringLiteral("NF awaiting measurement"));
             m_agcInfoLabel->show();
         }
@@ -2789,6 +2837,8 @@ void RxApplet::updateAgcAutoVisuals(bool autoOn, float noiseFloorDbm, double off
         if (m_agcInfoLabel) {
             m_agcInfoLabel->hide();
         }
+        if (m_agcTSlider) { m_agcTSlider->setEnabled(true); }
+        if (m_rfGainSlider) { m_rfGainSlider->setEnabled(true); }
     }
     pushStateToCopies();
 }

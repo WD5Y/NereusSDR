@@ -402,13 +402,21 @@ void AudioChainDialog::refresh()
                          .arg(agcApplied >= 0.0 ? QStringLiteral("+")
                                                 : QString())
                          .arg(agcApplied, 0, 'f', 1);
-               if (slice && slice->autoAgcEnabled()) {
-                   detail += slice->stationAutoAgcNoiseFloorValid()
-                       ? tr(" · NF %1 dB · offset +%2")
-                             .arg(int(std::lround(slice->stationAutoAgcNoiseFloorDbm())))
-                             .arg(int(std::lround(slice->autoAgcOffset())))
-                       : tr(" · NF awaiting");
-               }
+                if (slice && slice->autoAgcEnabled()) {
+                    if (slice->stationAutoAgcNoiseFloorValid()) {
+                        const int floor = int(std::lround(slice->stationAutoAgcNoiseFloorDbm()));
+                        const int cal = int(std::lround(slice->autoAgcFloorCalDb()));
+                        const int off = int(std::lround(slice->autoAgcOffset()));
+                        detail += tr(" · NF %1 dB · cal %2%3 · offset %4%5")
+                                      .arg(floor)
+                                      .arg(cal >= 0 ? QStringLiteral("+") : QString())
+                                      .arg(cal)
+                                      .arg(off >= 0 ? QStringLiteral("+") : QString())
+                                      .arg(off);
+                    } else {
+                        detail += tr(" · NF awaiting");
+                    }
+                }
                if (rx) {
                    detail += tr(" · top %1 dB")
                        .arg(rx->readBackAgcTop(), 0, 'f', 0);

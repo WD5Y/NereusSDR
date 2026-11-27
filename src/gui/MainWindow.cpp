@@ -7464,12 +7464,14 @@ void MainWindow::refreshAutoAgcVisuals(RadioModel* model, SliceModel* slice,
     }
     if (flag) {
         flag->updateAgcAutoVisuals(slice->autoAgcEnabled(), floor,
+                                   slice->autoAgcFloorCalDb(),
                                    slice->autoAgcOffset(), valid);
     }
     // The slice the applet shows, which is the window's receive slice and
     // not always the model's active one.
     if (applet && applet->slice() == slice) {
         applet->updateAgcAutoVisuals(slice->autoAgcEnabled(), floor,
+                                       slice->autoAgcFloorCalDb(),
                                        slice->autoAgcOffset(), valid);
     }
 }

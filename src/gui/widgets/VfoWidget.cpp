@@ -3615,8 +3615,8 @@ void VfoWidget::setAgcThreshold(int dBu)
     }
 }
 
-void VfoWidget::updateAgcAutoVisuals(bool autoOn, float noiseFloorDbm, double offset,
-                                   bool noiseFloorValid)
+void VfoWidget::updateAgcAutoVisuals(bool autoOn, float noiseFloorDbm, double floorCalDb,
+                                   double offset, bool noiseFloorValid)
 {
     m_autoAgcActive = autoOn;
     m_noiseFloorDbm = noiseFloorDbm;
@@ -3633,14 +3633,22 @@ void VfoWidget::updateAgcAutoVisuals(bool autoOn, float noiseFloorDbm, double of
                                 "color: #adff2f; font-size: 7px; padding: 0 3px; border-radius: 2px; }"
                                 "QPushButton:hover { background: #2a3a2a; }"));
         }
+        // AUTO drives the threshold; disable the slider so a brush cannot
+        // switch AUTO off. The value still follows the model.
+        if (m_agcTSlider) { m_agcTSlider->setEnabled(false); }
 
         // Show info sub-line
         if (m_agcInfoLabel) {
+            const int cal = static_cast<int>(floorCalDb);
+            const int off = static_cast<int>(offset);
             m_agcInfoLabel->setText(
                 noiseFloorValid
-                    ? QStringLiteral("NF %1 dB \u00b7 offset +%2")
+                    ? QStringLiteral("NF %1 dB \u00b7 cal %2%3 \u00b7 offset %4%5")
                           .arg(static_cast<int>(noiseFloorDbm))
-                          .arg(static_cast<int>(offset))
+                          .arg(cal >= 0 ? QStringLiteral("+") : QString())
+                          .arg(cal)
+                          .arg(off >= 0 ? QStringLiteral("+") : QString())
+                          .arg(off)
                     : QStringLiteral("NF awaiting measurement"));
             m_agcInfoLabel->show();
         }
@@ -3656,6 +3664,7 @@ void VfoWidget::updateAgcAutoVisuals(bool autoOn, float noiseFloorDbm, double of
         if (m_agcInfoLabel) {
             m_agcInfoLabel->hide();
         }
+        if (m_agcTSlider) { m_agcTSlider->setEnabled(true); }
     }
 }
 

@@ -614,6 +614,7 @@ private:
     Q_PROPERTY(int    agcDecay        READ agcDecay        WRITE setAgcDecay        NOTIFY agcDecayChanged)
     Q_PROPERTY(bool   autoAgcEnabled  READ autoAgcEnabled  WRITE setAutoAgcEnabled  NOTIFY autoAgcEnabledChanged)
     Q_PROPERTY(double autoAgcOffset   READ autoAgcOffset   WRITE setAutoAgcOffset   NOTIFY autoAgcOffsetChanged)
+    Q_PROPERTY(double autoAgcFloorCalDb READ autoAgcFloorCalDb WRITE setAutoAgcFloorCalDb NOTIFY autoAgcFloorCalDbChanged)
     Q_PROPERTY(int    agcFixedGain    READ agcFixedGain    WRITE setAgcFixedGain    NOTIFY agcFixedGainChanged)
     Q_PROPERTY(int    agcHangThreshold READ agcHangThreshold WRITE setAgcHangThreshold NOTIFY agcHangThresholdChanged)
     Q_PROPERTY(int    agcMaxGain      READ agcMaxGain      WRITE setAgcMaxGain      NOTIFY agcMaxGainChanged)
@@ -1249,17 +1250,19 @@ public:
     // From Thetis v2.10.3.13 console.cs:45913 — m_dAutoAGCOffsetRX1
     double autoAgcOffset()   const { return m_autoAgcOffset; }
     void   setAutoAgcOffset(double dB);
-    /// AUTO: threshold = measured noise floor + offset (Thetis Auto AGC-T).
+    /// Nereus-specific floor calibration added before the operator's offset.
+    /// Default +20 dB: the FFT estimator reads about 20 dB below Thetis's
+    /// display-referred floor at the same signal.
+    double autoAgcFloorCalDb() const { return m_autoAgcFloorCalDb; }
+    void   setAutoAgcFloorCalDb(double dB);
+    /// AUTO: threshold = measured noise floor + floor calibration + offset.
     void   applyAutoAgcThreshold();
     /// True only while applyAutoAgcThreshold() writes the threshold, so the
     /// manual-drag rule does not switch AUTO off behind its own back.
     bool   autoAgcApplying() const { return m_autoAgcApplying; }
-    /// 2026-11-27: Nereus's FFT noise-floor estimator reads about 20 dB below
-    /// Thetis's display-referred floor at the same signal. The AUTO threshold
-    /// adds this trim so the AGC top lands near Thetis's (measured at the
-    /// bench: manual -80/full 65 equals AUTO -101 + 20). Adjust here if the
-    /// estimator calibration changes.
-    static constexpr int kAutoAgcFloorTrimDb = 20;
+    static constexpr double kAutoAgcFloorCalDefaultDb = 7.0;
+    static constexpr double kAutoAgcFloorCalMinDb = -30.0;
+    static constexpr double kAutoAgcFloorCalMaxDb = 30.0;
     /// A 1 dB floor step must not move the AGC every tick (that was the
     /// audible pumping). AUTO applies a new threshold only after 2 dB.
     static constexpr int kAutoAgcHysteresisDb = 2;
@@ -1898,6 +1901,7 @@ signals:
     void agcDecayChanged(int ms);
     void autoAgcEnabledChanged(bool on);
     void autoAgcOffsetChanged(double dB);
+    void autoAgcFloorCalDbChanged(double dB);
     void agcFixedGainChanged(int dB);
     void agcHangThresholdChanged(int val);
     void agcMaxGainChanged(int dB);
@@ -2114,6 +2118,7 @@ private:
     bool   m_autoAgcApplying{false};
     int    m_lastAutoAgcThreshold{-999};
     double m_autoAgcOffset{20.0};     // From Thetis v2.10.3.13 setup.designer.cs:38630 — udRX1AutoAGCOffset
+    double m_autoAgcFloorCalDb{7.0};  // Nereus estimator calibration (adjustable)
     int    m_agcFixedGain{20};        // From Thetis v2.10.3.13 setup.designer.cs:39320 — udDSPAGCFixedGaindB
     int    m_agcHangThreshold{0};     // From Thetis v2.10.3.13 setup.designer.cs:39418 — tbDSPAGCHangThreshold
     int    m_agcMaxGain{90};          // From Thetis v2.10.3.13 setup.designer.cs:39245 — udDSPAGCMaxGaindB

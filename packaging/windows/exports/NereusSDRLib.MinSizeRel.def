@@ -24037,8 +24037,8 @@ EXPORTS
 	?updateActiveLeds@AntennaAlexAlex2Tab@NereusSDR@@AEAAXXZ
 	?updateActuatingControls@TunerApplet@NereusSDR@@AEAAXXZ
 	?updateAddPanButtonState@MainWindow@NereusSDR@@AEAAXXZ
-	?updateAgcAutoVisuals@RxApplet@NereusSDR@@QEAAX_NMN0@Z
-	?updateAgcAutoVisuals@VfoWidget@NereusSDR@@QEAAX_NMN0@Z
+	?updateAgcAutoVisuals@RxApplet@NereusSDR@@QEAAX_NMNN0@Z
+	?updateAgcAutoVisuals@VfoWidget@NereusSDR@@QEAAX_NMNN0@Z
 	?updateAntennaButtons@TunerApplet@NereusSDR@@AEAAXH@Z
 	?updateBadge@VaxChannelCard@NereusSDR@@AEAAXXZ
 	?updateBandGridNote@SpectrumOverlayPanel@NereusSDR@@AEAAXXZ
