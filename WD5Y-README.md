@@ -633,6 +633,8 @@ When a change lands, add it to the matching part above and to the appendix.
 | `6f276c33d` | 2026-11-27 | Refresh the AGC top and damp its console display (PR) |
 | `6436d49` | 2026-11-27 | Delay the AUTO AGC tick until the UI and radio are up |
 | `3d024c3ee` | 2026-11-27 | Delay the AUTO AGC tick until the UI and radio are up (PR) |
+| `525ea8b` | 2026-11-27 | Add Auto AGC-T hysteresis and RX stage placement |
+| `c4b38d110` | 2026-11-27 | Add Auto AGC-T hysteresis and RX stage placement (PR) |
 
 ---
 
