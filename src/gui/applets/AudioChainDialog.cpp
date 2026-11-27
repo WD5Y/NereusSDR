@@ -418,8 +418,8 @@ void AudioChainDialog::refresh()
     setRow(6, rx != nullptr && nrOn, probe(4),
            nrOn ? nrName(slice->activeNr())
                       + (nrPositionKnown && nrPosition == NrPosition::PreAgc
-                             ? tr(" (pre)")
-                             : tr(" (post)"))
+                             ? tr(" (pre-AGC)")
+                             : tr(" (post-AGC)"))
                 : tr("off"));
     setRow(7, rx != nullptr, probe(5), tr("post-AGC"));
     setRow(8, rx != nullptr, probe(6),
