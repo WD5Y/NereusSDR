@@ -139,6 +139,7 @@ public:
     QPushButton* levButton() const { return m_levBtn; }
     QPushButton* eqButton() const { return m_eqBtn; }
     QPushButton* cfcButton() const { return m_cfcBtn; }
+    QPushButton* stagesButton() const { return m_stagesBtn; }
     // TX/Y ↔ TX/N: the no-MOX/TX-audio-check toggle, synced with the
     // persistent option in Settings.
     QPushButton* txCheckButton() const { return m_txCheckBtn; }
@@ -172,6 +173,7 @@ private:
     QPushButton* m_levBtn = nullptr;
     QPushButton* m_eqBtn = nullptr;
     QPushButton* m_cfcBtn = nullptr;
+    QPushButton* m_stagesBtn = nullptr;
     QPushButton* m_txCheckBtn = nullptr;
     QComboBox*   m_profileCombo = nullptr;
 

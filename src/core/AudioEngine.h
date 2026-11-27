@@ -1591,7 +1591,7 @@ public:
     // silent no-ops. setVaxRxGain clamps to [0.0, 1.0] before comparing
     // against the prior value; change-signals fire only when the value
     // actually changes. setVaxTxGain is storage + signal only — applying it
-    // on the TX pull side lives in Phase 3M (see TODO next to m_vaxTxGain).
+    // on the TX pull side is implemented in pullVaxTxMicImpl (VAC preamp).
     void setVaxRxGain(int channel, float gain);
     void setVaxMuted(int channel, bool muted);
     void setVaxTxGain(float gain);
@@ -2369,7 +2369,8 @@ private:
     // the pre-Sub-Phase-9 passthrough behavior exactly.
     std::array<std::atomic<float>, 4> m_vaxRxGain{{1.0f, 1.0f, 1.0f, 1.0f}};
     std::array<std::atomic<bool>,  4> m_vaxMuted{};
-    // TODO(phase3M): apply m_vaxTxGain in TX pull path. Storage-only in
+    // VAC's TX preamp, applied to the VAX TX pull in pullVaxTxMicImpl
+    // (Thetis ivac.c:129-143). Range 0..1 matches the UI.
     // Sub-Phase 9 — the consumer that pulls from m_vaxTxBus / mic lives
     // in Phase 3M (TxChannel). Kept here so the VaxApplet tx slider has
     // a setter to bind to today.

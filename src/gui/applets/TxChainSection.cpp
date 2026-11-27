@@ -213,6 +213,17 @@ void TxChainSection::buildUI(int rowSpacing)
         m_cfcBtn->setContextMenuPolicy(Qt::CustomContextMenu);
         row->addWidget(m_cfcBtn, 1);
 
+        m_stagesBtn = new QPushButton(QStringLiteral("STG"), this);
+        m_stagesBtn->setFixedHeight(22);
+        m_stagesBtn->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
+        m_stagesBtn->setStyleSheet(Style::buttonBaseStyle());
+        m_stagesBtn->setObjectName(QStringLiteral("TxStagesButton"));
+        m_stagesBtn->setAccessibleName(QStringLiteral("TX audio chain stages"));
+        m_stagesBtn->setToolTip(QStringLiteral(
+            "Open the TX audio chain: every stage in signal order with a live "
+            "meter, and the stage's current setting."));
+        row->addWidget(m_stagesBtn, 1);
+
         // TX audio check (Thetis chkTXAudioCheck). TX/Y is normal transmit;
         // TX/N runs the TX processing chain with no RF so EQ/CFC/leveler can
         // be heard through MON. The persistent option is in Settings.

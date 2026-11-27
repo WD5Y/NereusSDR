@@ -1,5 +1,5 @@
 ﻿cmake_minimum_required(VERSION 3.20)
-project(NereusSDR VERSION 2026.11.26 LANGUAGES C CXX)
+project(NereusSDR VERSION 2026.11.27 LANGUAGES C CXX)
 
 if(APPLE)
     enable_language(OBJCXX)
@@ -4208,6 +4208,7 @@ if(WIN32)
         endif()
     endif()
 endif()
+
 
 
 

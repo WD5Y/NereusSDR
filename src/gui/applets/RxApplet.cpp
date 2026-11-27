@@ -254,6 +254,7 @@
 
 #include "RxApplet.h"
 #include "RxEqDialog.h"
+#include "AudioChainDialog.h"
 #include "RxControlSections.h"
 #include "gui/ScopedChildWidget.h"
 #include "gui/styles/WorkspacePreview.h"
@@ -925,6 +926,24 @@ void RxApplet::buildUi()
             dlg->activateWindow();
         });
         row->addWidget(m_eqBtn);
+
+        auto* stagesBtn = new QPushButton(QStringLiteral("STG"), this);
+        stagesBtn->setObjectName(QStringLiteral("RxStagesButton"));
+        stagesBtn->setFlat(true);
+        stagesBtn->setStyleSheet(QStringLiteral(
+            "QPushButton {"
+            "  color: #4488ff; background: transparent; border: none;"
+            "  font-size: 10px; font-weight: bold; padding: 0 2px;"
+            "}"
+            "QPushButton:hover { color: #66aaff; }"));
+        stagesBtn->setToolTip(tr("Open the RX audio chain: every stage in signal "
+                                 "order with a live meter."));
+        stagesBtn->setAccessibleName(tr("RX audio chain stages"));
+        connect(stagesBtn, &QPushButton::clicked, this, [this]() {
+            if (!m_model) { return; }
+            AudioChainDialog::instance(m_model, AudioChainDialog::Path::Rx, this);
+        });
+        row->addWidget(stagesBtn);
 
         // Control 3: RX antenna button (flat, color #4488ff, transparent bg)
         // From AetherSDR RxApplet.cpp lines 270-289

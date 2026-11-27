@@ -399,6 +399,7 @@
 #include "gui/QtCocoaAccessibleTableCache.h"
 #include "TxEqDialog.h"
 #include "TxCfcDialog.h"
+#include "AudioChainDialog.h"
 #include "TxChainSection.h"
 #include "TxProcessingSection.h"
 #include "TxFilterSection.h"
@@ -3350,6 +3351,12 @@ void TxApplet::wireChainSection(TxChainSection* s)
         connectRow(s, s->cfcButton(), &QPushButton::customContextMenuRequested,
                 [this](const QPoint& /*pos*/) {
             requestOpenCfcDialog();
+        });
+    }
+    if (s->stagesButton()) {
+        connectRow(s, s->stagesButton(), &QPushButton::clicked, [this](bool) {
+            if (!m_model) { return; }
+            AudioChainDialog::instance(m_model, AudioChainDialog::Path::Tx, this);
         });
     }
 

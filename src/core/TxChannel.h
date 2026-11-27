@@ -2830,6 +2830,7 @@ public slots:
     ///   fexchange0 (chid (stream, 0), pcm->in[stream],
     ///               pcm->xmtr[tx].out[0], &error);
     void driveOneTxBlockFromInterleaved(const double* interleavedIn);
+    void pumpDexpImpl(const double* interleavedIn, double* audioOut);
 
     // ── DEXP per-block driver (3M-3a-iii Task 20) ────────────────────────────
     //
@@ -2874,6 +2875,7 @@ public slots:
     /// From Thetis wdsp/cmaster.c:388 [v2.10.3.13] — `xdexp (tx)`.
     /// From Thetis wdsp/dexp.c:266-396 [v2.10.3.13] — xdexp impl.
     void pumpDexp(const double* interleavedIn);
+void pumpDexpApply(double* interleavedIn);
 
     /// R-IOS-13 (2026-09-27): whether DEXP's own timing is running now: the
     /// expander or VOX is on and DEXP is past its low state (attack, open,

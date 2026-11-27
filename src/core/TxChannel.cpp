@@ -1178,6 +1178,16 @@ void TxChannel::setDexpBuffer(double* dexpBuf, std::size_t sizeDoubles)
 // ---------------------------------------------------------------------------
 void TxChannel::pumpDexp(const double* interleavedIn)
 {
+    pumpDexpImpl(interleavedIn, nullptr);
+}
+
+void TxChannel::pumpDexpApply(double* interleavedIn)
+{
+    pumpDexpImpl(interleavedIn, interleavedIn);
+}
+
+void TxChannel::pumpDexpImpl(const double* interleavedIn, double* audioOut)
+{
     if (interleavedIn == nullptr || m_dexpBuffer == nullptr ||
         m_dexpBufferSizeDoubles == 0) {
         return;
@@ -1207,6 +1217,15 @@ void TxChannel::pumpDexp(const double* interleavedIn)
     // internally via dexp.cs_update; no additional locking needed here.
     std::memcpy(m_dexpBuffer, interleavedIn, m_dexpBufferSizeDoubles * sizeof(double));
     xdexp(kDexpId);
+    // Thetis runs xdexp on the TX input buffer itself (cmaster.c:388), so the
+    // expanded audio is what fexchange0 sees. Apply the same here when the
+    // audio expander is on; with only VOX running the audio is untouched.
+    const DEXP dexp = pdexp[kDexpId];
+    if (audioOut != nullptr && dexp != nullptr && dexp->run_dexp
+        && dexp->out != nullptr) {
+        std::memcpy(audioOut, dexp->out,
+                    m_dexpBufferSizeDoubles * sizeof(double));
+    }
 #else
     // Non-HAVE_WDSP build: still copy into the buffer so the storage
     // exercise path matches between configs (the DEXP module isn't there
@@ -4205,10 +4224,10 @@ float TxChannel::getAlcMeter() const
 //   getCfcMeter()  → GetTXAMeter(ch, TXA_CFC_PK)   TXA.h:58 [v2.10.3.13]
 //   getCompMeter() → GetTXAMeter(ch, TXA_COMP_PK)  TXA.h:61 [v2.10.3.13]
 // ---------------------------------------------------------------------------
-float TxChannel::getEqMeter()   const { return 0.0f; }  // deferred 3M-3a
-float TxChannel::getLvlrMeter() const { return 0.0f; }  // deferred 3M-3a
-float TxChannel::getCfcMeter()  const { return 0.0f; }  // deferred 3M-3a
-float TxChannel::getCompMeter() const { return 0.0f; }  // deferred 3M-3a
+float TxChannel::getEqMeter()   const { return float(txMeter(TxMeterType::EqPeak)); }
+float TxChannel::getLvlrMeter() const { return float(txMeter(TxMeterType::LevelerPeak)); }
+float TxChannel::getCfcMeter()  const { return float(txMeter(TxMeterType::CfcPeak)); }
+float TxChannel::getCompMeter() const { return float(txMeter(TxMeterType::CompPeak)); }
 
 // ---------------------------------------------------------------------------
 // getDexpPeakSignal()  — Phase 3M-3a-iii Task 6

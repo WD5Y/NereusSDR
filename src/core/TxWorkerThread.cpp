@@ -683,7 +683,7 @@ void TxWorkerThread::dispatchOneBlock()
                     static_cast<double>(m_onAirBuf[static_cast<size_t>(i)]);
                 m_in[static_cast<size_t>(2 * i + 1)] = 0.0;
             }
-            m_txChannel->pumpDexp(m_in.data());
+            m_txChannel->pumpDexpApply(m_in.data());
             m_txChannel->driveOneTxBlockFromInterleaved(m_in.data());
             return;
         }
@@ -705,7 +705,7 @@ void TxWorkerThread::dispatchOneBlock()
         // Skip the PC/VAX mic override branches below — TCI is the
         // active source.  Fall through to pumpDexp + driveOneTxBlock so
         // WDSP processes the TCI audio just like a normal mic block.
-        m_txChannel->pumpDexp(m_in.data());
+        m_txChannel->pumpDexpApply(m_in.data());
         m_txChannel->driveOneTxBlockFromInterleaved(m_in.data());
         return;
     }
@@ -1119,7 +1119,7 @@ void TxWorkerThread::dispatchOneBlock()
     //
     // Null-safe inside pumpDexp: degrades to a no-op if pdexp[id] /
     // txa[].rsmpin.p / m_dexpBuffer are missing.
-    m_txChannel->pumpDexp(m_in.data());
+    m_txChannel->pumpDexpApply(m_in.data());
 
     // fexchange0 — mirrors cmaster.c:389 [v2.10.3.13]:
     //   fexchange0 (chid (stream, 0), pcm->in[stream],
