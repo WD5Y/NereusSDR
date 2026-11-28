@@ -14136,6 +14136,7 @@ constexpr int kRoundtableCardTopGap = 2;      // card top limit, under the pan's
 constexpr int kRoundtableTagNameLine = 16;    // each name under a double's head
 constexpr int kRoundtableTagNameIndent = 14;  // a double's names, past the glyph
 constexpr int kRoundtableTagNames = 2;        // a double names up to two (D20)
+constexpr int kRoundtableDetailsDialGap = 8;  // the details' left edge off the dial, with no line drawn
 constexpr int kRoundtableTagLineGap = 6;      // .rct--line gap: a double's word, names and count
 constexpr int kRoundtableLineKeepOut = 4;     // tags keep this clear each side of your line
 constexpr int kRoundtableTagPadLeft = 6;
