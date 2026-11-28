@@ -95,6 +95,8 @@ WaveNode helper safety and Output Spectrum
 | 2026-11-28 | Nereus | TX drive guard: mic-referenced input ALC + output safety, toggle in TX STG |
 | 2026-11-28 | Nereus | RX audio guard: EQ-preamp trim with adjustable attack/release and Test/Reset in RX STG; TX drive guard gets the same presets |
 | 2026-11-28 | Nereus | TX/N guard release: silence in TX audio check counts as clean, so the trim backs down to gray |
+| 2026-11-28 | Nereus | Merge jjboyd's screen/thread performance branch (`6916e9dc8`) into 2026.11.28; all WD5Y additions preserved |
+| 2026-11-28 | Nereus | Release 2026.11.28: Boyd screen/thread performance merge, WD5Y guards/audio chain re-verified |
 
 ---
 
@@ -660,6 +662,11 @@ When a change lands, add it to the matching part above and to the appendix.
 | `2537ee047` | 2026-11-28 | Add selectable guard attack and release (PR) |
 | `7489f12d2` | 2026-11-28 | Release the TX guard in TX/N silence |
 | `5ea8d2951` | 2026-11-28 | Release the TX guard in TX/N silence (PR) |
+| `bfb2821f6` | 2026-11-28 | Merge Boyd screen/thread performance branch into 2026.11.28 |
+| `27f262c5d` | 2026-11-28 | Bump to 2026.11.28 |
+| `955035566` | 2026-11-28 | Bring Roundtable tag layout to the perf baseline |
+| `87c1029e8` | 2026-11-28 | Align Roundtable tests with the perf inspector API |
+| `59e1a3caf` | 2026-11-28 | Integrate the perf spectrum, Roundtable, S-meter and container APIs |
 
 ---
 
