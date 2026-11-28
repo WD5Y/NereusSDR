@@ -130,6 +130,8 @@ public:
         bool cfcOn{false};
         double cfcReductionDb{0.0};
         double alcReductionDb{0.0};
+        double driveGuardDb{0.0};   // negative input trim while the guard acts
+        bool driveGuardHot{false};  // true while overdriven or just corrected
     };
 
     // rowSpacing is the gap the applet's own column puts between rows, so the

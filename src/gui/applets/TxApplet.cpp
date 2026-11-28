@@ -442,6 +442,8 @@
 
 #include <QComboBox>
 #include <QContextMenuEvent>
+#include "core/AppSettings.h"
+#include <QDateTime>
 #include <QEvent>
 #include <QHBoxLayout>
 #include <QLabel>
@@ -2044,7 +2046,80 @@ void TxApplet::pollTxStageBadges()
         readings.alcReductionDb =
             thetisTxReading(ThetisTxReading::AlcG, readRaw);
     }
+    readings.driveGuardDb = channel != nullptr ? channel->autoDriveTrimDb() : 0.0;
 
+    // Any guard trim change (including the Test button) flashes the badge red
+    // for 1.5 s, then it settles green while the trim remains applied.
+    const qint64 guardNow = QDateTime::currentMSecsSinceEpoch();
+    if (channel != nullptr
+        && !qFuzzyCompare(channel->autoDriveTrimDb() + 1.0,
+                          m_lastSeenTrimDb + 1.0)) {
+        m_lastSeenTrimDb = channel->autoDriveTrimDb();
+        m_driveHotUntilMs = guardNow + 1500;
+    }
+    readings.driveGuardHot = guardNow < m_driveHotUntilMs;
+
+    // TX drive guard: an input ALC plus a final output safety. The mic meter
+    // is post-panel and pre-EQ, so it is independent of whether EQ, CFC or
+    // PROC are on. It rides the temporary panel trim, never the saved gain.
+    const bool guardEnabled =
+        AppSettings::instance().value(QStringLiteral("tx/driveGuard"),
+                                      QStringLiteral("True")).toString()
+        != QStringLiteral("False");
+    if (!guardEnabled) {
+        // Off means off, keyed or not: release any trim the guard (or the
+        // Test button) left behind.
+        if (m_autoDriveTrimDb != 0.0
+            || (channel != nullptr && channel->autoDriveTrimDb() != 0.0)) {
+            m_autoDriveTrimDb = 0.0;
+            m_driveClipPolls = 0;
+            m_driveLowPolls = 0;
+            if (channel != nullptr) { channel->setAutoDriveTrimDb(0.0); }
+        }
+    } else if (readings.keyed && channel != nullptr) {
+        const qint64 now = QDateTime::currentMSecsSinceEpoch();
+        const int micGain = tx.micGainDb();
+        if (micGain != m_lastMicGainDb) {
+            m_lastMicGainDb = micGain;
+            m_autoDriveTrimDb = 0.0;
+            m_driveClipPolls = 0;
+            m_driveLowPolls = 0;
+            channel->setAutoDriveTrimDb(0.0);
+        }
+        if (channel->autoDriveTrimDb() == 0.0 && m_autoDriveTrimDb < 0.0) {
+            // A rebuilt channel starts at 0; drop the stale applet trim.
+            m_autoDriveTrimDb = 0.0;
+            m_driveClipPolls = 0;
+            m_driveLowPolls = 0;
+        }
+        const double micPeak = channel->txMeter(TxMeterType::MicPeak);
+        const double outPeak = channel->txMeter(TxMeterType::OutPeak);
+        const bool outputHot = outPeak >= -0.5 || readings.alcReductionDb < -8.0;
+        const bool micHot = micPeak > -15.0;   // target about -18 dBFS, +3
+        if (outputHot || micHot) {
+            m_driveHotUntilMs = now + 1500;
+            readings.driveGuardHot = true;
+            ++m_driveClipPolls;
+            m_driveLowPolls = 0;
+            if (m_driveClipPolls >= 2 && m_autoDriveTrimDb > -24.0
+                && now - m_driveLastChangeMs >= 250) {
+                m_autoDriveTrimDb = std::max(-24.0, m_autoDriveTrimDb - 1.0);
+                channel->setAutoDriveTrimDb(m_autoDriveTrimDb);
+                m_driveClipPolls = 0;
+                m_driveLastChangeMs = now;
+            }
+        } else {
+            // Ratchet: hold the last good drive. Do not auto-release, so the
+            // clean setting cannot pump back into overdrive. Reset (or a mic
+            // gain change) releases it.
+            m_driveClipPolls = 0;
+            m_driveLowPolls = 0;
+        }
+    }
+
+    // Paint after the guard so the badge, output row and stage colours use
+    // the trim this poll just applied.
+    readings.driveGuardDb = channel != nullptr ? channel->autoDriveTrimDb() : 0.0;
     for (TxChainSection* s : allChainSections()) {
         s->setStageReadings(readings);
     }

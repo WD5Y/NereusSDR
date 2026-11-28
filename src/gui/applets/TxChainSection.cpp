@@ -278,8 +278,8 @@ void TxChainSection::buildUI(int rowSpacing)
 
         m_levBadge = makeBadge(
             Stage::Lev,
-            QStringLiteral("TxLevBadge"), tr("Leveler gain reduction"),
-            tr("Leveler gain reduction (COMP), live while transmitting.\n"
+            QStringLiteral("TxLevBadge"), tr("Leveler gain reduction (GR)"),
+            tr("Leveler gain reduction (GR = gain reduction, not level), live while transmitting.\n"
                "Yellow: under 1 dB (not levelling).\n"
                "Green: 1 to 10 dB.\n"
                "Red: over 10 dB (too much compression)."));
@@ -292,15 +292,15 @@ void TxChainSection::buildUI(int rowSpacing)
                "Red: above -3 dB (close to clipping)."));
         m_cfcBadge = makeBadge(
             Stage::Cfc,
-            QStringLiteral("TxCfcBadge"), tr("CFC gain reduction"),
-            tr("CFC gain reduction, live while transmitting.\n"
+            QStringLiteral("TxCfcBadge"), tr("CFC gain reduction (GR)"),
+            tr("CFC gain reduction (GR = gain reduction, not level), live while transmitting.\n"
                "Yellow: under 1 dB (not compressing).\n"
                "Green: 1 to 8 dB.\n"
                "Red: over 8 dB (too much compression)."));
         m_alcBadge = makeBadge(
             Stage::Alc,
-            QStringLiteral("TxAlcBadge"), tr("ALC gain reduction"),
-            tr("ALC gain reduction, live while transmitting.\n"
+            QStringLiteral("TxAlcBadge"), tr("ALC gain reduction (GR)"),
+            tr("ALC gain reduction (GR = gain reduction, not level), live while transmitting.\n"
                "Yellow: 0 dB (no control; drive is low).\n"
                "Green: 0 to -6 dB.\n"
                "Red: below -6 dB (ALC is holding the drive down)."));
@@ -405,7 +405,7 @@ void TxChainSection::setStageReadings(const StageReadings& readings)
                   : readings.compReductionDb < 1.0  ? 1
                                                     : 2;
         }
-        paintBadge(m_levBadge, QStringLiteral("LEV"), value, level);
+        paintBadge(m_levBadge, QStringLiteral("LEV GR"), value, level);
     }
 
     // EQ: post-EQ peak level, dBFS (negative).
@@ -432,7 +432,7 @@ void TxChainSection::setStageReadings(const StageReadings& readings)
                   : readings.cfcReductionDb < 1.0 ? 1
                                                   : 2;
         }
-        paintBadge(m_cfcBadge, QStringLiteral("CFC"), value, level);
+        paintBadge(m_cfcBadge, QStringLiteral("CFC GR"), value, level);
     }
 
     // ALC: gain reduction, negative dB (0 when the ALC is not acting).
@@ -445,7 +445,35 @@ void TxChainSection::setStageReadings(const StageReadings& readings)
                   : readings.alcReductionDb > -0.5 ? 1
                                                    : 2;
         }
-        paintBadge(m_alcBadge, QStringLiteral("ALC"), value, level);
+        paintBadge(m_alcBadge, QStringLiteral("ALC GR"), value, level);
+    }
+
+    // Drive guard state on the STG button: red while correcting/overdriven,
+    // green once the trim is held and clean, normal when idle. The exact dB
+    // is on the TX output row and beside the Drive guard checkbox.
+    if (m_stagesBtn) {
+        const bool trimming = readings.driveGuardDb < -0.5;
+        const QString color = trimming
+            ? (readings.driveGuardHot ? QStringLiteral("#b3261e")
+                                      : QStringLiteral("#1f7a34"))
+            : QString();
+        if (m_stagesBtn->property("guardColor").toString() != color) {
+            m_stagesBtn->setProperty("guardColor", color);
+            QString style = Style::buttonBaseStyle();
+            if (!color.isEmpty()) {
+                style += QStringLiteral(
+                    "QPushButton { color: %1; border: 1px solid %1; }").arg(color);
+            }
+            m_stagesBtn->setStyleSheet(style);
+        }
+        m_stagesBtn->setToolTip(
+            trimming
+                ? tr("TX audio chain stages — drive guard %1 dB (%2)")
+                      .arg(whole(readings.driveGuardDb),
+                           readings.driveGuardHot ? tr("correcting")
+                                                  : tr("holding"))
+                : tr("Open the TX audio chain: every stage in signal order "
+                     "with a live meter."));
     }
 }
 

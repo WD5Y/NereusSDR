@@ -91,6 +91,8 @@ WaveNode helper safety and Output Spectrum
 | 2026-11-27 | Nereus | Auto AGC-T single writer, 4096-referred floor + adjustable CAL, live AGC-T/RF ptbs locked while AUTO is on |
 | 2026-11-27 | Nereus | Click or right-click the live NF/CAL/offset line to open Setup → AGC/ALC |
 | 2026-11-27 | Nereus | Master volume ships at 50% (Thetis Master AF 50); saved levels unchanged |
+| 2026-11-28 | Nereus | TX stage display: GR labels, PROC/COMP stage and CLIP flag |
+| 2026-11-28 | Nereus | TX drive guard: mic-referenced input ALC + output safety, toggle in TX STG |
 
 ---
 

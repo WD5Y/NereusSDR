@@ -17,6 +17,7 @@ class QProgressBar;
 class QTimer;
 class QVBoxLayout;
 class QComboBox;
+class QCheckBox;
 
 namespace NereusSDR {
 
@@ -59,6 +60,7 @@ private:
     QComboBox* m_rxEqPlacement = nullptr;
     QComboBox* m_nrPlacement = nullptr;
     QLabel* m_rxEqPlacementNote = nullptr;
+    QCheckBox* m_driveGuard = nullptr;
 };
 
 } // namespace NereusSDR

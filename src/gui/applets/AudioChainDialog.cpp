@@ -3,6 +3,7 @@
 #include "gui/applets/AudioChainDialog.h"
 
 #include "core/AudioEngine.h"
+#include "core/AppSettings.h"
 #include "core/RxChannel.h"
 #include "core/TxChannel.h"
 #include "core/WdspTypes.h"
@@ -11,6 +12,7 @@
 #include "models/SliceModel.h"
 #include "models/TransmitModel.h"
 
+#include <QCheckBox>
 #include <QFont>
 #include <QFrame>
 #include <QGridLayout>
@@ -94,13 +96,63 @@ AudioChainDialog::AudioChainDialog(RadioModel* model, Path path, QWidget* parent
     m_note->setWordWrap(true);
     m_note->setStyleSheet(QStringLiteral("color: #8fa8c0; font-size: 10px;"));
     m_note->setText(path == Path::Tx
-        ? tr("Meters read the WDSP TX chain. A flat meter on an enabled stage means "
-             "that stage is not contributing; mic gain, EQ, CFC and leveler adjust on "
-             "their existing controls. ALC and the bandpass are always in line.")
+        ? tr("Meters read the WDSP TX chain. Level meters show the signal at each "
+             "stage; the applet's LEV/CFC/ALC badges show gain reduction (GR). "
+             "Mic gain, EQ, CFC, PROC and leveler adjust on their existing "
+             "controls. ALC and the bandpass are always in line.")
         : tr("Meters read the selected receiver. RX EQ placement (pre/post-AGC) "
              "and the active NR stage's position are set in Placement; defaults "
              "keep the Nereus order. AF and master volume are the last two stages."));
     outer->addWidget(m_note);
+
+    if (path == Path::Tx) {
+        auto* guardRow = new QHBoxLayout;
+        m_driveGuard = new QCheckBox(tr("Drive guard (trim input on overdrive)"), this);
+        m_driveGuard->setChecked(
+            AppSettings::instance().value(QStringLiteral("tx/driveGuard"),
+                                          QStringLiteral("True")).toString()
+            != QStringLiteral("False"));
+        m_driveGuard->setToolTip(tr("Slow input ALC: reduces the mic/panel drive "
+                                    "when the mic is hot, the output clips, or the "
+                                    "ALC is pinned. Only attenuates; the saved mic "
+                                    "gain and the EQ/CFC/PROC settings are untouched."));
+        connect(m_driveGuard, &QCheckBox::toggled, this, [](bool on) {
+            AppSettings& s = AppSettings::instance();
+            s.setValue(QStringLiteral("tx/driveGuard"),
+                       on ? QStringLiteral("True") : QStringLiteral("False"));
+            s.save();
+        });
+        guardRow->addWidget(m_driveGuard);
+        auto* testGuard = new QPushButton(tr("Test −12 dB"), this);
+        testGuard->setToolTip(tr("Apply a temporary −12 dB drive-guard trim for "
+                                 "3 seconds so the GUARD badge and the output row "
+                                 "can be checked without overdriving."));
+        testGuard->setEnabled(m_driveGuard->isChecked());
+        connect(m_driveGuard, &QCheckBox::toggled, testGuard, &QWidget::setEnabled);
+        connect(testGuard, &QPushButton::clicked, this, [this]() {
+            if (!m_model) { return; }
+            TxChannel* tx = m_model->txChannel();
+            if (!tx) { return; }
+            QPointer<TxChannel> guard(tx);
+            const double previous = tx->autoDriveTrimDb();
+            tx->setAutoDriveTrimDb(-12.0);
+            QTimer::singleShot(3000, this, [guard, previous]() {
+                if (guard) { guard->setAutoDriveTrimDb(previous); }
+            });
+        });
+        guardRow->addWidget(testGuard);
+        auto* resetGuard = new QPushButton(tr("Reset"), this);
+        resetGuard->setToolTip(tr("Release the drive-guard input trim immediately."));
+        connect(resetGuard, &QPushButton::clicked, this, [this]() {
+            if (!m_model) { return; }
+            if (TxChannel* tx = m_model->txChannel()) {
+                tx->setAutoDriveTrimDb(0.0);
+            }
+        });
+        guardRow->addWidget(resetGuard);
+        guardRow->addStretch(1);
+        outer->addLayout(guardRow);
+    }
 
     if (path == Path::Rx) {
         auto* placement = new QGroupBox(tr("Placement"), this);
@@ -187,7 +239,8 @@ AudioChainDialog::AudioChainDialog(RadioModel* model, Path path, QWidget* parent
 
     const QStringList txStages = {
         tr("Mic / panel gain"), tr("TX EQ"), tr("Leveler"), tr("CFC"),
-        tr("TX bandpass"), tr("ALC"), tr("TX output"), tr("MON / monitor") };
+        tr("PROC / COMP"), tr("TX bandpass"), tr("ALC"), tr("TX output"),
+        tr("MON / monitor") };
     const QStringList rxStages = {
         tr("NB"), tr("NB2"), tr("SNB"), tr("ANF"), tr("Bandpass (pre-AGC)"),
         tr("AGC"), tr("Noise reduction"), tr("Bandpass (post-AGC)"), tr("RX EQ"),
@@ -306,6 +359,7 @@ void AudioChainDialog::refresh()
         const double eq = tx ? tx->getEqMeter() : none;
         const double lvlr = tx ? tx->getLvlrMeter() : none;
         const double cfc = tx ? tx->getCfcMeter() : none;
+        const double comp = tx ? tx->getCompMeter() : none;
         const double alc = tx ? tx->getAlcMeter() : none;
         const double out = tx ? tx->txMeter(TxMeterType::OutPeak) : none;
 
@@ -316,10 +370,28 @@ void AudioChainDialog::refresh()
                ? tr("on, %1 dB").arg(tm.txLevelerMaxGain())
                : tr("off"));
         setRow(3, tx != nullptr, cfc, tm.cfcEnabled() ? tr("on") : tr("off"));
-        setRow(4, false, none, tr("always in line"));
-        setRow(5, tx != nullptr, alc, tr("always on"));
-        setRow(6, tx != nullptr, out, tr("post-ALC"));
-        setRow(7, false, none, tr("MON is a TX tap"));
+        setRow(4, tx != nullptr, comp, tm.cpdrOn()
+               ? tr("on, level %1 dB").arg(tm.cpdrLevelDb())
+               : tr("off"));
+        setRow(5, false, none, tr("always in line"));
+        setRow(6, tx != nullptr, alc, tr("always on"));
+        QString outDetail = out >= -0.5 ? tr("post-ALC — CLIP") : tr("post-ALC");
+        if (tx != nullptr && tx->autoDriveTrimDb() < -0.1) {
+            outDetail += tr(" · GUARD %1 dB")
+                             .arg(int(std::lround(tx->autoDriveTrimDb())));
+        }
+        setRow(7, tx != nullptr, out, outDetail);
+        setRow(8, false, none, tr("MON is a TX tap"));
+        if (m_driveGuard) {
+            const double trim = tx != nullptr ? tx->autoDriveTrimDb() : 0.0;
+            const QString guardText = trim < -0.5
+                ? tr("Drive guard (trimming %1 dB)")
+                      .arg(int(std::lround(trim)))
+                : tr("Drive guard (trim input on overdrive)");
+            if (m_driveGuard->text() != guardText) {
+                m_driveGuard->setText(guardText);
+            }
+        }
         return;
     }
 
