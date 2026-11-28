@@ -650,6 +650,8 @@ When a change lands, add it to the matching part above and to the appendix.
 | `3a258c276` | 2026-11-27 | Open AGC/ALC setup from the live AGC line (PR) |
 | `722b009` | 2026-11-27 | Ship master volume at 50 percent |
 | `c094391e7` | 2026-11-27 | Ship master volume at 50 percent (PR) |
+| `7f87170` | 2026-11-28 | Add TX stage display and drive guard |
+| `c0f592a74` | 2026-11-28 | Add TX stage display and drive guard (PR) |
 
 ---
 
