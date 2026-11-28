@@ -232,6 +232,35 @@ void presentAvailability(QWidget* view, const ContainerContentRegistry& registry
     }
 }
 } // namespace
+void ContainerContentHost::setClearBackground(bool clear)
+{
+    if (m_clearBackground == clear) {
+        return;
+    }
+    m_clearBackground = clear;
+    setAutoFillBackground(!clear);
+    setStyleSheet(clear ? QStringLiteral("ContainerContentHost { background: transparent; }") : QString());
+    m_scroll->setAutoFillBackground(!clear);
+    m_scroll->setStyleSheet(clear ? QStringLiteral("QScrollArea { background: transparent; border: none; }")
+                                  : QString());
+    m_scroll->viewport()->setObjectName(QStringLiteral("containerScrollViewport"));
+    m_scroll->viewport()->setAutoFillBackground(!clear);
+    m_scroll->viewport()->setStyleSheet(clear
+        ? QStringLiteral("QWidget#containerScrollViewport { background: transparent; }")
+        : QString());
+    m_body->setObjectName(QStringLiteral("containerContentBody"));
+    m_body->setAutoFillBackground(!clear);
+    m_body->setStyleSheet(clear
+        ? QStringLiteral("QWidget#containerContentBody { background: transparent; }")
+        : QString());
+    if (m_canvas) {
+        m_canvas->setAutoFillBackground(!clear);
+        m_canvas->setStyleSheet(clear
+            ? QStringLiteral("QWidget#freeCanvasSurface { background: transparent; }")
+            : QString());
+    }
+}
+
 ContainerContentHost::ContainerContentHost(ContainerContentRegistry& registry, QWidget* parent)
     : QWidget(parent), m_registry(registry)
 {

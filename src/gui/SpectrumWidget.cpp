@@ -7963,13 +7963,64 @@ SpectrumWidget::SpectrumLayout SpectrumWidget::spectrumLayout() const
     const int specH = static_cast<int>(contentH * m_spectrumFrac);
     const int plotW = width() - effectiveStripW();
     const int freqY = specH + kDividerH;
-    const int wfY = freqY + freqScaleH;
+    // The Roundtable strip comes out of the waterfall's share only: the
+    // spectrum keeps the height the split gives it, shown or hidden.
+    const int wfShare = std::max(0, contentH - specH);
+    const bool stripLaidOut = m_roundtableStripShown
+        && wfShare >= kRoundtableStripHeight + kRoundtableStripMinWaterfall;
+    const int stripH = stripLaidOut ? kRoundtableStripHeight : 0;
+    const int stripY = freqY + freqScaleH;
+    const int wfY = stripY + stripH;
+    const int wfH = std::max(0, wfShare - stripH);
     return {contentH,
             QRect(0, 0, plotW, specH),
             QRect(0, specH, width(), kDividerH),
             QRect(0, freqY, plotW, freqScaleH),
-            QRect(0, wfY, plotW, contentH - specH),
-            QRect(0, wfY, width(), contentH - specH)};
+            QRect(0, wfY, plotW, wfH),
+            QRect(0, wfY, width(), wfH),
+            stripLaidOut ? QRect(0, stripY, plotW, stripH) : QRect(),
+            stripLaidOut ? QRect(0, stripY, width(), stripH) : QRect()};
+}
+
+void SpectrumWidget::setRoundtableStripShown(bool shown)
+{
+    if (shown == m_roundtableStripShown) {
+        return;
+    }
+    m_roundtableStripShown = shown;
+    // The waterfall's height changed: the same rebuild as a resize.
+    rebuildWaterfallImage();
+    updateVfoPositions();
+    // Rewind (Task 24): the hours map and the typed-time box stay by the strip.
+    layoutDsrChildren();
+    refreshWfTimestampLabel();
+    emit roundtableInspectorSpotChanged();
+    emit waterfallTopChanged();
+    markOverlayDirty();
+    refreshRoundtableTagLayer();
+    update();
+}
+
+QRect SpectrumWidget::roundtableStripRectForTest() const
+{
+    return spectrumLayout().roundtableStrip;
+}
+
+namespace {
+// The Roundtable strip's colors (strip design): the fill and its edge lines.
+constexpr QRgb kRoundtableStripFill = 0x0c0c0e;
+constexpr QRgb kRoundtableStripEdge = 0x2c2c31;
+} // namespace
+
+void SpectrumWidget::drawRoundtableStrip(QPainter& p, const QRect& strip)
+{
+    if (strip.isEmpty()) {
+        return;
+    }
+    p.fillRect(strip, QColor(kRoundtableStripFill));
+    const QColor edge(kRoundtableStripEdge);
+    p.fillRect(QRect(strip.left(), strip.top(), strip.width(), 1), edge);
+    p.fillRect(QRect(strip.left(), strip.bottom(), strip.width(), 1), edge);
 }
 
 void SpectrumWidget::resizeEvent(QResizeEvent* event)
@@ -14085,6 +14136,8 @@ constexpr int kRoundtableCardTopGap = 2;      // card top limit, under the pan's
 constexpr int kRoundtableTagNameLine = 16;    // each name under a double's head
 constexpr int kRoundtableTagNameIndent = 14;  // a double's names, past the glyph
 constexpr int kRoundtableTagNames = 2;        // a double names up to two (D20)
+constexpr int kRoundtableTagLineGap = 6;      // .rct--line gap: a double's word, names and count
+constexpr int kRoundtableLineKeepOut = 4;     // tags keep this clear each side of your line
 constexpr int kRoundtableTagPadLeft = 6;
 constexpr int kRoundtableTagPadRight = 7;
 constexpr int kRoundtableTagInnerGap = 5;     // glyph to text
@@ -14092,6 +14145,13 @@ constexpr qreal kRoundtableGlyphSize = 9.0;
 constexpr int kRoundtableFoldStackStep = 6;   // stacked glyphs overlap 3 px
 constexpr int kRoundtableFoldStackMax = 3;
 constexpr int kRoundtableTagWidthCacheMax = 512;
+
+// How many of a double's names its tag shows, side by side after the word.
+int roundtableTagNames(const RoundtableTag& tag)
+{
+    return tag.state == static_cast<int>(RoundtableGlyph::Doubled)
+        ? std::min(kRoundtableTagNames, static_cast<int>(tag.keyed.size())) : 0;
+}
 
 bool roundtableTagsEqual(const QList<RoundtableTag>& a, const QList<RoundtableTag>& b)
 {

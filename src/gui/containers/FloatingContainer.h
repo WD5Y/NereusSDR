@@ -144,6 +144,10 @@ public:
     void setHiddenByMacro(bool hidden);
 
     bool isContainerFloating() const { return m_floating; }
+    // The window surface itself is clear, so the desktop shows around the
+    // meter. The container asks for this only while it is floating.
+    bool clearBackground() const { return m_clearBackground; }
+    void setClearBackground(bool clear);
     void setContainerFloating(bool floating);
 
     // From Thetis frmMeterDisplay.cs:114-139 [v2.10.3.15]
@@ -208,6 +212,7 @@ private:
     bool m_formEnabled{true};
     bool m_floating{false};
     bool m_hiddenByMacro{false};
+    bool m_clearBackground{false};
     int  m_unminimisedHeight{0};   // cached height before minimise collapse
     const ScreenSource* m_screens{nullptr};
 };

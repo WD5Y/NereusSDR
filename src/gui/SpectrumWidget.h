@@ -3225,6 +3225,15 @@ public:
     /// The spectrum rectangle the tags are drawn against, and the band
     /// plan strip's height at its foot.
     QRect roundtableTagSpectrumRectForTest() const;
+    /// The Roundtable strip: a kRoundtableStripHeight row between the
+    /// frequency scale and the waterfall, taken from the waterfall's height
+    /// only. Shown while Roundtable is on (roundtableStripShownFor).
+    void setRoundtableStripShown(bool shown);
+    bool roundtableStripShown() const { return m_roundtableStripShown; }
+    bool roundtableStripLaidOut() const { return !spectrumLayout().roundtableStrip.isNull(); }
+    /// The waterfall's top edge, under the strip when it is laid out.
+    int waterfallTop() const { return spectrumLayout().waterfall.top(); }
+    QRect roundtableStripRectForTest() const;
     int bandPlanStripHeightForTest(const QPaintDevice* device = nullptr) const
     {
         return bandPlanStripHeight(device);
@@ -3738,6 +3747,12 @@ private:
         QRect frequency;
         QRect waterfall;
         QRect waterfallChrome; // Full width for right-edge history/LIVE controls.
+        // The Roundtable strip, directly under `frequency`, the plot's width;
+        // null while it is hidden.
+        QRect roundtableStrip;
+        // The strip's row across the whole widget, for its background and edge
+        // lines; null while it is hidden.
+        QRect roundtableStripChrome;
     };
     SpectrumLayout spectrumLayout() const;
 
@@ -4009,6 +4024,8 @@ private:
     // Roundtable plan Task 14: the room tags, after the spots in both
     // paint paths, and a click on one (true when it took the click).
     void drawRoundtableTags(QPainter& p, const QRect& specRect);
+    // The strip's fill and its two edge lines (strip design).
+    void drawRoundtableStrip(QPainter& p, const QRect& strip);
     // Lays the tags out in `device`'s fonts and records the hits; paints them
     // too when `painter` is set (refreshRoundtableTagLayer passes none).
     void layoutAndDrawRoundtableTags(QPainter* painter, const QPaintDevice* device, const QRect& specRect);
@@ -5201,6 +5218,7 @@ private:
     void refreshRoundtableTagLayer();
     void paintRoundtableTags(QPainter& painter);
     RoundtableTagDisplay m_roundtableTagDisplay{RoundtableTagDisplay::Hidden};
+    bool m_roundtableStripShown = false;
     QList<RoundtableTagHit> m_roundtableTagHits;
     // What the tags show beyond where they sit: bumped by each setter that
     // changes it, so the child repaints the tags even when none moved.
