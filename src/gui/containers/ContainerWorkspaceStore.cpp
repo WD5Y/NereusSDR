@@ -1,5 +1,9 @@
 // no-port-check: NereusSDR-original transactional client presentation store.
 // Modification history (NereusSDR):
+//   2026-11-26 - commit() logs where its time goes (check and encode, the
+//                 settings save, the reconcile it starts) under
+//                 nereus.container.timing, off by default. J.J. Boyd
+//                 (KG4VCF), AI-assisted via Anthropic Claude Code.
 //   2026-10-27 - Notify consumers after every successful load. J.J. Boyd
 //                 (KG4VCF), AI-assisted via OpenAI Codex.
 //   2026-10-26 - Every refused commit is logged with its status and
@@ -23,6 +27,7 @@
 #include "core/SettingsFileWriter.h"
 #include "core/LogCategories.h"
 #include "gui/styles/WorkspacePreview.h"
+#include <QElapsedTimer>
 #include <QScopedValueRollback>
 #include <QElapsedTimer>
 #include <limits>
@@ -108,6 +113,8 @@ CommitResult ContainerWorkspaceStore::commit(const WorkspaceDocument& document, 
     if (m_committing) {
         return refuse(CommitStatus::Conflict, m_document.revision, QStringLiteral("A workspace commit is in progress"));
     }
+    QElapsedTimer timing;
+    timing.start();
     if (!m_loadError.isEmpty()) {
         return refuse(CommitStatus::Invalid, m_document.revision, m_loadError);
     }
@@ -155,6 +162,7 @@ CommitResult ContainerWorkspaceStore::commit(const WorkspaceDocument& document, 
         }
     }
     const QByteArray encoded = ContainerDocumentCodec::encode(saved);
+    const qint64 encodedNs = timing.nsecsElapsed();
     const bool backupPresent = m_settings.contains(m_backupKey);
     QScopedValueRollback<bool> guard(m_committing, true);
 
@@ -182,6 +190,17 @@ CommitResult ContainerWorkspaceStore::commit(const WorkspaceDocument& document, 
     emit committed(m_document.revision);
     qCInfo(lcContainer) << "workspace commit revision" << saved.revision
                         << clock.elapsed() << "ms" << encoded.size() << "bytes";
+    // Where a commit's time goes on the screen thread (off by default).
+    // Reconcile is whatever the committed() consumers did. The settings save
+    // itself runs on the settings writer thread.
+    qCDebug(lcContainerTiming).noquote()
+        << QStringLiteral("workspace commit: %1 containers, check and encode %2 ms, "
+                          "settings save background, reconcile %3 ms, total %4 ms, %5 bytes")
+               .arg(saved.containers.size())
+               .arg(encodedNs / 1.0e6, 0, 'f', 2)
+               .arg((timing.nsecsElapsed() - encodedNs) / 1.0e6, 0, 'f', 2)
+               .arg(timing.nsecsElapsed() / 1.0e6, 0, 'f', 2)
+               .arg(encoded.size());
     return {CommitStatus::Saved, saved.revision, {}};
 }
 } // namespace NereusSDR

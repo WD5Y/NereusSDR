@@ -9,6 +9,9 @@
 //
 // =================================================================
 // Modification history (NereusSDR):
+//   2026-11-26 - updateAgcAutoVisuals sets the AUTO badge's style sheet only
+//                 when it changes, so the auto-AGC timer no longer redraws it.
+//                 J.J. Boyd (KG4VCF), AI-assisted via Anthropic Claude Code.
 //   2026-11-05 - Corrections for review findings. J.J. Boyd (KG4VCF),
 //                 AI-assisted via Anthropic Claude Code.
 //   2026-11-04 - Right-click on the AUTO button, on this panel and on an
@@ -258,6 +261,7 @@
 #include <QDateTime>
 #include "RxControlSections.h"
 #include "gui/ScopedChildWidget.h"
+#include "gui/styles/RequestedStyleSheet.h"
 #include "gui/styles/WorkspacePreview.h"
 #include "gui/TuneStepLabel.h"
 
@@ -2853,10 +2857,11 @@ void RxApplet::updateAgcAutoVisuals(bool autoOn, float noiseFloorDbm, double flo
         // §A2 one-offs: #1a2a1a (dark green bg), #adff2f (lime border+text), #2a3a2a (hover).
         // NereusSDR-original active-AUTO palette; not in StyleConstants.
         if (m_agcAutoLabel) {
-            m_agcAutoLabel->setStyleSheet(
+            const QString style =
                 QStringLiteral("QPushButton { background: #1a2a1a; border: 1px solid #adff2f;"  // §A2 one-off
                                 "color: #adff2f; font-size: 7px; padding: 0 3px; border-radius: 2px; }"
-                                "QPushButton:hover { background: #2a3a2a; }"));
+                                "QPushButton:hover { background: #2a3a2a; }");
+            setStyleSheetIfChanged(m_agcAutoLabel, style);
         }
         // AUTO drives these; disable them so a brush cannot switch AUTO off.
         // The values still follow the model (setValue works while disabled).
@@ -2882,10 +2887,11 @@ void RxApplet::updateAgcAutoVisuals(bool autoOn, float noiseFloorDbm, double flo
         // AUTO badge → dim gray (inactive)
         // §A2 one-offs: same #1a1a1a/#445/#556/#adff2f as construction-time style; see above.
         if (m_agcAutoLabel) {
-            m_agcAutoLabel->setStyleSheet(
+            const QString style =
                 QStringLiteral("QPushButton { background: #1a1a1a; border: 1px solid #445;"  // §A2 one-off
                                 "color: #556; font-size: 7px; padding: 0 3px; border-radius: 2px; }"
-                                "QPushButton:hover { border-color: #adff2f; }"));
+                                "QPushButton:hover { border-color: #adff2f; }");
+            setStyleSheetIfChanged(m_agcAutoLabel, style);
         }
         if (m_agcInfoLabel) {
             m_agcInfoLabel->hide();

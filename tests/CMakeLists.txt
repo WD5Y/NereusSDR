@@ -779,6 +779,9 @@ nereus_add_test(tst_container_workspace_integration)
 nereus_add_test(tst_container_meter_native NATIVE_WINDOW)
 nereus_add_test(tst_container_chrome NATIVE_WINDOW)
 nereus_add_test(tst_workspace_header_modes)
+# A dimmed panel is a see-through cover over it, not an opacity effect:
+# the blend, one cover, resize, clicks through (offscreen).
+nereus_add_test(tst_dim_cover)
 nereus_add_test(tst_workspace_edge_strips)
 # Holding Shift alone arranges, Escape leaves Arrange; the look-off window has neither (offscreen).
 nereus_add_test(tst_workspace_arrange_hold fakes/RemoteWindowHarness.cpp)
@@ -892,6 +895,22 @@ nereus_add_test(tst_visual_preview_quiet_layout visual/PreviewData.cpp)
 nereus_add_test(tst_native_cursors EXTRA_LABELS gui)
 # The filter pane draws every frame as it did before its cost work (offscreen).
 nereus_add_test(tst_bandwidth_filter_pane_paint)
+# The filter pane's trace as GPU triangles: fills, halo strips, corners, cost (offscreen).
+nereus_add_test(tst_bandwidth_trace_geometry)
+# The filter pane on the GPU: frames against its raster drawing, uploads, drag, another window (native).
+nereus_add_test(tst_bandwidth_filter_pane_gpu NATIVE_WINDOW)
+# QPainter meters on the GPU (PaintedTextureWidget): the modulation meter and
+# the SSB scope against their drawing before, the frame over what lies under
+# it, texture-only redraws, one paint for a steady value (native).
+nereus_add_test(tst_painted_texture_widget NATIVE_WINDOW)
+# PaintedTextureWidget's CPU branch (NEREUS_METER_GPU undefined, the D3
+# builds), compiled into the test on its own (offscreen).
+nereus_add_test(tst_painted_texture_widget_cpu DEPENDENCY_ISOLATED
+    ../src/gui/widgets/PaintedTextureWidget.cpp)
+if(TARGET tst_painted_texture_widget_cpu)
+    target_include_directories(tst_painted_texture_widget_cpu PRIVATE ${CMAKE_SOURCE_DIR}/src)
+    target_link_libraries(tst_painted_texture_widget_cpu PRIVATE Qt6::Widgets Qt6::Test)
+endif()
 nereus_add_test(tst_workspace_spectrum_font_minimum)
 
 if(APPLE)
@@ -1686,6 +1705,14 @@ target_compile_definitions(tst_rade_rx_multislice_routing PRIVATE NEREUS_BUILD_T
 
 # ── Phase 3G-10 VFO DSP parity + AetherSDR flag port ─────────────────────
 nereus_add_test(tst_vfo_level_bar)
+# Screen-thread plan (D6): the spectrum's GPU pass draws the flag's S-meter
+# bar with the flag's panel under it. The picture equals the flag's own
+# drawing at ratio 1 and 2; on the GPU the window shows the same flag within
+# readback tolerance (levels, tuned, folded, overlapping flags, a widget
+# under the bar); a level step repaints no raster widget. Needs a native
+# window for the GPU cases, which skip where no QRhi comes up.
+# NereusSDR-original.
+nereus_add_test(tst_vfo_level_bar_gpu NATIVE_WINDOW)
 nereus_add_test(tst_scrollable_label)
 nereus_add_test(tst_vfo_mode_containers)
 nereus_add_test(tst_vfo_tooltip_coverage)
@@ -3124,6 +3151,11 @@ nereus_add_test(tst_panadapter_applet_slice_assoc)
 # A file of its own because these build the whole window more than once per
 # function, and tst_panadapter_stack_layouts is already split for load.
 nereus_add_test(tst_window_layout_restart)
+# Sixteen windows in all: 82 to 100 s on GitHub's Linux runner and past the
+# 120 s limit there (PR 809, run 45056656010), so three entries of the same
+# binary (the limit is not raised; groups in the test's main()).
+nereus_split_test(tst_window_layout_restart ENV NEREUS_WINDOW_LAYOUT_RESTART_GROUP
+    GROUPS panel zoom)
 
 nereus_add_test(tst_panadapter_stack_layouts fakes/LoopbackTransport.cpp)
 # CI load round, 2026-10-26: the whole run took 63 to 73 s on a quiet Linux
@@ -3707,6 +3739,11 @@ target_compile_definitions(tst_bandplan_manager PRIVATE
 # shim references SpectrumWidget::kMaxWaterfallHistoryRows directly so any
 # drift in the cap is caught by the build.
 nereus_add_test(tst_waterfall_scrollback)
+
+# ── Waterfall catch-up after a stall (screen-thread plan, D9) ───────────
+# A burst of rows after a screen-thread stall is shown over the next
+# frames, at most two rows a frame, and steady running holds nothing back.
+nereus_add_test(tst_waterfall_catchup)
 
 # ── Waterfall history through a width drag ───────────────────────────────
 # Dragging a dock edge changes the spectrum's width on every mouse move
@@ -6606,6 +6643,10 @@ nereus_add_test(tst_spectrum_reducer)
 # from its geometry; anything else leaking back into the reduction path
 # fails here instead of shipping two different spectra.
 nereus_add_test(tst_spectrum_reducer_widget_parity)
+
+# Screen-thread plan Task 15: the spectrum reduction moved off the screen
+# thread and a pan shows what it showed before, bit for bit.
+nereus_add_test(tst_spectrum_reduction_thread)
 
 # Reset to Smooth Defaults sets and saves the spectrum averaging time
 # (650 ms, the March 0.05 new-frame weight at 30 FPS) instead of a
@@ -9855,11 +9896,14 @@ nereus_add_test(tst_desktop_station_window)
 # HostingSliceActions::hasTakeBackForTest.
 target_compile_definitions(tst_desktop_station_window PRIVATE NEREUS_BUILD_TESTS)
 # Every case a hosting window of its own: 95 s by itself at load 18 to 28
-# and past the 120 s limit in a loaded run; nine entries of the same binary
-# (the limit is not raised; groups in the test's main()).
+# and past the 120 s limit in a loaded run; ten entries of the same binary
+# (the limit is not raised; groups in the test's main()). The layout entry
+# alone took 53 to 115 s on GitHub's Linux runner and ran past 120 s there
+# (PR 809, run 45056656010), so its wideband flag cases are an entry of
+# their own.
 nereus_split_test(tst_desktop_station_window
-    ENV NEREUS_DESKTOP_STATION_WINDOW_GROUP GROUPS host listen keying layout placed
-        select pending badges)
+    ENV NEREUS_DESKTOP_STATION_WINDOW_GROUP GROUPS host listen keying layout wideband
+        placed select pending badges)
 nereus_add_test(tst_receive_layout_store)
 nereus_add_test(tst_receive_layout_hydration)
 nereus_add_test(tst_receive_layout_runtime)
@@ -10345,6 +10389,13 @@ nereus_add_test(tst_roundtable_desktop_flow
     EXTRA_LABELS session)
 target_compile_definitions(tst_roundtable_desktop_flow PRIVATE NEREUS_BUILD_TESTS
     NEREUS_ROUNDTABLE_CONFORMANCE_DIR="${CMAKE_SOURCE_DIR}/roundtable/conformance/v1")
+# Every case a whole MainWindow (some a Core and a window of it too): 83 to
+# 108 s on GitHub's Linux runner and past the 120 s limit there twice (PR 786
+# run 45063104302, PR 809 run 45056656010), so four entries of the same
+# binary; the two whole flows stay together in the rest (the limit is not
+# raised; groups in the test's main()).
+nereus_split_test(tst_roundtable_desktop_flow ENV NEREUS_ROUNDTABLE_DESKTOP_FLOW_GROUP
+    GROUPS tags inspector hosting)
 # Roundtable plan Task 11: Roundtable on the station link: the
 # stationRoundtableVersion capability and `roundtable` object only for a
 # peer that declared roundtable, the thirteen verbs, the room streams and
@@ -11515,6 +11566,18 @@ endif()
 # where no QRhi comes up. NereusSDR-original.
 if(NEREUS_GPU_SPECTRUM)
     nereus_add_test(tst_spectrum_gpu_waterfall_ring_seam NATIVE_WINDOW EXTRA_LABELS gpu)
+endif()
+
+# ── Resizing the spectrum reuses its image buffers ───────────────────────
+# Screen-thread plan (D7): the waterfall and the two GPU overlays are shown
+# from buffers kept in 256 px buckets, are not memory-locked, and a size that
+# needs a new buffer waits until 150 ms after the last resize. 50 resizes in
+# a second reallocate each image at most twice; a drag within a bucket
+# allocates nothing. Needs GPU frames for the overlays, so it needs a native
+# window and carries the `gpu` label; skips where no QRhi comes up.
+# NereusSDR-original.
+if(NEREUS_GPU_SPECTRUM)
+    nereus_add_test(tst_spectrum_resize NATIVE_WINDOW EXTRA_LABELS gpu)
 endif()
 
 # The same rule without a GPU, on every platform CI runs: every combination

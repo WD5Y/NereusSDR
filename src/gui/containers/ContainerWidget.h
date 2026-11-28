@@ -11,6 +11,12 @@
 //
 // =================================================================
 // Modification history (NereusSDR):
+//   2026-11-26 - One style sheet at the container frame (applyStyleSheet),
+//                 set only when it changes: the frame rule from
+//                 setupBorder() and the title bar, button, content holder,
+//                 grip, outline and edge rules that each child set on
+//                 itself. J.J. Boyd (KG4VCF), AI-assisted via Anthropic
+//                 Claude Code.
 //   2026-10-12 - dragActive, and the press size a dragged floating window
 //                 is held at. J.J. Boyd (KG4VCF), AI-assisted via
 //                 Anthropic Claude Code.
@@ -214,7 +220,6 @@ mw0lge@grange-lane.co.uk
 
 class QLabel;
 class QPushButton;
-class QGraphicsOpacityEffect;
 class QMenu;
 
 namespace NereusSDR {
@@ -276,6 +281,11 @@ public:
     // --- Container Properties ---
     QColor backgroundColor() const {return m_backgroundColor;}
     void setBackgroundColor(const QColor& color);
+    // When set, a popped-out or floating window leaves the area around the
+    // meter clear. Docked containers keep their background. The meter still
+    // paints itself.
+    bool clearFloatingBackground() const { return m_clearFloatingBackground; }
+    void setClearFloatingBackground(bool clear);
     // The colour a container configured with `configured` paints behind
     // its content: `configured`, or with the workspace preview on the
     // panel role for the default background. The Container Settings
@@ -534,6 +544,16 @@ private:
     void updateTitleBar();
     void updateTitle();
     void setupBorder();
+    void applyContentBackground();
+    // The container's one style sheet: m_frameRule, then the rules for the
+    // title bar, its label and buttons, the content holder (m_holderRule),
+    // the grip, the Arrange outline and the resize edges. Set only when it
+    // differs from the sheet already set: setting a sheet re-polishes every
+    // meter in the container, and a commit re-applies every container's
+    // border.
+    void applyStyleSheet();
+    void applyFloatingClear();
+    bool floatingClearActive() const;
 
     void beginDrag(const QPoint& pos);
     void updateDrag(const QPoint& globalPos);
@@ -589,6 +609,7 @@ private:
     bool m_minimised{false};          // runtime only, not persisted
     bool m_highlighted{false};        // runtime only, not persisted
     QColor m_backgroundColor{0x0f, 0x0f, 0x1a};
+    bool m_clearFloatingBackground{false};
 
     // --- Drag/Resize state ---
     QPoint m_dragStartPos;
@@ -624,6 +645,11 @@ private:
     bool m_shiftChrome{false};
     QWidget* m_titleBar{nullptr};
     QWidget* m_contentHolder{nullptr};
+    // See applyStyleSheet(). m_chromeRules are made once, as the widgets
+    // they style are built.
+    QString m_frameRule;
+    QString m_chromeRules;
+    QString m_holderRule;
     QWidget* m_content{nullptr};
     HfAutoControls* m_hfAutoControls{nullptr};
     QWidget* m_waveNodeControls{nullptr};
@@ -643,7 +669,6 @@ private:
     QWidget* m_arrangeFrame{nullptr};
     QWidget* m_edgeRight{nullptr};
     QWidget* m_edgeBottom{nullptr};
-    QGraphicsOpacityEffect* m_headerOpacity{nullptr};
     bool m_arrangeActive{false};
     bool m_arrangeSwitchOn{false};
     bool m_arrangeDropRule{false};

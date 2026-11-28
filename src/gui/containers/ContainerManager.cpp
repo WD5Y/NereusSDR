@@ -7,6 +7,10 @@
 //
 // =================================================================
 // Modification history (NereusSDR):
+//   2026-11-26 - createContainer, destroyContainer and reconcileWorkspace
+//                 log where their time goes under nereus.container.timing,
+//                 off by default. J.J. Boyd (KG4VCF), AI-assisted via
+//                 Anthropic Claude Code.
 //   2026-10-26 - Final review fix wave (I5): Duplicate container gives each
 //                 copied LED and web image its own guid. J.J. Boyd (KG4VCF),
 //                 AI-assisted via Anthropic Claude Code.
@@ -313,6 +317,8 @@ mw0lge@grange-lane.co.uk
 #include "ContentFade.h"
 
 #include <QSplitter>
+#include <QElapsedTimer>
+#include <QScopeGuard>
 #include <QScopedValueRollback>
 #include <QJsonArray>
 #include <QEvent>
@@ -1127,6 +1133,20 @@ void ContainerManager::reconcileWorkspace(const WorkspaceDocument& document)
         }
     }
     QScopedValueRollback<bool> guard(m_reconciling, true);
+    // Where a reconcile's time goes (nereus.container.timing, off by default).
+    QElapsedTimer timing;
+    timing.start();
+    QElapsedTimer part;
+    qint64 buildNs = 0;
+    qint64 reparentNs = 0;
+    qint64 contentNs = 0;
+    qint64 showNs = 0;
+    qint64 propertiesNs = 0;
+    qint64 placementNs = 0;
+    qint64 unchangedNs = 0;
+    qint64 removeNs = 0;
+    int built = 0;
+    int unchanged = 0;
     m_geometryCommit.stop();
     QHash<QString, QString> placements;
     QSet<QString> ids;
@@ -1160,9 +1180,11 @@ void ContainerManager::reconcileWorkspace(const WorkspaceDocument& document)
             if (changed.contains(c->id()) || !ids.contains(c->id())) { host->releaseViews(); }
         }
     }
+    part.start();
     for (const QString& id : m_containers.keys()) {
         if (!ids.contains(id)) { destroyContainer(id); }
     }
+    removeNs = part.nsecsElapsed();
     m_pendingGeometry.intersect(ids);
     m_dropSettled.intersect(ids);
     for (const QString& id : m_documentGeometry.keys()) {
@@ -1181,8 +1203,13 @@ void ContainerManager::reconcileWorkspace(const WorkspaceDocument& document)
     }
     m_panelContainerId = document.mainContainerId;
     for (const auto& d : document.containers) {
+        QElapsedTimer containerTiming;
+        containerTiming.start();
         auto* c = container(d.id);
         const bool fresh = !c;
+        // Timing only: a container this commit did not touch.
+        const bool untouched = !fresh && !changed.contains(d.id)
+            && m_documentSizing.contains(d.id) && m_documentSizing.value(d.id) == d;
         // Runtime content refresh and unrelated document edits must not replay
         // stale placement over an uncommitted move. Explicit placement/mode
         // edits remain authoritative, and no storage commit occurs here.
@@ -1241,7 +1268,9 @@ void ContainerManager::reconcileWorkspace(const WorkspaceDocument& document)
         if (d.dockMode != DockMode::Floating) {
             m_displaced.remove(d.id);
         }
+        part.start();
         if (!c) {
+            ++built;
             c = new ContainerWidget(); c->setId(d.id);
             c->setRxSource(d.config.value("rxSource").toInt(1));
             auto* form = new FloatingContainer(c->rxSource());
@@ -1340,6 +1369,8 @@ void ContainerManager::reconcileWorkspace(const WorkspaceDocument& document)
                 emit containerDragFinished();
             });
         }
+        buildNs += part.nsecsElapsed();
+        part.start();
         auto* host = contentHost(d.id);
         const bool reparent = fresh || c->dockMode() != d.dockMode;
         if (host && reparent) { host->releaseViews(); }
@@ -1354,6 +1385,8 @@ void ContainerManager::reconcileWorkspace(const WorkspaceDocument& document)
             else if (d.dockMode == DockMode::PanelDocked) { c->setParent(m_splitter); m_splitter->addWidget(c); }
             else { c->setParent(m_dockParent); }
         }
+        reparentNs += part.nsecsElapsed();
+        part.start();
         c->setDockMode(d.dockMode); c->setNotes(d.name); c->setRxSource(d.config.value("rxSource").toInt(1));
         c->setAxisLock(d.anchor); c->setLocked(lockApplies() && d.locked); c->setLockItemPositions(lockApplies() && d.lockItemPositions); c->setAutoHeight(d.autoHeight);
         c->setPopOutShell(d.popOutShell);
@@ -1376,6 +1409,8 @@ void ContainerManager::reconcileWorkspace(const WorkspaceDocument& document)
         c->setBackgroundColor(QColor(d.config.value("backgroundColor").toString("#0f0f1a")));
         c->setBorder(d.config.value("border").toBool(true)); c->setNoControls(d.config.value("noControls").toBool(false));
         c->setPinOnTop(d.config.value("pinOnTop").toBool(false));
+        propertiesNs += part.nsecsElapsed();
+        part.start();
         if (fresh && d.dockMode==DockMode::Floating && !d.geometry.isValid()) {
             const QByteArray geometry=QByteArray::fromHex(d.config.value("legacyAppletFloatGeometry").toString().toLatin1());
             if (!geometry.isEmpty()) {
@@ -1400,6 +1435,8 @@ void ContainerManager::reconcileWorkspace(const WorkspaceDocument& document)
                 }
             }
         }
+        placementNs += part.nsecsElapsed();
+        part.start();
         if (!host) {
             host = new ContainerContentHost(*m_registry, c);
             // Fade on RX / TX: a widget row made now starts in the current
@@ -1457,12 +1494,16 @@ void ContainerManager::reconcileWorkspace(const WorkspaceDocument& document)
             }, Qt::QueuedConnection);
             c->setContent(host);
         }
+        buildNs += part.nsecsElapsed();
+        part.start();
         host->setArrangeController(m_arrange);
         // Workspace preview: entry headers follow the container's header mode
         // and the app-level Arrange (both inert with the switch off).
         host->setContainerHeaderMode(d.header);
         host->setArrangeActive(arranging());
         host->reconcile(d);
+        contentNs += part.nsecsElapsed();
+        part.start();
         if (d.autoHeight && d.dockMode != DockMode::PanelDocked) {
             QWidget *target = d.dockMode == DockMode::Floating ? static_cast<QWidget *>(form) : c;
             int height=host->preferredContentHeight()+c->headerExtent();
@@ -1510,20 +1551,29 @@ void ContainerManager::reconcileWorkspace(const WorkspaceDocument& document)
             form->setMinimumSize(qMax(form->minimumWidth(), 320),
                                  qMax(form->minimumHeight(), 160));
         }
+        placementNs += part.nsecsElapsed();
         // A free container is shown by placeFreeContainers() below, from its
         // remembered place; nothing is clamped into that place here.
+        part.start();
         if (d.dockMode == DockMode::Floating) {
             c->show();
             form->setVisible(effectiveVisible(d));
         } else {
             c->setVisible(effectiveVisible(d));
         }
+        // Showing a widget the first time polishes it: its style sheets.
+        showNs += part.nsecsElapsed();
         if (fresh) { emit containerAdded(d.id); }
         m_documentGeometry[d.id] = d.geometry;
         m_documentPane[d.id] = d.geometryPane;
         m_documentScreen[d.id] = d.screen;
         m_documentSizing[d.id] = d;
+        if (untouched) {
+            ++unchanged;
+            unchangedNs += containerTiming.nsecsElapsed();
+        }
     }
+    const qint64 walkNs = timing.nsecsElapsed();
     if (edgeMode()) {
         layoutEdgeStrips(document);
     }
@@ -1555,6 +1605,15 @@ void ContainerManager::reconcileWorkspace(const WorkspaceDocument& document)
             shell->hide();
         }
     }
+    const auto ms = [](qint64 ns) { return QString::number(ns / 1.0e6, 'f', 2); };
+    qCDebug(lcContainerTiming).noquote()
+        << QStringLiteral("reconcile: %1 containers, walk %2 ms (remove %3, build %4 for %5 new, "
+                          "reparent %6, properties %7, size and place %8, content %9, show and polish %10, "
+                          "%11 unchanged %12), edges and free places %13 ms, total %14 ms")
+               .arg(document.containers.size()).arg(ms(walkNs), ms(removeNs), ms(buildNs))
+               .arg(built).arg(ms(reparentNs), ms(propertiesNs), ms(placementNs), ms(contentNs), ms(showNs))
+               .arg(unchanged)
+               .arg(ms(unchangedNs), ms(timing.nsecsElapsed() - walkNs), ms(timing.nsecsElapsed()));
     emit workspaceReconciled();
     qCInfo(lcContainer) << "workspace reconcile:" << document.containers.size() << "containers,"
                         << changed.size() << "rebuilt" << clock.elapsed() << "ms";
@@ -2871,6 +2930,12 @@ void ContainerManager::resetHelperContainers()
 ContainerWidget* ContainerManager::createContainer(int rxSource, DockMode mode)
 {
     if (m_store && !m_reconciling) {
+        QElapsedTimer timing;
+        timing.start();
+        const auto logTotal = qScopeGuard([&timing] {
+            qCDebug(lcContainerTiming).noquote()
+                << QStringLiteral("create container: total %1 ms").arg(timing.nsecsElapsed() / 1.0e6, 0, 'f', 2);
+        });
         WorkspaceDocument document = m_store->snapshot();
         ContainerDocument d; d.id = QUuid::createUuid().toString(QUuid::WithoutBraces);
         d.name = QStringLiteral("Container"); d.layout = ContentLayout::VerticalStack; d.dockMode = mode; d.config["rxSource"] = rxSource;
@@ -2925,7 +2990,11 @@ ContainerWidget* ContainerManager::createContainer(int rxSource, DockMode mode)
 void ContainerManager::destroyContainer(const QString& id)
 {
     if (m_store && !m_reconciling) {
+        QElapsedTimer timing;
+        timing.start();
         const auto result = m_arrange->removeContainer(id);
+        qCDebug(lcContainerTiming).noquote()
+            << QStringLiteral("destroy container: total %1 ms").arg(timing.nsecsElapsed() / 1.0e6, 0, 'f', 2);
         if (!result.ok) {
             emit workspaceError(result.error);
         }

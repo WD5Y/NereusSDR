@@ -13,6 +13,10 @@
 //     (ANANMM's needle scales and history defaults)
 // =================================================================
 // Modification history (NereusSDR):
+//   2026-11-27 - Surface::Texture: the Main Panel's dial draws through a
+//                 PaintedTextureWidget child (GPU texture), while copies in
+//                 containers keep drawing on the CPU. J.J. Boyd (KG4VCF),
+//                 AI-assisted via Anthropic Claude Code.
 //   2026-11-04 - rxModeChanged: every real change of the RX mode, for the
 //                 flags (overlay design D40). J.J. Boyd (KG4VCF), AI-assisted
 //                 via Anthropic Claude Code.
@@ -194,6 +198,9 @@ class QPainter;
 
 namespace NereusSDR {
 
+class PaintedTextureWidget;
+class SMeterTextureSurface;
+
 class RadioModel;
 
 // The face chosen on Setup > Appearance > Meter Styles (the SMeter_FaceStyle
@@ -244,6 +251,24 @@ public:
     explicit SMeterWidget(SettingsStore store, QWidget* parent = nullptr);
     SettingsStore settingsStore() const { return m_settingsStore; }
 
+    // Where the dial is drawn (NereusSDR-native).  Raster: on the widget in
+    // paintEvent, as always.  Texture: through a PaintedTextureWidget child
+    // that covers the widget, so a needle step redraws a GPU texture and
+    // not the window's raster backing store.  Texture is for the Main
+    // Panel's dial over an opaque panel: that surface's picture is opaque
+    // (it starts from what the ancestors draw), so in a window with a
+    // clear background (WA_TranslucentBackground, a clear floating
+    // container) the dial draws on the CPU again and its clear margin
+    // still shows what is behind the window.  Both draw with paintDial().
+    enum class Surface { Raster, Texture };
+    SMeterWidget(SettingsStore store, Surface surface, QWidget* parent = nullptr);
+    Surface surface() const { return m_surface; }
+    // True while the texture child draws the dial (Surface::Texture, in a
+    // window without a clear background).
+    bool drawsOnTexture() const;
+    // Test-only: the texture child, or nullptr for Surface::Raster.
+    PaintedTextureWidget* textureSurfaceForTest() const;
+
     // Overload that subscribes to RadioModel::externalAmpOperateChanged so
     // the 2 kW power scale flips for both PGXL and RF-Kit without the caller
     // having to wire each brand-specific signal.
@@ -251,7 +276,11 @@ public:
     explicit SMeterWidget(RadioModel* model, QWidget* parent = nullptr);
 
     QSize sizeHint() const override { return {280, 140}; }
-    QSize minimumSizeHint() const override { return {200, 100}; }
+    QSize minimumSizeHint() const override;
+    bool uniformScale() const { return m_uniformScale; }
+    void setUniformScale(bool on);
+    Qt::Alignment plateAlign() const { return m_plateAlign; }
+    void setPlateAlign(Qt::Alignment align);
 
     // Current reading in dBm; -400 (kNoReadingDbm) when there is no reading.
     float levelDbm() const { return m_levelDbm; }
@@ -518,6 +547,10 @@ public slots:
 
 protected:
     void paintEvent(QPaintEvent* event) override;
+    // NereusSDR-native: keep the texture child over rect(), and choose the
+    // surface again when the widget is shown or moves to another parent.
+    void resizeEvent(QResizeEvent* event) override;
+    bool event(QEvent* event) override;
     // Right-click context menu delegates to buildContextMenu().
     // NereusSDR replaces AetherSDR's inline settings strip with a
     // right-click menu per design doc ss5.4.2. AetherSDR has no
@@ -525,6 +558,28 @@ protected:
     void contextMenuEvent(QContextMenuEvent* ev) override;
 
 private:
+    friend class SMeterTextureSurface;
+    // The dial's drawing (NereusSDR: the body of paintEvent, moved here
+    // unchanged), shared by paintEvent and the texture child.
+    void paintDial(QPainter& p);
+    // Asks whichever surface draws the dial for a redraw.
+    void repaintDial();
+    // Queues one dial repaint after the current event, so the waterfall's
+    // present does not copy it too (macOS x86_64).
+    void deferRepaint();
+    // Shows the texture child unless the window's background is clear.
+    void syncTextureSurface();
+    // Uniform-scale drawing (the Main Panel's dial): the fixed 298 x 140
+    // plate scaled into the widget, with the area around it left clear.
+    void paintClassicUniform(QPainter& p);
+    QRectF uniformPlate(const QRectF& full) const;
+    Surface m_surface{Surface::Raster};
+    SMeterTextureSurface* m_textureSurface{nullptr};   // Qt child, Texture only
+    bool m_textureInUse{false};                        // the child is shown
+    bool m_repaintQueued{false};
+    bool m_uniformScale{false};
+    Qt::Alignment m_plateAlign{Qt::AlignVCenter};
+
     // paintEvent dispatches on m_faceStyle.  paintClassic is the AetherSDR
     // paint body, unchanged; paintVintage draws via gui/VintageMeterFace.
     void paintClassic(QPainter& p);
