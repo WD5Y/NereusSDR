@@ -653,6 +653,8 @@ When a change lands, add it to the matching part above and to the appendix.
 | `c094391e7` | 2026-11-27 | Ship master volume at 50 percent (PR) |
 | `7f87170` | 2026-11-28 | Add TX stage display and drive guard |
 | `c0f592a74` | 2026-11-28 | Add TX stage display and drive guard (PR) |
+| `cdac94899` | 2026-11-28 | Add RX audio guard and TX guard pill |
+| `9f65d766c` | 2026-11-28 | Add RX audio guard and TX guard pill (PR) |
 
 ---
 
