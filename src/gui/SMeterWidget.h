@@ -330,6 +330,10 @@ public:
     // plate is drawn in, is 298 x 140 logical px (596 x 280 device px; the
     // bezel's outer edge, 1 px inside, is 296 x 138).
     static constexpr double kPlateMaxAspect = 298.0 / 140.0;
+    // The fixed plate the uniform-scale dial draws before scaling into the
+    // widget (Main Panel dial).
+    static constexpr int kUniformRefW = 298;
+    static constexpr int kUniformRefH = 140;
 
     // Current RX/TX mode accessors.
     // Used by MeterPoller::pollSMeter() (Task 41) to branch on the active
@@ -577,6 +581,7 @@ private:
     SMeterTextureSurface* m_textureSurface{nullptr};   // Qt child, Texture only
     bool m_textureInUse{false};                        // the child is shown
     bool m_repaintQueued{false};
+    bool m_logicalPaint{false};                        // painting the fixed plate
     bool m_uniformScale{false};
     Qt::Alignment m_plateAlign{Qt::AlignVCenter};
 

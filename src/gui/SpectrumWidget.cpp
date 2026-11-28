@@ -1,3 +1,5 @@
+replaced void SpectrumWidget::setRoundtableCard\( (27 -> 28 lines)
+replaced void SpectrumWidget::layoutAndDrawRoundtableTags\( (293 -> 279 lines)
 // =================================================================
 // src/gui/SpectrumWidget.cpp  (NereusSDR)
 // =================================================================
@@ -14245,10 +14247,11 @@ void SpectrumWidget::setRoundtableCard(const RoundtableCardModel& card, const QS
         && roundtableCardsEqual(card, m_roundtableCard)) {
         return;
     }
-    // Values redraw in place; only structure places the card again (D14).
-    if (roomId != m_roundtableCardRoom || format != m_roundtableCardFormat
-        || !roundtableCardSameStructure(card, m_roundtableCard)) {
-        m_roundtableCardPlacedValid = false;
+    // Values redraw in place; only structure places the line again (D14).
+    const bool sameShape = roomId == m_roundtableCardRoom && format == m_roundtableCardFormat
+        && roundtableCardSameStructure(card, m_roundtableCard);
+    if (!sameShape) {
+        m_roundtableStripLinePlacedValid = false;
     }
     m_roundtableCard = card;
     m_roundtableCardRoom = roomId;
@@ -14370,11 +14373,13 @@ void SpectrumWidget::layoutAndDrawRoundtableTags(QPainter* painter, const QPaint
         }
     } lineWatch{this, m_roundtableStripLineDrawn.line};
     m_roundtableTagHits.clear();
-    const bool wantsCard = m_roundtableCard.kind != RoundtableCardModel::Kind::Quiet;
-    // The inspector stands in the card's place: one box, not two (D34).
-    const bool inspecting = !m_roundtableInspectorRect.isNull();
-    if (m_roundtableTagDisplay == RoundtableTagDisplay::Hidden || (m_roundtablePanTags.isEmpty() && !wantsCard && !inspecting)
-        || m_bandwidthHz <= 0.0 || specRect.width() <= 0) {
+    m_roundtableStripLineDrawn = RoundtableStripLinePlacement{};
+    // Everything Roundtable sits in the strip under the frequency scale (strip
+    // design 3, 4); nothing is drawn on the spectrum.
+    const QRect strip = spectrumLayout().roundtableStrip;
+    const bool wantsLine = m_roundtableCard.kind != RoundtableCardModel::Kind::Quiet || !m_roundtableCard.note.isEmpty();
+    if (m_roundtableTagDisplay == RoundtableTagDisplay::Hidden || strip.isEmpty()
+        || (m_roundtablePanTags.isEmpty() && !wantsLine) || m_bandwidthHz <= 0.0 || specRect.width() <= 0) {
         return;
     }
     // A dropped link draws no live color (overlay design D7).
@@ -14382,22 +14387,21 @@ void SpectrumWidget::layoutAndDrawRoundtableTags(QPainter* painter, const QPaint
     // You are hidden: the rooms as when live, each state's marking dimmed
     // (roundtableDimmedColor, the workspace look's role).
     const bool dimmed = m_roundtableTagDisplay == RoundtableTagDisplay::Dimmed;
+    const bool inspecting = !m_roundtableInspectorRect.isNull();
 
-    const int bandTop = specRect.bottom() + 1 - bandPlanStripHeight(p.device());
-    const int top = bandTop - kRoundtableTagFootGap - kRoundtableTagHeight;
-    if (top < specRect.top()) {
-        return;
+    // A flag taller than a short spectrum hangs down into the strip: tags keep
+    // clear of it, and your line goes on the dial's other side from it.
+    QList<QRect> flagsInStrip;
+    for (const QRect& rect : m_receiverFlagRegion) {
+        if (rect.top() <= strip.bottom() && rect.bottom() >= strip.top()) {
+            flagsInStrip.append(rect);
+        }
     }
 
-    const QVector<QRect> controls = roundtableControlRects();
-
-    // The card for the active slice's frequency (D16), when its dial is here.
-    RoundtableCardPlacement placed;
-    int dialX = 0;
-    const QFont cardNameFont = roundtableTagFont(p.device(), 12, QFont::Bold);
-    const QFontMetrics cardNameMetrics(cardNameFont, p.device());
-    if (wantsCard) {
-        dialX = hzToX(static_cast<double>(m_roundtableCard.hz), specRect);
+    // Your frequency's line, beside its dial (strip design 3), when the dial is here.
+    RoundtableStripLinePlacement placed;
+    if (wantsLine) {
+        const int dialX = hzToX(static_cast<double>(m_roundtableCard.hz), specRect);
         if (dialX >= specRect.left() && dialX <= specRect.right()) {
             // The flag whose dial this is says which side it hangs on.
             bool flipped = false;
@@ -14440,10 +14444,10 @@ void SpectrumWidget::layoutAndDrawRoundtableTags(QPainter* painter, const QPaint
                 m_roundtableStripLinePlacedValid = true;
                 ++m_roundtableCardPlacements;
             }
-            placed = m_roundtableCardPlaced;
+            placed = m_roundtableStripLinePlaced;
         }
     }
-    const bool hasCard = !placed.card.isNull();
+    const bool hasLine = !placed.line.isNull();
 
     const QFont labelFont = roundtableTagFont(device, 11, QFont::Bold);
     const QFont countFont = roundtableTagFont(device, 11, QFont::DemiBold);
@@ -14452,14 +14456,13 @@ void SpectrumWidget::layoutAndDrawRoundtableTags(QPainter* painter, const QPaint
     QList<RoundtableTag> shown;
     shown.reserve(m_roundtablePanTags.size());
     for (const RoundtableTag& tag : std::as_const(m_roundtablePanTags)) {
-        if ((hasCard && (tag.active || tag.roomId == m_roundtableCardRoom)) || saidByAnotherFlag(tag)) {
+        // The line speaks for your active frequency; another slice of yours keeps its tag.
+        if (hasLine && (tag.active || tag.roomId == m_roundtableCardRoom)) {
             continue;
         }
-        // While it shows your own frequency your compact tag goes; while it shows
-        // another, the compact tag stays and a click on it goes to your own (D37).
-        if (inspecting && !m_roundtableViewedIsFold && tag.active && tag.roomId == m_roundtableViewedRoom) {
-            continue;
-        }
+        // Your compact tag stays while the details show your own frequency, with
+        // the viewed outline, so a click on it closes them; while they show
+        // another, a click on it goes to your own (D37).
         shown.append(tag);
     }
 
@@ -14467,30 +14470,17 @@ void SpectrumWidget::layoutAndDrawRoundtableTags(QPainter* painter, const QPaint
     const QFontMetrics countMetrics(countFont, device);
     const int space = labelMetrics.horizontalAdvance(QLatin1Char(' '));
 
-    // The row is as tall as the tallest double.
-    int stackHeight = kRoundtableTagHeight;
-    for (const RoundtableTag& tag : std::as_const(shown)) {
-        stackHeight = std::max(stackHeight, kRoundtableTagHeight + roundtableTagNameLines(tag) * kRoundtableTagNameLine);
-    }
-
-    // Tags keep clear of what is over their row, and of the card.
-    const QRect row(specRect.left(), top + kRoundtableTagHeight - stackHeight, specRect.width(), stackHeight);
+    // Tags keep clear of your line and of a flag hanging into the strip; the
+    // toolbar and other flags stand on the spectrum, above it.
     QList<RoundtableKeepOut> keepOut;
-    const auto keepClearOf = [&](const QRect& over) {
-        keepOut.append(RoundtableKeepOut{static_cast<double>(over.left() - specRect.left()),
-                                         static_cast<double>(over.right() + 1 - specRect.left())});
-    };
-    for (const QRect& control : std::as_const(controls)) {
-        if (control.intersects(row)) {
-            keepClearOf(control);
-        }
+    if (hasLine) {
+        keepOut.append(RoundtableKeepOut{
+            static_cast<double>(placed.line.left() - kRoundtableLineKeepOut - specRect.left()),
+            static_cast<double>(placed.line.right() + 1 + kRoundtableLineKeepOut - specRect.left())});
     }
-    // The inspector stands in the card's place, so a card it hides keeps nothing clear.
-    if (hasCard && !inspecting) {
-        keepClearOf(placed.card);
-    }
-    if (inspecting && m_roundtableInspectorRect.intersects(row)) {
-        keepClearOf(m_roundtableInspectorRect);
+    for (const QRect& rect : std::as_const(flagsInStrip)) {
+        keepOut.append(RoundtableKeepOut{static_cast<double>(rect.left() - specRect.left()),
+                                         static_cast<double>(rect.right() + 1 - specRect.left())});
     }
 
     const double lowHz = m_centerHz - m_bandwidthHz / 2.0;
@@ -14541,21 +14531,6 @@ void SpectrumWidget::layoutAndDrawRoundtableTags(QPainter* painter, const QPaint
         const QRect rect = tagRect(placement);
         if (first == nullptr) {
             continue;
-        }
-
-        // A dashed tick from the tag down to each room's frequency.
-        for (const QString& id : placement.roomIds) {
-            const RoundtableTag* tag = byId.value(id);
-            if (tag == nullptr) {
-                continue;
-            }
-            QColor tick = stale ? roundtableStaleColor()
-                : dimmed        ? roundtableDimmedColor(tag->state)
-                                : roundtableTagBorder(tag->state);
-            tick.setAlphaF(tick.alphaF() * 0.7);
-            p.setPen(QPen(tick, 1, Qt::DashLine));
-            const int x = hzToX(static_cast<double>(tag->hz), specRect);
-            p.drawLine(QPointF(x + 0.5, rect.bottom() + 1), QPointF(x + 0.5, bandTop - 1));
         }
 
         const QColor border = stale ? QColor(0x60, 0x60, 0x66)
@@ -14620,25 +14595,39 @@ void SpectrumWidget::layoutAndDrawRoundtableTags(QPainter* painter, const QPaint
         paintRoundtableGlyph(p, QPointF(glyphX, midY), kRoundtableGlyphSize, first->state, stale, dimmed);
         const int textLeft = static_cast<int>(glyphX + kRoundtableGlyphSize / 2.0) + kRoundtableTagInnerGap;
         const int textRight = rect.right() - kRoundtableTagPadRight;
-        // A double with names has no count beside the word.
-        const QString members = names > 0 ? QString() : roundtableTagCountText(*first);
+        const QString members = roundtableTagCountText(*first);
         const int countWidth = countMetrics.horizontalAdvance(members);
+        const int names = roundtableTagNames(*first);
+        if (names > 0) {
+            // One line (.rct--line): the word, the names side by side, the count.
+            const QColor word = !stale ? QColor(0xe0, 0x6c, 0x6e) : text;
+            const auto drawPiece = [&](int x, const QString& piece, const QFont& font, const QColor& color, int width) {
+                const int room = std::min(width + 1, textRight + 1 - x);
+                if (room <= 0) {
+                    return x;
+                }
+                p.setFont(font);
+                p.setPen(color);
+                p.drawText(QRect(x, rect.top(), room, kRoundtableTagHeight),
+                           Qt::AlignVCenter | Qt::AlignLeft | Qt::TextSingleLine, piece);
+                return x + width;
+            };
+            int x = drawPiece(textLeft, first->label, labelFont, word, labelMetrics.horizontalAdvance(first->label));
+            for (int k = 0; k < names; ++k) {
+                const QString& name = first->keyed.at(k);
+                x = drawPiece(x + kRoundtableTagLineGap, name, labelFont, text, labelMetrics.horizontalAdvance(name));
+            }
+            if (!members.isEmpty()) {
+                drawPiece(x + kRoundtableTagLineGap, members, countFont, count, countWidth);
+            }
+            continue;
+        }
         const int labelRoom = std::max(0, textRight - textLeft - (members.isEmpty() ? 0 : space + countWidth));
         const QString label = labelMetrics.elidedText(first->label, Qt::ElideRight, labelRoom);
         p.setFont(labelFont);
         p.setPen(isDouble && !stale ? QColor(0xe0, 0x6c, 0x6e) : text);
         p.drawText(QRect(textLeft, rect.top(), labelRoom, kRoundtableTagHeight), Qt::AlignVCenter | Qt::AlignLeft,
                    label);
-        if (names > 0) {
-            p.setPen(text);
-            for (int k = 0; k < names; ++k) {
-                const int nameLeft = rect.left() + 1 + kRoundtableTagPadLeft + kRoundtableTagNameIndent;
-                const int nameTop = rect.top() + kRoundtableTagHeight + k * kRoundtableTagNameLine - 2;
-                p.drawText(QRect(nameLeft, nameTop, std::max(0, textRight - nameLeft), kRoundtableTagNameLine),
-                           Qt::AlignVCenter | Qt::AlignLeft | Qt::TextSingleLine, first->keyed.at(k));
-            }
-            continue;
-        }
         p.setFont(countFont);
         p.setPen(count);
         const int countLeft = textLeft + labelMetrics.horizontalAdvance(label) + space;

@@ -5175,14 +5175,6 @@ private:
     RoundtableCardModel m_roundtableCard;
     QString m_roundtableCardRoom;
     QString m_roundtableCardFormat;
-    // Where the card last went, and what decided it (D14).
-    RoundtableCardPlacement m_roundtableCardPlaced;
-    QRect m_roundtableCardPlacedPan;
-    QVector<QRect> m_roundtableCardPlacedControls;
-    QFont m_roundtableCardPlacedFont;
-    int m_roundtableCardPlacedDialX = 0;
-    bool m_roundtableCardPlacedFlipped = false;
-    bool m_roundtableCardPlacedValid = false;
     // Your frequency's line in the strip: the inputs that placed it and the
     // line the last tag pass actually drew (strip design 5; plan D6).
     QFont m_roundtableStripLinePlacedFont;
