@@ -3167,9 +3167,14 @@ public:
     std::optional<double> roundtablePanLevel(quint64 hz, const QString& family) const;
     /// Where the inspector stands on this pan: see placeRoundtableInspector.
     struct RoundtableInspectorSpot {
-        QRect pan;
+        QRect below;
+        QRect above;
+        int anchorLeft = 0;
+        /// The left edge when they open upward over the spectrum: past the
+        /// flag's outer edge, else the dial's other side, when 300 px fits
+        /// there; else anchorLeft.
+        int upwardAnchorLeft = 0;
         int dialX = 0;
-        QVector<QRect> flags;
         bool flagFlipped = false;
     };
     /// By `sliceId`'s flag when it is on this pan, else by this pan's own slice,

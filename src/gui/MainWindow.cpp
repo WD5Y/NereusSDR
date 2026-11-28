@@ -8514,7 +8514,8 @@ void MainWindow::updateRoundtableInspectorSpot()
     const SliceModel* active = activeSliceForWindow();
     const SpectrumWidget::RoundtableInspectorSpot spot
         = pan->roundtableInspectorSpot(active ? active->sliceIndex() : -1, m_roundtablePeekAnchorHz);
-    m_roundtablePeek->setInspectorSpot(spot.pan, spot.dialX, spot.flags, spot.flagFlipped);
+    // Under the strip over the waterfall, lined up with your line (strip design 5).
+    m_roundtablePeek->setInspectorSpot(spot.below, spot.above, spot.anchorLeft, spot.upwardAnchorLeft);
     pan->setRoundtableInspectorRect(m_roundtablePeek->inspectorRect());
 }
 

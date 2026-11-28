@@ -14759,13 +14759,20 @@ QVector<QRect> SpectrumWidget::roundtableControlRects() const
 
 SpectrumWidget::RoundtableInspectorSpot SpectrumWidget::roundtableInspectorSpot(int sliceId, qint64 fallbackHz) const
 {
-    const QRect spec = spectrumLayout().spectrum;
-    const int bandTop = spec.bottom() + 1 - bandPlanStripHeight();
-    const int panTop = spec.top() + kRoundtableCardTopGap;
+    const SpectrumLayout layout = spectrumLayout();
+    const QRect spec = layout.spectrum;
     RoundtableInspectorSpot spot;
-    spot.pan = QRect(spec.left() + kRoundtableTagGap, panTop, spec.width() - 2 * kRoundtableTagGap,
-                     bandTop - kRoundtableTagFootGap - panTop);
-    spot.flags = roundtableControlRects();
+    // Below: the waterfall, cut clear of the time scale down its right edge.
+    QRect below = layout.waterfall;
+    if (!below.isEmpty()) {
+        const QRect timeScale = waterfallTimeScaleRect(layout.waterfallChrome);
+        below.setRight(std::min(below.right(), timeScale.left() - 1));
+    }
+    spot.below = below;
+    // Above: the spectrum from its top to the divider's top edge, so the
+    // divider's grab stays free.
+    spot.above = QRect(spec.left(), spec.top(), spec.width(), std::max(0, layout.divider.top() - spec.top()));
+
     const VfoWidget* flag = m_vfoWidgets.value(sliceId, nullptr);
     if (flag == nullptr && !m_vfoWidgets.isEmpty()) {
         flag = m_vfoWidgets.first();
@@ -14775,6 +14782,39 @@ SpectrumWidget::RoundtableInspectorSpot SpectrumWidget::roundtableInspectorSpot(
         spot.flagFlipped = flag->geometry().center().x() < spot.dialX;
     } else {
         spot.dialX = hzToX(static_cast<double>(fallbackHz), spec);
+    }
+    // Lined up with your line when it is drawn here, whatever the details show;
+    // else beside the dial on the flag's far side (strip design 5).
+    const bool lineDrawn = !layout.roundtableStrip.isNull() && !m_roundtableStripLineDrawn.line.isNull();
+    if (lineDrawn) {
+        spot.anchorLeft = m_roundtableStripLineDrawn.line.left();
+    } else if (spot.flagFlipped) {
+        const int width = std::min(kRoundtableInspectorWidth, std::max(0, below.width()));
+        spot.anchorLeft = spot.dialX - kRoundtableDetailsDialGap - width;
+    } else {
+        spot.anchorLeft = spot.dialX + kRoundtableDetailsDialGap;
+    }
+    // Upward, over the spectrum, the flag stands there: past its outer edge,
+    // else on the dial's other side, when the details fit; else as below.
+    spot.upwardAnchorLeft = spot.anchorLeft;
+    const int upWidth = std::min(kRoundtableInspectorWidth, std::max(0, spot.above.width()));
+    const int upLow = spot.above.left();
+    const int upHigh = spot.above.left() + spot.above.width() - upWidth;
+    const auto fitsUp = [upLow, upHigh](int left) { return left >= upLow && left <= upHigh; };
+    std::optional<int> pastFlag;
+    if (flag != nullptr) {
+        const QRect flagRect = flag->occupiedRegion().boundingRect();
+        if (!flagRect.isEmpty()) {
+            pastFlag = spot.flagFlipped ? flagRect.left() - kRoundtableDetailsDialGap - upWidth
+                                        : flagRect.right() + 1 + kRoundtableDetailsDialGap;
+        }
+    }
+    const int otherSide = spot.flagFlipped ? spot.dialX + kRoundtableDetailsDialGap
+                                           : spot.dialX - kRoundtableDetailsDialGap - upWidth;
+    if (pastFlag.has_value() && fitsUp(*pastFlag)) {
+        spot.upwardAnchorLeft = *pastFlag;
+    } else if (fitsUp(otherSide)) {
+        spot.upwardAnchorLeft = otherSide;
     }
     return spot;
 }
