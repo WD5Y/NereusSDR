@@ -8070,6 +8070,7 @@ void SpectrumWidget::rebuildWaterfallImage()
             rebuildWaterfallViewport();
         }
     }
+}
 
 int SpectrumWidget::overlayStaticAllocationsForTest() const
 {
