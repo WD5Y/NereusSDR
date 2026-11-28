@@ -3926,6 +3926,10 @@ private:
     int   waterfallStripWidth() const;
     void  ensureWaterfallHistory();
     bool  historyResizeSettling() const;
+    // Rebuild the waterfall image at the layout's size (screen-thread plan
+    // D7: holds a size the current buffers cannot show until the resize
+    // settles).
+    void  rebuildWaterfallImage();
     void  rebuildWaterfallViewport();
     void  rebuildWaterfallViewport(double centerHz, double bandwidthHz);
     void  setWaterfallLive(bool live);
