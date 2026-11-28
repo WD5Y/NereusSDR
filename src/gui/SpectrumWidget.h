@@ -3560,6 +3560,8 @@ signals:
     void roundtableMessagesRequested(const QString& context);
     // What roundtableInspectorSpot says may have changed: a resize or a flag's move.
     void roundtableInspectorSpotChanged();
+    // The waterfall's top edge may have moved: the split or the strip changed.
+    void waterfallTopChanged();
     // The card menu's Read reports.
     void roundtableReportsRequested();
     // The card menu's Signal: the shared format key just moved on.
