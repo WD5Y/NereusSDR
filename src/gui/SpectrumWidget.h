@@ -3145,6 +3145,8 @@ public:
     /// How many times the card has been placed: a value-only change places it no
     /// more (overlay design D14).
     int roundtableCardPlacementsForTest() const { return m_roundtableCardPlacements; }
+    /// Where the last tag pass drew your frequency's line; null when it drew none.
+    RoundtableStripLinePlacement roundtableStripLineForTest() const { return m_roundtableStripLineDrawn; }
     /// What the last tag pass drew (it is redrawn with the overlay).
     const QList<RoundtableTagHit>& roundtableTagHitsForTest() const { return m_roundtableTagHits; }
     void drawRoundtableTagsForTest(QPainter& p, const QRect& specRect) { drawRoundtableTags(p, specRect); }
@@ -5181,6 +5183,16 @@ private:
     int m_roundtableCardPlacedDialX = 0;
     bool m_roundtableCardPlacedFlipped = false;
     bool m_roundtableCardPlacedValid = false;
+    // Your frequency's line in the strip: the inputs that placed it and the
+    // line the last tag pass actually drew (strip design 5; plan D6).
+    QFont m_roundtableStripLinePlacedFont;
+    RoundtableStripLinePlacement m_roundtableStripLinePlaced;
+    QRect m_roundtableStripLinePlacedStrip;
+    int m_roundtableStripLinePlacedDialX = 0;
+    bool m_roundtableStripLinePlacedFlipped = false;
+    RoundtableStripLineSide m_roundtableStripLinePlacedSide = RoundtableStripLineSide::Either;
+    RoundtableStripLinePlacement m_roundtableStripLineDrawn;
+    bool m_roundtableStripLinePlacedValid = false;
     int m_roundtableCardPlacements = 0;
     QString m_roundtableViewedRoom;
     bool m_roundtableViewedIsFold{false};
