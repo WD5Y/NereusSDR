@@ -94,6 +94,7 @@ WaveNode helper safety and Output Spectrum
 | 2026-11-28 | Nereus | TX stage display: GR labels, PROC/COMP stage and CLIP flag |
 | 2026-11-28 | Nereus | TX drive guard: mic-referenced input ALC + output safety, toggle in TX STG |
 | 2026-11-28 | Nereus | RX audio guard: EQ-preamp trim with adjustable attack/release and Test/Reset in RX STG; TX drive guard gets the same presets |
+| 2026-11-28 | Nereus | TX/N guard release: silence in TX audio check counts as clean, so the trim backs down to gray |
 
 ---
 

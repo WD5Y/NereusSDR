@@ -2164,23 +2164,22 @@ void TxApplet::pollTxStageBadges()
                 m_driveClipPolls = 0;
                 // Verify the untrimmed mic level: with the trim applied the
                 // meter can look clean while the raw signal is still hot.
-                // Release only after 10 s of continuous headroom, 1 dB/s.
                 const double rawMicPeak = micPeak - m_autoDriveTrimDb;
-                // Require actual low-level speech, not keyed silence, so a
-                // long pause cannot release the trim just before the next
-                // syllable.
-                const bool clean = rawMicPeak > -40.0 && rawMicPeak < -18.0
-                                   && outPeak < -3.0
+                const bool silent = rawMicPeak < -40.0;
+                const bool clean = rawMicPeak < -18.0 && outPeak < -3.0
                                    && readings.alcReductionDb > -1.0;
                 if (clean) {
                     ++m_driveLowPolls;
                 } else {
                     m_driveLowPolls = 0;
                 }
-                // Keyed release waits at least 10 s of continuous low-level
-                // speech, so normal syllable gaps cannot pump the drive.
+                // TX audio check has no RF: silence may release after the
+                // normal preset hold. A real key-down waits at least 10 s
+                // (or 3x the preset) so speech pauses cannot pump the drive.
                 const qint64 keyedHoldMs =
-                    std::max<qint64>(10000, release.holdMs * 3);
+                    (tx.txAudioCheckEnabled() && silent)
+                        ? release.holdMs
+                        : std::max<qint64>(10000, release.holdMs * 3);
                 const int keyedHoldPolls =
                     static_cast<int>(keyedHoldMs / 100);
                 if (release.enabled && m_driveLowPolls >= keyedHoldPolls
