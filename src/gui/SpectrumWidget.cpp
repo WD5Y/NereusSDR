@@ -1,5 +1,3 @@
-replaced void SpectrumWidget::setRoundtableCard\( (27 -> 28 lines)
-replaced void SpectrumWidget::layoutAndDrawRoundtableTags\( (293 -> 279 lines)
 // =================================================================
 // src/gui/SpectrumWidget.cpp  (NereusSDR)
 // =================================================================
