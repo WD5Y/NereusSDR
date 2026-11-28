@@ -1,10 +1,23 @@
 // no-port-check: NereusSDR-original complete workspace recovery integration.
 // Modification history (NereusSDR):
+//   2026-11-27 - anUnchangedSaveRepolishesNothingInTheWorkspaceLook: with
+//                 the workspace look on, a save with nothing changed sets no
+//                 container's style sheet again. J.J. Boyd (KG4VCF),
+//                 AI-assisted via Anthropic Claude Code.
+//   2026-11-26 - containerChangeTimingBreakdown: where a container create
+//                 and destroy spend the screen thread's time, in a
+//                 15-container workspace with 6 windows; creating one builds
+//                 only that one. J.J. Boyd (KG4VCF), AI-assisted via
+//                 Anthropic Claude Code.
 //   2026-10-02 — J.J. Boyd (KG4VCF), AI-assisted via OpenAI Codex.
 #include <QtTest>
 #include <QTemporaryDir>
 #include <QSplitter>
 #include <QJsonDocument>
+#include <QElapsedTimer>
+#include <QLoggingCategory>
+#include <QScopeGuard>
+#include <functional>
 #include "models/RadioModel.h"
 #include "models/SliceModel.h"
 #include "core/RadioStatus.h"
@@ -24,8 +37,12 @@
 #include "gui/containers/ContainerArrangeController.h"
 #include "gui/containers/ContainerManager.h"
 #include "gui/containers/ContainerContentHost.h"
+#include "gui/containers/ContainerWidget.h"
 #include "gui/containers/ContainerContentRegistry.h"
 #include "gui/containers/ContainerDocumentCodec.h"
+#include "gui/styles/RequestedStyleSheet.h"
+#include "gui/styles/WorkspacePreview.h"
+#include <QApplication>
 using namespace NereusSDR;
 namespace {
 class StationRequests : public ISettingsBackend {
@@ -38,6 +55,15 @@ public:
     void remove(const QString&) override { ++requests; }
     QStringList handledKeys() const override { return {}; }
 };
+QStringList* g_timingLines = nullptr;
+QtMessageHandler g_previousHandler = nullptr;
+void captureTiming(QtMsgType type, const QMessageLogContext& context, const QString& message) {
+    if (g_timingLines && context.category && QByteArray(context.category) == "nereus.container.timing") {
+        g_timingLines->append(message);
+        return;
+    }
+    if (g_previousHandler) { g_previousHandler(type, context, message); }
+}
 const ContentEntry* findEntry(const WorkspaceDocument& d, const QString& id) {
     for(const auto& c:d.containers) { for(const auto& e:c.contents) { if(e.id==id) { return &e; } } }
     return nullptr;
@@ -48,6 +74,77 @@ class TstContainerWorkspaceIntegration : public QObject {
 private slots:
     void initTestCase() {AppSettings::setProfileOverride(QStringLiteral("task10-integration-%1").arg(QCoreApplication::applicationPid()));AppSettings::instance().clear();}
     void cleanupTestCase() {QFile::remove(AppSettings::instance().filePath());}
+    // Task 10 (screen thread, 2026-11-27): where creating and destroying a
+    // container spends the screen thread's time. A workspace like a
+    // station's: 15 containers, 6 of them windows, 5 free, 4 in the side
+    // panel, three meters each, and a settings file padded to a few
+    // hundred kB of other preferences. The numbers are printed, not judged.
+    void containerChangeTimingBreakdown() {
+        constexpr int kContainers = 15;
+        constexpr int kWindows = 6;
+        constexpr int kFree = 5;
+        constexpr int kOtherPreferences = 3000;
+        QTemporaryDir dir; AppSettings settings(dir.filePath("timing.settings"));
+        for (int i = 0; i < kOtherPreferences; ++i) {
+            settings.setValue(QStringLiteral("TimingPadding/Preference%1").arg(i), QStringLiteral("value %1 of a station preference").arg(i));
+        }
+        QVERIFY(settings.save());
+        ContainerWorkspaceStore store(settings); ContainerContentRegistry registry;
+        QWidget root; root.resize(1500, 950); auto* splitter = new QSplitter(&root); splitter->setGeometry(1200, 0, 300, 950);
+        ContainerManager manager(&root, splitter); manager.setWorkspaceAdapter(&store, &registry);
+        root.show(); QVERIFY(QTest::qWaitForWindowExposed(&root));
+        WorkspaceDocument d;
+        for (int i = 0; i < kContainers; ++i) {
+            ContainerDocument c; c.id = QStringLiteral("c%1").arg(i); c.name = QStringLiteral("Container %1").arg(i);
+            c.layout = ContentLayout::VerticalStack; c.config["rxSource"] = 1;
+            c.dockMode = i < kWindows ? DockMode::Floating : (i < kWindows + kFree ? DockMode::OverlayDocked : DockMode::PanelDocked);
+            c.geometry = QRect(40 + 30 * i, 40 + 20 * i, 300, 220);
+            c.contents = {registry.makeEntry("meter.sMeter"), registry.makeEntry("meter.powerSwr"), registry.makeEntry("meter.mic")};
+            d.containers.append(c);
+        }
+        d.mainContainerId = d.containers.last().id;
+        QCOMPARE(manager.commitWorkspace(d, 0).status, CommitStatus::Saved);
+        QCoreApplication::processEvents();
+        QStringList lines; g_timingLines = &lines; g_previousHandler = qInstallMessageHandler(captureTiming);
+        QLoggingCategory::setFilterRules(QStringLiteral("nereus.container.timing.debug=true"));
+        const auto stop = qScopeGuard([] {
+            QLoggingCategory::setFilterRules(QStringLiteral("nereus.container.timing.debug=false"));
+            qInstallMessageHandler(g_previousHandler); g_timingLines = nullptr;
+        });
+        QElapsedTimer settle;
+        const auto step = [&](const QString& name, const std::function<void()>& action) {
+            lines.append(QStringLiteral("--- %1").arg(name));
+            action();
+            settle.start();
+            QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+            QCoreApplication::processEvents();
+            lines.append(QStringLiteral("events after (deletes, layout, first paint): %1 ms").arg(settle.nsecsElapsed() / 1.0e6, 0, 'f', 2));
+        };
+        QString floatingId, freeId;
+        step(QStringLiteral("create a window"), [&] {
+            auto* made = manager.createContainer(1, DockMode::Floating); QVERIFY(made); floatingId = made->id();
+        });
+        step(QStringLiteral("create a free container"), [&] {
+            auto* made = manager.createContainer(1, DockMode::OverlayDocked); QVERIFY(made); freeId = made->id();
+        });
+        step(QStringLiteral("destroy the window"), [&] { manager.destroyContainer(floatingId); });
+        step(QStringLiteral("destroy the free container"), [&] { manager.destroyContainer(freeId); });
+        for (const QString& line : std::as_const(lines)) { qInfo().noquote() << line; }
+        // Creating one container builds that one alone; the other 15 are
+        // walked unchanged.
+        const qsizetype destroyAt = lines.indexOf(QStringLiteral("--- destroy the window"));
+        QVERIFY(destroyAt > 0);
+        const QStringList reconciles = lines.mid(0, destroyAt).filter(QStringLiteral("reconcile:"));
+        QVERIFY(!reconciles.isEmpty());
+        QVERIFY2(reconciles[0].contains(QStringLiteral("for 1 new")), qPrintable(reconciles[0]));
+        QVERIFY2(reconciles[0].contains(QStringLiteral("15 unchanged")), qPrintable(reconciles[0]));
+        const QStringList destroys = lines.mid(destroyAt).filter(QStringLiteral("reconcile:"));
+        QVERIFY(!destroys.isEmpty());
+        QVERIFY2(destroys[0].contains(QStringLiteral("for 0 new")), qPrintable(destroys[0]));
+        QVERIFY(lines.filter(QStringLiteral("settings save:")).size() >= 4);
+        QCOMPARE(lines.filter(QStringLiteral("create container:")).size(), 2);
+        QCOMPARE(lines.filter(QStringLiteral("destroy container:")).size(), 2);
+    }
     void remoteRecoveryRebuildRejectsStaleAndForeignTelemetry() {
         QTemporaryDir dir;AppSettings settings(dir.filePath("settings"));ContainerWorkspaceStore store(settings);ContainerContentRegistry registry;
         RadioModel model(RadioModel::Role::Remote);model.setStationConnectionState(ConnectionState::Connected);QVERIFY(model.addSliceWithStationId(7)>=0);auto* slice=model.sliceById(7);QVERIFY(slice);slice->setStreamIndex(0);slice->setSignalPeakDbm(-61);slice->setSignalAverageDbm(-67);
@@ -159,6 +256,65 @@ private slots:
         }
         QVERIFY(identity);QCOMPARE(registry.singletonView("applet:s_meter"),identity.data());
         registry.returnBorrowedView(&singleton);QCOMPARE(singleton.parentWidget(),&originalParent);
+    }
+
+    // Saving a workspace with nothing changed sets no container's style
+    // sheet again, so nothing in it is re-polished, with the workspace look
+    // on (the default). The look's live pass swaps each container's sheet
+    // for its translated form, which ContainerWidget must not take for a
+    // change. Last of the cases: the live pass stays installed.
+    void anUnchangedSaveRepolishesNothingInTheWorkspaceLook() {
+        const bool wasOn = WorkspacePreview::enabled();
+        WorkspacePreview::setEnabledForTest(true);
+        const auto restore = qScopeGuard([wasOn] { WorkspacePreview::setEnabledForTest(wasOn); });
+        WorkspacePreview::installLiveTheming(*qobject_cast<QApplication*>(QCoreApplication::instance()));
+
+        QTemporaryDir dir; AppSettings settings(dir.filePath("polish.settings"));
+        ContainerWorkspaceStore store(settings); ContainerContentRegistry registry;
+        QWidget root; root.resize(1200, 800); auto* splitter = new QSplitter(&root); splitter->setGeometry(900, 0, 300, 800);
+        ContainerManager manager(&root, splitter); manager.setWorkspaceAdapter(&store, &registry);
+        root.show(); QVERIFY(QTest::qWaitForWindowExposed(&root));
+        WorkspaceDocument d;
+        const DockMode modes[] = {DockMode::Floating, DockMode::OverlayDocked, DockMode::PanelDocked};
+        for (int i = 0; i < 3; ++i) {
+            ContainerDocument c; c.id = QStringLiteral("p%1").arg(i); c.name = QStringLiteral("Container %1").arg(i);
+            c.layout = ContentLayout::VerticalStack; c.config["rxSource"] = 1; c.dockMode = modes[i];
+            c.geometry = QRect(40 + 40 * i, 40 + 30 * i, 300, 220);
+            c.contents = {registry.makeEntry("meter.sMeter"), registry.makeEntry("meter.powerSwr")};
+            d.containers.append(c);
+        }
+        d.mainContainerId = d.containers.last().id;
+        QCOMPARE(manager.commitWorkspace(d, 0).status, CommitStatus::Saved);
+        QCoreApplication::processEvents();
+
+        const QList<ContainerWidget*> containers = manager.allContainers();
+        QCOMPARE(containers.size(), 3);
+        // The case this guards: the live pass replaced a container's sheet,
+        // so its styleSheet() is not the sheet it asked for.
+        int translated = 0;
+        for (ContainerWidget* c : containers) {
+            const QString requested = c->property(kRequestedStyleSheetProperty).toString();
+            if (!requested.isEmpty() && c->styleSheet() != requested) { ++translated; }
+        }
+        QVERIFY2(translated > 0, "the workspace look translated no container's sheet");
+
+        struct StyleChanges : QObject {
+            int count{0};
+            QStringList who;
+            bool eventFilter(QObject* o, QEvent* e) override {
+                if (e->type() == QEvent::StyleChange) { ++count; who << QString::fromLatin1(o->metaObject()->className()); }
+                return false;
+            }
+        } changes;
+        for (ContainerWidget* c : containers) {
+            c->installEventFilter(&changes);
+            for (QWidget* w : c->findChildren<QWidget*>()) { w->installEventFilter(&changes); }
+        }
+        const WorkspaceDocument again = store.snapshot();
+        QCOMPARE(manager.commitWorkspace(again, again.revision).status, CommitStatus::Saved);
+        QCoreApplication::processEvents();
+        QVERIFY2(changes.count == 0, qPrintable(QStringLiteral("%1 re-polished: %2")
+                                                    .arg(changes.count).arg(changes.who.mid(0, 12).join(QLatin1Char(' ')))));
     }
 };
 QTEST_MAIN(TstContainerWorkspaceIntegration)

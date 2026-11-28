@@ -11,6 +11,19 @@
 //
 // =================================================================
 // Modification history (NereusSDR):
+//   2026-11-26 - dispatchFftFrameToPans hands each pan its frame for the
+//                pan's reduction thread (submitSpectrumLinear) instead of
+//                reducing it on the screen thread (screen-thread plan, D7).
+//                J.J. Boyd (KG4VCF), AI-assisted via Anthropic Claude Code.
+//   2026-11-27: The CPU tick re-measures the system tile for the chrome bar
+//               only when the row's label or value changed. J.J. Boyd
+//               (KG4VCF), AI-assisted via Anthropic Claude Code.
+//   2026-11-26: RadioModel::frameReceived no longer reaches the title bar's
+//               connection segment, which repainted once per network frame.
+//               J.J. Boyd (KG4VCF), AI-assisted via Anthropic Claude Code.
+//   2026-11-26: The safety badges and the add-pan button dim with DimCover,
+//               not an opacity effect. J.J. Boyd (KG4VCF), AI-assisted via
+//               Anthropic Claude Code.
 //   2026-11-16: Any tune of a pan's slice reaches its DsrRewindLink
 //               (sliceTuned): in the past it plays from the top row, or
 //               says nothing was kept at that frequency then. J.J. Boyd
@@ -1539,6 +1552,7 @@ warren@wpratt.com
 #include "containers/EdgeDockStrip.h"
 #include "containers/WorkspaceProfiles.h"
 #include "containers/WorkspaceProfilesDialog.h"
+#include "gui/widgets/DimCover.h"
 #include "gui/widgets/ProfileRail.h"
 #include "gui/widgets/ProfileRailDock.h"
 #include "containers/ContainerContentRegistry.h"
@@ -1734,7 +1748,6 @@ warren@wpratt.com
 #include <QActionGroup>
 #include <QStatusBar>
 #include <QLabel>
-#include <QGraphicsOpacityEffect>
 #include <QHBoxLayout>
 #include <QVBoxLayout>
 #include <QSplitter>
@@ -2136,8 +2149,10 @@ MainWindow::MainWindow(const RemoteStationOptions& station, QWidget* parent,
 
         // 2. frameTick: forwarded from RadioModel so we never need to
         //    re-wire when m_connection is recreated.
-        connect(m_radioModel, &RadioModel::frameReceived,
-                seg, &ConnectionSegment::frameTick);
+        //    2026-11-26: not connected any more. The slot only repainted
+        //    the segment, once per network frame, and nothing it paints
+        //    depends on frames (the pulse has its own timer). Those
+        //    repaints shared every spectrum frame's repaint pass.
 
         // 3. 1 Hz rate refresh — polls connection().{tx,rx}ByteRate(1000).
         auto* rateTimer = new QTimer(this);
@@ -10663,7 +10678,9 @@ void MainWindow::dispatchFftFrameToPans(int streamIndex,
             // operator's Cal Offset and never written over it.
             sw->setStationCalOffsetDb(
                 static_cast<float>(m_radioModel->rxMeterOffsetDbForStream(streamIndex)));
-            sw->updateSpectrumLinear(streamIndex, binsLinear,
+            // Screen-thread plan Task 15: the pan reduces the frame on its
+            // own reduction thread and draws the rows when they come back.
+            sw->submitSpectrumLinear(streamIndex, binsLinear,
                                      windowEnb, dbmOffset,
                                      computedAfterInputPurge);
         }
@@ -16079,12 +16096,7 @@ void MainWindow::buildMenuBar()
 // permanently allocated slot.
 void MainWindow::dimSafetyBadge(QWidget* w, bool active)
 {
-    auto* fx = qobject_cast<QGraphicsOpacityEffect*>(w->graphicsEffect());
-    if (!fx) {
-        fx = new QGraphicsOpacityEffect(w);
-        w->setGraphicsEffect(fx);
-    }
-    fx->setOpacity(active ? 1.0 : 0.14);
+    DimCover::apply(w, active ? 1.0 : 0.14);
 }
 
 // Task B4 (design §8.2): AetherSDR's connection gate on the +PAN affordance
@@ -16098,13 +16110,7 @@ void MainWindow::updateAddPanButtonState()
     if (!m_addPanButton) { return; }
     const bool connected = m_radioModel && m_radioModel->isConnected();
     m_addPanButton->setEnabled(connected);
-    auto* fx = qobject_cast<QGraphicsOpacityEffect*>(
-        m_addPanButton->graphicsEffect());
-    if (!fx) {
-        fx = new QGraphicsOpacityEffect(m_addPanButton);
-        m_addPanButton->setGraphicsEffect(fx);
-    }
-    fx->setOpacity(connected ? 1.0 : 0.35);
+    DimCover::apply(m_addPanButton, connected ? 1.0 : 0.35);
     m_addPanButton->setToolTip(connected
         ? tr("Change panadapter layout")
         : tr("Connect a radio to change pan layout"));
@@ -17043,11 +17049,16 @@ void MainWindow::buildStatusBar()
         // Thetis smoothing: smoothed = smoothed*0.8 + new*0.2
         m_cpuSmoothedPct = m_cpuSmoothedPct * 0.8 + pct * 0.2;
         if (m_systemTile) {
+            const QString labelBefore = m_systemTile->cpuRowLabel();
+            const QString textBefore = m_systemTile->cpuRowText();
             refreshCpuRow(m_cpuTimer->interval());
             // CPU's digit count varies (0-100%), so its row can change
             // width tick to tick. Cheap: relayout() no-ops unless the
             // computed rung actually changes (ChromeBarController::relayout).
-            if (m_chromeBar && m_chromeBarWidget) {
+            // An unchanged row has an unchanged width: nothing to measure.
+            const bool rowChanged = m_systemTile->cpuRowLabel() != labelBefore
+                || m_systemTile->cpuRowText() != textBefore;
+            if (rowChanged && m_chromeBar && m_chromeBarWidget) {
                 m_chromeBar->setNaturalWidth(m_systemTile,
                                              m_systemTile->sizeHint().width());
                 m_chromeBar->relayout(m_chromeBarWidget->width());
