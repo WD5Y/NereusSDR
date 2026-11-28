@@ -53,6 +53,80 @@ QLabel* readingLabel(QWidget* parent)
     return label;
 }
 
+// Attack preset for the RX/TX audio guard: how fast it steps down 1 dB once
+// the signal is hot. Stored as a short string for the applet poll.
+QComboBox* addGuardAttackCombo(QHBoxLayout* row, QWidget* parent,
+                               const QString& key, QCheckBox* guard)
+{
+    row->addSpacing(8);
+    auto* label = new QLabel(QObject::tr("Attack"), parent);
+    label->setStyleSheet(QStringLiteral("color: #8fa8c0; font-size: 10px;"));
+    row->addWidget(label);
+
+    auto* combo = new QComboBox(parent);
+    combo->setAccessibleName(QObject::tr("Guard attack"));
+    combo->addItem(QObject::tr("Fast 100 ms"), QStringLiteral("fast"));
+    combo->addItem(QObject::tr("Normal 250 ms"), QStringLiteral("normal"));
+    combo->addItem(QObject::tr("Slow 500 ms"), QStringLiteral("slow"));
+    const QString value = AppSettings::instance()
+        .value(key, QStringLiteral("normal")).toString().trimmed().toLower();
+    int index = combo->findData(value);
+    if (index < 0) { index = 1; }
+    combo->setCurrentIndex(index);
+    combo->setToolTip(QObject::tr(
+        "How fast the guard steps down 1 dB after the signal goes hot: "
+        "Fast 100 ms, Normal 250 ms, Slow 500 ms. A step is always confirmed "
+        "by hot polls first."));
+    QObject::connect(combo, QOverload<int>::of(&QComboBox::currentIndexChanged),
+                     parent, [key, combo](int) {
+        AppSettings& s = AppSettings::instance();
+        s.setValue(key, combo->currentData().toString());
+        s.save();
+    });
+    combo->setEnabled(guard->isChecked());
+    QObject::connect(guard, &QCheckBox::toggled, combo, &QWidget::setEnabled);
+    row->addWidget(combo);
+    return combo;
+}
+
+// Release preset for the RX/TX audio guard. It is stored as a short string
+// so the applet polls it without extra parsing.
+QComboBox* addGuardReleaseCombo(QHBoxLayout* row, QWidget* parent,
+                                const QString& key, QCheckBox* guard)
+{
+    row->addSpacing(8);
+    auto* label = new QLabel(QObject::tr("Release"), parent);
+    label->setStyleSheet(QStringLiteral("color: #8fa8c0; font-size: 10px;"));
+    row->addWidget(label);
+
+    auto* combo = new QComboBox(parent);
+    combo->setAccessibleName(QObject::tr("Guard release"));
+    combo->addItem(QObject::tr("Fast 1 s"), QStringLiteral("fast"));
+    combo->addItem(QObject::tr("Normal 3 s"), QStringLiteral("normal"));
+    combo->addItem(QObject::tr("Slow 10 s"), QStringLiteral("slow"));
+    combo->addItem(QObject::tr("Hold (Reset only)"), QStringLiteral("hold"));
+    const QString value = AppSettings::instance()
+        .value(key, QStringLiteral("normal")).toString().trimmed().toLower();
+    int index = combo->findData(value);
+    if (index < 0) { index = 1; }
+    combo->setCurrentIndex(index);
+    combo->setToolTip(QObject::tr(
+        "How long the guard waits for a genuinely weaker signal before "
+        "recovering, then how fast it walks back: Fast 1 s/2 dB per s, "
+        "Normal 3 s/1 dB per s, Slow 10 s/0.5 dB per s, Hold = Reset only. "
+        "TX waits at least 10 s while keyed so speech gaps do not pump."));
+    QObject::connect(combo, QOverload<int>::of(&QComboBox::currentIndexChanged),
+                     parent, [key, combo](int) {
+        AppSettings& s = AppSettings::instance();
+        s.setValue(key, combo->currentData().toString());
+        s.save();
+    });
+    combo->setEnabled(guard->isChecked());
+    QObject::connect(guard, &QCheckBox::toggled, combo, &QWidget::setEnabled);
+    row->addWidget(combo);
+    return combo;
+}
+
 } // namespace
 
 AudioChainDialog* AudioChainDialog::instance(RadioModel* model, Path path,
@@ -152,6 +226,14 @@ AudioChainDialog::AudioChainDialog(RadioModel* model, Path path, QWidget* parent
         guardRow->addWidget(resetGuard);
         guardRow->addStretch(1);
         outer->addLayout(guardRow);
+
+        auto* speedRow = new QHBoxLayout;
+        m_txGuardAttack = addGuardAttackCombo(
+            speedRow, this, QStringLiteral("tx/guardAttack"), m_driveGuard);
+        m_txGuardRelease = addGuardReleaseCombo(
+            speedRow, this, QStringLiteral("tx/guardRelease"), m_driveGuard);
+        speedRow->addStretch(1);
+        outer->addLayout(speedRow);
     }
 
     if (path == Path::Rx) {
@@ -276,6 +358,14 @@ AudioChainDialog::AudioChainDialog(RadioModel* model, Path path, QWidget* parent
         guardRow->addWidget(resetRxGuard);
         guardRow->addStretch(1);
         outer->addLayout(guardRow);
+
+        auto* speedRow = new QHBoxLayout;
+        m_rxGuardAttack = addGuardAttackCombo(
+            speedRow, this, QStringLiteral("rx/guardAttack"), m_rxGuard);
+        m_rxGuardRelease = addGuardReleaseCombo(
+            speedRow, this, QStringLiteral("rx/guardRelease"), m_rxGuard);
+        speedRow->addStretch(1);
+        outer->addLayout(speedRow);
     }
 
     auto* scroll = new QScrollArea(this);

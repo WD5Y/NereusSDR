@@ -62,6 +62,10 @@ private:
     QLabel* m_rxEqPlacementNote = nullptr;
     QCheckBox* m_driveGuard = nullptr;
     QCheckBox* m_rxGuard = nullptr;
+    QComboBox* m_txGuardAttack = nullptr;
+    QComboBox* m_txGuardRelease = nullptr;
+    QComboBox* m_rxGuardAttack = nullptr;
+    QComboBox* m_rxGuardRelease = nullptr;
 };
 
 } // namespace NereusSDR

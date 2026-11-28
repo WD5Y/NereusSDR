@@ -934,6 +934,8 @@ private:
     int    m_driveLowPolls{0};
     qint64 m_driveLastChangeMs{0};
     qint64 m_driveHotUntilMs{0};
+    qint64 m_driveReleaseLastMs{0};
+    qint64 m_driveUnkeySinceMs{0};
     double m_lastSeenTrimDb{0.0};
     int    m_lastMicGainDb{-999};
 };

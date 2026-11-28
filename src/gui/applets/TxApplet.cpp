@@ -463,6 +463,43 @@ namespace NereusSDR {
 
 namespace {
 
+// Attack preset shared with the RX audio guard. The settings key stores
+// "fast", "normal" (default) or "slow"; a step is confirmed by hot polls
+// first, then the step interval applies.
+struct GuardAttackPreset {
+    int confirmPolls = 2;
+    qint64 stepMs = 250;
+};
+
+GuardAttackPreset guardAttackPreset(const QString& key)
+{
+    const QString value =
+        AppSettings::instance().value(key, QStringLiteral("normal"))
+            .toString().trimmed().toLower();
+    if (value == QStringLiteral("fast")) { return {1, 100}; }
+    if (value == QStringLiteral("slow")) { return {3, 500}; }
+    return {2, 250};
+}
+
+// Release preset shared with the RX audio guard. The settings key stores
+// "fast", "normal" (default), "slow" or "hold".
+struct GuardReleasePreset {
+    qint64 holdMs = 3000;
+    qint64 stepMs = 1000;
+    bool enabled = true;
+};
+
+GuardReleasePreset guardReleasePreset(const QString& key)
+{
+    const QString value =
+        AppSettings::instance().value(key, QStringLiteral("normal"))
+            .toString().trimmed().toLower();
+    if (value == QStringLiteral("fast")) { return {1000, 500, true}; }
+    if (value == QStringLiteral("slow")) { return {10000, 2000, true}; }
+    if (value == QStringLiteral("hold")) { return {0, 0, false}; }
+    return {3000, 1000, true};
+}
+
 constexpr int kWorkspaceTxRowSpacing = 6;
 // The margins the applet's own column gives its rows: 4 px at the sides,
 // 2 px above and below.  A copy of a row in a container has no column of
@@ -2051,11 +2088,14 @@ void TxApplet::pollTxStageBadges()
     // Any guard trim change (including the Test button) flashes the badge red
     // for 1.5 s, then it settles green while the trim remains applied.
     const qint64 guardNow = QDateTime::currentMSecsSinceEpoch();
-    if (channel != nullptr
-        && !qFuzzyCompare(channel->autoDriveTrimDb() + 1.0,
-                          m_lastSeenTrimDb + 1.0)) {
-        m_lastSeenTrimDb = channel->autoDriveTrimDb();
-        m_driveHotUntilMs = guardNow + 1500;
+    if (channel != nullptr) {
+        const double trimNow = channel->autoDriveTrimDb();
+        // Flash red only when the trim moves deeper (attack or Test). A
+        // release or reset is recovery, not a correction.
+        if (trimNow < m_lastSeenTrimDb - 0.01) {
+            m_driveHotUntilMs = guardNow + 1500;
+        }
+        m_lastSeenTrimDb = trimNow;
     }
     readings.driveGuardHot = guardNow < m_driveHotUntilMs;
 
@@ -2076,44 +2116,102 @@ void TxApplet::pollTxStageBadges()
             m_driveLowPolls = 0;
             if (channel != nullptr) { channel->setAutoDriveTrimDb(0.0); }
         }
-    } else if (readings.keyed && channel != nullptr) {
+    } else if (channel != nullptr) {
         const qint64 now = QDateTime::currentMSecsSinceEpoch();
-        const int micGain = tx.micGainDb();
-        if (micGain != m_lastMicGainDb) {
-            m_lastMicGainDb = micGain;
-            m_autoDriveTrimDb = 0.0;
-            m_driveClipPolls = 0;
-            m_driveLowPolls = 0;
-            channel->setAutoDriveTrimDb(0.0);
-        }
-        if (channel->autoDriveTrimDb() == 0.0 && m_autoDriveTrimDb < 0.0) {
-            // A rebuilt channel starts at 0; drop the stale applet trim.
-            m_autoDriveTrimDb = 0.0;
-            m_driveClipPolls = 0;
-            m_driveLowPolls = 0;
-        }
-        const double micPeak = channel->txMeter(TxMeterType::MicPeak);
-        const double outPeak = channel->txMeter(TxMeterType::OutPeak);
-        const bool outputHot = outPeak >= -0.5 || readings.alcReductionDb < -8.0;
-        const bool micHot = micPeak > -15.0;   // target about -18 dBFS, +3
-        if (outputHot || micHot) {
-            m_driveHotUntilMs = now + 1500;
-            readings.driveGuardHot = true;
-            ++m_driveClipPolls;
-            m_driveLowPolls = 0;
-            if (m_driveClipPolls >= 2 && m_autoDriveTrimDb > -24.0
-                && now - m_driveLastChangeMs >= 250) {
-                m_autoDriveTrimDb = std::max(-24.0, m_autoDriveTrimDb - 1.0);
-                channel->setAutoDriveTrimDb(m_autoDriveTrimDb);
+        const GuardAttackPreset attack =
+            guardAttackPreset(QStringLiteral("tx/guardAttack"));
+        const GuardReleasePreset release =
+            guardReleasePreset(QStringLiteral("tx/guardRelease"));
+        if (readings.keyed) {
+            m_driveUnkeySinceMs = 0;
+            m_driveReleaseLastMs = 0;
+            const int micGain = tx.micGainDb();
+            if (micGain != m_lastMicGainDb) {
+                m_lastMicGainDb = micGain;
+                m_autoDriveTrimDb = 0.0;
                 m_driveClipPolls = 0;
+                m_driveLowPolls = 0;
+                channel->setAutoDriveTrimDb(0.0);
+            }
+            if (!qFuzzyCompare(channel->autoDriveTrimDb() + 1.0,
+                               m_autoDriveTrimDb + 1.0)) {
+                // Test/Reset or a rebuilt channel changed the trim outside
+                // this poll. Adopt it rather than attacking from stale state.
+                m_autoDriveTrimDb = channel->autoDriveTrimDb();
                 m_driveLastChangeMs = now;
+                m_driveLowPolls = 0;
+                m_driveClipPolls = 0;
+            }
+            const double micPeak = channel->txMeter(TxMeterType::MicPeak);
+            const double outPeak = channel->txMeter(TxMeterType::OutPeak);
+            const bool outputHot =
+                outPeak >= -0.5 || readings.alcReductionDb < -8.0;
+            const bool micHot = micPeak > -15.0;   // target about -18 dBFS, +3
+            if (outputHot || micHot) {
+                m_driveHotUntilMs = now + 1500;
+                readings.driveGuardHot = true;
+                ++m_driveClipPolls;
+                m_driveLowPolls = 0;
+                if (m_driveClipPolls >= attack.confirmPolls
+                    && m_autoDriveTrimDb > -24.0
+                    && now - m_driveLastChangeMs >= attack.stepMs) {
+                    m_autoDriveTrimDb = std::max(-24.0, m_autoDriveTrimDb - 1.0);
+                    channel->setAutoDriveTrimDb(m_autoDriveTrimDb);
+                    m_driveClipPolls = 0;
+                    m_driveLastChangeMs = now;
+                }
+            } else {
+                m_driveClipPolls = 0;
+                // Verify the untrimmed mic level: with the trim applied the
+                // meter can look clean while the raw signal is still hot.
+                // Release only after 10 s of continuous headroom, 1 dB/s.
+                const double rawMicPeak = micPeak - m_autoDriveTrimDb;
+                // Require actual low-level speech, not keyed silence, so a
+                // long pause cannot release the trim just before the next
+                // syllable.
+                const bool clean = rawMicPeak > -40.0 && rawMicPeak < -18.0
+                                   && outPeak < -3.0
+                                   && readings.alcReductionDb > -1.0;
+                if (clean) {
+                    ++m_driveLowPolls;
+                } else {
+                    m_driveLowPolls = 0;
+                }
+                // Keyed release waits at least 10 s of continuous low-level
+                // speech, so normal syllable gaps cannot pump the drive.
+                const qint64 keyedHoldMs =
+                    std::max<qint64>(10000, release.holdMs * 3);
+                const int keyedHoldPolls =
+                    static_cast<int>(keyedHoldMs / 100);
+                if (release.enabled && m_driveLowPolls >= keyedHoldPolls
+                    && m_autoDriveTrimDb < 0.0
+                    && now - m_driveLastChangeMs >= release.stepMs) {
+                    m_autoDriveTrimDb = std::min(0.0, m_autoDriveTrimDb + 1.0);
+                    channel->setAutoDriveTrimDb(m_autoDriveTrimDb);
+                    m_driveLastChangeMs = now;
+                }
             }
         } else {
-            // Ratchet: hold the last good drive. Do not auto-release, so the
-            // clean setting cannot pump back into overdrive. Reset (or a mic
-            // gain change) releases it.
-            m_driveClipPolls = 0;
-            m_driveLowPolls = 0;
+            // Unkeyed: adopt a Test/Reset change, then release after a 5 s
+            // hold at 1 dB/s. Test restores itself in 3 s, so it is not cut
+            // short, and a quick re-key keeps most of the learned trim.
+            if (!qFuzzyCompare(channel->autoDriveTrimDb() + 1.0,
+                               m_autoDriveTrimDb + 1.0)) {
+                m_autoDriveTrimDb = channel->autoDriveTrimDb();
+                m_driveUnkeySinceMs = now;
+                m_driveReleaseLastMs = now;
+                m_driveClipPolls = 0;
+                m_driveLowPolls = 0;
+            } else if (m_driveUnkeySinceMs == 0) {
+                m_driveUnkeySinceMs = now;
+            }
+            if (release.enabled && m_autoDriveTrimDb < 0.0
+                && now - m_driveUnkeySinceMs >= release.holdMs
+                && now - m_driveReleaseLastMs >= release.stepMs) {
+                m_autoDriveTrimDb = std::min(0.0, m_autoDriveTrimDb + 1.0);
+                channel->setAutoDriveTrimDb(m_autoDriveTrimDb);
+                m_driveReleaseLastMs = now;
+            }
         }
     }
 

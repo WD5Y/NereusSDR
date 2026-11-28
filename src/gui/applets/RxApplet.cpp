@@ -323,6 +323,43 @@ namespace NereusSDR {
 
 namespace {
 
+// Attack preset shared with the TX drive guard. The settings key stores
+// "fast", "normal" (default) or "slow"; a step is confirmed by hot polls
+// first, then the step interval applies.
+struct GuardAttackPreset {
+    int confirmPolls = 2;
+    qint64 stepMs = 250;
+};
+
+GuardAttackPreset guardAttackPreset(const QString& key)
+{
+    const QString value =
+        AppSettings::instance().value(key, QStringLiteral("normal"))
+            .toString().trimmed().toLower();
+    if (value == QStringLiteral("fast")) { return {1, 100}; }
+    if (value == QStringLiteral("slow")) { return {3, 500}; }
+    return {2, 250};
+}
+
+// Release preset shared with the TX drive guard. The settings key stores
+// "fast", "normal" (default), "slow" or "hold".
+struct GuardReleasePreset {
+    qint64 holdMs = 3000;
+    qint64 stepMs = 1000;
+    bool enabled = true;
+};
+
+GuardReleasePreset guardReleasePreset(const QString& key)
+{
+    const QString value =
+        AppSettings::instance().value(key, QStringLiteral("normal"))
+            .toString().trimmed().toLower();
+    if (value == QStringLiteral("fast")) { return {1000, 500, true}; }
+    if (value == QStringLiteral("slow")) { return {10000, 2000, true}; }
+    if (value == QStringLiteral("hold")) { return {0, 0, false}; }
+    return {3000, 1000, true};
+}
+
 // Fixed controls retain their classic geometry when the look is switched off.
 class RxControlFit final : public QObject {
 public:
@@ -3724,6 +3761,7 @@ void RxApplet::refreshRxEqBadges()
         m_rxEqLevelHoldDb = -120.0;
         m_rxGuardTrimDb = 0.0;
         m_rxGuardHotPolls = 0;
+        m_rxGuardLowSinceMs = 0;
         m_rxGuardHot = false;
         if (m_slice) {
             if (RxChannel* ch = m_model->rxChannelForSlice(m_slice->sliceIndex())) {
@@ -3762,6 +3800,7 @@ void RxApplet::pollRxEqMeters()
         if (channel == nullptr) {
             m_rxGuardTrimDb = 0.0;
             m_rxGuardHotPolls = 0;
+            m_rxGuardLowSinceMs = 0;
             m_rxGuardHot = false;
         } else if (!guardEnabled) {
             if (m_rxGuardTrimDb != 0.0 || channel->eqPreampTrimDb() != 0.0) {
@@ -3770,27 +3809,57 @@ void RxApplet::pollRxEqMeters()
                 m_rxGuardHot = false;
                 channel->setEqPreampTrimDb(0.0);
             }
+            m_rxGuardLowSinceMs = 0;
         } else {
             if (!qFuzzyCompare(channel->eqPreampTrimDb() + 1.0,
                                m_rxGuardTrimDb + 1.0)) {
                 m_rxGuardTrimDb = channel->eqPreampTrimDb();
             }
             const qint64 now = QDateTime::currentMSecsSinceEpoch();
+            const GuardAttackPreset attack =
+                guardAttackPreset(QStringLiteral("rx/guardAttack"));
             const bool hot = m_rxEqLevelHoldDb > -3.0;
             if (hot) {
+                m_rxGuardLowSinceMs = 0;
                 m_rxGuardHot = true;
                 ++m_rxGuardHotPolls;
-                if (m_rxGuardHotPolls >= 2 && m_rxGuardTrimDb > -12.0
-                    && now - m_rxGuardLastChangeMs >= 250) {
+                if (m_rxGuardHotPolls >= attack.confirmPolls
+                    && m_rxGuardTrimDb > -12.0
+                    && now - m_rxGuardLastChangeMs >= attack.stepMs) {
                     m_rxGuardTrimDb = std::max(-12.0, m_rxGuardTrimDb - 1.0);
                     channel->setEqPreampTrimDb(m_rxGuardTrimDb);
                     m_rxGuardHotPolls = 0;
                     m_rxGuardLastChangeMs = now;
                 }
             } else {
-                // Ratchet: hold the last clean trim until Reset/curve change.
                 m_rxGuardHotPolls = 0;
                 m_rxGuardHot = false;
+                // Verify before releasing. The meter is after the EQ trim, so
+                // add the trim back to estimate the untrimmed signal: a raw
+                // signal that still needs the trim never releases, while a
+                // genuinely weaker one does. The Release preset sets the hold
+                // and recovery rate (default 3 s, 1 dB/s).
+                const GuardReleasePreset release =
+                    guardReleasePreset(QStringLiteral("rx/guardRelease"));
+                const double rawHoldDb = m_rxEqLevelHoldDb - m_rxGuardTrimDb;
+                // The hold timer only runs while a trim is actually applied;
+                // otherwise a quiet signal would leave a stale timer and the
+                // next Test/attack would release immediately.
+                if (release.enabled && m_rxGuardTrimDb < 0.0
+                    && rawHoldDb < -6.0) {
+                    if (m_rxGuardLowSinceMs == 0) { m_rxGuardLowSinceMs = now; }
+                } else {
+                    m_rxGuardLowSinceMs = 0;
+                }
+                if (release.enabled && m_rxGuardTrimDb < 0.0
+                    && m_rxGuardLowSinceMs != 0
+                    && now - m_rxGuardLowSinceMs >= release.holdMs
+                    && now - m_rxGuardLastChangeMs >= release.stepMs) {
+                    m_rxGuardTrimDb = std::min(0.0, m_rxGuardTrimDb + 1.0);
+                    channel->setEqPreampTrimDb(m_rxGuardTrimDb);
+                    m_rxGuardLastChangeMs = now;
+                    if (m_rxGuardTrimDb == 0.0) { m_rxGuardLowSinceMs = 0; }
+                }
             }
         }
     }

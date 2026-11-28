@@ -536,6 +536,7 @@ private:
     double       m_rxGuardTrimDb{0.0};
     int          m_rxGuardHotPolls{0};
     qint64       m_rxGuardLastChangeMs{0};
+    qint64       m_rxGuardLowSinceMs{0};
     bool         m_rxGuardHot{false};
     QPushButton* m_rxAntBtn       = nullptr;   // Control 3
     QPushButton* m_txAntBtn       = nullptr;   // Control 4
