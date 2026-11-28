@@ -3633,31 +3633,68 @@ void RxChannel::setEqBand(int bandIndex, int gainDb)
 
 void RxChannel::setEqGraph10(const std::array<int, 11>& preampPlusBands)
 {
+    m_eqUseGraph = true;
     m_eqPreampDb = preampPlusBands[0];
     for (int i = 0; i < 10; ++i) {
         m_eqBandsDb[i] = preampPlusBands[static_cast<std::size_t>(i) + 1];
     }
+    pushEqGraph10();
+}
+
+void RxChannel::pushEqGraph10()
+{
 #ifdef HAVE_WDSP
     // From Thetis wdsp/eq.c:785-813 - SetRXAGrphEQ10(channel, rxeq); the
     // array is [preamp, 10 bands] and it reallocates the impulse, so it runs
-    // on the ordered main-thread lane like the TX EQ push.
-    std::array<int, 11> eq = preampPlusBands;
+    // on the ordered main-thread lane like the TX EQ push. The guard trim is
+    // added to the preamp here only; the model's saved curve is untouched.
+    std::array<int, 11> eq{};
+    eq[0] = m_eqPreampDb + static_cast<int>(std::lround(m_eqPreampTrimDb));
+    for (int i = 0; i < 10; ++i) {
+        eq[static_cast<std::size_t>(i) + 1] = m_eqBandsDb[i];
+    }
     runOrdered([this, eq]() {
         SetRXAGrphEQ10(m_channelId, const_cast<int*>(eq.data()));
     });
 #endif
 }
 
+void RxChannel::setEqPreampTrimDb(double dB)
+{
+    dB = std::clamp(dB, -12.0, 0.0);
+    if (qFuzzyCompare(m_eqPreampTrimDb + 1.0, dB + 1.0)) { return; }
+    m_eqPreampTrimDb = dB;
+    if (m_eqUseGraph) {
+        pushEqGraph10();
+    } else {
+        pushEqProfile();
+    }
+}
+
 void RxChannel::setEqProfile(const std::vector<double>& F, const std::vector<double>& G)
 {
     if (F.size() < 2 || F.size() != G.size()) { return; }
-    std::vector<double> f = F;
-    std::vector<double> g = G;
+    m_eqUseGraph = false;
+    m_eqProfileF = F;
+    m_eqProfileG = G;
+    pushEqProfile();
+}
+
+void RxChannel::pushEqProfile()
+{
 #ifdef HAVE_WDSP
     // From Thetis wdsp/eq.c:706-721 - SetRXAEQProfile(channel, nfreqs, F, G);
-    // F/G hold nfreqs+1 entries (F[0] pad, G[0] preamp).
+    // F/G hold nfreqs+1 entries (F[0] pad, G[0] preamp). The guard trim is
+    // added to G[0] here only; the model's saved curve is untouched.
+    if (m_eqProfileF.size() < 2 || m_eqProfileF.size() != m_eqProfileG.size()) {
+        return;
+    }
+    std::vector<double> f = m_eqProfileF;
+    std::vector<double> g = m_eqProfileG;
+    g[0] += m_eqPreampTrimDb;
     runOrdered([this, f = std::move(f), g = std::move(g)]() mutable {
-        SetRXAEQProfile(m_channelId, static_cast<int>(f.size()) - 1, f.data(), g.data());
+        SetRXAEQProfile(m_channelId, static_cast<int>(f.size()) - 1,
+                        f.data(), g.data());
     });
 #endif
 }

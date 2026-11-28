@@ -338,6 +338,24 @@ void TxChainSection::buildUI(int rowSpacing)
         m_profileCombo->setContextMenuPolicy(Qt::CustomContextMenu);
         row->addWidget(m_profileCombo, 1);
 
+        // Drive guard pill on the profile row, where there is room for the
+        // full value (the four-badge row above is already full). Same
+        // red/green/dim language as the RX guard badge.
+        m_guardBadge = new QLabel(QStringLiteral("GUARD"), this);
+        m_guardBadge->setObjectName(QStringLiteral("TxGuardBadge"));
+        m_guardBadge->setAlignment(Qt::AlignCenter);
+        m_guardBadge->setFixedHeight(15);
+        m_guardBadge->setMinimumWidth(64);
+        m_guardBadge->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
+        m_guardBadge->setAccessibleName(tr("TX drive guard"));
+        m_guardBadge->setToolTip(tr("Drive guard input trim: dim idle, red "
+                                    "correcting, green holding."));
+        m_guardBadge->setProperty("stageLevel", 0);
+        m_guardBadge->setStyleSheet(QStringLiteral(
+            "QLabel { background: #333333; color: #9a9a9a; border-radius: 3px;"
+            " font-size: 7.5pt; font-weight: 600; padding: 0 2px; }"));
+        row->addWidget(m_guardBadge);
+
         vbox->addLayout(row);
     }
 
@@ -474,6 +492,16 @@ void TxChainSection::setStageReadings(const StageReadings& readings)
                                                   : tr("holding"))
                 : tr("Open the TX audio chain: every stage in signal order "
                      "with a live meter."));
+    }
+
+    {
+        QString value;
+        int level = 0;
+        if (readings.driveGuardDb < -0.5) {
+            value = whole(readings.driveGuardDb);
+            level = readings.driveGuardHot ? 3 : 2;
+        }
+        paintBadge(m_guardBadge, QStringLiteral("GUARD"), value, level);
     }
 }
 

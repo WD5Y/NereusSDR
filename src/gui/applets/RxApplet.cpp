@@ -267,8 +267,10 @@
 #include <QGuiApplication>
 
 #include "core/BoardCapabilities.h"
+#include "core/AppSettings.h"
 #include "core/ControlRanges.h"
 #include "core/HpsdrModel.h"
+#include "core/RxChannel.h"
 #include "core/ParaEqCurve.h"
 #include "core/SkuUiProfile.h"
 #include "core/P2RadioConnection.h"
@@ -929,23 +931,23 @@ void RxApplet::buildUi()
         });
         row->addWidget(m_eqBtn);
 
-        auto* stagesBtn = new QPushButton(QStringLiteral("STG"), this);
-        stagesBtn->setObjectName(QStringLiteral("RxStagesButton"));
-        stagesBtn->setFlat(true);
-        stagesBtn->setStyleSheet(QStringLiteral(
+        m_rxStagesBtn = new QPushButton(QStringLiteral("STG"), this);
+        m_rxStagesBtn->setObjectName(QStringLiteral("RxStagesButton"));
+        m_rxStagesBtn->setFlat(true);
+        m_rxStagesBtn->setStyleSheet(QStringLiteral(
             "QPushButton {"
             "  color: #4488ff; background: transparent; border: none;"
             "  font-size: 10px; font-weight: bold; padding: 0 2px;"
             "}"
             "QPushButton:hover { color: #66aaff; }"));
-        stagesBtn->setToolTip(tr("Open the RX audio chain: every stage in signal "
-                                 "order with a live meter."));
-        stagesBtn->setAccessibleName(tr("RX audio chain stages"));
-        connect(stagesBtn, &QPushButton::clicked, this, [this]() {
+        m_rxStagesBtn->setToolTip(tr("Open the RX audio chain: every stage in signal "
+                                     "order with a live meter."));
+        m_rxStagesBtn->setAccessibleName(tr("RX audio chain stages"));
+        connect(m_rxStagesBtn, &QPushButton::clicked, this, [this]() {
             if (!m_model) { return; }
             AudioChainDialog::instance(m_model, AudioChainDialog::Path::Rx, this);
         });
-        row->addWidget(stagesBtn);
+        row->addWidget(m_rxStagesBtn);
 
         // Control 3: RX antenna button (flat, color #4488ff, transparent bg)
         // From AetherSDR RxApplet.cpp lines 270-289
@@ -1043,8 +1045,15 @@ void RxApplet::buildUi()
                "Yellow: below -30 dBFS (low).\n"
                "Green: -30 to -3 dBFS.\n"
                "Red: above -3 dBFS (clipping risk)."));
+        m_rxGuardBadge = makeBadge(
+            QStringLiteral("RxGuardBadge"), tr("RX audio guard"),
+            tr("RX audio guard trim on the EQ preamp.\n"
+               "Dim: idle.\nRed: correcting / overdriven.\nGreen: clean and holding."));
+        m_rxGuardBadge->setFixedWidth(90);
+        m_rxGuardBadge->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
         badges->addWidget(m_rxEqBoostBadge, 1);
         badges->addWidget(m_rxEqLevelBadge, 1);
+        badges->addWidget(m_rxGuardBadge, 0);
         m_rxEqBadgeRow->setVisible(false);
         root->addWidget(m_rxEqBadgeRow);
 
@@ -3713,6 +3722,15 @@ void RxApplet::refreshRxEqBadges()
     m_rxEqBadgeRow->setVisible(on);
     if (!on) {
         m_rxEqLevelHoldDb = -120.0;
+        m_rxGuardTrimDb = 0.0;
+        m_rxGuardHotPolls = 0;
+        m_rxGuardHot = false;
+        if (m_slice) {
+            if (RxChannel* ch = m_model->rxChannelForSlice(m_slice->sliceIndex())) {
+                ch->setEqPreampTrimDb(0.0);
+            }
+        }
+        updateRxGuardIndication();
         return;
     }
     const double boost = rxEqMaxBoostDb();
@@ -3731,6 +3749,52 @@ void RxApplet::pollRxEqMeters()
         static_cast<double>(m_model->sliceRxAudioPeak(m_slice->sliceIndex()));
     const double levelDb =
         peak > 1.0e-7 ? 20.0 * std::log10(peak) : -120.0;
+
+    // RX audio guard: a ratchet on the graphic-EQ preamp, so an EQ boost that
+    // drives the output to full scale is trimmed without touching the saved
+    // curve. Mic-referenced style, but the RX reference is the post-EQ peak.
+    {
+        RxChannel* channel = m_model->rxChannelForSlice(m_slice->sliceIndex());
+        const bool guardEnabled =
+            AppSettings::instance().value(QStringLiteral("rx/audioGuard"),
+                                          QStringLiteral("True")).toString()
+            != QStringLiteral("False");
+        if (channel == nullptr) {
+            m_rxGuardTrimDb = 0.0;
+            m_rxGuardHotPolls = 0;
+            m_rxGuardHot = false;
+        } else if (!guardEnabled) {
+            if (m_rxGuardTrimDb != 0.0 || channel->eqPreampTrimDb() != 0.0) {
+                m_rxGuardTrimDb = 0.0;
+                m_rxGuardHotPolls = 0;
+                m_rxGuardHot = false;
+                channel->setEqPreampTrimDb(0.0);
+            }
+        } else {
+            if (!qFuzzyCompare(channel->eqPreampTrimDb() + 1.0,
+                               m_rxGuardTrimDb + 1.0)) {
+                m_rxGuardTrimDb = channel->eqPreampTrimDb();
+            }
+            const qint64 now = QDateTime::currentMSecsSinceEpoch();
+            const bool hot = m_rxEqLevelHoldDb > -3.0;
+            if (hot) {
+                m_rxGuardHot = true;
+                ++m_rxGuardHotPolls;
+                if (m_rxGuardHotPolls >= 2 && m_rxGuardTrimDb > -12.0
+                    && now - m_rxGuardLastChangeMs >= 250) {
+                    m_rxGuardTrimDb = std::max(-12.0, m_rxGuardTrimDb - 1.0);
+                    channel->setEqPreampTrimDb(m_rxGuardTrimDb);
+                    m_rxGuardHotPolls = 0;
+                    m_rxGuardLastChangeMs = now;
+                }
+            } else {
+                // Ratchet: hold the last clean trim until Reset/curve change.
+                m_rxGuardHotPolls = 0;
+                m_rxGuardHot = false;
+            }
+        }
+    }
+
     // Peak hold: the loudest of the last second, falling 15 dB/s.
     m_rxEqLevelHoldDb = std::max(levelDb, m_rxEqLevelHoldDb - 1.5);
 
@@ -3743,6 +3807,46 @@ void RxApplet::pollRxEqMeters()
                                           : 2;
     }
     paintRxEqBadge(m_rxEqLevelBadge, QStringLiteral("LVL"), value, level);
+
+    {
+        QString guardValue;
+        int guardLevel = 0;
+        if (m_rxGuardTrimDb < -0.5) {
+            guardValue = QString::number(qRound(m_rxGuardTrimDb));
+            guardLevel = m_rxGuardHot ? 3 : 2;
+        }
+        paintRxEqBadge(m_rxGuardBadge, QStringLiteral("GUARD"),
+                       guardValue, guardLevel);
+    }
+    updateRxGuardIndication();
+}
+
+void RxApplet::updateRxGuardIndication()
+{
+    if (!m_rxStagesBtn) { return; }
+    const bool trimming = m_rxGuardTrimDb < -0.5;
+    const QString color = trimming
+        ? (m_rxGuardHot ? QStringLiteral("#ff5555") : QStringLiteral("#55cc66"))
+        : QString();
+    if (m_rxStagesBtn->property("guardColor").toString() == color) {
+        return;
+    }
+    m_rxStagesBtn->setProperty("guardColor", color);
+    m_rxStagesBtn->setStyleSheet(QStringLiteral(
+        "QPushButton { color: %1; background: transparent; border: %2;"
+        " border-radius: 2px; font-size: 10px; font-weight: bold;"
+        " padding: 0 2px; }"
+        "QPushButton:hover { color: #66aaff; }")
+        .arg(color.isEmpty() ? QStringLiteral("#4488ff") : color,
+             color.isEmpty() ? QStringLiteral("none")
+                             : QStringLiteral("1px solid ") + color));
+    m_rxStagesBtn->setToolTip(
+        trimming
+            ? tr("RX audio chain — guard %1 dB (%2)")
+                  .arg(QString::number(qRound(m_rxGuardTrimDb)),
+                       m_rxGuardHot ? tr("correcting") : tr("holding"))
+            : tr("Open the RX audio chain: every stage in signal order "
+                 "with a live meter."));
 }
 
 bool RxApplet::eventFilter(QObject* watched, QEvent* event)

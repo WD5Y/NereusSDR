@@ -382,6 +382,7 @@ private:
     // post-EQ level of this slice.
     void refreshRxEqBadges();
     void pollRxEqMeters();
+    void updateRxGuardIndication();
     double rxEqMaxBoostDb() const;
     void rebuildFilterButtons(DSPMode mode);
     // A copy's preset buttons from the applet's current presets; `wire`
@@ -525,11 +526,17 @@ private:
     QLabel*      m_sliceBadge     = nullptr;   // Control 1
     QPushButton* m_lockBtn        = nullptr;   // Control 2
     QPushButton* m_eqBtn          = nullptr;   // RX equalizer
+    QPushButton* m_rxStagesBtn    = nullptr;   // STG: RX audio chain
     QWidget*     m_rxEqBadgeRow   = nullptr;   // BOOST / LVL badges
     QLabel*      m_rxEqBoostBadge = nullptr;
     QLabel*      m_rxEqLevelBadge = nullptr;
+    QLabel*      m_rxGuardBadge = nullptr;
     QTimer*      m_rxEqMeterTimer = nullptr;
     double       m_rxEqLevelHoldDb{-120.0};
+    double       m_rxGuardTrimDb{0.0};
+    int          m_rxGuardHotPolls{0};
+    qint64       m_rxGuardLastChangeMs{0};
+    bool         m_rxGuardHot{false};
     QPushButton* m_rxAntBtn       = nullptr;   // Control 3
     QPushButton* m_txAntBtn       = nullptr;   // Control 4
     QLabel*      m_filterWidthLbl = nullptr;   // Control 5

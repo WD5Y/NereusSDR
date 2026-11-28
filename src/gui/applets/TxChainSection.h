@@ -183,6 +183,7 @@ private:
     QLabel* m_eqBadge = nullptr;
     QLabel* m_cfcBadge = nullptr;
     QLabel* m_alcBadge = nullptr;
+    QLabel* m_guardBadge = nullptr;
 };
 
 } // namespace NereusSDR

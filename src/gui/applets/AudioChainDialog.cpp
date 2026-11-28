@@ -227,6 +227,55 @@ AudioChainDialog::AudioChainDialog(RadioModel* model, Path path, QWidget* parent
         });
 
         outer->addWidget(placement);
+
+        auto* guardRow = new QHBoxLayout;
+        m_rxGuard = new QCheckBox(tr("RX audio guard (trim EQ on overdrive)"), this);
+        m_rxGuard->setChecked(
+            AppSettings::instance().value(QStringLiteral("rx/audioGuard"),
+                                          QStringLiteral("True")).toString()
+            != QStringLiteral("False"));
+        m_rxGuard->setToolTip(tr("Ratchet the graphic-EQ preamp down when the "
+                                 "post-EQ audio reaches full scale. The saved "
+                                 "curve and the AF/master settings are untouched."));
+        connect(m_rxGuard, &QCheckBox::toggled, this, [](bool on) {
+            AppSettings& s = AppSettings::instance();
+            s.setValue(QStringLiteral("rx/audioGuard"),
+                       on ? QStringLiteral("True") : QStringLiteral("False"));
+            s.save();
+        });
+        guardRow->addWidget(m_rxGuard);
+        auto* testRxGuard = new QPushButton(tr("Test −6 dB"), this);
+        testRxGuard->setToolTip(tr("Apply a temporary −6 dB RX guard trim for "
+                                   "3 seconds so the GUARD value can be checked."));
+        testRxGuard->setEnabled(m_rxGuard->isChecked());
+        connect(m_rxGuard, &QCheckBox::toggled, testRxGuard, &QWidget::setEnabled);
+        connect(testRxGuard, &QPushButton::clicked, this, [this]() {
+            if (!m_model) { return; }
+            SliceModel* slice = m_model->activeSlice();
+            if (!slice) { return; }
+            RxChannel* rx = m_model->rxChannelForSlice(slice->sliceIndex());
+            if (!rx) { return; }
+            QPointer<RxChannel> guard(rx);
+            const double previous = rx->eqPreampTrimDb();
+            rx->setEqPreampTrimDb(-6.0);
+            QTimer::singleShot(3000, this, [guard, previous]() {
+                if (guard) { guard->setEqPreampTrimDb(previous); }
+            });
+        });
+        auto* resetRxGuard = new QPushButton(tr("Reset"), this);
+        resetRxGuard->setToolTip(tr("Release the RX guard EQ-preamp trim immediately."));
+        connect(resetRxGuard, &QPushButton::clicked, this, [this]() {
+            if (!m_model) { return; }
+            SliceModel* slice = m_model->activeSlice();
+            if (!slice) { return; }
+            if (RxChannel* rx = m_model->rxChannelForSlice(slice->sliceIndex())) {
+                rx->setEqPreampTrimDb(0.0);
+            }
+        });
+        guardRow->addWidget(testRxGuard);
+        guardRow->addWidget(resetRxGuard);
+        guardRow->addStretch(1);
+        outer->addLayout(guardRow);
     }
 
     auto* scroll = new QScrollArea(this);
@@ -434,9 +483,17 @@ void AudioChainDialog::refresh()
             }
         }
     }
+
+    const double rxGuard = rx ? rx->eqPreampTrimDb() : 0.0;
+    if (m_rxGuard) {
+        const QString guardText = rxGuard < -0.5
+            ? tr("RX audio guard (trimming %1 dB)").arg(int(std::lround(rxGuard)))
+            : tr("RX audio guard (trim EQ on overdrive)");
+        if (m_rxGuard->text() != guardText) { m_rxGuard->setText(guardText); }
+    }
+
     const auto probe = [rx](int index) {
-        return rx ? rx->rxProbeDb(index) : -400.0;
-    };
+        return rx ? rx->rxProbeDb(index) : -400.0;    };
 
     const auto nrName = [](NrSlot slot) {
         switch (slot) {
@@ -503,11 +560,18 @@ void AudioChainDialog::refresh()
                 : tr("off"));
     setRow(7, rx != nullptr, probe(5), tr("post-AGC"));
     setRow(8, rx != nullptr, probe(6),
-           m_model->rxEqModel().rxEqEnabled()
-               ? (m_model->rxEqModel().rxEqPosition() == 0
-                      ? tr("on, pre-AGC")
-                      : tr("on, post-AGC"))
-               : tr("off"));
+           [&]() {
+               QString detail = m_model->rxEqModel().rxEqEnabled()
+                   ? (m_model->rxEqModel().rxEqPosition() == 0
+                          ? tr("on, pre-AGC")
+                          : tr("on, post-AGC"))
+                   : tr("off");
+               if (rxGuard < -0.1) {
+                   detail += tr(" · GUARD %1 dB")
+                                 .arg(int(std::lround(rxGuard)));
+               }
+               return detail;
+           }());
     setRow(9, rx != nullptr && apfOn, probe(7),
            apfOn ? tr("on") : tr("off"));
     setRow(10, false, -400.0, tr("not exposed yet"));

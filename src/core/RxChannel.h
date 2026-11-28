@@ -1011,6 +1011,10 @@ public:
     // Whole ten-band curve plus preamp in one WDSP push (SetRXAGrphEQ10).
     // Layout: [0] = preamp dB, [1..10] = the ten fixed-band gains in dB.
     void setEqGraph10(const std::array<int, 11>& preampPlusBands);
+    // Temporary RX audio guard trim on the graphic-EQ preamp (0..-12 dB).
+    // The saved curve is untouched; 0 restores it.
+    void setEqPreampTrimDb(double dB);
+    double eqPreampTrimDb() const noexcept { return m_eqPreampTrimDb; }
     // Parametric curve: F/G hold nfreqs+1 entries, F[0] is WDSP's pad and
     // G[0] the preamp (SetRXAEQProfile).
     void setEqProfile(const std::vector<double>& F, const std::vector<double>& G);
@@ -1659,6 +1663,12 @@ private:
     // EQ — carry until EQ task wires SetRXAGrphEQ
     bool m_eqEnabled{false};
     int  m_eqPreampDb{0};
+    double m_eqPreampTrimDb{0.0};
+    bool m_eqUseGraph{true};
+    std::vector<double> m_eqProfileF;
+    std::vector<double> m_eqProfileG;
+    void pushEqGraph10();
+    void pushEqProfile();
     int  m_eqBandsDb[10]{0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
     int  m_eqPosition{1};             // 0 = pre-AGC, 1 = post-AGC
     int  m_eqPositionApplied{1};      // the position the channel is running

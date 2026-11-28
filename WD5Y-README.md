@@ -93,6 +93,7 @@ WaveNode helper safety and Output Spectrum
 | 2026-11-27 | Nereus | Master volume ships at 50% (Thetis Master AF 50); saved levels unchanged |
 | 2026-11-28 | Nereus | TX stage display: GR labels, PROC/COMP stage and CLIP flag |
 | 2026-11-28 | Nereus | TX drive guard: mic-referenced input ALC + output safety, toggle in TX STG |
+| 2026-11-28 | Nereus | RX audio guard: ratchet the graphic-EQ preamp on post-EQ overdrive, Test/Reset in RX STG |
 
 ---
 
