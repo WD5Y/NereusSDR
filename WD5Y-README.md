@@ -658,6 +658,8 @@ When a change lands, add it to the matching part above and to the appendix.
 | `9f65d766c` | 2026-11-28 | Add RX audio guard and TX guard pill (PR) |
 | `02f60631b` | 2026-11-28 | Add selectable guard attack and release |
 | `2537ee047` | 2026-11-28 | Add selectable guard attack and release (PR) |
+| `7489f12d2` | 2026-11-28 | Release the TX guard in TX/N silence |
+| `5ea8d2951` | 2026-11-28 | Release the TX guard in TX/N silence (PR) |
 
 ---
 
