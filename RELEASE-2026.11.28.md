@@ -1,4 +1,4 @@
-﻿# NereusSDR release - revision 2026.11.28
+# NereusSDR release - revision 2026.11.28
 
 Build of product version 2026.11.28, revision **2026.11.28**.
 This note supersedes the 2026.11.27 build note; that one remains in
@@ -26,6 +26,14 @@ These were already in the tree and are part of this build:
 - All WD5Y additions are preserved: the audio chain inspector and RX/TX
   audio guards, AGC-T and placement work, WaveNode Output Spectrum, container
   helpers, and the WD5Y release records. The 2026.11.27 tree is untouched.
+
+### Console GPU reading and System usage window
+- The console now shows **CPU and GPU** side by side. The GPU figure is this
+  process's busiest engine from the Windows GPU Engine counters (the source
+  Task Manager uses); it reads 0% when the app is not using the GPU.
+- **General Options -> Options** has a **Show process CPU / GPU usage...**
+  button. It opens a once-a-second table of Process / PID / CPU% / GPU%,
+  sorted by load, with NereusSDR itself always listed for reference.
 
 ### PureSignal on the Anvelina Pro 3
 - The BYPS feedback path now uses the Thetis two-step relay sequence:
@@ -333,12 +341,12 @@ These were already in the tree and are part of this build:
 
 ## Installer verification
 
-- MSI bytes: `239,702,016`
-- MSI SHA-256: `92C6196B8E1B677E180A07D5CA3D5B0E652910AC67F67ABC402F8E1769ACE195`
-- Exe SHA-256: `D39ED2561CCEC667DA90A43CF216E3706F2FC507ED0B717BDB82F677F6BE4CB6`
-- Lib SHA-256: `FE6D587EEB552AE70A805B24599F2DF198E0D52776E262CD5B626DDB0BA11FFE`
-- Core SHA-256: `7E01FD3F78BD9C97847D03280B65572F5EA2F947D897D4DA9F07D1809443A2EE`
-- Helper SHA-256: `153DDEDBBE8A2D1F26BB2C74FA2E9805A3FEA54A45F2BA227053E4B3D24B7123`
+- MSI bytes: `239,710,208`
+- MSI SHA-256: `E1440419B29BB61067A21C77DAC0E4A2CEFDC940465BED72E95357A28CBCE34C`
+- Exe SHA-256: `3A2235B7ABF05EA2276D2393DA36EAC24B103947CAEB1F2550B9B14FA5C15DE5`
+- Lib SHA-256: `4DCA1E51CDD6E384CF4861ED72DC800A217E4B44386E02DA6D5DE350BAC1ED68`
+- Core SHA-256: `8A7C894ED91DE6DFED8D6C658FBF6DD3372547AAB68BF5A175AA62B637EAE566`
+- Helper SHA-256: `F9DBB61D5DFCC11A762BE9CAEEE3DD360F4D2FBC8FE785CAB56F928DB5F69CF3`
 
 ### GPU test build (not the default)
 
