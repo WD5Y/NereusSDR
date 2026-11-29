@@ -1,4 +1,4 @@
-// =================================================================
+﻿// =================================================================
 // src/core/SliceStreamAllocator.cpp  (NereusSDR)
 // =================================================================
 //
@@ -8,8 +8,6 @@
 // =================================================================
 
 #include "core/SliceStreamAllocator.h"
-
-#include <cmath>
 
 namespace NereusSDR {
 
@@ -199,17 +197,7 @@ SliceStreamAllocator::retuneSlice(int currentStream,
     //
     // Bench defect, ANAN-G2E 2026-07-26: that migration left the enable mask
     // as DDC0 + DDC2 with a hole at DDC1, and the second pan went dead.
-    // Keep the window centre while the slice is comfortably inside it; a
-    // small tuning step then shifts the demodulator with no DDC retune (and
-    // no retune click). Recentre at 70% of the half window to keep headroom.
-    const double halfWindow = haveStream
-        ? static_cast<double>(m_streams.at(currentStream).sampleRateHz) / 2.0 : 0.0;
-    const double offset = haveStream
-        ? std::abs(frequencyHz - m_streams.at(currentStream).centreHz) : 0.0;
-    constexpr double kRecentreAtHalfWindow = 0.70;
-    const bool nearEdge = halfWindow > 0.0
-        && offset > kRecentreAtHalfWindow * halfWindow;
-    if (haveStream && soleOccupant && nearEdge && (!ddcPinned || !inWindow)) {
+    if (haveStream && soleOccupant && (!ddcPinned || !inWindow)) {
         p.outcome           = Outcome::RetunedStream;
         p.streamIndex       = currentStream;
         p.shiftOffsetHz     = 0.0;
