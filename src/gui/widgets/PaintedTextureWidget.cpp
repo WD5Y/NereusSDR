@@ -11,10 +11,11 @@
 
 #include <QEvent>
 #include <QPaintEvent>
+#include <QTimer>
 #include <QPainter>
 #include <QPalette>
 
-#ifdef NEREUS_METER_GPU
+#if defined(NEREUS_METER_GPU) && !defined(NEREUS_PAINTED_TEXTURE_CPU)
 #include "core/LogCategories.h"
 #include "gui/styles/WorkspacePreview.h"
 
@@ -29,7 +30,7 @@ namespace NereusSDR {
 
 PaintedTextureWidget::PaintedTextureWidget(QWidget* parent) : PaintedTextureBaseClass(parent)
 {
-#ifdef NEREUS_METER_GPU
+#if defined(NEREUS_METER_GPU) && !defined(NEREUS_PAINTED_TEXTURE_CPU)
     // The API MeterWidget and the spectrum use, so every GPU widget of a
     // window agrees on one. Not a native window (WA_NativeWindow): the
     // widget is composited by Qt, and its cursor, mouse and tooltips work
@@ -74,8 +75,16 @@ QImage PaintedTextureWidget::renderContentForTest(qreal dpr) const
 
 void PaintedTextureWidget::paintEvent(QPaintEvent* event)
 {
-#ifdef NEREUS_METER_GPU
+#if defined(NEREUS_METER_GPU) && !defined(NEREUS_PAINTED_TEXTURE_CPU)
     if (platformRendersRhi()) {
+        // AMD's D3D11 driver faults when this surface's first GPU paint
+        // creates and uploads its resources (RX 9060 XT, Adrenalin 26.11.2).
+        // Prime on the next event-loop turn instead of inside the show.
+        if (!m_primed) {
+            m_primed = true;
+            QTimer::singleShot(0, this, [this]() { update(); });
+            return;
+        }
         PaintedTextureBaseClass::paintEvent(event);
         return;
     }
@@ -92,7 +101,7 @@ void PaintedTextureWidget::paintEvent(QPaintEvent* event)
 
 bool PaintedTextureWidget::event(QEvent* event)
 {
-#ifdef NEREUS_METER_GPU
+#if defined(NEREUS_METER_GPU) && !defined(NEREUS_PAINTED_TEXTURE_CPU)
     switch (event->type()) {
     case QEvent::StyleChange:
     case QEvent::PaletteChange:
@@ -115,7 +124,7 @@ bool PaintedTextureWidget::event(QEvent* event)
     return PaintedTextureBaseClass::event(event);
 }
 
-#ifdef NEREUS_METER_GPU
+#if defined(NEREUS_METER_GPU) && !defined(NEREUS_PAINTED_TEXTURE_CPU)
 
 namespace {
 
@@ -233,6 +242,11 @@ void PaintedTextureWidget::render(QRhiCommandBuffer* cb)
 {
     QRhi* r = rhi();
     if (!m_pipeline || r == nullptr || r != m_rhiUsed) {
+        return;
+    }
+    // The AMD first-frame guard: prime the surface, upload on the next frame.
+    if (!m_primed) {
+        m_primed = true;
         return;
     }
     const QSize px = renderTarget()->pixelSize();

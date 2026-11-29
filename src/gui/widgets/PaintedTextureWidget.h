@@ -48,7 +48,7 @@ class QPainter;
 
 namespace NereusSDR {
 
-#ifdef NEREUS_METER_GPU
+#if defined(NEREUS_METER_GPU) && !defined(NEREUS_PAINTED_TEXTURE_CPU)
 using PaintedTextureBaseClass = QRhiWidget;
 #else
 using PaintedTextureBaseClass = QWidget;
@@ -78,7 +78,7 @@ protected:
     void paintEvent(QPaintEvent* event) override;
     bool event(QEvent* event) override;
 
-#ifdef NEREUS_METER_GPU
+#if defined(NEREUS_METER_GPU) && !defined(NEREUS_PAINTED_TEXTURE_CPU)
     void initialize(QRhiCommandBuffer* cb) override;
     void render(QRhiCommandBuffer* cb) override;
     void releaseResources() override;
@@ -89,9 +89,13 @@ private:
     void preparePainter(QPainter& p) const;
 
     bool   m_stale{true};
+    // AMD's D3D11 driver faults when this surface's first GPU frame uploads
+    // its texture (RX 9060 XT, Adrenalin 26.11.2). The first frame only
+    // primes the surface; the content uploads on the second.
+    bool   m_primed{false};
     quint64 m_contentPaints{0};
 
-#ifdef NEREUS_METER_GPU
+#if defined(NEREUS_METER_GPU) && !defined(NEREUS_PAINTED_TEXTURE_CPU)
     static bool platformRendersRhi();
     void paintBackdrop(QImage& img) const;
     void rebuildImage(const QSize& px, qreal dpr);

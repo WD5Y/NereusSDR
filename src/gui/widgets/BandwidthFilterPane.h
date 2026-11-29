@@ -384,10 +384,14 @@ private:
     protected:
         void initialize(QRhiCommandBuffer* cb) override;
         void render(QRhiCommandBuffer* cb) override;
+        void paintEvent(QPaintEvent* event) override;
         void releaseResources() override;
 
     private:
         BandwidthFilterPane* m_pane;
+        // AMD's D3D11 driver faults when the first GPU frame uploads the
+        // pane's layers; prime one frame, upload on the next.
+        bool m_primed{false};
     };
     GpuSurface* m_surface{nullptr};
     void gpuInitialize(QRhiCommandBuffer* cb);

@@ -18758,6 +18758,13 @@ bool SpectrumWidget::prepareBackgroundLayer(QRhiResourceUpdateBatch* batch,
 
 void SpectrumWidget::renderGpuFrame(QRhiCommandBuffer* cb)
 {
+    // AMD's D3D11 driver faults in UpdateSubresource when the overlay layers
+    // upload in the very first GPU frame (RX 9060 XT, Adrenalin 26.11.2).
+    // The spectrum, waterfall and meter surfaces are fine; priming one frame
+    // before the overlay textures upload avoids the fault. The layers are
+    // static content and are drawn from the next frame on.
+    ++m_gpuFrameIndex;
+    const bool uploadOverlays = m_gpuFrameIndex > 1;
     const bool readableText = WorkspacePreview::enabled();
     if (m_readableTextCache != readableText) {
         m_readableTextCache = readableText;
@@ -19225,7 +19232,7 @@ void SpectrumWidget::renderGpuFrame(QRhiCommandBuffer* cb)
                 static_cast<double>(ovlyTimer.nsecsElapsed()) / 1e6);
         }
 
-        if (m_overlayNeedsUpload) {
+        if (uploadOverlays && m_overlayNeedsUpload) {
             batch->uploadTexture(m_ovGpuTex, QRhiTextureUploadEntry(0, 0,
                 QRhiTextureSubresourceUploadDescription(m_overlayStatic)));
             m_overlayNeedsUpload = false;
@@ -19282,7 +19289,7 @@ void SpectrumWidget::renderGpuFrame(QRhiCommandBuffer* cb)
             m_overlayDynamicDirty = true;
         }
 
-        if (m_overlayDynamicDirty && m_overlayDynamic.size() == overlaySize) {
+        if (uploadOverlays && m_overlayDynamicDirty && m_overlayDynamic.size() == overlaySize) {
             QElapsedTimer dynTimer;
             dynTimer.start();
 

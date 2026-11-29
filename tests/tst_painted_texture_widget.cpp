@@ -842,7 +842,7 @@ void setUpSMeter(SMeterWidget& d, const SMeterCase& c)
     d.testStepNeedle(10000);
 }
 
-#ifdef NEREUS_METER_GPU
+#if defined(NEREUS_METER_GPU) && !defined(NEREUS_PAINTED_TEXTURE_CPU)
 // Stands in for the spectrum: another GPU widget of the window, redrawn
 // with every meter update.
 class StandInRhi : public QRhiWidget {
@@ -947,7 +947,7 @@ void TstPaintedTextureWidget::scopeDrawsAsBefore()
 // its rounded corners show the window's ground, not black.
 void TstPaintedTextureWidget::gpuFrameShowsWhatLiesUnder()
 {
-#ifndef NEREUS_METER_GPU
+#if !defined(NEREUS_METER_GPU) || defined(NEREUS_PAINTED_TEXTURE_CPU)
     QSKIP("no GPU widgets in this build (NEREUS_METER_GPU undefined)");
 #else
     NEREUS_SKIP_WITHOUT_QRHI();
@@ -1002,7 +1002,7 @@ void TstPaintedTextureWidget::gpuFrameShowsWhatLiesUnder()
 // times beside a GPU widget that redraws with them.
 void TstPaintedTextureWidget::gpuRedrawsPaintNoRasterWidget()
 {
-#ifndef NEREUS_METER_GPU
+#if !defined(NEREUS_METER_GPU) || defined(NEREUS_PAINTED_TEXTURE_CPU)
     QSKIP("no GPU widgets in this build (NEREUS_METER_GPU undefined)");
 #else
     NEREUS_SKIP_WITHOUT_QRHI();
@@ -1051,7 +1051,7 @@ void TstPaintedTextureWidget::gpuRedrawsPaintNoRasterWidget()
 // 50 updates with an unchanged value paint the image once.
 void TstPaintedTextureWidget::steadyValuePaintsOnce()
 {
-#ifndef NEREUS_METER_GPU
+#if !defined(NEREUS_METER_GPU) || defined(NEREUS_PAINTED_TEXTURE_CPU)
     QSKIP("no GPU widgets in this build (NEREUS_METER_GPU undefined)");
 #else
     NEREUS_SKIP_WITHOUT_QRHI();
@@ -1094,7 +1094,7 @@ void TstPaintedTextureWidget::steadyValuePaintsOnce()
 // (another QRhi on Direct3D 11) draws there, over that window's ground.
 void TstPaintedTextureWidget::gpuFrameFollowsResizeAndAnotherWindow()
 {
-#ifndef NEREUS_METER_GPU
+#if !defined(NEREUS_METER_GPU) || defined(NEREUS_PAINTED_TEXTURE_CPU)
     QSKIP("no GPU widgets in this build (NEREUS_METER_GPU undefined)");
 #else
     NEREUS_SKIP_WITHOUT_QRHI();
@@ -1195,7 +1195,7 @@ void TstPaintedTextureWidget::barInstrumentDrawsAsBefore()
 // to the panel under them (neither handles it).
 void TstPaintedTextureWidget::gpuBarsShowWhatLiesUnderAndPaintNoRasterWidget()
 {
-#ifndef NEREUS_METER_GPU
+#if !defined(NEREUS_METER_GPU) || defined(NEREUS_PAINTED_TEXTURE_CPU)
     QSKIP("no GPU widgets in this build (NEREUS_METER_GPU undefined)");
 #else
     NEREUS_SKIP_WITHOUT_QRHI();
@@ -1318,7 +1318,7 @@ void TstPaintedTextureWidget::sMeterDrawsAsBefore()
 // child lets it through).
 void TstPaintedTextureWidget::gpuSMeterShowsWhatLiesUnderAndPaintsNoRasterWidget()
 {
-#ifndef NEREUS_METER_GPU
+#if !defined(NEREUS_METER_GPU) || defined(NEREUS_PAINTED_TEXTURE_CPU)
     QSKIP("no GPU widgets in this build (NEREUS_METER_GPU undefined)");
 #else
     NEREUS_SKIP_WITHOUT_QRHI();

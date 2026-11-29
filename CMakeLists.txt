@@ -962,17 +962,11 @@ option(NEREUS_GPU_SPECTRUM "Enable GPU-accelerated spectrum/waterfall via QRhi (
 
 # The filter pane and the texture-painted instruments (PaintedTextureWidget:
 # modulation meters, SSB scope, the main panel's S-meter dial) can draw through
-# QRhiWidget. They are off on Windows by default: with several such widgets in
-# one window, current AMD drivers (observed: 32.0.32029.2010 with an RX 9060 XT)
-# crash inside amdxx64.dll on the first frames, with the D3D11, D3D12 and
-# OpenGL widget backends alike. Build with -DNEREUS_GPU_METERS=ON on systems
-# whose driver handles them. MeterWidget itself still uses the GPU spectrum
-# gate, so the existing meters keep their before-this-release behaviour.
-if(WIN32)
-    option(NEREUS_GPU_METERS "Draw the filter pane and texture instruments through QRhiWidget (off on Windows for AMD driver stability)" OFF)
-else()
-    option(NEREUS_GPU_METERS "Draw the filter pane and texture instruments through QRhiWidget" ON)
-endif()
+# QRhiWidget. The filter pane is stable on current AMD drivers once its first
+# frame is primed; several texture-painted instrument surfaces still fault in
+# amdxx64.dll (RX 9060 XT, Adrenalin 26.11.2), so on Windows those stay on the
+# CPU. Other platforms keep the full GPU set.
+option(NEREUS_GPU_METERS "Draw the filter pane and texture instruments through QRhiWidget" ON)
 
 # Remember whether the caller requested it before any auto-disable, so
 # we can produce a hard failure if we can't honor the request.
@@ -3144,6 +3138,12 @@ function(nereus_apply_core_deps target)
         # Public: MeterWidget.h turns this into NEREUS_METER_GPU, which the
         # filter pane, PaintedTextureWidget and their tests check.
         target_compile_definitions(${target} PUBLIC NEREUS_GPU_METERS)
+        if(WIN32)
+            # AMD Adrenalin 26.11.2 faults when several texture-painted
+            # instrument surfaces start; the filter strip and spectrum are
+            # stable, so keep only the painted instruments on the CPU.
+            target_compile_definitions(${target} PUBLIC NEREUS_PAINTED_TEXTURE_CPU)
+        endif()
     endif()
 
     nereus_apply_warnings(${target})

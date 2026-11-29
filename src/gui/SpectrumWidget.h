@@ -5826,6 +5826,10 @@ private:
     bool   m_readableTextCache{false};
     bool   m_overlayStaticDirty{true};
     bool   m_overlayNeedsUpload{true};
+    // Frames rendered since the GPU pipeline was created. The first AMD
+    // frame faults in UpdateSubresource when the overlay layers upload;
+    // the layers wait one frame (they are unchanged content, drawn next).
+    int    m_gpuFrameIndex{0};
 
     // I2 fix (final review of the 3D stacked-trace spectrum port): dBm
     // value of dssFloorDbm() as of the last time the 3D dBm-scale strip's
