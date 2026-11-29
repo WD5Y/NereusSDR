@@ -65,22 +65,31 @@ guard never fights the operator's AGC.
 ## Implementation
 
 1. `core/StageGuard.{h,cpp}` — pure logic: ceiling, attack/release, hot
-   confirmation, `step(peakDb, nowMs)` returning the new trim. Unit-tested
+   confirmation, `step(peakDb, nowMs)` returning the new trim, plus
+   `adoptTrimDb` for a Test/Reset value applied outside the guard. Unit-tested
    without WDSP.
-2. `core/StageGuardBank.{h,cpp}` — a list of stages, each with a meter getter
-   and a trim setter; runs every meter poll.
-3. TX: wire the deferred meters (`getEqMeter`, `getCfcMeter`, `getCompMeter`,
-   `getLvlrMeter`) to `GetTXAMeter`, and add temporary per-stage trims applied
-   on top of the user's values (input drive, EQ preamp, CFC precomp, CPDR gain,
-   ALC top, leveler top).
-4. RX: move the existing EQ guard into the bank and add the panel trim.
-5. UI: Audio Chain dialog gains a **Stage guards** section: master enable,
-   per-stage checkboxes and ceilings, shared attack/release (existing presets).
-6. Tests:
-   - `tst_stage_guard`: attack/release, ceiling, hysteresis, only-hot-stage.
-   - `tst_stage_guard_tx`: synthetic stage peaks, assert only the overdriving
-     stage's trim changes and saved values are untouched.
-   - Existing RX/TX guard tests updated for the bank.
+2. TX: `TxChannel` owns one `StageGuard` per stage, the stage's own meter read
+   (`TXA_EQ_PK`, `TXA_CFC_PK`, `TXA_COMP_PK`, `TXA_ALC_PK`, `TXA_LVLR_PK`) and
+   a temporary trim applied on top of the saved value. The input/mic stage
+   keeps the existing drive guard. `pollStageGuards` runs from the TX applet's
+   meter tick.
+3. RX: `RxApplet` owns the EQ and panel/output guards. The EQ guard trims the
+   graphic-EQ preamp. The panel guard writes a temporary output gain through
+   `RadioModel`/`AudioEngine`; the mixer applies it without changing the saved
+   AF/slice level. The two meters are independent: post-EQ peak for EQ, and the
+   post-gain peak for the panel.
+4. UI: the Audio Chain dialog gains a **Stage guards** grid for TX and RX:
+   per-stage enable, ceiling, live meter, trim, state and (TX) Test. The applets
+   keep their compact pills: a stage shows `/trim` only while it is guarding,
+   and one `GUARD` pill shows the deepest active trim. The same red correcting /
+   green holding outline is used on RX and TX.
+5. Tests:
+   - `tst_stage_guard`: attack/release, ceiling, hysteresis, only-hot-stage,
+     external-trim adoption.
+   - Existing TX channel setter tests confirm saved values are unchanged when
+     the guard trim is zero.
+   - Existing RX/TX applet and chain tests confirm the added badges/grid do not
+     disturb the layout or the guard controls.
 
 ## Risks and guardrails
 

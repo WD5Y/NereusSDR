@@ -4462,6 +4462,14 @@ public:
     /// level badge reads this; no DSP object leaves the model.
     float sliceRxAudioPeak(int sliceIndex) const;
 
+    /// 2026.11.29 RX panel guard: temporary output trim in dB (0 to -12),
+    /// applied by AudioEngine after the post-EQ peak tap. The saved AF/slice
+    /// level is untouched. The RX applet writes it; the Audio Chain reads it.
+    void setRxPanelGuardTrimDb(int sliceIndex, double trimDb);
+    double rxPanelGuardTrimDb(int sliceIndex) const;
+    /// Peak after the panel guard gain, for the panel guard's own meter.
+    float sliceRxPanelPeak(int sliceIndex) const;
+
     // Phase 3P-II: PGXL / TGXL / Tuner accessors.
     // PgxlConnection and TgxlConnection are QObject children of RadioModel
     // (constructed once in the ctor with parent=this). TunerModel is likewise

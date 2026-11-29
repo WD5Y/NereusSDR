@@ -18,6 +18,9 @@ class QTimer;
 class QVBoxLayout;
 class QComboBox;
 class QCheckBox;
+class QDoubleSpinBox;
+class QGroupBox;
+class QPushButton;
 
 namespace NereusSDR {
 
@@ -46,10 +49,24 @@ private:
         QLabel* reading = nullptr;
     };
 
+    // 2026.11.29: one row of the per-stage guard grid. `key` names the
+    // AppSettings stage ("eq", "cfc", "comp", "alc", "leveler").
+    struct StageGuardRow {
+        QString key;
+        QCheckBox* enabled = nullptr;
+        QDoubleSpinBox* ceiling = nullptr;
+        QLabel* meter = nullptr;
+        QLabel* trim = nullptr;
+        QLabel* state = nullptr;
+        QPushButton* test = nullptr;
+    };
+
     AudioChainDialog(RadioModel* model, Path path, QWidget* parent);
     void addRow(const QString& name, const QString& detail);
     void setRow(int index, bool present, double db, const QString& detail);
     static int meterPercent(double db);
+    void buildStageGuardGroup(QVBoxLayout* outer);
+    void refreshStageGuardGroup();
 
     RadioModel* m_model = nullptr;
     Path m_path = Path::Rx;
@@ -66,6 +83,8 @@ private:
     QComboBox* m_txGuardRelease = nullptr;
     QComboBox* m_rxGuardAttack = nullptr;
     QComboBox* m_rxGuardRelease = nullptr;
+    QGroupBox* m_stageGuardGroup = nullptr;
+    QVector<StageGuardRow> m_stageGuardRows;
 };
 
 } // namespace NereusSDR

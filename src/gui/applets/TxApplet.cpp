@@ -2068,9 +2068,19 @@ void TxApplet::pollTxStageBadges()
     readings.levOn = tx.txLevelerOn();
     readings.eqOn = tx.txEqEnabled();
     readings.cfcOn = tx.cfcEnabled();
+    readings.compOn = tx.cpdrOn();
 
     TxChannel* channel = m_model->txChannel();
     readings.keyed = readings.keyed && channel != nullptr;
+
+    // Run the per-stage guards before painting the badges, so the trim shown
+    // is the one this poll just applied. They release while unkeyed, and a
+    // stage that is off or disabled is left at its saved value.
+    const qint64 stageNow = QDateTime::currentMSecsSinceEpoch();
+    if (channel != nullptr) {
+        channel->pollStageGuards(stageNow, readings.keyed);
+    }
+
     if (channel != nullptr) {
         const auto readRaw = [channel](TxMeterType meter) {
             return channel->txMeter(meter);
@@ -2080,8 +2090,30 @@ void TxApplet::pollTxStageBadges()
         readings.eqDb = thetisTxReading(ThetisTxReading::EqPk, readRaw);
         readings.cfcReductionDb =
             thetisTxReading(ThetisTxReading::CfcG, readRaw);
+        readings.compDb = thetisTxReading(ThetisTxReading::CompPk, readRaw);
         readings.alcReductionDb =
             thetisTxReading(ThetisTxReading::AlcG, readRaw);
+
+        readings.levGuardDb =
+            channel->stageGuardTrimDb(TxChannel::StageGuardStage::Leveler);
+        readings.levGuardHot =
+            channel->stageGuardHot(TxChannel::StageGuardStage::Leveler);
+        readings.eqGuardDb =
+            channel->stageGuardTrimDb(TxChannel::StageGuardStage::Eq);
+        readings.eqGuardHot =
+            channel->stageGuardHot(TxChannel::StageGuardStage::Eq);
+        readings.cfcGuardDb =
+            channel->stageGuardTrimDb(TxChannel::StageGuardStage::Cfc);
+        readings.cfcGuardHot =
+            channel->stageGuardHot(TxChannel::StageGuardStage::Cfc);
+        readings.compGuardDb =
+            channel->stageGuardTrimDb(TxChannel::StageGuardStage::Comp);
+        readings.compGuardHot =
+            channel->stageGuardHot(TxChannel::StageGuardStage::Comp);
+        readings.alcGuardDb =
+            channel->stageGuardTrimDb(TxChannel::StageGuardStage::Alc);
+        readings.alcGuardHot =
+            channel->stageGuardHot(TxChannel::StageGuardStage::Alc);
     }
     readings.driveGuardDb = channel != nullptr ? channel->autoDriveTrimDb() : 0.0;
 
@@ -3600,6 +3632,11 @@ void TxApplet::wireChainSection(TxChainSection* s)
         }
         case TxChainSection::Stage::Cfc:
             requestOpenCfcDialog();
+            break;
+        case TxChainSection::Stage::Comp:
+            // PROC/COMP has no separate applet editor; its guard and live
+            // meter are on the TX Audio Chain grid.
+            AudioChainDialog::instance(m_model, AudioChainDialog::Path::Tx, this);
             break;
         case TxChainSection::Stage::Lev:
         case TxChainSection::Stage::Alc:

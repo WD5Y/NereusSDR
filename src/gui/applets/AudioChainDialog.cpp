@@ -18,6 +18,7 @@
 #include <QGridLayout>
 #include <QGroupBox>
 #include <QComboBox>
+#include <QDoubleSpinBox>
 #include <QHideEvent>
 #include <QHBoxLayout>
 #include <QLabel>
@@ -127,6 +128,23 @@ QComboBox* addGuardReleaseCombo(QHBoxLayout* row, QWidget* parent,
     return combo;
 }
 
+TxChannel::StageGuardStage txGuardStageForKey(const QString& key)
+{
+    if (key == QStringLiteral("cfc")) {
+        return TxChannel::StageGuardStage::Cfc;
+    }
+    if (key == QStringLiteral("comp")) {
+        return TxChannel::StageGuardStage::Comp;
+    }
+    if (key == QStringLiteral("alc")) {
+        return TxChannel::StageGuardStage::Alc;
+    }
+    if (key == QStringLiteral("leveler")) {
+        return TxChannel::StageGuardStage::Leveler;
+    }
+    return TxChannel::StageGuardStage::Eq;
+}
+
 } // namespace
 
 AudioChainDialog* AudioChainDialog::instance(RadioModel* model, Path path,
@@ -151,7 +169,7 @@ AudioChainDialog::AudioChainDialog(RadioModel* model, Path path, QWidget* parent
 {
     setWindowTitle(path == Path::Tx ? tr("TX Audio Chain") : tr("RX Audio Chain"));
     setModal(false);
-    resize(580, 440);
+    resize(760, 620);
 
     auto* outer = new QVBoxLayout(this);
     outer->setContentsMargins(10, 10, 10, 10);
@@ -234,6 +252,7 @@ AudioChainDialog::AudioChainDialog(RadioModel* model, Path path, QWidget* parent
             speedRow, this, QStringLiteral("tx/guardRelease"), m_driveGuard);
         speedRow->addStretch(1);
         outer->addLayout(speedRow);
+        buildStageGuardGroup(outer);
     }
 
     if (path == Path::Rx) {
@@ -366,6 +385,7 @@ AudioChainDialog::AudioChainDialog(RadioModel* model, Path path, QWidget* parent
             speedRow, this, QStringLiteral("rx/guardRelease"), m_rxGuard);
         speedRow->addStretch(1);
         outer->addLayout(speedRow);
+        buildStageGuardGroup(outer);
     }
 
     auto* scroll = new QScrollArea(this);
@@ -431,6 +451,285 @@ void AudioChainDialog::hideEvent(QHideEvent* event)
         }
     }
     QDialog::hideEvent(event);
+}
+
+void AudioChainDialog::buildStageGuardGroup(QVBoxLayout* outer)
+{
+    if (outer == nullptr) {
+        return;
+    }
+
+    const bool txPath = m_path == Path::Tx;
+    m_stageGuardGroup = new QGroupBox(tr("Stage guards"), this);
+    m_stageGuardGroup->setToolTip(tr(
+        "Each guard watches its own stage meter. Only the stage at or above "
+        "its ceiling is trimmed, by the shared attack/release above. The "
+        "operator's saved stage settings are never changed."));
+    auto* grid = new QGridLayout(m_stageGuardGroup);
+    grid->setContentsMargins(8, 6, 8, 6);
+    grid->setHorizontalSpacing(8);
+    grid->setVerticalSpacing(3);
+    grid->setColumnStretch(0, 1);
+
+    const QStringList headers = {
+        tr("Stage"), tr("Ceiling"), tr("Meter"), tr("Trim"), tr("State"),
+        txPath ? tr("Test") : QString() };
+    for (int column = 0; column < headers.size(); ++column) {
+        auto* label = new QLabel(headers[column], m_stageGuardGroup);
+        label->setStyleSheet(QStringLiteral("color: #8fa8c0; font-size: 10px;"));
+        grid->addWidget(label, 0, column);
+    }
+
+    const QStringList keys = txPath
+        ? QStringList{ QStringLiteral("eq"), QStringLiteral("cfc"),
+                       QStringLiteral("comp"), QStringLiteral("alc"),
+                       QStringLiteral("leveler") }
+        : QStringList{ QStringLiteral("eq"), QStringLiteral("panel") };
+    const QStringList names = txPath
+        ? QStringList{ tr("EQ"), tr("CFC"), tr("COMP/PROC"), tr("ALC"),
+                       tr("Leveler") }
+        : QStringList{ tr("EQ"), tr("Panel/output") };
+
+    for (int rowIndex = 0; rowIndex < keys.size(); ++rowIndex) {
+        const QString& key = keys[rowIndex];
+        QString enabledKey;
+        QString ceilingKey;
+        if (txPath) {
+            enabledKey = QStringLiteral("tx/stageGuard/%1/enabled").arg(key);
+            ceilingKey = QStringLiteral("tx/stageGuard/%1/ceilingDb").arg(key);
+        } else if (key == QStringLiteral("eq")) {
+            // Keep the existing RX guard key so 11.28 settings carry over.
+            enabledKey = QStringLiteral("rx/audioGuard");
+            ceilingKey = QStringLiteral("rx/stageGuard/eq/ceilingDb");
+        } else {
+            enabledKey = QStringLiteral("rx/stageGuard/panel/enabled");
+            ceilingKey = QStringLiteral("rx/stageGuard/panel/ceilingDb");
+        }
+
+        StageGuardRow row;
+        row.key = key;
+
+        row.enabled = new QCheckBox(names[rowIndex], m_stageGuardGroup);
+        row.enabled->setChecked(
+            AppSettings::instance().value(enabledKey,
+                                          QStringLiteral("True")).toString()
+            != QStringLiteral("False"));
+        row.enabled->setToolTip(tr("Guard this stage independently."));
+        connect(row.enabled, &QCheckBox::toggled, this,
+                [enabledKey](bool on) {
+            AppSettings& s = AppSettings::instance();
+            s.setValue(enabledKey, on ? QStringLiteral("True")
+                                      : QStringLiteral("False"));
+            s.save();
+        });
+        if (!txPath && key == QStringLiteral("eq") && m_rxGuard != nullptr) {
+            // The existing top "RX audio guard" checkbox is the same setting;
+            // keep the two views in step.
+            connect(row.enabled, &QCheckBox::toggled,
+                    m_rxGuard, &QCheckBox::setChecked);
+            connect(m_rxGuard, &QCheckBox::toggled,
+                    row.enabled, &QCheckBox::setChecked);
+        }
+        grid->addWidget(row.enabled, rowIndex + 1, 0);
+
+        row.ceiling = new QDoubleSpinBox(m_stageGuardGroup);
+        row.ceiling->setRange(-24.0, 0.0);
+        row.ceiling->setSingleStep(1.0);
+        row.ceiling->setDecimals(0);
+        row.ceiling->setSuffix(tr(" dBFS"));
+        row.ceiling->setValue(AppSettings::instance()
+                                  .value(ceilingKey, -3.0).toDouble());
+        row.ceiling->setToolTip(tr(
+            "The stage is trimmed when its own meter reaches this level."));
+        connect(row.ceiling, QOverload<double>::of(&QDoubleSpinBox::valueChanged),
+                this, [ceilingKey](double value) {
+            AppSettings& s = AppSettings::instance();
+            s.setValue(ceilingKey, value);
+            s.save();
+        });
+        grid->addWidget(row.ceiling, rowIndex + 1, 1);
+
+        row.meter = readingLabel(m_stageGuardGroup);
+        row.meter->setMinimumWidth(76);
+        grid->addWidget(row.meter, rowIndex + 1, 2);
+
+        row.trim = readingLabel(m_stageGuardGroup);
+        row.trim->setMinimumWidth(54);
+        grid->addWidget(row.trim, rowIndex + 1, 3);
+
+        row.state = detailLabel(m_stageGuardGroup);
+        row.state->setMinimumWidth(78);
+        grid->addWidget(row.state, rowIndex + 1, 4);
+
+        if (txPath) {
+            row.test = new QPushButton(tr("Test"), m_stageGuardGroup);
+            row.test->setFixedWidth(52);
+            row.test->setToolTip(tr(
+                "Apply a temporary -6 dB trim to this stage for 3 seconds."));
+            connect(row.test, &QPushButton::clicked, this, [this, key]() {
+                if (!m_model) { return; }
+                TxChannel* tx = m_model->txChannel();
+                if (tx == nullptr) { return; }
+                tx->setStageGuardTestTrim(txGuardStageForKey(key), -6.0, 3000);
+            });
+            grid->addWidget(row.test, rowIndex + 1, 5);
+        } else {
+            auto* live = new QLabel(tr("live"), m_stageGuardGroup);
+            live->setStyleSheet(QStringLiteral("color: #8fa8c0; font-size: 10px;"));
+            grid->addWidget(live, rowIndex + 1, 5);
+        }
+
+        m_stageGuardRows.append(row);
+    }
+
+    auto* footer = new QHBoxLayout;
+    auto* note = new QLabel(
+        txPath
+            ? tr("Only stages over their ceiling move. "
+                 "Shared attack/release is above.")
+            : tr("Only stages over their ceiling move. "
+                 "The RX applet shows the live guard outline."),
+        m_stageGuardGroup);
+    note->setStyleSheet(QStringLiteral("color: #8fa8c0; font-size: 10px;"));
+    footer->addWidget(note, 1);
+    auto* reset = new QPushButton(tr("Reset stage trims"), m_stageGuardGroup);
+    reset->setToolTip(tr("Release every per-stage guard trim now."));
+    connect(reset, &QPushButton::clicked, this, [this]() {
+        if (!m_model) { return; }
+        if (m_path == Path::Tx) {
+            if (TxChannel* tx = m_model->txChannel()) {
+                tx->resetStageGuards();
+            }
+            return;
+        }
+        SliceModel* slice = m_model->activeSlice();
+        if (!slice) { return; }
+        if (RxChannel* rx = m_model->rxChannelForSlice(slice->sliceIndex())) {
+            rx->setEqPreampTrimDb(0.0);
+        }
+        m_model->setRxPanelGuardTrimDb(slice->sliceIndex(), 0.0);
+    });
+    footer->addWidget(reset);
+    grid->addLayout(footer, keys.size() + 1, 0, 1, 6);
+
+    outer->addWidget(m_stageGuardGroup);
+}
+
+void AudioChainDialog::refreshStageGuardGroup()
+{
+    if (m_stageGuardGroup == nullptr || m_stageGuardRows.isEmpty()) {
+        return;
+    }
+
+    if (m_path == Path::Tx) {
+        TxChannel* tx = m_model ? m_model->txChannel() : nullptr;
+        for (const StageGuardRow& row : m_stageGuardRows) {
+            if (row.meter == nullptr || row.trim == nullptr || row.state == nullptr) {
+                continue;
+            }
+            if (tx == nullptr) {
+                row.meter->setText(QStringLiteral("--"));
+                row.trim->setText(QStringLiteral("--"));
+                row.state->setText(tr("no channel"));
+                if (row.test) { row.test->setEnabled(false); }
+                continue;
+            }
+            if (row.test) { row.test->setEnabled(true); }
+
+            const auto stage = txGuardStageForKey(row.key);
+            const double meter = tx->stageGuardMeterDb(stage);
+            const double trim = tx->stageGuardTrimDb(stage);
+            const bool hot = tx->stageGuardHot(stage);
+
+            row.meter->setText(std::isfinite(meter) && meter > -200.0
+                                   ? QStringLiteral("%1 dBFS").arg(meter, 0, 'f', 1)
+                                   : QStringLiteral("--"));
+            row.trim->setText(trim < -0.5
+                                  ? QStringLiteral("%1 dB").arg(trim, 0, 'f', 0)
+                                  : QStringLiteral("0 dB"));
+
+            QString stateText;
+            QString color;
+            if (trim < -0.5 && hot) {
+                stateText = tr("correcting");
+                color = QStringLiteral("#ff7777");
+            } else if (trim < -0.5) {
+                stateText = tr("holding");
+                color = QStringLiteral("#66cc77");
+            } else if (hot) {
+                stateText = tr("over ceiling");
+                color = QStringLiteral("#ffcc55");
+            } else {
+                stateText = tr("idle");
+                color = QStringLiteral("#8fa8c0");
+            }
+            row.state->setText(stateText);
+            row.state->setStyleSheet(
+                QStringLiteral("color: %1; font-size: 10px;").arg(color));
+        }
+        return;
+    }
+
+    SliceModel* slice = m_model ? m_model->activeSlice() : nullptr;
+    RxChannel* rx = slice
+        ? m_model->rxChannelForSlice(slice->sliceIndex()) : nullptr;
+    const int index = slice ? slice->sliceIndex() : -1;
+    const bool eqOn = m_model && m_model->rxEqModel().rxEqEnabled()
+                      && !m_model->transmitModel().txAudioCheckEnabled();
+    const bool panelOn =
+        AppSettings::instance().value(QStringLiteral("rx/stageGuard/panel/enabled"),
+                                      QStringLiteral("True")).toString()
+        != QStringLiteral("False");
+
+    for (const StageGuardRow& row : m_stageGuardRows) {
+        if (row.meter == nullptr || row.trim == nullptr || row.state == nullptr) {
+            continue;
+        }
+        if (rx == nullptr || slice == nullptr) {
+            row.meter->setText(QStringLiteral("--"));
+            row.trim->setText(QStringLiteral("--"));
+            row.state->setText(tr("no receiver"));
+            continue;
+        }
+
+        double meter = -400.0;
+        double trim = 0.0;
+        bool on = true;
+        if (row.key == QStringLiteral("eq")) {
+            const double peak = m_model->sliceRxAudioPeak(index);
+            meter = peak > 1.0e-7 ? 20.0 * std::log10(peak) : -120.0;
+            trim = rx->eqPreampTrimDb();
+            on = eqOn;
+        } else {
+            const double peak = m_model->sliceRxPanelPeak(index);
+            meter = peak > 1.0e-7 ? 20.0 * std::log10(peak) : -120.0;
+            trim = m_model->rxPanelGuardTrimDb(index);
+            on = panelOn;
+        }
+
+        row.meter->setText(std::isfinite(meter) && meter > -200.0
+                               ? QStringLiteral("%1 dBFS").arg(meter, 0, 'f', 1)
+                               : QStringLiteral("--"));
+        row.trim->setText(trim < -0.5
+                              ? QStringLiteral("%1 dB").arg(trim, 0, 'f', 0)
+                              : QStringLiteral("0 dB"));
+
+        QString stateText;
+        QString color;
+        if (!on) {
+            stateText = tr("off");
+            color = QStringLiteral("#8fa8c0");
+        } else if (trim < -0.5) {
+            stateText = tr("trimming");
+            color = QStringLiteral("#66cc77");
+        } else {
+            stateText = tr("idle");
+            color = QStringLiteral("#8fa8c0");
+        }
+        row.state->setText(stateText);
+        row.state->setStyleSheet(
+            QStringLiteral("color: %1; font-size: 10px;").arg(color));
+    }
 }
 
 void AudioChainDialog::addRow(const QString& name, const QString& detail)
@@ -531,6 +830,7 @@ void AudioChainDialog::refresh()
                 m_driveGuard->setText(guardText);
             }
         }
+        refreshStageGuardGroup();
         return;
     }
 
@@ -668,6 +968,7 @@ void AudioChainDialog::refresh()
     setRow(11, false, -400.0, tr("slice AF"));
     setRow(12, false, -400.0, tr("master"));
     setRow(13, rx != nullptr, probe(8), tr("post-resampler"));
+    refreshStageGuardGroup();
 }
 
 } // namespace NereusSDR

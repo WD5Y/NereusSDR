@@ -1314,6 +1314,16 @@ public:
     /// out-of-range id. Written on the audio thread, read from any thread.
     float sliceRxPeak(int sliceId) const;
 
+    /// 2026.11.29 RX panel guard: a temporary linear output gain for one
+    /// slice, applied by the mixer after the post-EQ peak tap. 1.0 restores the
+    /// operator's AF path. The guard writes this, never the saved AF gain.
+    void setSliceGuardGain(int sliceId, float gain) noexcept;
+    float sliceGuardGain(int sliceId) const noexcept;
+
+    /// The output peak after the panel guard gain: what the listener actually
+    /// receives (before AF, which is per listener). 0 with no block.
+    float slicePanelPeak(int sliceId) const;
+
     /// TX-monitor block consumer. Called via Qt::DirectConnection from
     /// TxChannel::sip1OutputReady on the transmit thread (TxWorkerThread).
     /// When monitor is enabled, converts the mono block from the transmit
@@ -1897,6 +1907,13 @@ private:
     // Post-EQ receive peak per slice: the loudest sample of the most recent
     // block. Written on the audio thread, read by the RX EQ level badge.
     std::array<std::atomic<float>, kMaxSliceAudioViews> m_sliceRxPeak{};
+
+    // 2026.11.29 RX output/panel guard. The gain is a temporary multiplier
+    // applied in the mixer's per-slice level; the peak is measured after that
+    // multiplier so the guard can see its own correction. Written by the GUI
+    // thread, read by the audio thread.
+    std::array<std::atomic<float>, kMaxSliceAudioViews> m_sliceGuardGain{};
+    std::array<std::atomic<float>, kMaxSliceAudioViews> m_slicePanelPeak{};
 
     // Sub-Phase 12 Task 12.2 — live-reconfig safety mutex for the speakers
     // bus. setSpeakersConfig() acquires this during tear-down + rebuild.

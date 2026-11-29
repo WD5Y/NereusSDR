@@ -14863,6 +14863,33 @@ float RadioModel::sliceRxAudioPeak(int sliceIndex) const
     return m_audioEngine ? m_audioEngine->sliceRxPeak(sliceIndex) : 0.0f;
 }
 
+void RadioModel::setRxPanelGuardTrimDb(int sliceIndex, double trimDb)
+{
+    if (m_audioEngine == nullptr) {
+        return;
+    }
+    trimDb = std::clamp(trimDb, -12.0, 0.0);
+    const double gain = std::pow(10.0, trimDb / 20.0);
+    m_audioEngine->setSliceGuardGain(sliceIndex, static_cast<float>(gain));
+}
+
+double RadioModel::rxPanelGuardTrimDb(int sliceIndex) const
+{
+    if (m_audioEngine == nullptr) {
+        return 0.0;
+    }
+    const double gain = m_audioEngine->sliceGuardGain(sliceIndex);
+    if (!(gain > 0.0)) {
+        return -12.0;
+    }
+    return std::clamp(20.0 * std::log10(gain), -12.0, 0.0);
+}
+
+float RadioModel::sliceRxPanelPeak(int sliceIndex) const
+{
+    return m_audioEngine ? m_audioEngine->slicePanelPeak(sliceIndex) : 0.0f;
+}
+
 // â”€â”€ Phase 3F Sub-Epic J Task 5 â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 //
 // One window, one centre, N slices at their own offsets inside it. The CTUN

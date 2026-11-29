@@ -1065,6 +1065,7 @@ void RxApplet::buildUi()
             badge->setFixedHeight(15);
             badge->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
             badge->setAccessibleName(title);
+            badge->setProperty("baseTip", tip);
             badge->setToolTip(tip);
             badge->setProperty("stageLevel", 0);
             badge->setStyleSheet(QStringLiteral(
@@ -1086,14 +1087,23 @@ void RxApplet::buildUi()
                "Yellow: below -30 dBFS (low).\n"
                "Green: -30 to -3 dBFS.\n"
                "Red: above -3 dBFS (clipping risk)."));
+        m_rxPanelBadge = makeBadge(
+            QStringLiteral("RxPanelBadge"), tr("Post-panel level"),
+            tr("Peak level after the RX panel/output stage, in dBFS.\n"
+               "Yellow: below -30 dBFS (low).\n"
+               "Green: -30 to -3 dBFS.\n"
+               "Red: above -3 dBFS (clipping risk).\n"
+               "A slash adds the panel guard trim, e.g. -18/-2."));
         m_rxGuardBadge = makeBadge(
             QStringLiteral("RxGuardBadge"), tr("RX audio guard"),
-            tr("RX audio guard trim on the EQ preamp.\n"
-               "Dim: idle.\nRed: correcting / overdriven.\nGreen: clean and holding."));
+            tr("Deepest active RX stage-guard trim.\n"
+               "Dim: idle.\nRed: correcting / overdriven.\nGreen: clean and holding.\n"
+               "The EQ and panel stages carry their own trim after a slash."));
         m_rxGuardBadge->setFixedWidth(90);
         m_rxGuardBadge->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
         badges->addWidget(m_rxEqBoostBadge, 1);
         badges->addWidget(m_rxEqLevelBadge, 1);
+        badges->addWidget(m_rxPanelBadge, 1);
         badges->addWidget(m_rxGuardBadge, 0);
         m_rxEqBadgeRow->setVisible(false);
         root->addWidget(m_rxEqBadgeRow);
@@ -1977,6 +1987,21 @@ QString RxApplet::formatFilterWidth(int low, int high)
 void RxApplet::setSlice(SliceModel* slice)
 {
     if (m_slice == slice) { return; }
+    // 2026.11.29: release the guards that belonged to the outgoing slice, so
+    // its temporary trims cannot outlive the applet's view of it.
+    if (m_model && m_slice) {
+        const int oldIndex = m_slice->sliceIndex();
+        if (RxChannel* old = m_model->rxChannelForSlice(oldIndex)) {
+            old->setEqPreampTrimDb(0.0);
+        }
+        m_model->setRxPanelGuardTrimDb(oldIndex, 0.0);
+    }
+    m_rxEqGuard.reset();
+    m_rxPanelGuard.reset();
+    m_rxGuardTrimDb = 0.0;
+    m_rxGuardHot = false;
+    m_rxPanelTrimDb = 0.0;
+    m_rxPanelHot = false;
     disconnectSlice(m_slice);
     m_slice = slice;
     connectSlice(m_slice);
@@ -3699,8 +3724,11 @@ QString RxApplet::attLabelTextForTest() const
 // ---------------------------------------------------------------------------
 namespace {
 
+enum class RxGuardOutline { None, Holding, Correcting };
+
 void paintRxEqBadge(QLabel* badge, const QString& prefix, const QString& value,
-                    int level)
+                    int level,
+                    RxGuardOutline guardOutline = RxGuardOutline::None)
 {
     if (badge == nullptr) {
         return;
@@ -3710,12 +3738,15 @@ void paintRxEqBadge(QLabel* badge, const QString& prefix, const QString& value,
     if (badge->text() != text) {
         badge->setText(text);
     }
+    const int outlineCode = static_cast<int>(guardOutline);
     if (badge->property("stageLevel").toInt() == level
-        && badge->property("stageText").toString() == text) {
+        && badge->property("stageText").toString() == text
+        && badge->property("stageGuardOutline").toInt() == outlineCode) {
         return;
     }
     badge->setProperty("stageLevel", level);
     badge->setProperty("stageText", text);
+    badge->setProperty("stageGuardOutline", outlineCode);
     QString background;
     QString foreground;
     switch (level) {
@@ -3724,10 +3755,16 @@ void paintRxEqBadge(QLabel* badge, const QString& prefix, const QString& value,
     case 3:  background = QStringLiteral("#b3261e"); foreground = QStringLiteral("#ffffff"); break;
     default: background = QStringLiteral("#333333"); foreground = QStringLiteral("#9a9a9a"); break;
     }
+    QString border = QStringLiteral(" border: none;");
+    if (guardOutline == RxGuardOutline::Correcting) {
+        border = QStringLiteral(" border: 1px solid #ff7777;");
+    } else if (guardOutline == RxGuardOutline::Holding) {
+        border = QStringLiteral(" border: 1px solid #66cc77;");
+    }
     badge->setStyleSheet(QStringLiteral(
         "QLabel { background: %1; color: %2; border-radius: 3px;"
-        " font-size: 7.5pt; font-weight: 600; padding: 0 2px; }")
-        .arg(background, foreground));
+        " font-size: 7.5pt; font-weight: 600; padding: 0 2px;%3 }")
+        .arg(background, foreground, border));
 }
 
 } // namespace
@@ -3760,148 +3797,289 @@ void RxApplet::refreshRxEqBadges()
     if (!m_model || m_rxEqBadgeRow == nullptr) {
         return;
     }
-    const bool on = m_model->rxEqModel().rxEqEnabled()
-                    && !m_model->transmitModel().txAudioCheckEnabled();
-    m_rxEqBadgeRow->setVisible(on);
-    if (!on) {
-        m_rxEqLevelHoldDb = -120.0;
+    const bool eqOn = m_model->rxEqModel().rxEqEnabled()
+                      && !m_model->transmitModel().txAudioCheckEnabled();
+    const bool eqGuardOn =
+        AppSettings::instance().value(QStringLiteral("rx/audioGuard"),
+                                      QStringLiteral("True")).toString()
+        != QStringLiteral("False");
+    const bool panelGuardOn =
+        AppSettings::instance().value(QStringLiteral("rx/stageGuard/panel/enabled"),
+                                      QStringLiteral("True")).toString()
+        != QStringLiteral("False");
+    const bool showRow = eqOn || panelGuardOn;
+
+    m_rxEqBadgeRow->setVisible(showRow);
+    if (m_rxEqBoostBadge) { m_rxEqBoostBadge->setVisible(eqOn); }
+    if (m_rxEqLevelBadge) { m_rxEqLevelBadge->setVisible(eqOn); }
+    if (m_rxPanelBadge) { m_rxPanelBadge->setVisible(panelGuardOn); }
+    if (m_rxGuardBadge) {
+        m_rxGuardBadge->setVisible(showRow && (eqGuardOn || panelGuardOn));
+    }
+
+    RxChannel* channel = m_slice
+        ? m_model->rxChannelForSlice(m_slice->sliceIndex()) : nullptr;
+
+    if (!eqOn || !eqGuardOn) {
+        m_rxEqGuard.reset();
         m_rxGuardTrimDb = 0.0;
-        m_rxGuardHotPolls = 0;
-        m_rxGuardLowSinceMs = 0;
         m_rxGuardHot = false;
+        m_rxEqGuardHotUntilMs = 0;
+        if (channel) { channel->setEqPreampTrimDb(0.0); }
+    }
+    if (!panelGuardOn) {
+        m_rxPanelGuard.reset();
+        m_rxPanelTrimDb = 0.0;
+        m_rxPanelHot = false;
+        m_rxPanelHotUntilMs = 0;
         if (m_slice) {
-            if (RxChannel* ch = m_model->rxChannelForSlice(m_slice->sliceIndex())) {
-                ch->setEqPreampTrimDb(0.0);
-            }
+            m_model->setRxPanelGuardTrimDb(m_slice->sliceIndex(), 0.0);
         }
+    }
+
+    if (!showRow) {
+        m_rxEqLevelHoldDb = -120.0;
+        m_rxPanelMeterDb = -120.0;
         updateRxGuardIndication();
         return;
     }
-    const double boost = rxEqMaxBoostDb();
-    const int level = boost > 9.0 ? 3 : (boost <= 0.0 ? 1 : 2);
-    paintRxEqBadge(m_rxEqBoostBadge, QStringLiteral("BOOST"),
-                   QString::number(qRound(boost)), level);
+
+    if (eqOn) {
+        const double boost = rxEqMaxBoostDb();
+        const int level = boost > 9.0 ? 3 : (boost <= 0.0 ? 1 : 2);
+        paintRxEqBadge(m_rxEqBoostBadge, QStringLiteral("BOOST"),
+                       QString::number(qRound(boost)), level);
+    }
 }
 
 void RxApplet::pollRxEqMeters()
 {
-    if (!m_model || !m_slice || m_rxEqBadgeRow == nullptr
-        || !m_rxEqBadgeRow->isVisible()) {
+    if (!m_model || !m_slice || m_rxEqBadgeRow == nullptr) {
         return;
     }
+    // Keep the row's visibility in step with the guard settings, including a
+    // panel-only configuration where the RX EQ itself is off.
+    refreshRxEqBadges();
+    if (!m_rxEqBadgeRow->isVisible()) {
+        return;
+    }
+
     const double peak =
         static_cast<double>(m_model->sliceRxAudioPeak(m_slice->sliceIndex()));
     const double levelDb =
         peak > 1.0e-7 ? 20.0 * std::log10(peak) : -120.0;
-
-    // RX audio guard: a ratchet on the graphic-EQ preamp, so an EQ boost that
-    // drives the output to full scale is trimmed without touching the saved
-    // curve. Mic-referenced style, but the RX reference is the post-EQ peak.
-    {
-        RxChannel* channel = m_model->rxChannelForSlice(m_slice->sliceIndex());
-        const bool guardEnabled =
-            AppSettings::instance().value(QStringLiteral("rx/audioGuard"),
-                                          QStringLiteral("True")).toString()
-            != QStringLiteral("False");
-        if (channel == nullptr) {
-            m_rxGuardTrimDb = 0.0;
-            m_rxGuardHotPolls = 0;
-            m_rxGuardLowSinceMs = 0;
-            m_rxGuardHot = false;
-        } else if (!guardEnabled) {
-            if (m_rxGuardTrimDb != 0.0 || channel->eqPreampTrimDb() != 0.0) {
-                m_rxGuardTrimDb = 0.0;
-                m_rxGuardHotPolls = 0;
-                m_rxGuardHot = false;
-                channel->setEqPreampTrimDb(0.0);
-            }
-            m_rxGuardLowSinceMs = 0;
-        } else {
-            if (!qFuzzyCompare(channel->eqPreampTrimDb() + 1.0,
-                               m_rxGuardTrimDb + 1.0)) {
-                m_rxGuardTrimDb = channel->eqPreampTrimDb();
-            }
-            const qint64 now = QDateTime::currentMSecsSinceEpoch();
-            const GuardAttackPreset attack =
-                guardAttackPreset(QStringLiteral("rx/guardAttack"));
-            const bool hot = m_rxEqLevelHoldDb > -3.0;
-            if (hot) {
-                m_rxGuardLowSinceMs = 0;
-                m_rxGuardHot = true;
-                ++m_rxGuardHotPolls;
-                if (m_rxGuardHotPolls >= attack.confirmPolls
-                    && m_rxGuardTrimDb > -12.0
-                    && now - m_rxGuardLastChangeMs >= attack.stepMs) {
-                    m_rxGuardTrimDb = std::max(-12.0, m_rxGuardTrimDb - 1.0);
-                    channel->setEqPreampTrimDb(m_rxGuardTrimDb);
-                    m_rxGuardHotPolls = 0;
-                    m_rxGuardLastChangeMs = now;
-                }
-            } else {
-                m_rxGuardHotPolls = 0;
-                m_rxGuardHot = false;
-                // Verify before releasing. The meter is after the EQ trim, so
-                // add the trim back to estimate the untrimmed signal: a raw
-                // signal that still needs the trim never releases, while a
-                // genuinely weaker one does. The Release preset sets the hold
-                // and recovery rate (default 3 s, 1 dB/s).
-                const GuardReleasePreset release =
-                    guardReleasePreset(QStringLiteral("rx/guardRelease"));
-                const double rawHoldDb = m_rxEqLevelHoldDb - m_rxGuardTrimDb;
-                // The hold timer only runs while a trim is actually applied;
-                // otherwise a quiet signal would leave a stale timer and the
-                // next Test/attack would release immediately.
-                if (release.enabled && m_rxGuardTrimDb < 0.0
-                    && rawHoldDb < -6.0) {
-                    if (m_rxGuardLowSinceMs == 0) { m_rxGuardLowSinceMs = now; }
-                } else {
-                    m_rxGuardLowSinceMs = 0;
-                }
-                if (release.enabled && m_rxGuardTrimDb < 0.0
-                    && m_rxGuardLowSinceMs != 0
-                    && now - m_rxGuardLowSinceMs >= release.holdMs
-                    && now - m_rxGuardLastChangeMs >= release.stepMs) {
-                    m_rxGuardTrimDb = std::min(0.0, m_rxGuardTrimDb + 1.0);
-                    channel->setEqPreampTrimDb(m_rxGuardTrimDb);
-                    m_rxGuardLastChangeMs = now;
-                    if (m_rxGuardTrimDb == 0.0) { m_rxGuardLowSinceMs = 0; }
-                }
-            }
-        }
-    }
+    const double panelPeak =
+        static_cast<double>(m_model->sliceRxPanelPeak(m_slice->sliceIndex()));
+    const double panelDb =
+        panelPeak > 1.0e-7 ? 20.0 * std::log10(panelPeak) : -120.0;
 
     // Peak hold: the loudest of the last second, falling 15 dB/s.
     m_rxEqLevelHoldDb = std::max(levelDb, m_rxEqLevelHoldDb - 1.5);
+    m_rxPanelMeterDb = std::max(panelDb, m_rxPanelMeterDb - 1.5);
 
-    QString value = QStringLiteral("--");
-    int level = 0;
-    if (m_rxEqLevelHoldDb > -60.0) {
-        value = QString::number(qRound(m_rxEqLevelHoldDb));
-        level = m_rxEqLevelHoldDb < -30.0 ? 1
-              : m_rxEqLevelHoldDb > -3.0  ? 3
-                                          : 2;
+    const bool eqOn = m_model->rxEqModel().rxEqEnabled()
+                      && !m_model->transmitModel().txAudioCheckEnabled();
+    const bool eqGuardOn =
+        AppSettings::instance().value(QStringLiteral("rx/audioGuard"),
+                                      QStringLiteral("True")).toString()
+        != QStringLiteral("False");
+    const bool panelGuardOn =
+        AppSettings::instance().value(QStringLiteral("rx/stageGuard/panel/enabled"),
+                                      QStringLiteral("True")).toString()
+        != QStringLiteral("False");
+
+    RxChannel* channel = m_model->rxChannelForSlice(m_slice->sliceIndex());
+    const qint64 now = QDateTime::currentMSecsSinceEpoch();
+    const GuardAttackPreset attack =
+        guardAttackPreset(QStringLiteral("rx/guardAttack"));
+    const GuardReleasePreset release =
+        guardReleasePreset(QStringLiteral("rx/guardRelease"));
+
+    StageGuard::Policy policy;
+    policy.attackConfirmPolls = attack.confirmPolls;
+    policy.attackStepMs = attack.stepMs;
+    policy.releaseStepMs = release.stepMs;
+    policy.releaseHoldMs = release.holdMs;
+    policy.releaseHysteresisDb = 3.0;
+    policy.maxTrimDb = -12.0;
+    if (!release.enabled) {
+        // "Hold" means Reset only: make the release hold effectively infinite.
+        policy.releaseHoldMs = 24LL * 60 * 60 * 1000;
+        policy.releaseStepMs = policy.releaseHoldMs;
     }
-    paintRxEqBadge(m_rxEqLevelBadge, QStringLiteral("LVL"), value, level);
 
-    {
-        QString guardValue;
-        int guardLevel = 0;
-        if (m_rxGuardTrimDb < -0.5) {
-            guardValue = QString::number(qRound(m_rxGuardTrimDb));
-            guardLevel = m_rxGuardHot ? 3 : 2;
+    // EQ stage: its meter is the post-EQ peak. Only its own preamp trim moves.
+    if (channel && eqOn && eqGuardOn) {
+        policy.ceilingDb = std::clamp(
+            AppSettings::instance()
+                .value(QStringLiteral("rx/stageGuard/eq/ceilingDb"), -3.0)
+                .toDouble(), -24.0, 0.0);
+        m_rxEqGuard.setPolicy(policy);
+        // Adopt a Test/Reset or a rebuilt channel's trim before stepping, so
+        // the guard does not fight an externally applied value.
+        const double actualTrim = channel->eqPreampTrimDb();
+        if (!qFuzzyCompare(actualTrim + 1.0, m_rxEqGuard.trimDb() + 1.0)) {
+            m_rxEqGuard.adoptTrimDb(actualTrim, now);
         }
-        paintRxEqBadge(m_rxGuardBadge, QStringLiteral("GUARD"),
-                       guardValue, guardLevel);
+        const double before = m_rxEqGuard.trimDb();
+        if (m_rxEqGuard.step(m_rxEqLevelHoldDb, now)) {
+            channel->setEqPreampTrimDb(m_rxEqGuard.trimDb());
+        }
+        if (m_rxEqGuard.trimDb() < before - 0.01 || m_rxEqGuard.hot()) {
+            m_rxEqGuardHotUntilMs = now + 1500;
+        }
+        m_rxGuardTrimDb = m_rxEqGuard.trimDb();
+        m_rxGuardHot = m_rxEqGuard.hot() || now < m_rxEqGuardHotUntilMs;
+    } else {
+        m_rxEqGuard.reset();
+        m_rxGuardTrimDb = 0.0;
+        m_rxGuardHot = false;
+        if (channel) { channel->setEqPreampTrimDb(0.0); }
     }
+
+    // Panel/output stage: AudioEngine applies the temporary gain after the
+    // post-EQ tap. Its own peak is measured after that gain, so the guard
+    // sees the effect of its correction.
+    if (panelGuardOn) {
+        policy.ceilingDb = std::clamp(
+            AppSettings::instance()
+                .value(QStringLiteral("rx/stageGuard/panel/ceilingDb"), -3.0)
+                .toDouble(), -24.0, 0.0);
+        m_rxPanelGuard.setPolicy(policy);
+        const double actualTrim =
+            m_model->rxPanelGuardTrimDb(m_slice->sliceIndex());
+        if (!qFuzzyCompare(actualTrim + 1.0, m_rxPanelGuard.trimDb() + 1.0)) {
+            m_rxPanelGuard.adoptTrimDb(actualTrim, now);
+        }
+        const double before = m_rxPanelGuard.trimDb();
+        if (m_rxPanelGuard.step(panelDb, now)) {
+            m_model->setRxPanelGuardTrimDb(m_slice->sliceIndex(),
+                                           m_rxPanelGuard.trimDb());
+        }
+        if (m_rxPanelGuard.trimDb() < before - 0.01 || m_rxPanelGuard.hot()) {
+            m_rxPanelHotUntilMs = now + 1500;
+        }
+        m_rxPanelTrimDb = m_rxPanelGuard.trimDb();
+        m_rxPanelHot = m_rxPanelGuard.hot() || now < m_rxPanelHotUntilMs;
+    } else {
+        m_rxPanelGuard.reset();
+        m_rxPanelTrimDb = 0.0;
+        m_rxPanelHot = false;
+        m_model->setRxPanelGuardTrimDb(m_slice->sliceIndex(), 0.0);
+    }
+
+    const auto whole = [](double value) {
+        return QString::number(qRound(value));
+    };
+    const auto withGuard = [&whole](QString value, double trim, bool hot) {
+        if (value.isEmpty()) { return value; }
+        if (trim < -0.5) {
+            value += QLatin1Char('/') + whole(trim);
+        } else if (hot) {
+            value += QLatin1Char('!');
+        }
+        return value;
+    };
+    const auto outlineFor = [](double trim, bool hot) {
+        if (trim < -0.5) {
+            return hot ? RxGuardOutline::Correcting : RxGuardOutline::Holding;
+        }
+        return hot ? RxGuardOutline::Correcting : RxGuardOutline::None;
+    };
+    const auto setGuardTip = [this, &whole](QLabel* badge, double trim,
+                                            bool hot) {
+        if (badge == nullptr) { return; }
+        const QString base = badge->property("baseTip").toString();
+        if (base.isEmpty()) { return; }
+        QString tip = base;
+        if (trim < -0.5) {
+            tip += tr("\n\nGuard: %1 dB (%2).")
+                       .arg(whole(trim),
+                            hot ? tr("correcting") : tr("holding"));
+        } else if (hot) {
+            tip += tr("\n\nGuard: over the ceiling, correcting.");
+        } else {
+            tip += tr("\n\nGuard: idle.");
+        }
+        if (badge->toolTip() != tip) { badge->setToolTip(tip); }
+    };
+
+    if (eqOn) {
+        QString value = QStringLiteral("--");
+        int level = 0;
+        if (m_rxEqLevelHoldDb > -60.0) {
+            value = whole(m_rxEqLevelHoldDb);
+            level = m_rxEqLevelHoldDb < -30.0 ? 1
+                  : m_rxEqLevelHoldDb > -3.0  ? 3
+                                              : 2;
+        }
+        value = withGuard(value, m_rxGuardTrimDb, m_rxGuardHot);
+        paintRxEqBadge(m_rxEqLevelBadge, QStringLiteral("LVL"), value, level,
+                       outlineFor(m_rxGuardTrimDb, m_rxGuardHot));
+        setGuardTip(m_rxEqLevelBadge, m_rxGuardTrimDb, m_rxGuardHot);
+    }
+
+    if (panelGuardOn) {
+        QString value = QStringLiteral("--");
+        int level = 0;
+        if (m_rxPanelMeterDb > -60.0) {
+            value = whole(m_rxPanelMeterDb);
+            level = m_rxPanelMeterDb < -30.0 ? 1
+                  : m_rxPanelMeterDb > -3.0  ? 3
+                                             : 2;
+        }
+        value = withGuard(value, m_rxPanelTrimDb, m_rxPanelHot);
+        paintRxEqBadge(m_rxPanelBadge, QStringLiteral("PNL"), value, level,
+                       outlineFor(m_rxPanelTrimDb, m_rxPanelHot));
+        setGuardTip(m_rxPanelBadge, m_rxPanelTrimDb, m_rxPanelHot);
+    }
+
+    // One summary pill, matching TX's GUARD: deepest trim, red correcting,
+    // green holding, with the per-stage values in the tooltip.
+    const double deepest = std::min({0.0, m_rxGuardTrimDb, m_rxPanelTrimDb});
+    const bool anyHot = m_rxGuardHot || m_rxPanelHot;
+    QStringList parts;
+    if (m_rxGuardTrimDb < -0.5) {
+        parts << tr("EQ %1").arg(whole(m_rxGuardTrimDb));
+    }
+    if (m_rxPanelTrimDb < -0.5) {
+        parts << tr("Panel %1").arg(whole(m_rxPanelTrimDb));
+    }
+    QString guardValue;
+    int guardLevel = 0;
+    if (deepest < -0.5) {
+        guardValue = whole(deepest);
+        guardLevel = anyHot ? 3 : 2;
+    } else if (anyHot) {
+        guardValue = QStringLiteral("!");
+        guardLevel = 3;
+    }
+    paintRxEqBadge(m_rxGuardBadge, QStringLiteral("GUARD"), guardValue,
+                   guardLevel,
+                   deepest < -0.5
+                       ? (anyHot ? RxGuardOutline::Correcting
+                                 : RxGuardOutline::Holding)
+                       : (anyHot ? RxGuardOutline::Correcting
+                                 : RxGuardOutline::None));
+    if (m_rxGuardBadge) {
+        m_rxGuardBadge->setToolTip(
+            parts.isEmpty()
+                ? tr("Guard summary: no RX stage is trimming.")
+                : tr("Guard summary (deepest trim shown): %1")
+                      .arg(parts.join(QStringLiteral(", "))));
+    }
+
+    m_rxGuardTrimDb = deepest;
+    m_rxGuardHot = anyHot;
     updateRxGuardIndication();
 }
 
 void RxApplet::updateRxGuardIndication()
 {
     if (!m_rxStagesBtn) { return; }
-    const bool trimming = m_rxGuardTrimDb < -0.5;
+    const bool trimming = m_rxGuardTrimDb < -0.5 || m_rxGuardHot;
     const QString color = trimming
-        ? (m_rxGuardHot ? QStringLiteral("#ff5555") : QStringLiteral("#55cc66"))
+        ? (m_rxGuardHot ? QStringLiteral("#b3261e") : QStringLiteral("#1f7a34"))
         : QString();
     if (m_rxStagesBtn->property("guardColor").toString() == color) {
         return;
@@ -3917,7 +4095,7 @@ void RxApplet::updateRxGuardIndication()
                              : QStringLiteral("1px solid ") + color));
     m_rxStagesBtn->setToolTip(
         trimming
-            ? tr("RX audio chain — guard %1 dB (%2)")
+            ? tr("RX audio chain - guard %1 dB (%2)")
                   .arg(QString::number(qRound(m_rxGuardTrimDb)),
                        m_rxGuardHot ? tr("correcting") : tr("holding"))
             : tr("Open the RX audio chain: every stage in signal order "

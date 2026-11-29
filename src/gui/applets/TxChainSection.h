@@ -115,7 +115,7 @@ class TxChainSection : public QWidget
     Q_OBJECT
 public:
     // Which stage's adjustment a badge click asks for.
-    enum class Stage { Lev, Eq, Cfc, Alc };
+    enum class Stage { Lev, Eq, Cfc, Comp, Alc };
     Q_ENUM(Stage)
 
     // Live stage quality, polled while the chain runs. Reductions are the
@@ -129,9 +129,25 @@ public:
         double eqDb{0.0};
         bool cfcOn{false};
         double cfcReductionDb{0.0};
+        bool compOn{false};
+        double compDb{0.0};
         double alcReductionDb{0.0};
         double driveGuardDb{0.0};   // negative input trim while the guard acts
         bool driveGuardHot{false};  // true while overdriven or just corrected
+
+        // 2026.11.29 per-stage guards. Each trim is the temporary dB layered
+        // on that stage's saved gain; hot is true while correcting or just
+        // corrected. The badges show the trim after a slash.
+        double levGuardDb{0.0};
+        bool   levGuardHot{false};
+        double eqGuardDb{0.0};
+        bool   eqGuardHot{false};
+        double cfcGuardDb{0.0};
+        bool   cfcGuardHot{false};
+        double compGuardDb{0.0};
+        bool   compGuardHot{false};
+        double alcGuardDb{0.0};
+        bool   alcGuardHot{false};
     };
 
     // rowSpacing is the gap the applet's own column puts between rows, so the
@@ -152,6 +168,7 @@ public:
     QLabel* levBadge() const { return m_levBadge; }
     QLabel* eqBadge() const { return m_eqBadge; }
     QLabel* cfcBadge() const { return m_cfcBadge; }
+    QLabel* compBadge() const { return m_compBadge; }
     QLabel* alcBadge() const { return m_alcBadge; }
 
     // The row's parts, which a container copy hides and orders
@@ -182,6 +199,7 @@ private:
     QLabel* m_levBadge = nullptr;
     QLabel* m_eqBadge = nullptr;
     QLabel* m_cfcBadge = nullptr;
+    QLabel* m_compBadge = nullptr;
     QLabel* m_alcBadge = nullptr;
     QLabel* m_guardBadge = nullptr;
 };

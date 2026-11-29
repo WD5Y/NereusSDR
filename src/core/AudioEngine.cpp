@@ -578,6 +578,10 @@ AudioEngine::AudioEngine(QObject* parent)
     m_cwSidetoneScratch.assign(static_cast<size_t>(kMixScratchMinFrames) * 2, 0.0f);
     m_cwSidetone.setEdge(CwSidetone::kRaisedCosineEdge, CwSidetone::kDefaultEdgeSeconds);
     m_cwSidetone.configure(kMasterMixSampleRateHz, kMixScratchMinFrames);
+    // 2026.11.29: unity until an RX panel guard writes a trim.
+    for (auto& gain : m_sliceGuardGain) {
+        gain.store(1.0f, std::memory_order_relaxed);
+    }
     for (int k = 0; k < kMaxOwnerMixes; ++k) {
         m_ownerSpeakersScratch[static_cast<size_t>(k)].assign(
             static_cast<size_t>(kMixScratchMinFrames) * 2, 0.0f);
@@ -4534,6 +4538,15 @@ void AudioEngine::rxBlockReady(int sliceId, const float* samples, int frames)
     // RX EQ badge tap: the loudest sample in this block, after WDSP's RX EQ
     // and before AF, volume and mute. A muted slice reads 0 so a muted
     // receiver does not look alive to the meter.
+    //
+    // 2026.11.29: the panel guard is a temporary mixer gain after this tap.
+    // The EQ guard keeps reading the pre-guard peak, so the two stages do not
+    // fight; the panel guard reads the post-gain peak below.
+    const float panelGuardGain =
+        (sliceId >= 0 && sliceId < kMaxSliceAudioViews)
+            ? m_sliceGuardGain[static_cast<size_t>(sliceId)].load(
+                  std::memory_order_acquire)
+            : 1.0f;
     if (sliceId >= 0 && sliceId < kMaxSliceAudioViews) {
         float peak = 0.0f;
         if (!slice.muted) {
@@ -4547,13 +4560,18 @@ void AudioEngine::rxBlockReady(int sliceId, const float* samples, int frames)
         }
         m_sliceRxPeak[static_cast<size_t>(sliceId)].store(
             peak, std::memory_order_relaxed);
+        m_slicePanelPeak[static_cast<size_t>(sliceId)].store(
+            peak * panelGuardGain, std::memory_order_relaxed);
     }
     //
     // Slice control plan Task 6 (JJ's ruling): the slice's AF level rides
     // in too. WDSP's panel gain stays at 1.0, so the mixer applies AF to
-    // the controller's sums and each listener's own level to its sum.
+    // the controller's sums and each listener's own level to its sum. The
+    // panel guard multiplies that level; it never writes the saved AF value.
+    const float mixerGain =
+        std::clamp(slice.afGain * panelGuardGain, 0.0f, 1.0f);
     m_masterMix.accumulate(sliceId, samples, frames, slice.muted,
-                           toHeadphones, slice.afGain);
+                           toHeadphones, mixerGain);
 
     // Anti-VOX hears exactly what the speakers hear. From Thetis
     // cmaster.c:370-372 [v2.10.3.15], every sub-receiver's audio is handed
@@ -4580,7 +4598,7 @@ void AudioEngine::rxBlockReady(int sliceId, const float* samples, int frames)
     //
     // Slice control plan Task 6: at the AF level, as the speakers hear it.
     m_antiVoxMix.accumulate(sliceId, samples, frames, slice.muted,
-                            toHeadphones, slice.afGain);
+                            toHeadphones, mixerGain);
 
     // VAX tap receives raw demodulated audio — pre-MasterMixer gain/pan,
     // pre-master-volume, matching Thetis VAC behavior and the spec §3.4
@@ -4669,6 +4687,36 @@ float AudioEngine::sliceRxPeak(int sliceId) const
         return 0.0f;
     }
     return m_sliceRxPeak[static_cast<size_t>(sliceId)].load(
+        std::memory_order_relaxed);
+}
+
+void AudioEngine::setSliceGuardGain(int sliceId, float gain) noexcept
+{
+    if (sliceId < 0 || sliceId >= kMaxSliceAudioViews) {
+        return;
+    }
+    if (!std::isfinite(gain)) {
+        gain = 1.0f;
+    }
+    m_sliceGuardGain[static_cast<size_t>(sliceId)].store(
+        std::clamp(gain, 0.0f, 1.0f), std::memory_order_release);
+}
+
+float AudioEngine::sliceGuardGain(int sliceId) const noexcept
+{
+    if (sliceId < 0 || sliceId >= kMaxSliceAudioViews) {
+        return 1.0f;
+    }
+    return m_sliceGuardGain[static_cast<size_t>(sliceId)].load(
+        std::memory_order_acquire);
+}
+
+float AudioEngine::slicePanelPeak(int sliceId) const
+{
+    if (sliceId < 0 || sliceId >= kMaxSliceAudioViews) {
+        return 0.0f;
+    }
+    return m_slicePanelPeak[static_cast<size_t>(sliceId)].load(
         std::memory_order_relaxed);
 }
 

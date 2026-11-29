@@ -9,9 +9,11 @@
 #include <QMouseEvent>
 #include <QPushButton>
 #include <QSizePolicy>
+#include <QStringList>
 #include <QVBoxLayout>
 #include <QWidget>
 
+#include <algorithm>
 #include <functional>
 
 // =================================================================
@@ -265,7 +267,9 @@ void TxChainSection::buildUI(int rowSpacing)
             badge->setFixedHeight(15);
             badge->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
             badge->setAccessibleName(title);
-            badge->setToolTip(tip + tr("\n\nClick for adjustments."));
+            const QString baseTip = tip + tr("\n\nClick for adjustments.");
+            badge->setProperty("baseTip", baseTip);
+            badge->setToolTip(baseTip);
             badge->setCursor(Qt::PointingHandCursor);
             badge->onClick = [this, stage] { emit adjustRequested(stage); };
             badge->setProperty("stageLevel", 0);
@@ -296,7 +300,16 @@ void TxChainSection::buildUI(int rowSpacing)
             tr("CFC gain reduction (GR = gain reduction, not level), live while transmitting.\n"
                "Yellow: under 1 dB (not compressing).\n"
                "Green: 1 to 8 dB.\n"
-               "Red: over 8 dB (too much compression)."));
+               "Red: over 8 dB (too much compression).\n"
+               "A slash adds the per-stage guard trim, e.g. 4/-2."));
+        m_compBadge = makeBadge(
+            Stage::Comp,
+            QStringLiteral("TxCompBadge"), tr("Compressor peak level"),
+            tr("PROC/COMP output peak level, live while transmitting.\n"
+               "Yellow: below -30 dB (little drive).\n"
+               "Green: -30 to -3 dB.\n"
+               "Red: above -3 dB (near clipping).\n"
+               "A slash adds the per-stage guard trim, e.g. -18/-2."));
         m_alcBadge = makeBadge(
             Stage::Alc,
             QStringLiteral("TxAlcBadge"), tr("ALC gain reduction (GR)"),
@@ -308,6 +321,7 @@ void TxChainSection::buildUI(int rowSpacing)
         row->addWidget(m_levBadge, 1);
         row->addWidget(m_eqBadge, 1);
         row->addWidget(m_cfcBadge, 1);
+        row->addWidget(m_compBadge, 1);
         row->addWidget(m_alcBadge, 1);
 
         vbox->addLayout(row);
@@ -345,7 +359,7 @@ void TxChainSection::buildUI(int rowSpacing)
         m_guardBadge->setObjectName(QStringLiteral("TxGuardBadge"));
         m_guardBadge->setAlignment(Qt::AlignCenter);
         m_guardBadge->setFixedHeight(15);
-        m_guardBadge->setMinimumWidth(64);
+        m_guardBadge->setMinimumWidth(90);
         m_guardBadge->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
         m_guardBadge->setAccessibleName(tr("TX drive guard"));
         m_guardBadge->setToolTip(tr("Drive guard input trim: dim idle, red "
@@ -372,8 +386,10 @@ void TxChainSection::buildUI(int rowSpacing)
 // because this runs on the 100 ms meter tick.
 namespace {
 
+enum class GuardOutline { None, Holding, Correcting };
+
 void paintBadge(QLabel* badge, const QString& prefix, const QString& value,
-                int level)
+                int level, GuardOutline guardOutline = GuardOutline::None)
 {
     if (badge == nullptr) {
         return;
@@ -383,12 +399,15 @@ void paintBadge(QLabel* badge, const QString& prefix, const QString& value,
     if (badge->text() != text) {
         badge->setText(text);
     }
+    const int outlineCode = static_cast<int>(guardOutline);
     if (badge->property("stageLevel").toInt() == level
-        && badge->property("stageText").toString() == text) {
+        && badge->property("stageText").toString() == text
+        && badge->property("stageGuardOutline").toInt() == outlineCode) {
         return;
     }
     badge->setProperty("stageLevel", level);
     badge->setProperty("stageText", text);
+    badge->setProperty("stageGuardOutline", outlineCode);
     QString background;
     QString foreground;
     switch (level) {
@@ -397,10 +416,19 @@ void paintBadge(QLabel* badge, const QString& prefix, const QString& value,
     case 3:  background = QStringLiteral("#b3261e"); foreground = QStringLiteral("#ffffff"); break;
     default: background = QStringLiteral("#333333"); foreground = QStringLiteral("#9a9a9a"); break;
     }
+    // The stage's own meter keeps its fill colour. Guard activity is the same
+    // thin outline on every pill: red correcting, green holding. An amber CFC
+    // and a guarded EQ therefore cannot be confused.
+    QString border = QStringLiteral(" border: none;");
+    if (guardOutline == GuardOutline::Correcting) {
+        border = QStringLiteral(" border: 1px solid #ff7777;");
+    } else if (guardOutline == GuardOutline::Holding) {
+        border = QStringLiteral(" border: 1px solid #66cc77;");
+    }
     badge->setStyleSheet(QStringLiteral(
         "QLabel { background: %1; color: %2; border-radius: 3px;"
-        " font-size: 7.5pt; font-weight: 600; padding: 0 2px; }")
-        .arg(background, foreground));
+        " font-size: 7.5pt; font-weight: 600; padding: 0 2px;%3 }")
+        .arg(background, foreground, border));
 }
 
 } // namespace
@@ -410,6 +438,45 @@ void TxChainSection::setStageReadings(const StageReadings& readings)
     constexpr double kNoReading = -300.0;
     const auto whole = [](double value) {
         return QString::number(qRound(value));
+    };
+
+    // A guarded stage keeps its own meter value and shows the temporary trim
+    // after a slash. A hot-but-not-yet-trimmed stage gets a bang. The badge
+    // border, not its fill colour, marks guard activity, so an amber CFC and a
+    // guarded EQ stay distinguishable.
+    const auto withGuard = [&whole](QString value, double trim, bool hot) {
+        if (value.isEmpty()) { return value; }
+        if (trim < -0.5) {
+            value += QLatin1Char('/') + whole(trim);
+        } else if (hot) {
+            value += QLatin1Char('!');
+        }
+        return value;
+    };
+    const auto guardOutline = [](double trim, bool hot) {
+        if (trim < -0.5) {
+            return hot ? GuardOutline::Correcting : GuardOutline::Holding;
+        }
+        return hot ? GuardOutline::Correcting : GuardOutline::None;
+    };
+    const auto setGuardTip = [this, &whole](QLabel* badge, double trim,
+                                            bool hot) {
+        if (badge == nullptr) { return; }
+        const QString base = badge->property("baseTip").toString();
+        if (base.isEmpty()) { return; }
+        QString tip = base;
+        if (trim < -0.5) {
+            tip += tr("\n\nGuard: %1 dB (%2).")
+                       .arg(whole(trim),
+                            hot ? tr("correcting") : tr("holding"));
+        } else if (hot) {
+            tip += tr("\n\nGuard: over the ceiling, correcting.");
+        } else {
+            tip += tr("\n\nGuard: idle.");
+        }
+        if (badge->toolTip() != tip) {
+            badge->setToolTip(tip);
+        }
     };
 
     // LEV/COMP: the leveler's gain reduction, positive dB.
@@ -423,7 +490,10 @@ void TxChainSection::setStageReadings(const StageReadings& readings)
                   : readings.compReductionDb < 1.0  ? 1
                                                     : 2;
         }
-        paintBadge(m_levBadge, QStringLiteral("LEV GR"), value, level);
+        value = withGuard(value, readings.levGuardDb, readings.levGuardHot);
+        paintBadge(m_levBadge, QStringLiteral("LEV"), value, level,
+                   guardOutline(readings.levGuardDb, readings.levGuardHot));
+        setGuardTip(m_levBadge, readings.levGuardDb, readings.levGuardHot);
     }
 
     // EQ: post-EQ peak level, dBFS (negative).
@@ -436,7 +506,10 @@ void TxChainSection::setStageReadings(const StageReadings& readings)
                   : readings.eqDb < -30.0 ? 1
                                           : 2;
         }
-        paintBadge(m_eqBadge, QStringLiteral("EQ"), value, level);
+        value = withGuard(value, readings.eqGuardDb, readings.eqGuardHot);
+        paintBadge(m_eqBadge, QStringLiteral("EQ"), value, level,
+                   guardOutline(readings.eqGuardDb, readings.eqGuardHot));
+        setGuardTip(m_eqBadge, readings.eqGuardDb, readings.eqGuardHot);
     }
 
     // CFC: gain reduction, positive dB.
@@ -450,7 +523,26 @@ void TxChainSection::setStageReadings(const StageReadings& readings)
                   : readings.cfcReductionDb < 1.0 ? 1
                                                   : 2;
         }
-        paintBadge(m_cfcBadge, QStringLiteral("CFC GR"), value, level);
+        value = withGuard(value, readings.cfcGuardDb, readings.cfcGuardHot);
+        paintBadge(m_cfcBadge, QStringLiteral("CFC"), value, level,
+                   guardOutline(readings.cfcGuardDb, readings.cfcGuardHot));
+        setGuardTip(m_cfcBadge, readings.cfcGuardDb, readings.cfcGuardHot);
+    }
+
+    // COMP/PROC: output peak level, dBFS (negative).
+    {
+        QString value;
+        int level = 0;
+        if (readings.keyed && readings.compOn && readings.compDb > kNoReading) {
+            value = whole(readings.compDb);
+            level = readings.compDb > -3.0  ? 3
+                  : readings.compDb < -30.0 ? 1
+                                            : 2;
+        }
+        value = withGuard(value, readings.compGuardDb, readings.compGuardHot);
+        paintBadge(m_compBadge, QStringLiteral("CMP"), value, level,
+                   guardOutline(readings.compGuardDb, readings.compGuardHot));
+        setGuardTip(m_compBadge, readings.compGuardDb, readings.compGuardHot);
     }
 
     // ALC: gain reduction, negative dB (0 when the ALC is not acting).
@@ -463,17 +555,38 @@ void TxChainSection::setStageReadings(const StageReadings& readings)
                   : readings.alcReductionDb > -0.5 ? 1
                                                    : 2;
         }
-        paintBadge(m_alcBadge, QStringLiteral("ALC GR"), value, level);
+        value = withGuard(value, readings.alcGuardDb, readings.alcGuardHot);
+        paintBadge(m_alcBadge, QStringLiteral("ALC"), value, level,
+                   guardOutline(readings.alcGuardDb, readings.alcGuardHot));
+        setGuardTip(m_alcBadge, readings.alcGuardDb, readings.alcGuardHot);
     }
 
-    // Drive guard state on the STG button: red while correcting/overdriven,
-    // green once the trim is held and clean, normal when idle. The exact dB
-    // is on the TX output row and beside the Drive guard checkbox.
+    // One GUARD summary for the whole TX chain, matching RX's GUARD pill.
+    // It reports the deepest active trim and turns red while any stage is
+    // correcting, green while all active trims are merely holding. The stage
+    // pills above carry their own values and outlines.
+    double deepestTrim = 0.0;
+    bool anyHot = false;
+    QStringList guardParts;
+    const auto considerGuard = [&](const QString& name, double trim, bool hot) {
+        if (trim < -0.5) {
+            guardParts << tr("%1 %2").arg(name, whole(trim));
+            deepestTrim = std::min(deepestTrim, trim);
+        }
+        anyHot = anyHot || hot;
+    };
+    considerGuard(tr("Input"), readings.driveGuardDb, readings.driveGuardHot);
+    considerGuard(tr("Lev"), readings.levGuardDb, readings.levGuardHot);
+    considerGuard(tr("EQ"), readings.eqGuardDb, readings.eqGuardHot);
+    considerGuard(tr("CFC"), readings.cfcGuardDb, readings.cfcGuardHot);
+    considerGuard(tr("Comp"), readings.compGuardDb, readings.compGuardHot);
+    considerGuard(tr("ALC"), readings.alcGuardDb, readings.alcGuardHot);
+
     if (m_stagesBtn) {
-        const bool trimming = readings.driveGuardDb < -0.5;
+        const bool trimming = deepestTrim < -0.5 || anyHot;
         const QString color = trimming
-            ? (readings.driveGuardHot ? QStringLiteral("#b3261e")
-                                      : QStringLiteral("#1f7a34"))
+            ? (anyHot ? QStringLiteral("#b3261e")
+                      : QStringLiteral("#1f7a34"))
             : QString();
         if (m_stagesBtn->property("guardColor").toString() != color) {
             m_stagesBtn->setProperty("guardColor", color);
@@ -486,10 +599,10 @@ void TxChainSection::setStageReadings(const StageReadings& readings)
         }
         m_stagesBtn->setToolTip(
             trimming
-                ? tr("TX audio chain stages — drive guard %1 dB (%2)")
-                      .arg(whole(readings.driveGuardDb),
-                           readings.driveGuardHot ? tr("correcting")
-                                                  : tr("holding"))
+                ? tr("TX audio chain stages - guard %1 dB (%2)\n%3")
+                      .arg(whole(deepestTrim),
+                           anyHot ? tr("correcting") : tr("holding"),
+                           guardParts.join(QStringLiteral(", ")))
                 : tr("Open the TX audio chain: every stage in signal order "
                      "with a live meter."));
     }
@@ -497,11 +610,23 @@ void TxChainSection::setStageReadings(const StageReadings& readings)
     {
         QString value;
         int level = 0;
-        if (readings.driveGuardDb < -0.5) {
-            value = whole(readings.driveGuardDb);
-            level = readings.driveGuardHot ? 3 : 2;
+        if (deepestTrim < -0.5) {
+            value = whole(deepestTrim);
+            level = anyHot ? 3 : 2;
         }
-        paintBadge(m_guardBadge, QStringLiteral("GUARD"), value, level);
+        paintBadge(m_guardBadge, QStringLiteral("GUARD"), value, level,
+                   deepestTrim < -0.5
+                       ? (anyHot ? GuardOutline::Correcting
+                                 : GuardOutline::Holding)
+                       : (anyHot ? GuardOutline::Correcting
+                                 : GuardOutline::None));
+        if (m_guardBadge) {
+            m_guardBadge->setToolTip(
+                guardParts.isEmpty()
+                    ? tr("Guard summary: no stage is trimming.")
+                    : tr("Guard summary (deepest trim shown): %1")
+                          .arg(guardParts.join(QStringLiteral(", "))));
+        }
     }
 }
 

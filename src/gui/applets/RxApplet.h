@@ -155,6 +155,7 @@
 #include "AppletWidget.h"
 #include "core/BoardCapabilities.h"
 #include "core/SkuUiProfile.h"
+#include "core/StageGuard.h"
 #include "core/WdspTypes.h"
 #include "gui/widgets/TriBtn.h"
 #include "gui/widgets/VfoWidget.h"
@@ -531,6 +532,7 @@ private:
     QLabel*      m_rxEqBoostBadge = nullptr;
     QLabel*      m_rxEqLevelBadge = nullptr;
     QLabel*      m_rxGuardBadge = nullptr;
+    QLabel*      m_rxPanelBadge = nullptr;
     QTimer*      m_rxEqMeterTimer = nullptr;
     double       m_rxEqLevelHoldDb{-120.0};
     double       m_rxGuardTrimDb{0.0};
@@ -538,6 +540,16 @@ private:
     qint64       m_rxGuardLastChangeMs{0};
     qint64       m_rxGuardLowSinceMs{0};
     bool         m_rxGuardHot{false};
+    // 2026.11.29: shared per-stage policy for the RX EQ and panel/output
+    // stages. The EQ guard keeps its preamp trim; the panel guard is a
+    // temporary output gain applied by AudioEngine.
+    StageGuard   m_rxEqGuard;
+    StageGuard   m_rxPanelGuard;
+    qint64       m_rxEqGuardHotUntilMs{0};
+    double       m_rxPanelTrimDb{0.0};
+    bool         m_rxPanelHot{false};
+    qint64       m_rxPanelHotUntilMs{0};
+    double       m_rxPanelMeterDb{-120.0};
     QPushButton* m_rxAntBtn       = nullptr;   // Control 3
     QPushButton* m_txAntBtn       = nullptr;   // Control 4
     QLabel*      m_filterWidthLbl = nullptr;   // Control 5
