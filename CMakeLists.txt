@@ -960,6 +960,20 @@ endif()
 # --------------------------------------------------------------------------
 option(NEREUS_GPU_SPECTRUM "Enable GPU-accelerated spectrum/waterfall via QRhi (requires Qt 6.7+ with ShaderTools and Gui private headers)" ON)
 
+# The filter pane and the texture-painted instruments (PaintedTextureWidget:
+# modulation meters, SSB scope, the main panel's S-meter dial) can draw through
+# QRhiWidget. They are off on Windows by default: with several such widgets in
+# one window, current AMD drivers (observed: 32.0.32029.2010 with an RX 9060 XT)
+# crash inside amdxx64.dll on the first frames, with the D3D11, D3D12 and
+# OpenGL widget backends alike. Build with -DNEREUS_GPU_METERS=ON on systems
+# whose driver handles them. MeterWidget itself still uses the GPU spectrum
+# gate, so the existing meters keep their before-this-release behaviour.
+if(WIN32)
+    option(NEREUS_GPU_METERS "Draw the filter pane and texture instruments through QRhiWidget (off on Windows for AMD driver stability)" OFF)
+else()
+    option(NEREUS_GPU_METERS "Draw the filter pane and texture instruments through QRhiWidget" ON)
+endif()
+
 # Remember whether the caller requested it before any auto-disable, so
 # we can produce a hard failure if we can't honor the request.
 set(_nereus_gpu_spectrum_requested ${NEREUS_GPU_SPECTRUM})
@@ -3123,6 +3137,12 @@ function(nereus_apply_core_deps target)
     target_compile_definitions(${target} PUBLIC
         NEREUSSDR_VERSION="${PROJECT_VERSION}"
     )
+
+    if(NEREUS_GPU_METERS)
+        # Public: MeterWidget.h turns this into NEREUS_METER_GPU, which the
+        # filter pane, PaintedTextureWidget and their tests check.
+        target_compile_definitions(${target} PUBLIC NEREUS_GPU_METERS)
+    endif()
 
     nereus_apply_warnings(${target})
 endfunction()

@@ -341,9 +341,13 @@ private slots:
         // Every widget of the window but the GPU surface, the pane itself
         // included: its raster paint would be a raster flush of the window.
         for (QWidget* w : m_host->findChildren<QWidget*>()) {
+#ifdef NEREUS_METER_GPU
             if (w != m_pane->gpuSurfaceForTest()) {
                 w->installEventFilter(&raster);
             }
+#else
+            w->installEventFilter(&raster);
+#endif
         }
         QCoreApplication::processEvents();
         raster.paints = 0;
@@ -453,6 +457,7 @@ private slots:
 #ifndef NEREUS_METER_GPU
         QSKIP("this build draws the pane with QPainter");
 #endif
+#ifdef NEREUS_METER_GPU
         QRhiWidget* surface = m_pane->gpuSurfaceForTest();
         QVERIFY(surface != nullptr);
         QVERIFY(!surface->testAttribute(Qt::WA_NativeWindow));
@@ -467,6 +472,7 @@ private slots:
         const QPoint body((xFor(*m_pane, kSceneLowHz) + xFor(*m_pane, kSceneHighHz)) / 2, 60);
         sendMouse(m_pane, QEvent::MouseMove, body);
         QCOMPARE(m_pane->cursor().shape(), Qt::OpenHandCursor);
+#endif
     }
 
     // A faded container row: the fade cover (a plain widget raised over the

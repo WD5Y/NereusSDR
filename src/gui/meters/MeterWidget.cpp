@@ -199,7 +199,7 @@ mw0lge@grange-lane.co.uk
 #include <QStringList>
 #include <chrono>
 
-#ifdef NEREUS_METER_GPU
+#ifdef NEREUS_GPU_SPECTRUM
 #include <QFile>
 #include <rhi/qshader.h>
 #endif
@@ -279,7 +279,7 @@ MeterWidget::MeterWidget(QWidget* parent)
     // widget needs focus to get keys).
     setFocusPolicy(Qt::ClickFocus);
 
-#ifdef NEREUS_METER_GPU
+#ifdef NEREUS_GPU_SPECTRUM
     // Platform-specific QRhi backend selection.
     // Order matters: setApi() first, then WA_NativeWindow.
     // Mirrors SpectrumWidget.cpp:97-110 exactly.
@@ -392,7 +392,7 @@ void MeterWidget::addItem(MeterItem* item)
         const auto cached = m_lastBindingValue.constFind(binding);
         if (!item->property("containerUnsupportedSource").toBool() && radio && cached != m_lastBindingValue.constEnd()) { item->pushBindingValue(binding, cached.value()); }
     }
-#ifdef NEREUS_METER_GPU
+#ifdef NEREUS_GPU_SPECTRUM
     markOverlayDirty();
     m_bgDirty = true;
 #endif
@@ -418,7 +418,7 @@ void MeterWidget::removeItem(MeterItem* item)
         if (auto* led = qobject_cast<LEDItem*>(item)) {
             led->clearPublishedResult();
         }
-#ifdef NEREUS_METER_GPU
+#ifdef NEREUS_GPU_SPECTRUM
         markOverlayDirty();
         m_bgDirty = true;
 #endif
@@ -456,7 +456,7 @@ void MeterWidget::clearItems()
     m_items.clear();
     m_legacyRecords.clear();
     emit displayVisibilityChanged();
-#ifdef NEREUS_METER_GPU
+#ifdef NEREUS_GPU_SPECTRUM
     markOverlayDirty();
     m_bgDirty = true;
 #endif
@@ -578,7 +578,7 @@ void MeterWidget::invalidatePresentation(const MeterItem* item)
 void MeterWidget::invalidateItemLayers(const MeterItem* item)
 {
     ++m_readingInvalidations;
-#ifdef NEREUS_METER_GPU
+#ifdef NEREUS_GPU_SPECTRUM
     // Legacy Background-only dynamic items need their cached texture rebuilt.
     // A complete face keeps its backdrop static and paints moving parts in
     // OverlayDynamic/Geometry, so normal readings preserve its static caches.
@@ -595,7 +595,7 @@ void MeterWidget::invalidateItemLayers(const MeterItem* item)
 
 void MeterWidget::invalidateReadingLayers(bool staticLayers)
 {
-#ifdef NEREUS_METER_GPU
+#ifdef NEREUS_GPU_SPECTRUM
     if (staticLayers) { m_bgDirty = true; markOverlayDirty(); }
     else { markDynamicDirty(); }
 #else
@@ -748,7 +748,7 @@ bool MeterWidget::deserializeItems(const QString& data)
 
 void MeterWidget::paintEvent(QPaintEvent* event)
 {
-#ifdef NEREUS_METER_GPU
+#ifdef NEREUS_GPU_SPECTRUM
     // GPU path: delegate to QRhiWidget base class
     MeterBaseClass::paintEvent(event);
 #else
@@ -763,7 +763,7 @@ void MeterWidget::resizeEvent(QResizeEvent* event)
 {
     MeterBaseClass::resizeEvent(event);
     reflowStackedItems();
-#ifdef NEREUS_METER_GPU
+#ifdef NEREUS_GPU_SPECTRUM
     markOverlayDirty();
     m_bgDirty = true;
 #endif
@@ -1231,7 +1231,7 @@ void MeterWidget::setBindingUnavailable(int bindingId, const QString& reason)
     } else {
         m_unavailableBindings.insert(bindingId, reason);
     }
-#ifdef NEREUS_METER_GPU
+#ifdef NEREUS_GPU_SPECTRUM
     markOverlayDirty();
 #else
     update();
@@ -1281,7 +1281,7 @@ bool MeterWidget::event(QEvent* event)
     // another container.
     if ((event->type() == QEvent::StyleChange || event->type() == QEvent::ParentChange)
         && WorkspacePreview::enabled()) {
-#ifdef NEREUS_METER_GPU
+#ifdef NEREUS_GPU_SPECTRUM
         m_bgDirty = true;
 #endif
         update();
@@ -1336,7 +1336,7 @@ void MeterWidget::setMox(bool mox)
 {
     if (m_mox == mox) { return; }
     m_mox = mox;
-#ifdef NEREUS_METER_GPU
+#ifdef NEREUS_GPU_SPECTRUM
     markOverlayDirty();
     m_bgDirty = true;
 #endif
@@ -1388,7 +1388,7 @@ void MeterWidget::setDisplayGroup(int group)
     if (m_displayGroup == group) { return; }
     m_displayGroup = group;
     feedDisplayGroupText(m_items, m_displayGroup);
-#ifdef NEREUS_METER_GPU
+#ifdef NEREUS_GPU_SPECTRUM
     markOverlayDirty();
     m_bgDirty = true;
 #endif
@@ -1401,7 +1401,7 @@ void MeterWidget::setDisplayGroup(int group)
 // Mirrors SpectrumWidget.cpp:1257-1765 exactly.
 // ============================================================================
 
-#ifdef NEREUS_METER_GPU
+#ifdef NEREUS_GPU_SPECTRUM
 
 // Fullscreen quad: position (x,y) + texcoord (u,v)
 // From AetherSDR SpectrumWidget.cpp:1779 / SpectrumWidget.cpp:1266
@@ -1815,6 +1815,6 @@ void MeterWidget::releaseResources()
     m_rhiInitialized = false;
 }
 
-#endif // NEREUS_METER_GPU
+#endif // NEREUS_GPU_SPECTRUM
 
 } // namespace NereusSDR

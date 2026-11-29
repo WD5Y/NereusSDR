@@ -114,11 +114,19 @@ mw0lge@grange-lane.co.uk
 // the waterfall can present. A screen full of meter swapchains held the
 // row clock. The spectrum remains the one Metal surface. Apple silicon
 // keeps GPU meters.
-#if defined(NEREUS_GPU_SPECTRUM) && !(defined(Q_OS_MACOS) && defined(Q_PROCESSOR_X86_64))
+//
+// The GPU instrument surfaces (the filter pane's surface and the
+// texture-painted meters, scope and dial) need NEREUS_METER_GPU.
+// NEREUS_GPU_METERS is a build option, off on Windows by default because
+// several QRhiWidgets in one window crash current AMD drivers. The meters
+// in this header keep drawing through QRhi whenever NEREUS_GPU_SPECTRUM is
+// on, as they did before this release.
+#if defined(NEREUS_GPU_METERS) && defined(NEREUS_GPU_SPECTRUM) \
+    && !(defined(Q_OS_MACOS) && defined(Q_PROCESSOR_X86_64))
 #define NEREUS_METER_GPU 1
 #endif
 
-#ifdef NEREUS_METER_GPU
+#ifdef NEREUS_GPU_SPECTRUM
 #include <QRhiWidget>
 #include <rhi/qrhi.h>
 using MeterBaseClass = QRhiWidget;
@@ -173,7 +181,7 @@ public:
     void setMonotonicClockForTest(std::function<qint64()> clock) { m_monotonicClock = std::move(clock); }
     // The fade veils drawItems and the GPU overlay draw.
     void drawFadeVeilsForTest(QPainter& p) const { drawFadeVeils(p); }
-#ifdef NEREUS_METER_GPU
+#ifdef NEREUS_GPU_SPECTRUM
     void clearReadingLayerDirtyFlagsForTest() { m_bgDirty = m_overlayStaticDirty = m_overlayDynamicDirty = false; }
     bool backgroundDirtyForTest() const { return m_bgDirty; }
     bool overlayStaticDirtyForTest() const { return m_overlayStaticDirty; }
@@ -292,7 +300,7 @@ signals:
     void displayVisibilityChanged();
 
 protected:
-#ifdef NEREUS_METER_GPU
+#ifdef NEREUS_GPU_SPECTRUM
     void initialize(QRhiCommandBuffer* cb) override;
     void render(QRhiCommandBuffer* cb) override;
     void releaseResources() override;
@@ -367,7 +375,7 @@ private:
     std::optional<MeterItem::MeterUnit> m_unitMode;
     void invalidateReadingLayers(bool staticLayers = false);
 
-#ifdef NEREUS_METER_GPU
+#ifdef NEREUS_GPU_SPECTRUM
     bool m_rhiInitialized{false};
 
     void initBackgroundPipeline();
