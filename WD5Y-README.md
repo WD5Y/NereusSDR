@@ -100,6 +100,7 @@ WaveNode helper safety and Output Spectrum
 | 2026-11-28 | Nereus | Stable 2026.11.28 ships CPU-render spectrum/waterfall: the GPU path (`NEREUS_GPU_SPECTRUM` / `NEREUS_GPU_METERS`) faults in `amdxx64.dll` on AMD Adrenalin 26.11.2 and is dormant on Windows |
 | 2026-11-28 | Nereus | GPU-enabled test MSI and a ready-to-submit Qt/AMD QRhiWidget crash report (`docs/QTBUG-2026.11.28-AMD-QRhiWidget-crash.md`) produced for re-testing after a driver or Qt update |
 | 2026-11-29 | Nereus | Console shows CPU% and GPU% side by side; General Options adds a System usage window listing per-process CPU and GPU |
+| 2026-11-29 | Nereus | AMD GPU path fixed by priming the first GPU frame: spectrum/waterfall, meters and filter strip run on the GPU; texture-painted instruments stay on the CPU on Windows |
 
 ---
 
