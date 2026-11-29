@@ -1734,6 +1734,9 @@ private:
     //            GetSystemTimes on Windows
     double readProcessCpuPercent();
     double readSystemCpuPercent();
+    /// This process's GPU utilization from Windows GPU Engine counters, or a
+    /// negative value where the counters are unavailable. Not smoothed.
+    double readGpuPercent();
     // Right-click menu on m_systemTile — System / App radio choice.
     void onCpuMenuRequested(const QPoint& localPos);
 

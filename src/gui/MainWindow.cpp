@@ -1798,6 +1798,8 @@ warren@wpratt.com
 #endif
 #ifdef Q_OS_WIN
 #include <windows.h>
+#include <pdh.h>
+#include <pdhmsg.h>
 #endif
 
 namespace NereusSDR {
@@ -17533,16 +17535,28 @@ void MainWindow::buildStatusBar()
                                            : readProcessCpuPercent();
         // Thetis smoothing: smoothed = smoothed*0.8 + new*0.2
         m_cpuSmoothedPct = m_cpuSmoothedPct * 0.8 + pct * 0.2;
+        // GPU utilization beside CPU. The GPU Engine counters update about
+        // once a second, so sample at that pace whatever the CPU tick rate is.
+        const qint64 nowMs = QDateTime::currentMSecsSinceEpoch();
+        static qint64 lastGpuSampleMs = 0;
+        static double lastGpuPercent = -1.0;
+        if (nowMs - lastGpuSampleMs >= 900) {
+            lastGpuPercent = readGpuPercent();
+            lastGpuSampleMs = nowMs;
+        }
         if (m_systemTile) {
             const QString labelBefore = m_systemTile->cpuRowLabel();
             const QString textBefore = m_systemTile->cpuRowText();
+            const QString gpuBefore = m_systemTile->gpuRowText();
             refreshCpuRow(m_cpuTimer->interval());
+            m_systemTile->setGpuPercent(lastGpuPercent);
             // CPU's digit count varies (0-100%), so its row can change
             // width tick to tick. Cheap: relayout() no-ops unless the
             // computed rung actually changes (ChromeBarController::relayout).
             // An unchanged row has an unchanged width: nothing to measure.
             const bool rowChanged = m_systemTile->cpuRowLabel() != labelBefore
-                || m_systemTile->cpuRowText() != textBefore;
+                || m_systemTile->cpuRowText() != textBefore
+                || m_systemTile->gpuRowText() != gpuBefore;
             if (rowChanged && m_chromeBar && m_chromeBarWidget) {
                 m_chromeBar->setNaturalWidth(m_systemTile,
                                              m_systemTile->sizeHint().width());
@@ -20646,6 +20660,74 @@ double MainWindow::readSystemCpuPercent()
     if (totalDelta == 0) { return 0.0; }
     return 100.0 * (1.0 - static_cast<double>(idleDelta)
                               / static_cast<double>(totalDelta));
+}
+
+double MainWindow::readGpuPercent()
+{
+#ifdef Q_OS_WIN
+    // Windows GPU Engine counters, the same source Task Manager's overall GPU
+    // figure uses. Only this process's instances count, and the busiest engine
+    // is reported (engines run in parallel, so a sum would exceed 100%).
+    struct GpuCounters {
+        PDH_HQUERY query{nullptr};
+        PDH_HCOUNTER counter{nullptr};
+        bool failed{false};
+        bool primed{false};
+    };
+    static GpuCounters gpu;
+
+    if (gpu.failed) { return -1.0; }
+    if (gpu.query == nullptr) {
+        if (PdhOpenQueryW(nullptr, 0, &gpu.query) != ERROR_SUCCESS) {
+            gpu.failed = true;
+            return -1.0;
+        }
+        if (PdhAddEnglishCounterW(gpu.query,
+                                  L"\\GPU Engine(*)\\Utilization Percentage",
+                                  0, &gpu.counter) != ERROR_SUCCESS) {
+            PdhCloseQuery(gpu.query);
+            gpu.query = nullptr;
+            gpu.failed = true;
+            return -1.0;
+        }
+    }
+    if (PdhCollectQueryData(gpu.query) != ERROR_SUCCESS) { return -1.0; }
+    if (!gpu.primed) {
+        gpu.primed = true;   // the first collection only sets the baseline
+        return -1.0;
+    }
+
+    DWORD bytes = 0;
+    DWORD count = 0;
+    PdhGetFormattedCounterArrayW(gpu.counter, PDH_FMT_DOUBLE,
+                                 &bytes, &count, nullptr);
+    if (bytes == 0 || count == 0) { return 0.0; }
+    QVector<BYTE> buffer(static_cast<int>(bytes));
+    auto* items = reinterpret_cast<PDH_FMT_COUNTERVALUE_ITEM_W*>(buffer.data());
+    if (PdhGetFormattedCounterArrayW(gpu.counter, PDH_FMT_DOUBLE,
+                                     &bytes, &count, items) != ERROR_SUCCESS) {
+        return -1.0;
+    }
+
+    const QString pidTag = QStringLiteral("pid_%1_").arg(GetCurrentProcessId());
+    double busiest = 0.0;
+    for (DWORD i = 0; i < count; ++i) {
+        const wchar_t* name = items[i].szName;
+        if (name == nullptr
+            || !QString::fromWCharArray(name).contains(pidTag)) {
+            continue;
+        }
+        const PDH_FMT_COUNTERVALUE& value = items[i].FmtValue;
+        if (value.CStatus != PDH_CSTATUS_VALID_DATA
+            && value.CStatus != PDH_CSTATUS_NEW_DATA) {
+            continue;
+        }
+        busiest = std::max(busiest, value.doubleValue);
+    }
+    return std::clamp(busiest, 0.0, 100.0);
+#else
+    return -1.0;
+#endif
 }
 
 void MainWindow::moveEvent(QMoveEvent* event)

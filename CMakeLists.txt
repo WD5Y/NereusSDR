@@ -2088,6 +2088,8 @@ set(GUI_SOURCES
     src/gui/widgets/MetricLabel.cpp
     src/gui/widgets/MetricLabel.h
     src/gui/widgets/SystemTile.cpp
+    src/gui/SystemUsageDialog.cpp
+    src/gui/SystemUsageDialog.h
     src/gui/widgets/CpuRowCycler.cpp
     src/gui/chrome/ChromeFoldPlan.cpp
     src/gui/chrome/ChromeBarController.cpp
@@ -3414,6 +3416,11 @@ endif()
 nereus_apply_core_deps(NereusCore)
 nereus_apply_gui_deps(NereusSDRLib)
 target_link_libraries(NereusSDRLib PUBLIC NereusCore)
+
+if(WIN32)
+    # GPU Engine performance counters for the console's GPU% badge.
+    target_link_libraries(NereusSDRLib PRIVATE pdh)
+endif()
 
 # Remote Daemon R3 developer probe. Kept out of routine builds and installs;
 # it reads credentials from a private file and links the headless core only.

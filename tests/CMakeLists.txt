@@ -6382,6 +6382,8 @@ nereus_add_test(tst_system_tile)
 # reading in the warning colour, and shows this computer only (with the
 # reason) when the Core's reading is unavailable.
 nereus_add_test(tst_cpu_row_cycler)
+# The System usage window lists processes with CPU and GPU shares.
+nereus_add_test(tst_system_usage_dialog)
 
 # ── Shell-Chrome Redesign sub-PR-1: StationBlock widget ───────────────────
 # 5 tests: default/setRadioName/empty-name appearance switching, click +

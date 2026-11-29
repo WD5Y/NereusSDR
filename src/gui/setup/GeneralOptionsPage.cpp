@@ -149,6 +149,7 @@
 #include "GeneralOptionsPage.h"
 #include "StationHelperOptions.h"
 #include "gui/StyleConstants.h"
+#include "gui/SystemUsageDialog.h"
 #include "models/RadioModel.h"
 #include "models/SpotBeamTurner.h"
 #include "core/AppSettings.h"
@@ -1111,6 +1112,23 @@ void GeneralOptionsPage::buildOptionsGroup()
         rateRow->addWidget(m_cpuMeterRateHz);
         rateRow->addStretch();
         vbox->addLayout(rateRow);
+
+        // A reference view of what is using the machine right now: CPU per
+        // process, and GPU per process from the Windows GPU Engine counters.
+        auto* usageRow = new QHBoxLayout;
+        auto* usageButton = new QPushButton(
+            tr("Show process CPU / GPU usage..."), group);
+        usageButton->setProperty("nereusSetupId", "general.options.systemUsage");
+        usageButton->setToolTip(
+            tr("Lists the processes using this computer's CPU and GPU."));
+        connect(usageButton, &QPushButton::clicked, this, [this]() {
+            auto* dialog = new SystemUsageDialog(window());
+            dialog->setAttribute(Qt::WA_DeleteOnClose);
+            dialog->show();
+        });
+        usageRow->addWidget(usageButton);
+        usageRow->addStretch();
+        vbox->addLayout(usageRow);
     }
 
     addContent(group);
