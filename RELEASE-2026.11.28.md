@@ -341,36 +341,34 @@ These were already in the tree and are part of this build:
 
 ## Installer verification
 
-- MSI bytes: `239,710,208`
-- MSI SHA-256: `E1440419B29BB61067A21C77DAC0E4A2CEFDC940465BED72E95357A28CBCE34C`
-- Exe SHA-256: `3A2235B7ABF05EA2276D2393DA36EAC24B103947CAEB1F2550B9B14FA5C15DE5`
-- Lib SHA-256: `4DCA1E51CDD6E384CF4861ED72DC800A217E4B44386E02DA6D5DE350BAC1ED68`
-- Core SHA-256: `8A7C894ED91DE6DFED8D6C658FBF6DD3372547AAB68BF5A175AA62B637EAE566`
-- Helper SHA-256: `F9DBB61D5DFCC11A762BE9CAEEE3DD360F4D2FBC8FE785CAB56F928DB5F69CF3`
+- MSI bytes: `239,771,648`
+- MSI SHA-256: `320B5D65594B1EF4E313B7A3F8F37B90A7A345E4E46F558FADB9A19570525093`
+- Exe SHA-256: `10152AEDCBDAB679B1FA758EEFB92BF1EE1C29571D6AC9388F4EEFDF0FC7E3C2`
+- Lib SHA-256: `867457EC0D0B0FE8AEBC1239F1B01DBC5EF7B52564266440FA676A899301753C`
+- Core SHA-256: `F86DA371341A2C8B171636FE256ECFB46E5E3BC5ECD41C2C20D573327018C017`
+- Helper SHA-256: `9E882F9FF327C8C314BF6052641CB6E35A482D71AA2176F26552A3247711A66E`
 
-### GPU test build (not the default)
+### GPU path on AMD (fixed and enabled)
 
-The GPU path Boyd added (GPU spectrum/waterfall, GPU filter pane, texture-painted
-meters, SSB scope and main S-meter dial) is compiled in but switched off by
-default on Windows (`NEREUS_GPU_SPECTRUM`, `NEREUS_GPU_METERS`). On the
-development machine's AMD Radeon RX 9060 XT (driver 32.0.32029.2010) it faults
-inside `amdxx64.dll` in `d3d11!UpdateSubresource` during the first spectrum
-frames; the full dump and stack were captured. The fault is timing-sensitive
-and did not reproduce under the debugger. The stable build above keeps the GPU
-path dormant, and the 11.28 threading/waterfall/container/DSP work remains
-active on the CPU.
+The GPU path is enabled by default: GPU spectrum/waterfall, GPU meters and the
+GPU filter strip. On the development machine's AMD Radeon RX 9060 XT
+(Adrenalin 26.11.2, 32.0.32029.2010) the fault was AMD's D3D11 driver
+(`amdxx64.dll`, `d3d11!UpdateSubresource`) when the static/dynamic overlay
+textures uploaded in the very first GPU frame. The fix primes one frame: the
+overlay layers upload from the second frame, and the filter pane and meter
+surfaces defer their first paint to the next event-loop turn. The installed
+build runs with the 3D engine active (the console GPU badge shows it).
 
-A separate test installer with the GPU path enabled is produced alongside it
-for re-testing after an AMD driver update:
+The texture-painted instrument surfaces (modulation meters, the SSB scope and
+the main panel's S-meter dial) remain on the CPU on Windows: several of those
+QRhiWidgets still fault on this driver. Other platforms keep them on the GPU.
+The full dump and stack remain in `QTBUG-2026.11.28-AMD-QRhiWidget-crash.md`
+for the remaining upstream fix.
 
-- `src\bin\Installers\NereusSDR-2026.11.28-GPU-test-Windows-x64.msi`
-- bytes: `239,767,552`
-- SHA-256: `F7B01BF5212D78D8CAEF44155B5A8970BBCBD1A0D9333AADF2029C64BB9BAC82`
-- Built from the same source with `NEREUS_GPU_SPECTRUM=ON`,
-  `NEREUS_GPU_METERS=ON` and build tag `GPU-test`. It crashes on the AMD
-  machine at startup and is for re-testing after a driver/Qt update only.
-- A ready-to-submit Qt report with the full stack and environment is in
-  `QTBUG-2026.11.28-AMD-QRhiWidget-crash.md`.
+A CPU-render fallback installer is kept as
+`NereusSDR-2026.11.28-CPU-stable-Windows-x64.msi`. The earlier GPU-test
+installer is superseded and can be deleted.
+
 - Built 2026-11-28 from the `NereusSDR.sln` Release x64 build (all 34
   projects). The installer stays local.
 
