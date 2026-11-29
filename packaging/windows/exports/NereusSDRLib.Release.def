@@ -563,7 +563,6 @@ EXPORTS
 	??_R0?AVQPushButton@@@8 	 DATA
 	??_R0?AVQRadioButton@@@8 	 DATA
 	??_R0?AVQRegularExpressionValidator@@@8 	 DATA
-	??_R0?AVQRhiWidget@@@8 	 DATA
 	??_R0?AVQSaveFile@@@8 	 DATA
 	??_R0?AVQScrollArea@@@8 	 DATA
 	??_R0?AVQSerialPort@@@8 	 DATA
@@ -3959,7 +3958,6 @@ EXPORTS
 	??$emplace@VQJsonObject@@@?$QMovableArrayOps@VQJsonObject@@@QtPrivate@@QEAAX_J$$QEAVQJsonObject@@@Z
 	??$emplace@VQPainterPath@@@?$QMovableArrayOps@VQPainterPath@@@QtPrivate@@QEAAX_J$$QEAVQPainterPath@@@Z
 	??$emplace@VQPointF@@@?$QPodArrayOps@VQPointF@@@QtPrivate@@QEAAX_J$$QEAVQPointF@@@Z
-	??$emplace@VQRhiTextureUploadEntry@@@?$QMovableArrayOps@VQRhiTextureUploadEntry@@@QtPrivate@@QEAAX_J$$QEAVQRhiTextureUploadEntry@@@Z
 	??$emplace@VQString@@@?$QMovableArrayOps@VQString@@@QtPrivate@@QEAAX_J$$QEAVQString@@@Z
 	??$emplace@VQUrl@@@?$QMovableArrayOps@VQUrl@@@QtPrivate@@QEAAX_J$$QEAVQUrl@@@Z
 	??$emplace@VQVariant@@@?$QHash@VQString@@VQVariant@@@@QEAA?AViterator@0@$$QEAVQString@@$$QEAVQVariant@@@Z
@@ -4876,12 +4874,10 @@ EXPORTS
 	??$q_relocate_overlap_n@VQPointF@@_J@QtPrivate@@YAXPEAVQPointF@@_J0@Z
 	??$q_relocate_overlap_n@VQRect@@_J@QtPrivate@@YAXPEAVQRect@@_J0@Z
 	??$q_relocate_overlap_n@VQRectF@@_J@QtPrivate@@YAXPEAVQRectF@@_J0@Z
-	??$q_relocate_overlap_n@VQRhiTextureUploadEntry@@_J@QtPrivate@@YAXPEAVQRhiTextureUploadEntry@@_J0@Z
 	??$q_relocate_overlap_n@VQSize@@_J@QtPrivate@@YAXPEAVQSize@@_J0@Z
 	??$q_relocate_overlap_n@VQString@@_J@QtPrivate@@YAXPEAVQString@@_J0@Z
 	??$q_relocate_overlap_n@VQUrl@@_J@QtPrivate@@YAXPEAVQUrl@@_J0@Z
 	??$q_relocate_overlap_n@VQVariant@@_J@QtPrivate@@YAXPEAVQVariant@@_J0@Z
-	??$q_relocate_overlap_n@Vqfloat16@@_J@QtPrivate@@YAXPEAVqfloat16@@_J0@Z
 	??$q_relocate_overlap_n@W4AudioRole@NereusSDR@@_J@QtPrivate@@YAXPEAW4AudioRole@NereusSDR@@_J0@Z
 	??$q_relocate_overlap_n@W4Band@NereusSDR@@_J@QtPrivate@@YAXPEAW4Band@NereusSDR@@_J0@Z
 	??$q_relocate_overlap_n@W4DeviceId@NereusSDR@@_J@QtPrivate@@YAXPEAW4DeviceId@NereusSDR@@_J0@Z
@@ -5049,7 +5045,6 @@ EXPORTS
 	??$q_relocate_overlap_n_left_move@V?$reverse_iterator@PEAV?$function@$$A6AXAEBVBarItem@NereusSDR@@@Z@std@@@std@@_J@QtPrivate@@YAXV?$reverse_iterator@PEAV?$function@$$A6AXAEBVBarItem@NereusSDR@@@Z@std@@@std@@_J0@Z
 	??$q_relocate_overlap_n_left_move@V?$reverse_iterator@PEAV?$function@$$A6AXXZ@std@@@std@@_J@QtPrivate@@YAXV?$reverse_iterator@PEAV?$function@$$A6AXXZ@std@@@std@@_J0@Z
 	??$q_relocate_overlap_n_left_move@V?$reverse_iterator@PEAVConnection@QMetaObject@@@std@@_J@QtPrivate@@YAXV?$reverse_iterator@PEAVConnection@QMetaObject@@@std@@_J0@Z
-	??$q_uninitialized_relocate_n@VQRhiTextureUploadEntry@@_J@QtPrivate@@YAXPEAVQRhiTextureUploadEntry@@_J0@Z
 	??$qset_erase_if@VQString@@V<lambda_1>@?N@??intersect@?$QSet@VQString@@@@QEAAAEAV4@AEBV4@@Z@@QtPrivate@@YA_JAEAV?$QSet@VQString@@@@AEAV<lambda_1>@?N@??intersect@1@QEAAAEAV1@AEBV1@@Z@@Z
 	??$qstyleoption_cast@PEBVQStyleOptionButton@@@@YAPEBVQStyleOptionButton@@PEBVQStyleOption@@@Z
 	??$qvariant_cast_qmetatype_converted@UContentEntry@NereusSDR@@@QtPrivate@@YA?AUContentEntry@NereusSDR@@AEBVQVariant@@VQMetaType@@@Z
@@ -5196,7 +5191,6 @@ EXPORTS
 	??$staticMetaObject@$1?staticMetaObject@QObject@@2UQMetaObject@@B@QMetaObject@@SAPEBU0@XZ
 	??$staticMetaObject@$1?staticMetaObject@QProxyStyle@@2UQMetaObject@@B@QMetaObject@@SAPEBU0@XZ
 	??$staticMetaObject@$1?staticMetaObject@QPushButton@@2UQMetaObject@@B@QMetaObject@@SAPEBU0@XZ
-	??$staticMetaObject@$1?staticMetaObject@QRhiWidget@@2UQMetaObject@@B@QMetaObject@@SAPEBU0@XZ
 	??$staticMetaObject@$1?staticMetaObject@QSplitter@@2UQMetaObject@@B@QMetaObject@@SAPEBU0@XZ
 	??$staticMetaObject@$1?staticMetaObject@QStackedWidget@@2UQMetaObject@@B@QMetaObject@@SAPEBU0@XZ
 	??$staticMetaObject@$1?staticMetaObject@QWidget@@2UQMetaObject@@B@QMetaObject@@SAPEBU0@XZ
@@ -5283,7 +5277,6 @@ EXPORTS
 	??$uninitialized_value_construct@PEAV?$QList@_J@@@std@@YAXQEAV?$QList@_J@@0@Z
 	??$uninitialized_value_construct@PEAVQPointF@@@std@@YAXQEAVQPointF@@0@Z
 	??$uninitialized_value_construct@PEAVQString@@@std@@YAXQEAVQString@@0@Z
-	??$uninitialized_value_construct@PEAVqfloat16@@@std@@YAXQEAVqfloat16@@0@Z
 	??$value@PEAVQObject@@@QVariant@@QEHAAPEAVQObject@@XZ
 	??$valueImpl@VQString@@@?$QHash@VQString@@PEAVAppletWidget@NereusSDR@@@@AEBAPEAPEAVAppletWidget@NereusSDR@@AEBVQString@@@Z
 	??$writeAssociativeContainer@V?$QHash@VQString@@VQVariant@@@@@QtPrivate@@YAAEAVQDataStream@@AEAV1@AEBV?$QHash@VQString@@VQVariant@@@@@Z
@@ -6661,14 +6654,12 @@ EXPORTS
 	??1?$QArrayDataPointer@VQPointF@@@@QEAA@XZ
 	??1?$QArrayDataPointer@VQRect@@@@QEAA@XZ
 	??1?$QArrayDataPointer@VQRectF@@@@QEAA@XZ
-	??1?$QArrayDataPointer@VQRhiTextureUploadEntry@@@@QEAA@XZ
 	??1?$QArrayDataPointer@VQSerialPortInfo@@@@QEAA@XZ
 	??1?$QArrayDataPointer@VQSize@@@@QEAA@XZ
 	??1?$QArrayDataPointer@VQString@@@@QEAA@XZ
 	??1?$QArrayDataPointer@VQUrl@@@@QEAA@XZ
 	??1?$QArrayDataPointer@VQVariant@@@@QEAA@XZ
 	??1?$QArrayDataPointer@VQXmlStreamAttribute@@@@QEAA@XZ
-	??1?$QArrayDataPointer@Vqfloat16@@@@QEAA@XZ
 	??1?$QArrayDataPointer@W4AudioRole@NereusSDR@@@@QEAA@XZ
 	??1?$QArrayDataPointer@W4Band@NereusSDR@@@@QEAA@XZ
 	??1?$QArrayDataPointer@W4DeviceId@NereusSDR@@@@QEAA@XZ
@@ -7093,13 +7084,11 @@ EXPORTS
 	??1?$QList@VQPointF@@@@QEAA@XZ
 	??1?$QList@VQRect@@@@QEAA@XZ
 	??1?$QList@VQRectF@@@@QEAA@XZ
-	??1?$QList@VQRhiTextureUploadEntry@@@@QEAA@XZ
 	??1?$QList@VQSerialPortInfo@@@@QEAA@XZ
 	??1?$QList@VQSize@@@@QEAA@XZ
 	??1?$QList@VQString@@@@QEAA@XZ
 	??1?$QList@VQUrl@@@@QEAA@XZ
 	??1?$QList@VQVariant@@@@QEAA@XZ
-	??1?$QList@Vqfloat16@@@@QEAA@XZ
 	??1?$QList@W4AudioRole@NereusSDR@@@@QEAA@XZ
 	??1?$QList@W4Band@NereusSDR@@@@QEAA@XZ
 	??1?$QList@W4DeviceId@NereusSDR@@@@QEAA@XZ
@@ -8215,7 +8204,6 @@ EXPORTS
 	??1ExtraSelection@QTextEdit@@QEAA@XZ
 	??1FadeView@ContainerPreviewWidget@NereusSDR@@QEAA@XZ
 	??1FftTopology@NereusSDR@@QEAA@XZ
-	??1FftTraceVerticesForTest@SpectrumWidget@NereusSDR@@QEAA@XZ
 	??1FieldColour@ItemColourLook@NereusSDR@@QEAA@XZ
 	??1FilterDisplayItem@NereusSDR@@UEAA@XZ
 	??1FilterPassbandWidget@NereusSDR@@UEAA@XZ
@@ -10775,13 +10763,11 @@ EXPORTS
 	?allocateGrow@?$QArrayDataPointer@VQPointF@@@@SA?AU1@AEBU1@_JW4GrowthPosition@QArrayData@@@Z
 	?allocateGrow@?$QArrayDataPointer@VQRect@@@@SA?AU1@AEBU1@_JW4GrowthPosition@QArrayData@@@Z
 	?allocateGrow@?$QArrayDataPointer@VQRectF@@@@SA?AU1@AEBU1@_JW4GrowthPosition@QArrayData@@@Z
-	?allocateGrow@?$QArrayDataPointer@VQRhiTextureUploadEntry@@@@SA?AU1@AEBU1@_JW4GrowthPosition@QArrayData@@@Z
 	?allocateGrow@?$QArrayDataPointer@VQSerialPortInfo@@@@SA?AU1@AEBU1@_JW4GrowthPosition@QArrayData@@@Z
 	?allocateGrow@?$QArrayDataPointer@VQSize@@@@SA?AU1@AEBU1@_JW4GrowthPosition@QArrayData@@@Z
 	?allocateGrow@?$QArrayDataPointer@VQString@@@@SA?AU1@AEBU1@_JW4GrowthPosition@QArrayData@@@Z
 	?allocateGrow@?$QArrayDataPointer@VQUrl@@@@SA?AU1@AEBU1@_JW4GrowthPosition@QArrayData@@@Z
 	?allocateGrow@?$QArrayDataPointer@VQVariant@@@@SA?AU1@AEBU1@_JW4GrowthPosition@QArrayData@@@Z
-	?allocateGrow@?$QArrayDataPointer@Vqfloat16@@@@SA?AU1@AEBU1@_JW4GrowthPosition@QArrayData@@@Z
 	?allocateGrow@?$QArrayDataPointer@W4AudioRole@NereusSDR@@@@SA?AU1@AEBU1@_JW4GrowthPosition@QArrayData@@@Z
 	?allocateGrow@?$QArrayDataPointer@W4Band@NereusSDR@@@@SA?AU1@AEBU1@_JW4GrowthPosition@QArrayData@@@Z
 	?allocateGrow@?$QArrayDataPointer@W4DeviceId@NereusSDR@@@@SA?AU1@AEBU1@_JW4GrowthPosition@QArrayData@@@Z
@@ -11524,8 +11510,6 @@ EXPORTS
 	?buildFaultHistorySection@PgxlAdvancedPage@NereusSDR@@AEAAXPEAVQVBoxLayout@@@Z
 	?buildFaultHistorySection@TgxlAdvancedPage@NereusSDR@@AEAAXPEAVQVBoxLayout@@@Z
 	?buildFeatureFlagsSection@AudioAdvancedPage@NereusSDR@@AEAAXXZ
-	?buildFftPeakVertices@SpectrumWidget@NereusSDR@@AEBAXHMAEAV?$QList@M@@@Z
-	?buildFftTraceVertices@SpectrumWidget@NereusSDR@@AEBAXHM_NAEAV?$QList@M@@1@Z
 	?buildFilterSpecific@FilterButtonItemEditor@NereusSDR@@AEAAXXZ
 	?buildFloatTitleBar@PanadapterApplet@NereusSDR@@AEAAXXZ
 	?buildFloatingButtons@VfoWidget@NereusSDR@@AEAAXXZ
@@ -11639,7 +11623,6 @@ EXPORTS
 	?buildSnrRow@VfoWidget@NereusSDR@@AEAAXXZ
 	?buildSpeakerMenu@MasterOutputWidget@NereusSDR@@AEAAPEAVQMenu@@XZ
 	?buildSpeakerMenuForTest@MasterOutputWidget@NereusSDR@@QEAAPEAVQMenu@@XZ
-	?buildSpectrumTraceRibbon@NereusSDR@@YAXAEBV?$QList@M@@HHMMMAEAV2@@Z
 	?buildSpotCollectorTab@SpotHubDialog@NereusSDR@@AEAAXPEAVQTabWidget@@@Z
 	?buildSpotContextMenu@SpectrumWidget@NereusSDR@@AEAAXHAEAVQMenu@@@Z
 	?buildSpotContextMenuForTest@SpectrumWidget@NereusSDR@@QEAAXHAEAVQMenu@@@Z
@@ -13257,7 +13240,6 @@ EXPORTS
 	?detachAndGrow@?$QArrayDataPointer@VQPointF@@@@QEAAXW4GrowthPosition@QArrayData@@_JPEAPEBVQPointF@@PEAU1@@Z
 	?detachAndGrow@?$QArrayDataPointer@VQRect@@@@QEAAXW4GrowthPosition@QArrayData@@_JPEAPEBVQRect@@PEAU1@@Z
 	?detachAndGrow@?$QArrayDataPointer@VQRectF@@@@QEAAXW4GrowthPosition@QArrayData@@_JPEAPEBVQRectF@@PEAU1@@Z
-	?detachAndGrow@?$QArrayDataPointer@VQRhiTextureUploadEntry@@@@QEAAXW4GrowthPosition@QArrayData@@_JPEAPEBVQRhiTextureUploadEntry@@PEAU1@@Z
 	?detachAndGrow@?$QArrayDataPointer@VQSize@@@@QEAAXW4GrowthPosition@QArrayData@@_JPEAPEBVQSize@@PEAU1@@Z
 	?detachAndGrow@?$QArrayDataPointer@VQString@@@@QEAAXW4GrowthPosition@QArrayData@@_JPEAPEBVQString@@PEAU1@@Z
 	?detachAndGrow@?$QArrayDataPointer@VQUrl@@@@QEAAXW4GrowthPosition@QArrayData@@_JPEAPEBVQUrl@@PEAU1@@Z
@@ -13591,7 +13573,6 @@ EXPORTS
 	?dropTune@HotKeyDispatcher@NereusSDR@@AEAAXPEBVSliceModel@2@@Z
 	?dssAngle@SpectrumWidget@NereusSDR@@QEBAHXZ
 	?dssAngleChanged@SpectrumWidget@NereusSDR@@QEAAXH@Z
-	?dssBuildMeshVertices@NereusSDR@@YAXHAEAV?$QList@M@@0@Z
 	?dssColorRangeDb@SpectrumWidget@NereusSDR@@QEBAMXZ
 	?dssDepthVisibleSegments@NereusSDR@@YA?AV?$QList@_N@@AEBV?$QList@N@@@Z
 	?dssFloorDbm@SpectrumWidget@NereusSDR@@QEBAMXZ
@@ -13600,7 +13581,6 @@ EXPORTS
 	?dssFoldCountForTest@SpectrumWidget@NereusSDR@@QEBAHXZ
 	?dssGain@SpectrumWidget@NereusSDR@@QEBAHXZ
 	?dssGainChanged@SpectrumWidget@NereusSDR@@QEAAXH@Z
-	?dssHeightRowsToUpload@SpectrumWidget@NereusSDR@@AEBA?AV?$QList@H@@XZ
 	?dssMeshReady@SpectrumWidget@NereusSDR@@QEBA_NXZ
 	?dssMeshReadyChanged@SpectrumWidget@NereusSDR@@QEAAX_N@Z
 	?dssNewestRowColumnForTest@SpectrumWidget@NereusSDR@@QEBAMH@Z
@@ -14194,17 +14174,13 @@ EXPORTS
 	?fftBaselineRequested@SpectrumOverlayPanel@NereusSDR@@QEAAXH@Z
 	?fftEnginePoolForTest@MainWindow@NereusSDR@@QEBAPEAVFftEnginePool@2@XZ
 	?fftFpsRequested@SpectrumOverlayPanel@NereusSDR@@QEAAXH@Z
-	?fftPeakVerticesForTest@SpectrumWidget@NereusSDR@@QEBA?AV?$QList@M@@XZ
 	?fftReadoutFacts@SpectrumDefaultsPage@NereusSDR@@AEAA?AUDisplayFftReadoutFacts@2@XZ
 	?fftSizeSliderChanged@SpectrumOverlayPanel@NereusSDR@@AEAAXH@Z
 	?fftSizingModeRequested@SpectrumOverlayPanel@NereusSDR@@QEAAXW4DisplayFftSizingMode@ControlRanges@2@N@Z
 	?fftSizingPresentationChanged@SpectrumDefaultsPage@NereusSDR@@QEAAXXZ
 	?fftState@SpectrumOverlayPanel@NereusSDR@@QEBAAEBUDisplayPillFftState@2@XZ
-	?fftTraceFloorNdc@SpectrumWidget@NereusSDR@@AEBAMAEBVQRect@@@Z
-	?fftTraceRibbonForTest@SpectrumWidget@NereusSDR@@QEBA?AV?$QList@M@@MMM@Z
 	?fftTraceShiftDb@SpectrumWidget@NereusSDR@@AEBAMXZ
 	?fftTraceShiftDbForTest@SpectrumWidget@NereusSDR@@QEBAMXZ
-	?fftTraceVerticesForTest@SpectrumWidget@NereusSDR@@QEBA?AUFftTraceVerticesForTest@12@XZ
 	?fftWindowRequested@SpectrumOverlayPanel@NereusSDR@@QEAAXH@Z
 	?fieldFill@Components@Workspace@NereusSDR@@YA?AVQString@@XZ
 	?fill@?$QList@H@@QEAAAEAV1@H_J@Z
@@ -14941,20 +14917,11 @@ EXPORTS
 	?infoLabel@RxAgcSection@NereusSDR@@QEBAPEAVQLabel@@XZ
 	?init@ExternalVariableEngine@NereusSDR@@QEAAXXZ
 	?init@SetupPage@NereusSDR@@AEAAXAEBVQString@@@Z
-	?initBackgroundPipeline@MeterWidget@NereusSDR@@AEAAXXZ
-	?initDssMeshPipeline@SpectrumWidget@NereusSDR@@AEAA_NXZ
 	?initFromController@GeneralOptionsPage@NereusSDR@@AEAAXXZ
-	?initGeometryPipeline@MeterWidget@NereusSDR@@AEAAXXZ
-	?initOverlayPipeline@MeterWidget@NereusSDR@@AEAAXXZ
-	?initOverlayPipeline@SpectrumWidget@NereusSDR@@AEAAXXZ
-	?initSpectrumPipeline@SpectrumWidget@NereusSDR@@AEAAXXZ
-	?initWaterfallPipeline@SpectrumWidget@NereusSDR@@AEAAXXZ
 	?initialFor@ProfileRail@NereusSDR@@SA?AVQString@@AEBV3@@Z
 	?initialise@CompositePresetItem@NereusSDR@@AEAAXXZ
-	?initialize@MeterWidget@NereusSDR@@MEAAXPEAVQRhiCommandBuffer@@@Z
 	?initialize@MidiInWinMM@@MEAAXAEBV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@@Z
 	?initialize@MidiOutWinMM@@MEAAXAEBV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@@Z
-	?initialize@SpectrumWidget@NereusSDR@@MEAAXPEAVQRhiCommandBuffer@@@Z
 	?initializer_list_helper@?$QFlags@W4MouseButton@Qt@@@@CAHPEBW4MouseButton@Qt@@0@Z
 	?inputEvent@UlanziEvdevHandle@NereusSDR@@QEAAXGGH@Z
 	?inputFaded@ButtonBoxItem@NereusSDR@@IEBA_NXZ
@@ -17564,7 +17531,6 @@ EXPORTS
 	?overlayFrameRate@SpectrumWidget@NereusSDR@@AEBAHXZ
 	?overlayRebuildsEveryFrameForTest@SpectrumWidget@NereusSDR@@QEBA_NXZ
 	?overlayStaticDirtyForTest@SpectrumWidget@NereusSDR@@QEBA_NXZ
-	?overlayTargetBlend@SpectrumWidget@NereusSDR@@SA?AUTargetBlend@QRhiGraphicsPipeline@@XZ
 	?overlayTokenPrecision@NereusSDR@@YAHAEBVQString@@@Z
 	?ownDeviceFailed@VaxChannelCard@NereusSDR@@QEBA_NXZ
 	?ownPassbandOriginHz@SpectrumWidget@NereusSDR@@QEBANXZ
@@ -18049,7 +18015,6 @@ EXPORTS
 	?preferredContentHeightChanged@ContainerContentHost@NereusSDR@@QEAAXXZ
 	?preferredFaceHeight@CompositePresetItem@NereusSDR@@QEBAHXZ
 	?prepareApplicationQuit@GuiSessionCoordinator@NereusSDR@@QEAA_NPEAVQString@@@Z
-	?prepareBackgroundLayer@SpectrumWidget@NereusSDR@@AEAA_NPEAVQRhiResourceUpdateBatch@@AEBVQRect@@@Z
 	?prepareForRetirement@GuiDesktopStationRuntime@NereusSDR@@QEAA_N_NPEAVQString@@@Z
 	?prepareForShutdown@SpectrumWidget@NereusSDR@@QEAAXXZ
 	?prepareForTopLevelChange@SpectrumWidget@NereusSDR@@QEAAXXZ
@@ -19767,13 +19732,11 @@ EXPORTS
 	?reallocateAndGrow@?$QArrayDataPointer@VQPointF@@@@QEAAXW4GrowthPosition@QArrayData@@_JPEAU1@@Z
 	?reallocateAndGrow@?$QArrayDataPointer@VQRect@@@@QEAAXW4GrowthPosition@QArrayData@@_JPEAU1@@Z
 	?reallocateAndGrow@?$QArrayDataPointer@VQRectF@@@@QEAAXW4GrowthPosition@QArrayData@@_JPEAU1@@Z
-	?reallocateAndGrow@?$QArrayDataPointer@VQRhiTextureUploadEntry@@@@QEAAXW4GrowthPosition@QArrayData@@_JPEAU1@@Z
 	?reallocateAndGrow@?$QArrayDataPointer@VQSerialPortInfo@@@@QEAAXW4GrowthPosition@QArrayData@@_JPEAU1@@Z
 	?reallocateAndGrow@?$QArrayDataPointer@VQSize@@@@QEAAXW4GrowthPosition@QArrayData@@_JPEAU1@@Z
 	?reallocateAndGrow@?$QArrayDataPointer@VQString@@@@QEAAXW4GrowthPosition@QArrayData@@_JPEAU1@@Z
 	?reallocateAndGrow@?$QArrayDataPointer@VQUrl@@@@QEAAXW4GrowthPosition@QArrayData@@_JPEAU1@@Z
 	?reallocateAndGrow@?$QArrayDataPointer@VQVariant@@@@QEAAXW4GrowthPosition@QArrayData@@_JPEAU1@@Z
-	?reallocateAndGrow@?$QArrayDataPointer@Vqfloat16@@@@QEAAXW4GrowthPosition@QArrayData@@_JPEAU1@@Z
 	?reallocateAndGrow@?$QArrayDataPointer@W4AudioRole@NereusSDR@@@@QEAAXW4GrowthPosition@QArrayData@@_JPEAU1@@Z
 	?reallocateAndGrow@?$QArrayDataPointer@W4Band@NereusSDR@@@@QEAAXW4GrowthPosition@QArrayData@@_JPEAU1@@Z
 	?reallocateAndGrow@?$QArrayDataPointer@W4DeviceId@NereusSDR@@@@QEAAXW4GrowthPosition@QArrayData@@_JPEAU1@@Z
@@ -19782,7 +19745,6 @@ EXPORTS
 	?reallocateAndGrow@?$QArrayDataPointer@_J@@QEAAXW4GrowthPosition@QArrayData@@_JPEAU1@@Z
 	?reallocateAndGrow@?$QArrayDataPointer@_K@@QEAAXW4GrowthPosition@QArrayData@@_JPEAU1@@Z
 	?reallocateAndGrow@?$QArrayDataPointer@_N@@QEAAXW4GrowthPosition@QArrayData@@_JPEAU1@@Z
-	?reallocate_impl@?$QVLABase@VQRhiTextureUploadEntry@@@@IEAAX_JPEAX00@Z
 	?reapplyGates@TxApplet@NereusSDR@@AEAAXXZ
 	?reason@CoreSpeakerCard@NereusSDR@@AEBA?AVQString@@XZ
 	?reasonAt@DialItem@NereusSDR@@UEBA?AVQString@@AEBVQPointF@@HH@Z
@@ -19810,7 +19772,6 @@ EXPORTS
 	?rebuildDetail@SliceChooser@NereusSDR@@AEAAXXZ
 	?rebuildDevices@RemoteStationPage@NereusSDR@@AEAAXXZ
 	?rebuildDevices@ThisCorePage@NereusSDR@@AEAAXXZ
-	?rebuildDssMeshIfNeeded@SpectrumWidget@NereusSDR@@AEAAXPEAVQRhiResourceUpdateBatch@@@Z
 	?rebuildEarlier@RoundtablePanel@NereusSDR@@AEAAXAEBVQJsonObject@@@Z
 	?rebuildEditContainerSubmenu@MainWindow@NereusSDR@@AEAAXXZ
 	?rebuildEmpty@RoundtablePanel@NereusSDR@@AEAAXXZ
@@ -20358,8 +20319,6 @@ EXPORTS
 	?releaseRequested@RxApplet@NereusSDR@@QEAAXH@Z
 	?releaseRequested@SliceChooser@NereusSDR@@QEAAXH@Z
 	?releaseRequested@VfoWidget@NereusSDR@@QEAAXH@Z
-	?releaseResources@MeterWidget@NereusSDR@@MEAAXXZ
-	?releaseResources@SpectrumWidget@NereusSDR@@MEAAXXZ
 	?releaseRoundtablePeekRead@MainWindow@NereusSDR@@AEAAXXZ
 	?releaseViews@ContainerContentHost@NereusSDR@@QEAAXXZ
 	?reloadBackgroundImage@SpectrumWidget@NereusSDR@@AEAAXXZ
@@ -20545,12 +20504,8 @@ EXPORTS
 	?renameRequested@RemoteStationPage@NereusSDR@@QEAAXAEBVQString@@@Z
 	?renameStation@GuiDesktopStationRuntime@NereusSDR@@QEAA_NAEBVQString@@@Z
 	?renameTarget@CoresSetupPage@NereusSDR@@AEBA_NXZ
-	?render@MeterWidget@NereusSDR@@MEAAXPEAVQRhiCommandBuffer@@@Z
-	?render@SpectrumWidget@NereusSDR@@MEAAXPEAVQRhiCommandBuffer@@@Z
 	?renderAddresses@CoresSetupPage@NereusSDR@@AEAAXXZ
 	?renderAdministration@CoresSetupPage@NereusSDR@@AEAAXXZ
-	?renderGpuFrame@MeterWidget@NereusSDR@@AEAAXPEAVQRhiCommandBuffer@@@Z
-	?renderGpuFrame@SpectrumWidget@NereusSDR@@AEAAXPEAVQRhiCommandBuffer@@@Z
 	?renderInspection@CoresSetupPage@NereusSDR@@AEAAXXZ
 	?renderLayer@AntennaButtonItem@NereusSDR@@UEBA?AW4Layer@MeterItem@2@XZ
 	?renderLayer@BandButtonItem@NereusSDR@@UEBA?AW4Layer@MeterItem@2@XZ
@@ -21765,7 +21720,6 @@ EXPORTS
 	?setDssAngle@SpectrumWidget@NereusSDR@@QEAAXH@Z
 	?setDssFloorDepth@SpectrumWidget@NereusSDR@@QEAAXH@Z
 	?setDssGain@SpectrumWidget@NereusSDR@@QEAAXH@Z
-	?setDssMeshReady@SpectrumWidget@NereusSDR@@AEAAX_N@Z
 	?setDssMeshReadyForTest@SpectrumWidget@NereusSDR@@QEAAX_N@Z
 	?setDssRowDivider@SpectrumWidget@NereusSDR@@QEAAXH@Z
 	?setDssRowSpan@SpectrumWidget@NereusSDR@@QEAAXH@Z
@@ -22212,7 +22166,6 @@ EXPORTS
 	?setPeakHoldDelayMs@SpectrumWidget@NereusSDR@@QEAAXH@Z
 	?setPeakHoldEnabled@SMeterWidget@NereusSDR@@QEAAX_N@Z
 	?setPeakHoldEnabled@SpectrumWidget@NereusSDR@@QEAAX_N@Z
-	?setPeakHoldPixelsForTest@SpectrumWidget@NereusSDR@@QEAAXAEBV?$QList@M@@@Z
 	?setPeakHoldTimeMs@SMeterWidget@NereusSDR@@QEAAXH@Z
 	?setPeakLevel@TxVoxSection@NereusSDR@@QEAAXN@Z
 	?setPeakTextDelayMs@SpectrumWidget@NereusSDR@@QEAAXH@Z
@@ -24319,7 +24272,6 @@ EXPORTS
 	?updateDraftStatus@ContainerSettingsDialog@NereusSDR@@AEAAXXZ
 	?updateDrag@ContainerWidget@NereusSDR@@AEAAXAEBVQPoint@@@Z
 	?updateDrag@RotatorItem@NereusSDR@@AEAAXAEBVQPointF@@AEBUFaces@12@@Z
-	?updateDssScaleOverlayFreshness@SpectrumWidget@NereusSDR@@AEAAXXZ
 	?updateEditRowFromSelection@TxCfcDialog@NereusSDR@@AEAAXH@Z
 	?updateEditRowFromSelection@TxEqDialog@NereusSDR@@AEAAXXZ
 	?updateEffectiveDepthLabel@WaterfallDefaultsPage@NereusSDR@@AEAAXXZ
@@ -24455,9 +24407,6 @@ EXPORTS
 	?updateWindowTitle@PanFloatingWindow@NereusSDR@@AEAAXXZ
 	?updateWorkspaceChrome@ContainerWidget@NereusSDR@@AEAAXXZ
 	?upgradeToDirectConnection@RemoteMediaController@NereusSDR@@QEAA_NXZ
-	?uploadDssFallbackImage@SpectrumWidget@NereusSDR@@AEAAXPEAVQRhiResourceUpdateBatch@@AEBVQRect@@M@Z
-	?uploadDssHeightRows@SpectrumWidget@NereusSDR@@AEAAXPEAVQRhiResourceUpdateBatch@@@Z
-	?uploadDssPaletteLut@SpectrumWidget@NereusSDR@@AEAAXPEAVQRhiResourceUpdateBatch@@@Z
 	?upsert@CoreTargetStore@NereusSDR@@QEAA_NAEBUSavedCoreTarget@2@PEAVQString@@@Z
 	?upsertRowForInfo@ConnectionPanel@NereusSDR@@AEAAXAEBURadioInfo@2@_N@Z
 	?url@WebImageItem@NereusSDR@@QEBA?AVQString@@XZ
@@ -24811,7 +24760,6 @@ EXPORTS
 	?writeDetails@CoreSpeakerCard@NereusSDR@@AEAAXXZ
 	?writeDiscoveryFile@DeckLink@NereusSDR@@AEAA_NAEBVQString@@@Z
 	?writeDisplayFftSizingMode@NereusSDR@@YAXAEAVAppSettings@1@W4DisplayFftSizingMode@ControlRanges@1@N@Z
-	?writeDssMeshUbo@SpectrumWidget@NereusSDR@@AEAAXPEAVQRhiResourceUpdateBatch@@AEBVQRect@@M@Z
 	?writeEntry@StationServiceManager@NereusSDR@@AEAA_N_N@Z
 	?writeLights@FlexControlInput@NereusSDR@@AEAAXXZ
 	?writeLine@DeckLink@NereusSDR@@AEAAXPEAVQLocalSocket@@AEBVQByteArray@@@Z

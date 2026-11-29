@@ -21855,16 +21855,12 @@ EXPORTS
 	?qCleanupResources_bandplans@@YAHXZ
 	?qCleanupResources_cat@@YAHXZ
 	?qCleanupResources_cty@@YAHXZ
-	?qCleanupResources_nereus_meter_shaders@@YAHXZ
-	?qCleanupResources_nereus_shaders@@YAHXZ
 	?qCleanupResources_pairing@@YAHXZ
 	?qCleanupResources_setup@@YAHXZ
 	?qFuzzyCompare@@YA_NNN@Z
 	?qInitResources_bandplans@@YAHXZ
 	?qInitResources_cat@@YAHXZ
 	?qInitResources_cty@@YAHXZ
-	?qInitResources_nereus_meter_shaders@@YAHXZ
-	?qInitResources_nereus_shaders@@YAHXZ
 	?qInitResources_pairing@@YAHXZ
 	?qInitResources_setup@@YAHXZ
 	?qRound64@@YA_JN@Z
