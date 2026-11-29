@@ -891,6 +891,13 @@ void AudioEngine::preregisterSlices(int count)
     }
 }
 
+void AudioEngine::setSliceTuneMuted(int sliceId, bool muted)
+{
+    // The mixer's mute is a ramp target, so short tune mutes fade rather
+    // than click. The slice map is stable while audio streams.
+    m_masterMix.setSliceTuneMuted(sliceId, muted);
+}
+
 void AudioEngine::setSliceStreaming(int sliceId, bool streaming)
 {
     if (!streaming) {

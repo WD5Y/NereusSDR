@@ -7696,6 +7696,10 @@ private:
     void flushNotchEditPush();
 
     QTimer* m_notchEditTimer{nullptr};
+    // A short mute while a slice's frequency changes, so the demodulator's
+    // phase step fades instead of clicking.
+    QTimer* m_tuneMuteTimer{nullptr};
+    QSet<int> m_tuneMutedSlices;
     QSet<int> m_pendingNotchEdits;
 
     // R-R3-21: coalesces remote DSP > Options RX writes into one apply per
@@ -8428,6 +8432,7 @@ private:
     // change, and when a worker is attached.
     quint32 radeModeSliceMask() const;
     void publishRadeModeSlices();
+    void tuneMuteSlice(int sliceId);
     int addSliceImpl(int requestedId, const QString& initialPanId,
                      const ReceiveSliceState* restoreSeed = nullptr,
                      bool bindRestored = false,

@@ -17652,6 +17652,27 @@ void RadioModel::publishReadySlices(int id)
     }
 }
 
+void RadioModel::tuneMuteSlice(int sliceId)
+{
+    if (m_audioEngine == nullptr || sliceId < 0) { return; }
+    if (m_tuneMuteTimer == nullptr) {
+        m_tuneMuteTimer = new QTimer(this);
+        m_tuneMuteTimer->setSingleShot(true);
+        connect(m_tuneMuteTimer, &QTimer::timeout, this, [this]() {
+            const QSet<int> muted = m_tuneMutedSlices;
+            m_tuneMutedSlices.clear();
+            for (int id : muted) {
+                m_audioEngine->setSliceTuneMuted(id, false);
+            }
+        });
+    }
+    if (!m_tuneMutedSlices.contains(sliceId)) {
+        m_tuneMutedSlices.insert(sliceId);
+        m_audioEngine->setSliceTuneMuted(sliceId, true);
+    }
+    m_tuneMuteTimer->start(120);
+}
+
 int RadioModel::addSliceImpl(int requestedId, const QString& initialPanId,
                              const ReceiveSliceState* restoreSeed, bool bindRestored,
                              bool restoreSavedState, bool newReceiver)
@@ -17664,6 +17685,12 @@ int RadioModel::addSliceImpl(int requestedId, const QString& initialPanId,
     const QPointer<RadioModel> self(this);
     auto* slice = new SliceModel(this);
     const QPointer<SliceModel> added(slice);
+    // Tune mute: a frequency change fades this slice's audio for a moment so
+    // the demodulator's phase step is not a click. The mixer's mute is a
+    // ramp, and the timer unmutes shortly after the last change.
+    connect(slice, &SliceModel::frequencyChanged, this, [this, added](double) {
+        if (added) { tuneMuteSlice(added->sliceIndex()); }
+    });
     // "Limit filter edges to sidebands" before any saved filter is
     // restored, so the restore is constrained as every later change is.
     slice->setLimitFiltersToSidebands(m_limitFiltersToSidebands);

@@ -553,6 +553,9 @@ public:
     static constexpr int kMaxSliceAudioViews = 32;  // the VAX slice mask's width
     // Main thread only. Ids outside the range are ignored.
     void setSliceAudioView(int sliceId, const SliceAudioView& view) noexcept;
+    // Any thread: a temporary mute around a frequency change, on the same
+    // click-free ramp as the slice's own mute.
+    void setSliceTuneMuted(int sliceId, bool muted);
     // Any thread: one acquire load.
     SliceAudioView sliceAudioView(int sliceId) const noexcept;
 
