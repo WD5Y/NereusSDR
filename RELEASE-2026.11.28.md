@@ -356,7 +356,11 @@ A separate test installer with the GPU path enabled is produced alongside it
 for re-testing after an AMD driver update:
 
 - `src\bin\Installers\NereusSDR-2026.11.28-GPU-test-Windows-x64.msi`
-- bytes and SHA-256: recorded below once the build completes.
+- bytes: `239,767,552`
+- SHA-256: `F7B01BF5212D78D8CAEF44155B5A8970BBCBD1A0D9333AADF2029C64BB9BAC82`
+- Built from the same source with `NEREUS_GPU_SPECTRUM=ON`,
+  `NEREUS_GPU_METERS=ON` and build tag `GPU-test`. It crashes on the AMD
+  machine at startup and is for re-testing after a driver/Qt update only.
 - A ready-to-submit Qt report with the full stack and environment is in
   `QTBUG-2026.11.28-AMD-QRhiWidget-crash.md`.
 - Built 2026-11-28 from the `NereusSDR.sln` Release x64 build (all 34
