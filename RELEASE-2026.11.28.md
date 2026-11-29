@@ -27,14 +27,12 @@ These were already in the tree and are part of this build:
   audio guards, AGC-T and placement work, WaveNode Output Spectrum, container
   helpers, and the WD5Y release records. The 2026.11.27 tree is untouched.
 
-### Tuning without retune clicks
+### Tuning fade
 
-- The DDC stream centre no longer moves on every small tuning step. The slice
-  shifts inside the stream window and the stream recentres only when it nears
-  the edge (70% of the half window), so ordinary wheel tuning causes no
-  hardware retune.
 - A 120 ms click-free fade covers the demodulator phase step whenever the
-  frequency changes; the audio returns as soon as tuning stops.
+  frequency changes; the audio returns as soon as tuning stops. The
+  panadapter keeps recentring on the stream as before, so tuning still
+  scrolls the view.
 
 ### Console GPU reading and System usage window
 - The console now shows **CPU and GPU** side by side. The GPU figure is this
@@ -351,10 +349,10 @@ These were already in the tree and are part of this build:
 ## Installer verification
 
 - MSI bytes: `239,775,744`
-- MSI SHA-256: `BC94D4F43EC5FE8C8A51EF8376368F4CBDB2AEEA7C67910EFA93EBDBA55B6811`
+- MSI SHA-256: `0649D79AC1C52A5A6AF0FA55D98B0CB44866CCD71937F703C60A67A60178E2F0`
 - Exe SHA-256: `E79DF45F85089C7B8FBE3B1B6953CE19A177F0A1A7C14466B39BECBBA8FE960D`
 - Lib SHA-256: `57C61E05D9D808E6016C36B30C869E4AA52FEA990959C4EAEC852939BA53F6A2`
-- Core SHA-256: `EF30CB99CE97639B92D5C0907F3962B18D097053F9ED4B4ED83182D00DBEA524`
+- Core SHA-256: `2BD0A0043976F4800C70F2D8DB8AFA7F5A93FD306FC0C9EDD7AF936711D51D55`
 - Helper SHA-256: `B937C4B1561C28D9CB33760E6B113DD720BC6E112E2E0102162AB2655AD94909`
 
 ### GPU path on AMD (fixed and enabled)

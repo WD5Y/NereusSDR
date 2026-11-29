@@ -101,6 +101,7 @@ WaveNode helper safety and Output Spectrum
 | 2026-11-28 | Nereus | GPU-enabled test MSI and a ready-to-submit Qt/AMD QRhiWidget crash report (`docs/QTBUG-2026.11.28-AMD-QRhiWidget-crash.md`) produced for re-testing after a driver or Qt update |
 | 2026-11-29 | Nereus | Console shows CPU% and GPU% side by side; General Options adds a System usage window listing per-process CPU and GPU |
 | 2026-11-29 | Nereus | AMD GPU path fixed by priming the first GPU frame: spectrum/waterfall, meters and filter strip run on the GPU; texture-painted instruments stay on the CPU on Windows |
+| 2026-11-29 | Nereus | Retune clicks removed by a 120 ms click-free audio fade around each frequency change; the panadapter still recentres and scrolls normally |
 
 ---
 
