@@ -99,6 +99,7 @@
 #pragma once
 
 // NereusSDR: NEREUS_METER_GPU (and <QRhiWidget>, <rhi/qrhi.h> with it).
+#include "gui/NereusGuiExport.h"
 #include "gui/meters/MeterWidget.h"
 #include "gui/widgets/BandwidthTraceGeometry.h"
 
@@ -119,7 +120,7 @@
 namespace NereusSDR {
 
 // From Longpath src/gui/widgets/BandwidthFilterPane.h:61 [@551576e3]
-class BandwidthFilterPane : public QWidget
+class NEREUS_GUI_EXPORT BandwidthFilterPane : public QWidget
 {
     Q_OBJECT
 

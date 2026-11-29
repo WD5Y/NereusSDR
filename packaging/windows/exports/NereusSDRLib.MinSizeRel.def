@@ -250,7 +250,6 @@ EXPORTS
 	??_R0?AVConnectionDiagnostics@NereusSDR@@@8 	 DATA
 	??_R0?AVConnectionPanel@NereusSDR@@@8 	 DATA
 	??_R0?AVConnectionQualityPage@NereusSDR@@@8 	 DATA
-	??_R0?AVConnectionSegment@NereusSDR@@@8 	 DATA
 	??_R0?AVConnectionSelector@NereusSDR@@@8 	 DATA
 	??_R0?AVContainerArrangeController@NereusSDR@@@8 	 DATA
 	??_R0?AVContainerContentHost@NereusSDR@@@8 	 DATA
@@ -943,7 +942,6 @@ EXPORTS
 	?metaType@?$QMetaTypeInterfaceWrapper@VConnectedDevicesList@NereusSDR@@@QtPrivate@@2VQMetaTypeInterface@2@B 	 DATA
 	?metaType@?$QMetaTypeInterfaceWrapper@VConnectionPanel@NereusSDR@@@QtPrivate@@2VQMetaTypeInterface@2@B 	 DATA
 	?metaType@?$QMetaTypeInterfaceWrapper@VConnectionQualityPage@NereusSDR@@@QtPrivate@@2VQMetaTypeInterface@2@B 	 DATA
-	?metaType@?$QMetaTypeInterfaceWrapper@VConnectionSegment@NereusSDR@@@QtPrivate@@2VQMetaTypeInterface@2@B 	 DATA
 	?metaType@?$QMetaTypeInterfaceWrapper@VConnectionSelector@NereusSDR@@@QtPrivate@@2VQMetaTypeInterface@2@B 	 DATA
 	?metaType@?$QMetaTypeInterfaceWrapper@VContainerArrangeController@NereusSDR@@@QtPrivate@@2VQMetaTypeInterface@2@B 	 DATA
 	?metaType@?$QMetaTypeInterfaceWrapper@VContainerContentHost@NereusSDR@@@QtPrivate@@2VQMetaTypeInterface@2@B 	 DATA
@@ -1792,7 +1790,6 @@ EXPORTS
 	?<lambda_invoker_cdecl>@<lambda_1>@?0??getDtor@?$QMetaTypeForType@VConnectedDevicesList@NereusSDR@@@QtPrivate@@SAP6AXPEBVQMetaTypeInterface@4@PEAX@ZXZ@SA@01@Z
 	?<lambda_invoker_cdecl>@<lambda_1>@?0??getDtor@?$QMetaTypeForType@VConnectionPanel@NereusSDR@@@QtPrivate@@SAP6AXPEBVQMetaTypeInterface@4@PEAX@ZXZ@SA@01@Z
 	?<lambda_invoker_cdecl>@<lambda_1>@?0??getDtor@?$QMetaTypeForType@VConnectionQualityPage@NereusSDR@@@QtPrivate@@SAP6AXPEBVQMetaTypeInterface@4@PEAX@ZXZ@SA@01@Z
-	?<lambda_invoker_cdecl>@<lambda_1>@?0??getDtor@?$QMetaTypeForType@VConnectionSegment@NereusSDR@@@QtPrivate@@SAP6AXPEBVQMetaTypeInterface@4@PEAX@ZXZ@SA@01@Z
 	?<lambda_invoker_cdecl>@<lambda_1>@?0??getDtor@?$QMetaTypeForType@VConnectionSelector@NereusSDR@@@QtPrivate@@SAP6AXPEBVQMetaTypeInterface@4@PEAX@ZXZ@SA@01@Z
 	?<lambda_invoker_cdecl>@<lambda_1>@?0??getDtor@?$QMetaTypeForType@VContainerArrangeController@NereusSDR@@@QtPrivate@@SAP6AXPEBVQMetaTypeInterface@4@PEAX@ZXZ@SA@01@Z
 	?<lambda_invoker_cdecl>@<lambda_1>@?0??getDtor@?$QMetaTypeForType@VContainerContentHost@NereusSDR@@@QtPrivate@@SAP6AXPEBVQMetaTypeInterface@4@PEAX@ZXZ@SA@01@Z
@@ -2348,7 +2345,6 @@ EXPORTS
 	?<lambda_invoker_cdecl>@<lambda_1>@?4??getDefaultCtr@?$QMetaTypeForType@VClockPresetItem@NereusSDR@@@QtPrivate@@SAP6AXPEBVQMetaTypeInterface@4@PEAX@ZXZ@SA@01@Z
 	?<lambda_invoker_cdecl>@<lambda_1>@?4??getDefaultCtr@?$QMetaTypeForType@VConnectedDevicesList@NereusSDR@@@QtPrivate@@SAP6AXPEBVQMetaTypeInterface@4@PEAX@ZXZ@SA@01@Z
 	?<lambda_invoker_cdecl>@<lambda_1>@?4??getDefaultCtr@?$QMetaTypeForType@VConnectionQualityPage@NereusSDR@@@QtPrivate@@SAP6AXPEBVQMetaTypeInterface@4@PEAX@ZXZ@SA@01@Z
-	?<lambda_invoker_cdecl>@<lambda_1>@?4??getDefaultCtr@?$QMetaTypeForType@VConnectionSegment@NereusSDR@@@QtPrivate@@SAP6AXPEBVQMetaTypeInterface@4@PEAX@ZXZ@SA@01@Z
 	?<lambda_invoker_cdecl>@<lambda_1>@?4??getDefaultCtr@?$QMetaTypeForType@VConnectionSelector@NereusSDR@@@QtPrivate@@SAP6AXPEBVQMetaTypeInterface@4@PEAX@ZXZ@SA@01@Z
 	?<lambda_invoker_cdecl>@<lambda_1>@?4??getDefaultCtr@?$QMetaTypeForType@VContainerContentRegistry@NereusSDR@@@QtPrivate@@SAP6AXPEBVQMetaTypeInterface@4@PEAX@ZXZ@SA@01@Z
 	?<lambda_invoker_cdecl>@<lambda_1>@?4??getDefaultCtr@?$QMetaTypeForType@VContainerWidget@NereusSDR@@@QtPrivate@@SAP6AXPEBVQMetaTypeInterface@4@PEAX@ZXZ@SA@01@Z
@@ -2964,7 +2960,6 @@ EXPORTS
 	??$?9USpectrumContextGrant@NereusSDR@@U01@@std@@YA_NAEBV?$optional@USpectrumContextGrant@NereusSDR@@@0@0@Z
 	??$_Allocate_manually_vector_aligned@U_Default_allocate_traits@std@@@std@@YAPEAX_K@Z
 	??$_Assign@UReturnLocation@NereusSDR@@@?$_Optional_construct_base@UReturnLocation@NereusSDR@@@std@@QEAAX$$QEAUReturnLocation@NereusSDR@@@Z
-	??$_Assign@USavedScreen@NereusSDR@@@?$_Optional_construct_base@USavedScreen@NereusSDR@@@std@@QEAAX$$QEAUSavedScreen@NereusSDR@@@Z
 	??$_Assign_counted_range@PEAE@?$vector@EV?$allocator@E@std@@@std@@AEAAXPEAE_K@Z
 	??$_Assign_counted_range@PEAH@?$vector@HV?$allocator@H@std@@@std@@AEAAXPEAH_K@Z
 	??$_Buffered_rotate_unchecked@PEAUObservation@TelemetryHistory@NereusSDR@@@std@@YAPEAUObservation@TelemetryHistory@NereusSDR@@QEAU123@00_J101@Z
@@ -3002,7 +2997,6 @@ EXPORTS
 	??$_Copy_backward_memmove@Viterator@?$QList@UEqPoint@ParametricEqWidget@NereusSDR@@@@V12@@std@@YA?AViterator@?$QList@UEqPoint@ParametricEqWidget@NereusSDR@@@@V12@00@Z
 	??$_Copy_backward_memmove@Viterator@?$QList@URoundtableKeepOut@NereusSDR@@@@V12@@std@@YA?AViterator@?$QList@URoundtableKeepOut@NereusSDR@@@@V12@00@Z
 	??$_Copy_backward_memmove@Viterator@?$QList@VQPointF@@@@V12@@std@@YA?AViterator@?$QList@VQPointF@@@@V12@00@Z
-	??$_Copy_backward_memmove@Viterator@?$QList@VQRect@@@@V12@@std@@YA?AViterator@?$QList@VQRect@@@@V12@00@Z
 	??$_Copy_backward_memmove@Viterator@?$QList@_J@@V12@@std@@YA?AViterator@?$QList@_J@@V12@00@Z
 	??$_Copy_memcpy@PEAEPEAE@std@@YAPEAEPEAE00@Z
 	??$_Copy_memcpy@PEAHPEAH@std@@YAPEAHPEAH00@Z
@@ -3091,7 +3085,6 @@ EXPORTS
 	??$_Copy_nodes@$0A@@?$_Tree@V?$_Tmap_traits@VQString@@URemoteDisplayPanTelemetry@NereusSDR@@U?$less@VQString@@@std@@V?$allocator@U?$pair@$$CBVQString@@URemoteDisplayPanTelemetry@NereusSDR@@@std@@@5@$0A@@std@@@std@@IEAAPEAU?$_Tree_node@U?$pair@$$CBVQString@@URemoteDisplayPanTelemetry@NereusSDR@@@std@@PEAX@1@PEAU21@0@Z
 	??$_Copy_nodes@$0A@@?$_Tree@V?$_Tmap_traits@VQString@@V1@U?$less@VQString@@@std@@V?$allocator@U?$pair@$$CBVQString@@V1@@std@@@3@$0A@@std@@@std@@IEAAPEAU?$_Tree_node@U?$pair@$$CBVQString@@V1@@std@@PEAX@1@PEAU21@0@Z
 	??$_Copy_nodes@$0A@@?$_Tree@V?$_Tmap_traits@VQString@@V?$QMap@VQString@@V1@@@U?$less@VQString@@@std@@V?$allocator@U?$pair@$$CBVQString@@V?$QMap@VQString@@V1@@@@std@@@4@$0A@@std@@@std@@IEAAPEAU?$_Tree_node@U?$pair@$$CBVQString@@V?$QMap@VQString@@V1@@@@std@@PEAX@1@PEAU21@0@Z
-	??$_Copy_nodes@$0A@@?$_Tree@V?$_Tmap_traits@VQString@@V?$optional@USavedScreen@NereusSDR@@@std@@U?$less@VQString@@@3@V?$allocator@U?$pair@$$CBVQString@@V?$optional@USavedScreen@NereusSDR@@@std@@@std@@@3@$0A@@std@@@std@@IEAAPEAU?$_Tree_node@U?$pair@$$CBVQString@@V?$optional@USavedScreen@NereusSDR@@@std@@@std@@PEAX@1@PEAU21@0@Z
 	??$_Copy_nodes@$0A@@?$_Tree@V?$_Tmap_traits@VQString@@V?$optional@VQSize@@@std@@U?$less@VQString@@@3@V?$allocator@U?$pair@$$CBVQString@@V?$optional@VQSize@@@std@@@std@@@3@$0A@@std@@@std@@IEAAPEAU?$_Tree_node@U?$pair@$$CBVQString@@V?$optional@VQSize@@@std@@@std@@PEAX@1@PEAU21@0@Z
 	??$_Copy_nodes@$0A@@?$_Tree@V?$_Tmap_traits@VQString@@VQRect@@U?$less@VQString@@@std@@V?$allocator@U?$pair@$$CBVQString@@VQRect@@@std@@@4@$0A@@std@@@std@@IEAAPEAU?$_Tree_node@U?$pair@$$CBVQString@@VQRect@@@std@@PEAX@1@PEAU21@0@Z
 	??$_Copy_nodes@$0A@@?$_Tree@V?$_Tmap_traits@VQString@@VQSize@@U?$less@VQString@@@std@@V?$allocator@U?$pair@$$CBVQString@@VQSize@@@std@@@4@$0A@@std@@@std@@IEAAPEAU?$_Tree_node@U?$pair@$$CBVQString@@VQSize@@@std@@PEAX@1@PEAU21@0@Z
@@ -3121,7 +3114,6 @@ EXPORTS
 	??$_Eqrange@VQString@@@?$_Tree@V?$_Tmap_traits@VQString@@UContainerDocument@NereusSDR@@U?$less@VQString@@@std@@V?$allocator@U?$pair@$$CBVQString@@UContainerDocument@NereusSDR@@@std@@@5@$0A@@std@@@std@@IEBA?AU?$pair@PEAU?$_Tree_node@U?$pair@$$CBVQString@@UContainerDocument@NereusSDR@@@std@@PEAX@std@@PEAU12@@1@AEBVQString@@@Z
 	??$_Eqrange@VQString@@@?$_Tree@V?$_Tmap_traits@VQString@@UEntry@PanModels@NereusSDR@@U?$less@VQString@@@std@@V?$allocator@U?$pair@$$CBVQString@@UEntry@PanModels@NereusSDR@@@std@@@6@$0A@@std@@@std@@IEBA?AU?$pair@PEAU?$_Tree_node@U?$pair@$$CBVQString@@UEntry@PanModels@NereusSDR@@@std@@PEAX@std@@PEAU12@@1@AEBVQString@@@Z
 	??$_Eqrange@VQString@@@?$_Tree@V?$_Tmap_traits@VQString@@URadioInfo@NereusSDR@@U?$less@VQString@@@std@@V?$allocator@U?$pair@$$CBVQString@@URadioInfo@NereusSDR@@@std@@@5@$0A@@std@@@std@@IEBA?AU?$pair@PEAU?$_Tree_node@U?$pair@$$CBVQString@@URadioInfo@NereusSDR@@@std@@PEAX@std@@PEAU12@@1@AEBVQString@@@Z
-	??$_Eqrange@VQString@@@?$_Tree@V?$_Tmap_traits@VQString@@V?$optional@USavedScreen@NereusSDR@@@std@@U?$less@VQString@@@3@V?$allocator@U?$pair@$$CBVQString@@V?$optional@USavedScreen@NereusSDR@@@std@@@std@@@3@$0A@@std@@@std@@IEBA?AU?$pair@PEAU?$_Tree_node@U?$pair@$$CBVQString@@V?$optional@USavedScreen@NereusSDR@@@std@@@std@@PEAX@std@@PEAU12@@1@AEBVQString@@@Z
 	??$_Eqrange@VQString@@@?$_Tree@V?$_Tmap_traits@VQString@@V?$optional@VQSize@@@std@@U?$less@VQString@@@3@V?$allocator@U?$pair@$$CBVQString@@V?$optional@VQSize@@@std@@@std@@@3@$0A@@std@@@std@@IEBA?AU?$pair@PEAU?$_Tree_node@U?$pair@$$CBVQString@@V?$optional@VQSize@@@std@@@std@@PEAX@std@@PEAU12@@1@AEBVQString@@@Z
 	??$_Eqrange@VQString@@@?$_Tree@V?$_Tmap_traits@VQString@@VQRect@@U?$less@VQString@@@std@@V?$allocator@U?$pair@$$CBVQString@@VQRect@@@std@@@4@$0A@@std@@@std@@IEBA?AU?$pair@PEAU?$_Tree_node@U?$pair@$$CBVQString@@VQRect@@@std@@PEAX@std@@PEAU12@@1@AEBVQString@@@Z
 	??$_Eqrange@VQString@@@?$_Tree@V?$_Tmap_traits@VQString@@VQSize@@U?$less@VQString@@@std@@V?$allocator@U?$pair@$$CBVQString@@VQSize@@@std@@@4@$0A@@std@@@std@@IEBA?AU?$pair@PEAU?$_Tree_node@U?$pair@$$CBVQString@@VQSize@@@std@@PEAX@std@@PEAU12@@1@AEBVQString@@@Z
@@ -3157,7 +3149,6 @@ EXPORTS
 	??$_Erase_tree@V?$allocator@U?$_Tree_node@U?$pair@$$CBVQString@@V1@@std@@PEAX@std@@@std@@@?$_Tree_val@U?$_Tree_simple_types@U?$pair@$$CBVQString@@V1@@std@@@std@@@std@@QEAAXAEAV?$allocator@U?$_Tree_node@U?$pair@$$CBVQString@@V1@@std@@PEAX@std@@@1@PEAU?$_Tree_node@U?$pair@$$CBVQString@@V1@@std@@PEAX@1@@Z
 	??$_Erase_tree@V?$allocator@U?$_Tree_node@U?$pair@$$CBVQString@@V?$QList@H@@@std@@PEAX@std@@@std@@@?$_Tree_val@U?$_Tree_simple_types@U?$pair@$$CBVQString@@V?$QList@H@@@std@@@std@@@std@@QEAAXAEAV?$allocator@U?$_Tree_node@U?$pair@$$CBVQString@@V?$QList@H@@@std@@PEAX@std@@@1@PEAU?$_Tree_node@U?$pair@$$CBVQString@@V?$QList@H@@@std@@PEAX@1@@Z
 	??$_Erase_tree@V?$allocator@U?$_Tree_node@U?$pair@$$CBVQString@@V?$QMap@VQString@@V1@@@@std@@PEAX@std@@@std@@@?$_Tree_val@U?$_Tree_simple_types@U?$pair@$$CBVQString@@V?$QMap@VQString@@V1@@@@std@@@std@@@std@@QEAAXAEAV?$allocator@U?$_Tree_node@U?$pair@$$CBVQString@@V?$QMap@VQString@@V1@@@@std@@PEAX@std@@@1@PEAU?$_Tree_node@U?$pair@$$CBVQString@@V?$QMap@VQString@@V1@@@@std@@PEAX@1@@Z
-	??$_Erase_tree@V?$allocator@U?$_Tree_node@U?$pair@$$CBVQString@@V?$optional@USavedScreen@NereusSDR@@@std@@@std@@PEAX@std@@@std@@@?$_Tree_val@U?$_Tree_simple_types@U?$pair@$$CBVQString@@V?$optional@USavedScreen@NereusSDR@@@std@@@std@@@std@@@std@@QEAAXAEAV?$allocator@U?$_Tree_node@U?$pair@$$CBVQString@@V?$optional@USavedScreen@NereusSDR@@@std@@@std@@PEAX@std@@@1@PEAU?$_Tree_node@U?$pair@$$CBVQString@@V?$optional@USavedScreen@NereusSDR@@@std@@@std@@PEAX@1@@Z
 	??$_Erase_tree@V?$allocator@U?$_Tree_node@U?$pair@$$CBVQString@@V?$optional@VQSize@@@std@@@std@@PEAX@std@@@std@@@?$_Tree_val@U?$_Tree_simple_types@U?$pair@$$CBVQString@@V?$optional@VQSize@@@std@@@std@@@std@@@std@@QEAAXAEAV?$allocator@U?$_Tree_node@U?$pair@$$CBVQString@@V?$optional@VQSize@@@std@@@std@@PEAX@std@@@1@PEAU?$_Tree_node@U?$pair@$$CBVQString@@V?$optional@VQSize@@@std@@@std@@PEAX@1@@Z
 	??$_Erase_tree@V?$allocator@U?$_Tree_node@U?$pair@$$CBVQString@@VQRect@@@std@@PEAX@std@@@std@@@?$_Tree_val@U?$_Tree_simple_types@U?$pair@$$CBVQString@@VQRect@@@std@@@std@@@std@@QEAAXAEAV?$allocator@U?$_Tree_node@U?$pair@$$CBVQString@@VQRect@@@std@@PEAX@std@@@1@PEAU?$_Tree_node@U?$pair@$$CBVQString@@VQRect@@@std@@PEAX@1@@Z
 	??$_Erase_tree@V?$allocator@U?$_Tree_node@U?$pair@$$CBVQString@@VQSize@@@std@@PEAX@std@@@std@@@?$_Tree_val@U?$_Tree_simple_types@U?$pair@$$CBVQString@@VQSize@@@std@@@std@@@std@@QEAAXAEAV?$allocator@U?$_Tree_node@U?$pair@$$CBVQString@@VQSize@@@std@@PEAX@std@@@1@PEAU?$_Tree_node@U?$pair@$$CBVQString@@VQSize@@@std@@PEAX@1@@Z
@@ -3196,7 +3187,6 @@ EXPORTS
 	??$_Erase_tree_and_orphan@V?$allocator@U?$_Tree_node@U?$pair@$$CBVQString@@URemoteDisplayPanTelemetry@NereusSDR@@@std@@PEAX@std@@@std@@@?$_Tree_val@U?$_Tree_simple_types@U?$pair@$$CBVQString@@URemoteDisplayPanTelemetry@NereusSDR@@@std@@@std@@@std@@QEAAXAEAV?$allocator@U?$_Tree_node@U?$pair@$$CBVQString@@URemoteDisplayPanTelemetry@NereusSDR@@@std@@PEAX@std@@@1@PEAU?$_Tree_node@U?$pair@$$CBVQString@@URemoteDisplayPanTelemetry@NereusSDR@@@std@@PEAX@1@@Z
 	??$_Erase_tree_and_orphan@V?$allocator@U?$_Tree_node@U?$pair@$$CBVQString@@V1@@std@@PEAX@std@@@std@@@?$_Tree_val@U?$_Tree_simple_types@U?$pair@$$CBVQString@@V1@@std@@@std@@@std@@QEAAXAEAV?$allocator@U?$_Tree_node@U?$pair@$$CBVQString@@V1@@std@@PEAX@std@@@1@PEAU?$_Tree_node@U?$pair@$$CBVQString@@V1@@std@@PEAX@1@@Z
 	??$_Erase_tree_and_orphan@V?$allocator@U?$_Tree_node@U?$pair@$$CBVQString@@V?$QMap@VQString@@V1@@@@std@@PEAX@std@@@std@@@?$_Tree_val@U?$_Tree_simple_types@U?$pair@$$CBVQString@@V?$QMap@VQString@@V1@@@@std@@@std@@@std@@QEAAXAEAV?$allocator@U?$_Tree_node@U?$pair@$$CBVQString@@V?$QMap@VQString@@V1@@@@std@@PEAX@std@@@1@PEAU?$_Tree_node@U?$pair@$$CBVQString@@V?$QMap@VQString@@V1@@@@std@@PEAX@1@@Z
-	??$_Erase_tree_and_orphan@V?$allocator@U?$_Tree_node@U?$pair@$$CBVQString@@V?$optional@USavedScreen@NereusSDR@@@std@@@std@@PEAX@std@@@std@@@?$_Tree_val@U?$_Tree_simple_types@U?$pair@$$CBVQString@@V?$optional@USavedScreen@NereusSDR@@@std@@@std@@@std@@@std@@QEAAXAEAV?$allocator@U?$_Tree_node@U?$pair@$$CBVQString@@V?$optional@USavedScreen@NereusSDR@@@std@@@std@@PEAX@std@@@1@PEAU?$_Tree_node@U?$pair@$$CBVQString@@V?$optional@USavedScreen@NereusSDR@@@std@@@std@@PEAX@1@@Z
 	??$_Erase_tree_and_orphan@V?$allocator@U?$_Tree_node@U?$pair@$$CBVQString@@V?$optional@VQSize@@@std@@@std@@PEAX@std@@@std@@@?$_Tree_val@U?$_Tree_simple_types@U?$pair@$$CBVQString@@V?$optional@VQSize@@@std@@@std@@@std@@@std@@QEAAXAEAV?$allocator@U?$_Tree_node@U?$pair@$$CBVQString@@V?$optional@VQSize@@@std@@@std@@PEAX@std@@@1@PEAU?$_Tree_node@U?$pair@$$CBVQString@@V?$optional@VQSize@@@std@@@std@@PEAX@1@@Z
 	??$_Erase_tree_and_orphan@V?$allocator@U?$_Tree_node@U?$pair@$$CBVQString@@VQRect@@@std@@PEAX@std@@@std@@@?$_Tree_val@U?$_Tree_simple_types@U?$pair@$$CBVQString@@VQRect@@@std@@@std@@@std@@QEAAXAEAV?$allocator@U?$_Tree_node@U?$pair@$$CBVQString@@VQRect@@@std@@PEAX@std@@@1@PEAU?$_Tree_node@U?$pair@$$CBVQString@@VQRect@@@std@@PEAX@1@@Z
 	??$_Erase_tree_and_orphan@V?$allocator@U?$_Tree_node@U?$pair@$$CBVQString@@VQSize@@@std@@PEAX@std@@@std@@@?$_Tree_val@U?$_Tree_simple_types@U?$pair@$$CBVQString@@VQSize@@@std@@@std@@@std@@QEAAXAEAV?$allocator@U?$_Tree_node@U?$pair@$$CBVQString@@VQSize@@@std@@PEAX@std@@@1@PEAU?$_Tree_node@U?$pair@$$CBVQString@@VQSize@@@std@@PEAX@1@@Z
@@ -3241,7 +3231,6 @@ EXPORTS
 	??$_Find_hint@VQString@@@?$_Tree@V?$_Tmap_traits@VQString@@UDown@GestureEngine@NereusSDR@@U?$less@VQString@@@std@@V?$allocator@U?$pair@$$CBVQString@@UDown@GestureEngine@NereusSDR@@@std@@@6@$0A@@std@@@std@@IEBA?AU?$_Tree_find_hint_result@PEAU?$_Tree_node@U?$pair@$$CBVQString@@UDown@GestureEngine@NereusSDR@@@std@@PEAX@std@@@1@QEAU?$_Tree_node@U?$pair@$$CBVQString@@UDown@GestureEngine@NereusSDR@@@std@@PEAX@1@AEBVQString@@@Z
 	??$_Find_hint@VQString@@@?$_Tree@V?$_Tmap_traits@VQString@@URadioInfo@NereusSDR@@U?$less@VQString@@@std@@V?$allocator@U?$pair@$$CBVQString@@URadioInfo@NereusSDR@@@std@@@5@$0A@@std@@@std@@IEBA?AU?$_Tree_find_hint_result@PEAU?$_Tree_node@U?$pair@$$CBVQString@@URadioInfo@NereusSDR@@@std@@PEAX@std@@@1@QEAU?$_Tree_node@U?$pair@$$CBVQString@@URadioInfo@NereusSDR@@@std@@PEAX@1@AEBVQString@@@Z
 	??$_Find_hint@VQString@@@?$_Tree@V?$_Tmap_traits@VQString@@V1@U?$less@VQString@@@std@@V?$allocator@U?$pair@$$CBVQString@@V1@@std@@@3@$0A@@std@@@std@@IEBA?AU?$_Tree_find_hint_result@PEAU?$_Tree_node@U?$pair@$$CBVQString@@V1@@std@@PEAX@std@@@1@QEAU?$_Tree_node@U?$pair@$$CBVQString@@V1@@std@@PEAX@1@AEBVQString@@@Z
-	??$_Find_hint@VQString@@@?$_Tree@V?$_Tmap_traits@VQString@@V?$optional@USavedScreen@NereusSDR@@@std@@U?$less@VQString@@@3@V?$allocator@U?$pair@$$CBVQString@@V?$optional@USavedScreen@NereusSDR@@@std@@@std@@@3@$0A@@std@@@std@@IEBA?AU?$_Tree_find_hint_result@PEAU?$_Tree_node@U?$pair@$$CBVQString@@V?$optional@USavedScreen@NereusSDR@@@std@@@std@@PEAX@std@@@1@QEAU?$_Tree_node@U?$pair@$$CBVQString@@V?$optional@USavedScreen@NereusSDR@@@std@@@std@@PEAX@1@AEBVQString@@@Z
 	??$_Find_hint@VQString@@@?$_Tree@V?$_Tmap_traits@VQString@@V?$optional@VQSize@@@std@@U?$less@VQString@@@3@V?$allocator@U?$pair@$$CBVQString@@V?$optional@VQSize@@@std@@@std@@@3@$0A@@std@@@std@@IEBA?AU?$_Tree_find_hint_result@PEAU?$_Tree_node@U?$pair@$$CBVQString@@V?$optional@VQSize@@@std@@@std@@PEAX@std@@@1@QEAU?$_Tree_node@U?$pair@$$CBVQString@@V?$optional@VQSize@@@std@@@std@@PEAX@1@AEBVQString@@@Z
 	??$_Find_hint@VQString@@@?$_Tree@V?$_Tmap_traits@VQString@@VQRect@@U?$less@VQString@@@std@@V?$allocator@U?$pair@$$CBVQString@@VQRect@@@std@@@4@$0A@@std@@@std@@IEBA?AU?$_Tree_find_hint_result@PEAU?$_Tree_node@U?$pair@$$CBVQString@@VQRect@@@std@@PEAX@std@@@1@QEAU?$_Tree_node@U?$pair@$$CBVQString@@VQRect@@@std@@PEAX@1@AEBVQString@@@Z
 	??$_Find_hint@VQString@@@?$_Tree@V?$_Tmap_traits@VQString@@VQSize@@U?$less@VQString@@@std@@V?$allocator@U?$pair@$$CBVQString@@VQSize@@@std@@@4@$0A@@std@@@std@@IEBA?AU?$_Tree_find_hint_result@PEAU?$_Tree_node@U?$pair@$$CBVQString@@VQSize@@@std@@PEAX@std@@@1@QEAU?$_Tree_node@U?$pair@$$CBVQString@@VQSize@@@std@@PEAX@1@AEBVQString@@@Z
@@ -3264,7 +3253,6 @@ EXPORTS
 	??$_Find_lower_bound@VQString@@@?$_Tree@V?$_Tmap_traits@VQString@@URemoteDisplayPanTelemetry@NereusSDR@@U?$less@VQString@@@std@@V?$allocator@U?$pair@$$CBVQString@@URemoteDisplayPanTelemetry@NereusSDR@@@std@@@5@$0A@@std@@@std@@IEBA?AU?$_Tree_find_result@PEAU?$_Tree_node@U?$pair@$$CBVQString@@URemoteDisplayPanTelemetry@NereusSDR@@@std@@PEAX@std@@@1@AEBVQString@@@Z
 	??$_Find_lower_bound@VQString@@@?$_Tree@V?$_Tmap_traits@VQString@@V1@U?$less@VQString@@@std@@V?$allocator@U?$pair@$$CBVQString@@V1@@std@@@3@$0A@@std@@@std@@IEBA?AU?$_Tree_find_result@PEAU?$_Tree_node@U?$pair@$$CBVQString@@V1@@std@@PEAX@std@@@1@AEBVQString@@@Z
 	??$_Find_lower_bound@VQString@@@?$_Tree@V?$_Tmap_traits@VQString@@V?$QMap@VQString@@V1@@@U?$less@VQString@@@std@@V?$allocator@U?$pair@$$CBVQString@@V?$QMap@VQString@@V1@@@@std@@@4@$0A@@std@@@std@@IEBA?AU?$_Tree_find_result@PEAU?$_Tree_node@U?$pair@$$CBVQString@@V?$QMap@VQString@@V1@@@@std@@PEAX@std@@@1@AEBVQString@@@Z
-	??$_Find_lower_bound@VQString@@@?$_Tree@V?$_Tmap_traits@VQString@@V?$optional@USavedScreen@NereusSDR@@@std@@U?$less@VQString@@@3@V?$allocator@U?$pair@$$CBVQString@@V?$optional@USavedScreen@NereusSDR@@@std@@@std@@@3@$0A@@std@@@std@@IEBA?AU?$_Tree_find_result@PEAU?$_Tree_node@U?$pair@$$CBVQString@@V?$optional@USavedScreen@NereusSDR@@@std@@@std@@PEAX@std@@@1@AEBVQString@@@Z
 	??$_Find_lower_bound@VQString@@@?$_Tree@V?$_Tmap_traits@VQString@@V?$optional@VQSize@@@std@@U?$less@VQString@@@3@V?$allocator@U?$pair@$$CBVQString@@V?$optional@VQSize@@@std@@@std@@@3@$0A@@std@@@std@@IEBA?AU?$_Tree_find_result@PEAU?$_Tree_node@U?$pair@$$CBVQString@@V?$optional@VQSize@@@std@@@std@@PEAX@std@@@1@AEBVQString@@@Z
 	??$_Find_lower_bound@VQString@@@?$_Tree@V?$_Tmap_traits@VQString@@VQRect@@U?$less@VQString@@@std@@V?$allocator@U?$pair@$$CBVQString@@VQRect@@@std@@@4@$0A@@std@@@std@@IEBA?AU?$_Tree_find_result@PEAU?$_Tree_node@U?$pair@$$CBVQString@@VQRect@@@std@@PEAX@std@@@1@AEBVQString@@@Z
 	??$_Find_lower_bound@VQString@@@?$_Tree@V?$_Tmap_traits@VQString@@VQSize@@U?$less@VQString@@@std@@V?$allocator@U?$pair@$$CBVQString@@VQSize@@@std@@@4@$0A@@std@@@std@@IEBA?AU?$_Tree_find_result@PEAU?$_Tree_node@U?$pair@$$CBVQString@@VQSize@@@std@@PEAX@std@@@1@AEBVQString@@@Z
@@ -4256,7 +4244,6 @@ EXPORTS
 	??$make_unique@VHotKeyStateFeed@NereusSDR@@PEAVMainWindowHotKeyTargets@2@$0A@@std@@YA?AV?$unique_ptr@VHotKeyStateFeed@NereusSDR@@U?$default_delete@VHotKeyStateFeed@NereusSDR@@@std@@@0@$$QEAPEAVMainWindowHotKeyTargets@NereusSDR@@@Z
 	??$make_unique@VKeyboardRouter@NereusSDR@@PEAVHotKeyDispatcher@2@PEAVHotKeyBindings@2@PEAVMainWindow@2@$0A@@std@@YA?AV?$unique_ptr@VKeyboardRouter@NereusSDR@@U?$default_delete@VKeyboardRouter@NereusSDR@@@std@@@0@$$QEAPEAVHotKeyDispatcher@NereusSDR@@$$QEAPEAVHotKeyBindings@3@$$QEAPEAVMainWindow@3@@Z
 	??$make_unique@VMainWindowHotKeyTargets@NereusSDR@@PEAVMainWindow@2@$0A@@std@@YA?AV?$unique_ptr@VMainWindowHotKeyTargets@NereusSDR@@U?$default_delete@VMainWindowHotKeyTargets@NereusSDR@@@std@@@0@$$QEAPEAVMainWindow@NereusSDR@@@Z
-	??$make_unique@VRemoteVaxFeeder@NereusSDR@@AEAHUVaxOutputPort@2@$0A@@std@@YA?AV?$unique_ptr@VRemoteVaxFeeder@NereusSDR@@U?$default_delete@VRemoteVaxFeeder@NereusSDR@@@std@@@0@AEAH$$QEAUVaxOutputPort@NereusSDR@@@Z
 	??$make_unique@VRtMidiIn@@$$V$0A@@std@@YA?AV?$unique_ptr@VRtMidiIn@@U?$default_delete@VRtMidiIn@@@std@@@0@XZ
 	??$pow@HH$0A@@@YANHH@Z
 	??$pow@NH$0A@@@YANNH@Z
@@ -5584,7 +5571,6 @@ EXPORTS
 	??0ConnectedDevicesList@NereusSDR@@QEAA@PEAVQWidget@@@Z
 	??0ConnectionPanel@NereusSDR@@QEAA@PEAVRadioModel@1@PEAVQWidget@@@Z
 	??0ConnectionQualityPage@NereusSDR@@QEAA@PEAVRadioModel@1@PEAVQWidget@@@Z
-	??0ConnectionSegment@NereusSDR@@QEAA@PEAVQWidget@@@Z
 	??0ConnectionSelector@NereusSDR@@QEAA@PEAVQWidget@@@Z
 	??0ConnectionTargetRow@NereusSDR@@QEAA@$$QEAU01@@Z
 	??0ConnectionTargetRow@NereusSDR@@QEAA@AEBU01@@Z
@@ -6448,7 +6434,6 @@ EXPORTS
 	??1?$QExplicitlySharedDataPointerV2@V?$QMapData@V?$map@VQString@@URadioInfo@NereusSDR@@U?$less@VQString@@@std@@V?$allocator@U?$pair@$$CBVQString@@URadioInfo@NereusSDR@@@std@@@5@@std@@@@@QtPrivate@@QEAA@XZ
 	??1?$QExplicitlySharedDataPointerV2@V?$QMapData@V?$map@VQString@@V1@U?$less@VQString@@@std@@V?$allocator@U?$pair@$$CBVQString@@V1@@std@@@3@@std@@@@@QtPrivate@@QEAA@XZ
 	??1?$QExplicitlySharedDataPointerV2@V?$QMapData@V?$map@VQString@@V?$QList@H@@U?$less@VQString@@@std@@V?$allocator@U?$pair@$$CBVQString@@V?$QList@H@@@std@@@4@@std@@@@@QtPrivate@@QEAA@XZ
-	??1?$QExplicitlySharedDataPointerV2@V?$QMapData@V?$map@VQString@@V?$optional@USavedScreen@NereusSDR@@@std@@U?$less@VQString@@@3@V?$allocator@U?$pair@$$CBVQString@@V?$optional@USavedScreen@NereusSDR@@@std@@@std@@@3@@std@@@@@QtPrivate@@QEAA@XZ
 	??1?$QExplicitlySharedDataPointerV2@V?$QMapData@V?$map@VQString@@VQVariant@@U?$less@VQString@@@std@@V?$allocator@U?$pair@$$CBVQString@@VQVariant@@@std@@@4@@std@@@@@QtPrivate@@QEAA@XZ
 	??1?$QExplicitlySharedDataPointerV2@V?$QMapData@V?$map@VQString@@W4AxisLock@NereusSDR@@U?$less@VQString@@@std@@V?$allocator@U?$pair@$$CBVQString@@W4AxisLock@NereusSDR@@@std@@@5@@std@@@@@QtPrivate@@QEAA@XZ
 	??1?$QExplicitlySharedDataPointerV2@V?$QMapData@V?$map@VQString@@_JU?$less@VQString@@@std@@V?$allocator@U?$pair@$$CBVQString@@_J@std@@@3@@std@@@@@QtPrivate@@QEAA@XZ
@@ -6878,7 +6863,6 @@ EXPORTS
 	??1?$QMap@VQString@@URemoteDisplayPanTelemetry@NereusSDR@@@@QEAA@XZ
 	??1?$QMap@VQString@@V1@@@QEAA@XZ
 	??1?$QMap@VQString@@V?$QMap@VQString@@V1@@@@@QEAA@XZ
-	??1?$QMap@VQString@@V?$optional@USavedScreen@NereusSDR@@@std@@@@QEAA@XZ
 	??1?$QMap@VQString@@V?$optional@VQSize@@@std@@@@QEAA@XZ
 	??1?$QMap@VQString@@VQRect@@@@QEAA@XZ
 	??1?$QMap@VQString@@VQSize@@@@QEAA@XZ
@@ -7271,7 +7255,6 @@ EXPORTS
 	??1?$_Alloc_construct_ptr@V?$allocator@U?$_Tree_node@U?$pair@$$CBVQString@@URemoteDisplayPanTelemetry@NereusSDR@@@std@@PEAX@std@@@std@@@std@@QEAA@XZ
 	??1?$_Alloc_construct_ptr@V?$allocator@U?$_Tree_node@U?$pair@$$CBVQString@@V1@@std@@PEAX@std@@@std@@@std@@QEAA@XZ
 	??1?$_Alloc_construct_ptr@V?$allocator@U?$_Tree_node@U?$pair@$$CBVQString@@V?$QMap@VQString@@V1@@@@std@@PEAX@std@@@std@@@std@@QEAA@XZ
-	??1?$_Alloc_construct_ptr@V?$allocator@U?$_Tree_node@U?$pair@$$CBVQString@@V?$optional@USavedScreen@NereusSDR@@@std@@@std@@PEAX@std@@@std@@@std@@QEAA@XZ
 	??1?$_Alloc_construct_ptr@V?$allocator@U?$_Tree_node@U?$pair@$$CBVQString@@V?$optional@VQSize@@@std@@@std@@PEAX@std@@@std@@@std@@QEAA@XZ
 	??1?$_Alloc_construct_ptr@V?$allocator@U?$_Tree_node@U?$pair@$$CBVQString@@VQRect@@@std@@PEAX@std@@@std@@@std@@QEAA@XZ
 	??1?$_Alloc_construct_ptr@V?$allocator@U?$_Tree_node@U?$pair@$$CBVQString@@VQSize@@@std@@PEAX@std@@@std@@@std@@QEAA@XZ
@@ -7309,7 +7292,6 @@ EXPORTS
 	??1?$_Erase_tree_and_orphan_guard@V?$allocator@U?$_Tree_node@U?$pair@$$CBVQString@@URemoteDisplayPanTelemetry@NereusSDR@@@std@@PEAX@std@@@std@@@?$_Tree_val@U?$_Tree_simple_types@U?$pair@$$CBVQString@@URemoteDisplayPanTelemetry@NereusSDR@@@std@@@std@@@std@@QEAA@XZ
 	??1?$_Erase_tree_and_orphan_guard@V?$allocator@U?$_Tree_node@U?$pair@$$CBVQString@@V1@@std@@PEAX@std@@@std@@@?$_Tree_val@U?$_Tree_simple_types@U?$pair@$$CBVQString@@V1@@std@@@std@@@std@@QEAA@XZ
 	??1?$_Erase_tree_and_orphan_guard@V?$allocator@U?$_Tree_node@U?$pair@$$CBVQString@@V?$QMap@VQString@@V1@@@@std@@PEAX@std@@@std@@@?$_Tree_val@U?$_Tree_simple_types@U?$pair@$$CBVQString@@V?$QMap@VQString@@V1@@@@std@@@std@@@std@@QEAA@XZ
-	??1?$_Erase_tree_and_orphan_guard@V?$allocator@U?$_Tree_node@U?$pair@$$CBVQString@@V?$optional@USavedScreen@NereusSDR@@@std@@@std@@PEAX@std@@@std@@@?$_Tree_val@U?$_Tree_simple_types@U?$pair@$$CBVQString@@V?$optional@USavedScreen@NereusSDR@@@std@@@std@@@std@@@std@@QEAA@XZ
 	??1?$_Erase_tree_and_orphan_guard@V?$allocator@U?$_Tree_node@U?$pair@$$CBVQString@@V?$optional@VQSize@@@std@@@std@@PEAX@std@@@std@@@?$_Tree_val@U?$_Tree_simple_types@U?$pair@$$CBVQString@@V?$optional@VQSize@@@std@@@std@@@std@@@std@@QEAA@XZ
 	??1?$_Erase_tree_and_orphan_guard@V?$allocator@U?$_Tree_node@U?$pair@$$CBVQString@@VQRect@@@std@@PEAX@std@@@std@@@?$_Tree_val@U?$_Tree_simple_types@U?$pair@$$CBVQString@@VQRect@@@std@@@std@@@std@@QEAA@XZ
 	??1?$_Erase_tree_and_orphan_guard@V?$allocator@U?$_Tree_node@U?$pair@$$CBVQString@@VQSize@@@std@@PEAX@std@@@std@@@?$_Tree_val@U?$_Tree_simple_types@U?$pair@$$CBVQString@@VQSize@@@std@@@std@@@std@@QEAA@XZ
@@ -7422,7 +7404,6 @@ EXPORTS
 	??1?$_Tree_head_scoped_ptr@V?$allocator@U?$_Tree_node@U?$pair@$$CBVQString@@URemoteDisplayPanTelemetry@NereusSDR@@@std@@PEAX@std@@@std@@V?$_Tree_val@U?$_Tree_simple_types@U?$pair@$$CBVQString@@URemoteDisplayPanTelemetry@NereusSDR@@@std@@@std@@@2@@std@@QEAA@XZ
 	??1?$_Tree_head_scoped_ptr@V?$allocator@U?$_Tree_node@U?$pair@$$CBVQString@@V1@@std@@PEAX@std@@@std@@V?$_Tree_val@U?$_Tree_simple_types@U?$pair@$$CBVQString@@V1@@std@@@std@@@2@@std@@QEAA@XZ
 	??1?$_Tree_head_scoped_ptr@V?$allocator@U?$_Tree_node@U?$pair@$$CBVQString@@V?$QMap@VQString@@V1@@@@std@@PEAX@std@@@std@@V?$_Tree_val@U?$_Tree_simple_types@U?$pair@$$CBVQString@@V?$QMap@VQString@@V1@@@@std@@@std@@@2@@std@@QEAA@XZ
-	??1?$_Tree_head_scoped_ptr@V?$allocator@U?$_Tree_node@U?$pair@$$CBVQString@@V?$optional@USavedScreen@NereusSDR@@@std@@@std@@PEAX@std@@@std@@V?$_Tree_val@U?$_Tree_simple_types@U?$pair@$$CBVQString@@V?$optional@USavedScreen@NereusSDR@@@std@@@std@@@std@@@2@@std@@QEAA@XZ
 	??1?$_Tree_head_scoped_ptr@V?$allocator@U?$_Tree_node@U?$pair@$$CBVQString@@V?$optional@VQSize@@@std@@@std@@PEAX@std@@@std@@V?$_Tree_val@U?$_Tree_simple_types@U?$pair@$$CBVQString@@V?$optional@VQSize@@@std@@@std@@@std@@@2@@std@@QEAA@XZ
 	??1?$_Tree_head_scoped_ptr@V?$allocator@U?$_Tree_node@U?$pair@$$CBVQString@@VQRect@@@std@@PEAX@std@@@std@@V?$_Tree_val@U?$_Tree_simple_types@U?$pair@$$CBVQString@@VQRect@@@std@@@std@@@2@@std@@QEAA@XZ
 	??1?$_Tree_head_scoped_ptr@V?$allocator@U?$_Tree_node@U?$pair@$$CBVQString@@VQSize@@@std@@PEAX@std@@@std@@V?$_Tree_val@U?$_Tree_simple_types@U?$pair@$$CBVQString@@VQSize@@@std@@@std@@@2@@std@@QEAA@XZ
@@ -7613,7 +7594,6 @@ EXPORTS
 	??1?$optional@URoute@CoreSettingsHost@NereusSDR@@@std@@QEAA@XZ
 	??1?$optional@USavedCoreTarget@NereusSDR@@@std@@QEAA@XZ
 	??1?$optional@USavedRadio@NereusSDR@@@std@@QEAA@XZ
-	??1?$optional@USavedScreen@NereusSDR@@@std@@QEAA@XZ
 	??1?$optional@UScreenInfo@NereusSDR@@@std@@QEAA@XZ
 	??1?$optional@USessionDeviceBlock@NereusSDR@@@std@@QEAA@XZ
 	??1?$optional@USessionPairDevice@NereusSDR@@@std@@QEAA@XZ
@@ -7649,7 +7629,6 @@ EXPORTS
 	??1?$pair@$$CBVQString@@URemoteDisplayPanTelemetry@NereusSDR@@@std@@QEAA@XZ
 	??1?$pair@$$CBVQString@@V1@@std@@QEAA@XZ
 	??1?$pair@$$CBVQString@@V?$QMap@VQString@@V1@@@@std@@QEAA@XZ
-	??1?$pair@$$CBVQString@@V?$optional@USavedScreen@NereusSDR@@@std@@@std@@QEAA@XZ
 	??1?$pair@$$CBVQString@@V?$optional@VQSize@@@std@@@std@@QEAA@XZ
 	??1?$pair@$$CBVQString@@VQRect@@@std@@QEAA@XZ
 	??1?$pair@$$CBVQString@@VQSize@@@std@@QEAA@XZ
@@ -7866,7 +7845,6 @@ EXPORTS
 	??1Connection@DeckLink@NereusSDR@@QEAA@XZ
 	??1ConnectionCandidates@StationClient@NereusSDR@@QEAA@XZ
 	??1ConnectionPanel@NereusSDR@@UEAA@XZ
-	??1ConnectionSegment@NereusSDR@@UEAA@XZ
 	??1ConnectionSelector@NereusSDR@@UEAA@XZ
 	??1ConnectionTargetRow@NereusSDR@@QEAA@XZ
 	??1ContainerContentHost@NereusSDR@@UEAA@XZ
@@ -8179,7 +8157,6 @@ EXPORTS
 	??1RoundtableFlagLine@NereusSDR@@QEAA@XZ
 	??1RoundtableFoldRow@NereusSDR@@QEAA@XZ
 	??1RoundtableFrequencyPeek@NereusSDR@@UEAA@XZ
-	??1RoundtableInspectorSpot@SpectrumWidget@NereusSDR@@QEAA@XZ
 	??1RoundtablePanel@NereusSDR@@UEAA@XZ
 	??1RoundtablePeakTracker@NereusSDR@@QEAA@XZ
 	??1RoundtableTag@NereusSDR@@QEAA@XZ
@@ -8215,7 +8192,6 @@ EXPORTS
 	??1SMeterWidget@NereusSDR@@UEAA@XZ
 	??1SavePromptResult@TxProfileSetupPage@NereusSDR@@QEAA@XZ
 	??1SavedCoreTarget@NereusSDR@@QEAA@XZ
-	??1SavedScreen@NereusSDR@@QEAA@XZ
 	??1ScreenInfo@NereusSDR@@QEAA@XZ
 	??1ScreenSource@NereusSDR@@UEAA@XZ
 	??1ScrollableLabel@NereusSDR@@UEAA@XZ
@@ -8383,7 +8359,6 @@ EXPORTS
 	??4?$function@$$A6AX_N@Z@std@@QEAAAEAV01@$$QEAV01@@Z
 	??4?$function@$$A6A_JXZ@std@@QEAAAEAV01@AEBV01@@Z
 	??4?$function@$$A6A_NXZ@std@@QEAAAEAV01@$$QEAV01@@Z
-	??4?$optional@USavedScreen@NereusSDR@@@std@@QEAAAEAV01@AEBV01@@Z
 	??4?$optional@USpectrumContextMessage@NereusSDR@@@std@@QEAAAEAV01@AEBV01@@Z
 	??4?$shared_ptr@VRigctlProtocol@NereusSDR@@@std@@QEAAAEAV01@$$QEAV01@@Z
 	??4AssetRow@DspAssetDialog@NereusSDR@@QEAAAEAU012@$$QEAU012@@Z
@@ -8481,7 +8456,6 @@ EXPORTS
 	??8NereusSDR@@YA_NAEBURemoteAudioStatus@0@0@Z
 	??8RemoteSpectrumCapture@NereusSDR@@QEBA_NAEBV01@@Z
 	??8Request@CoreRenameController@NereusSDR@@QEBA_NAEBU012@@Z
-	??8SavedScreen@NereusSDR@@QEBA_NAEBU01@@Z
 	??8WorkspaceDocument@NereusSDR@@QEBA_NAEBU01@@Z
 	??A?$QHash@VQString@@PEAVAppletWidget@NereusSDR@@@@QEAAAEAPEAVAppletWidget@NereusSDR@@AEBVQString@@@Z
 	??A?$QHash@VQString@@V1@@@QEAAAEAVQString@@AEBV1@@Z
@@ -8510,7 +8484,6 @@ EXPORTS
 	??A?$QMap@VQString@@URemoteDisplayPanTelemetry@NereusSDR@@@@QEAAAEAURemoteDisplayPanTelemetry@NereusSDR@@AEBVQString@@@Z
 	??A?$QMap@VQString@@V1@@@QEAAAEAVQString@@AEBV1@@Z
 	??A?$QMap@VQString@@V?$QMap@VQString@@V1@@@@@QEAAAEAV?$QMap@VQString@@V1@@@AEBVQString@@@Z
-	??A?$QMap@VQString@@V?$optional@USavedScreen@NereusSDR@@@std@@@@QEAAAEAV?$optional@USavedScreen@NereusSDR@@@std@@AEBVQString@@@Z
 	??A?$QMap@VQString@@V?$optional@VQSize@@@std@@@@QEAAAEAV?$optional@VQSize@@@std@@AEBVQString@@@Z
 	??A?$QMap@VQString@@VQRect@@@@QEAAAEAVQRect@@AEBVQString@@@Z
 	??A?$QMap@VQString@@VQSize@@@@QEAAAEAVQSize@@AEBVQString@@@Z
@@ -8745,8 +8718,6 @@ EXPORTS
 	??_7ConnectionPanel@NereusSDR@@6BQPaintDevice@@@
 	??_7ConnectionQualityPage@NereusSDR@@6BQObject@@@
 	??_7ConnectionQualityPage@NereusSDR@@6BQPaintDevice@@@
-	??_7ConnectionSegment@NereusSDR@@6BQObject@@@
-	??_7ConnectionSegment@NereusSDR@@6BQPaintDevice@@@
 	??_7ConnectionSelector@NereusSDR@@6BQObject@@@
 	??_7ConnectionSelector@NereusSDR@@6BQPaintDevice@@@
 	??_7ContainerArrangeController@NereusSDR@@6B@
@@ -9419,7 +9390,6 @@ EXPORTS
 	??_FCatTciServerPage@NereusSDR@@QEAAXXZ
 	??_FChromeBarController@NereusSDR@@QEAAXXZ
 	??_FClickBoxItem@NereusSDR@@QEAAXXZ
-	??_FConnectionSegment@NereusSDR@@QEAAXXZ
 	??_FConnectionSelector@NereusSDR@@QEAAXXZ
 	??_FContainerWidget@NereusSDR@@QEAAXXZ
 	??_FCoreAddressProbe@NereusSDR@@QEAAXXZ
@@ -9590,7 +9560,6 @@ EXPORTS
 	?_Erase@?$_Tree@V?$_Tmap_traits@PEAVCoresSetupPage@NereusSDR@@UPageState@CoreSettingsHost@2@U?$less@PEAVCoresSetupPage@NereusSDR@@@std@@V?$allocator@U?$pair@QEAVCoresSetupPage@NereusSDR@@UPageState@CoreSettingsHost@2@@std@@@6@$0A@@std@@@std@@AEAA_KU?$pair@PEAU?$_Tree_node@U?$pair@QEAVCoresSetupPage@NereusSDR@@UPageState@CoreSettingsHost@2@@std@@PEAX@std@@PEAU12@@2@@Z
 	?_Erase@?$_Tree@V?$_Tmap_traits@VQString@@UEntry@PanModels@NereusSDR@@U?$less@VQString@@@std@@V?$allocator@U?$pair@$$CBVQString@@UEntry@PanModels@NereusSDR@@@std@@@6@$0A@@std@@@std@@AEAA_KU?$pair@PEAU?$_Tree_node@U?$pair@$$CBVQString@@UEntry@PanModels@NereusSDR@@@std@@PEAX@std@@PEAU12@@2@@Z
 	?_Erase@?$_Tree@V?$_Tmap_traits@VQString@@URadioInfo@NereusSDR@@U?$less@VQString@@@std@@V?$allocator@U?$pair@$$CBVQString@@URadioInfo@NereusSDR@@@std@@@5@$0A@@std@@@std@@AEAA_KU?$pair@PEAU?$_Tree_node@U?$pair@$$CBVQString@@URadioInfo@NereusSDR@@@std@@PEAX@std@@PEAU12@@2@@Z
-	?_Erase@?$_Tree@V?$_Tmap_traits@VQString@@V?$optional@USavedScreen@NereusSDR@@@std@@U?$less@VQString@@@3@V?$allocator@U?$pair@$$CBVQString@@V?$optional@USavedScreen@NereusSDR@@@std@@@std@@@3@$0A@@std@@@std@@AEAA_KU?$pair@PEAU?$_Tree_node@U?$pair@$$CBVQString@@V?$optional@USavedScreen@NereusSDR@@@std@@@std@@PEAX@std@@PEAU12@@2@@Z
 	?_Erase_unchecked@?$_Tree@V?$_Tmap_traits@IUBinding@Private@RemoteMediaController@NereusSDR@@U?$less@I@std@@V?$allocator@U?$pair@$$CBIUBinding@Private@RemoteMediaController@NereusSDR@@@std@@@6@$0A@@std@@@std@@AEAAPEAU?$_Tree_node@U?$pair@$$CBIUBinding@Private@RemoteMediaController@NereusSDR@@@std@@PEAX@2@V?$_Tree_unchecked_const_iterator@V?$_Tree_val@U?$_Tree_simple_types@U?$pair@$$CBIUBinding@Private@RemoteMediaController@NereusSDR@@@std@@@std@@@std@@U_Iterator_base0@2@@2@@Z
 	?_Erase_unchecked@?$_Tree@V?$_Tmap_traits@VQString@@UEntry@PanModels@NereusSDR@@U?$less@VQString@@@std@@V?$allocator@U?$pair@$$CBVQString@@UEntry@PanModels@NereusSDR@@@std@@@6@$0A@@std@@@std@@AEAAPEAU?$_Tree_node@U?$pair@$$CBVQString@@UEntry@PanModels@NereusSDR@@@std@@PEAX@2@V?$_Tree_unchecked_const_iterator@V?$_Tree_val@U?$_Tree_simple_types@U?$pair@$$CBVQString@@UEntry@PanModels@NereusSDR@@@std@@@std@@@std@@U_Iterator_base0@2@@2@@Z
 	?_Erase_unchecked@?$_Tree@V?$_Tmap_traits@VQString@@V1@U?$less@VQString@@@std@@V?$allocator@U?$pair@$$CBVQString@@V1@@std@@@3@$0A@@std@@@std@@AEAAPEAU?$_Tree_node@U?$pair@$$CBVQString@@V1@@std@@PEAX@2@V?$_Tree_unchecked_const_iterator@V?$_Tree_val@U?$_Tree_simple_types@U?$pair@$$CBVQString@@V1@@std@@@std@@@std@@U_Iterator_base0@2@@2@0@Z
@@ -9609,7 +9578,6 @@ EXPORTS
 	?_Extract@?$_Tree_val@U?$_Tree_simple_types@U?$pair@$$CBVQString@@UEntry@PanModels@NereusSDR@@@std@@@std@@@std@@QEAAPEAU?$_Tree_node@U?$pair@$$CBVQString@@UEntry@PanModels@NereusSDR@@@std@@PEAX@2@V?$_Tree_unchecked_const_iterator@V?$_Tree_val@U?$_Tree_simple_types@U?$pair@$$CBVQString@@UEntry@PanModels@NereusSDR@@@std@@@std@@@std@@U_Iterator_base0@2@@2@@Z
 	?_Extract@?$_Tree_val@U?$_Tree_simple_types@U?$pair@$$CBVQString@@URadioInfo@NereusSDR@@@std@@@std@@@std@@QEAAPEAU?$_Tree_node@U?$pair@$$CBVQString@@URadioInfo@NereusSDR@@@std@@PEAX@2@V?$_Tree_unchecked_const_iterator@V?$_Tree_val@U?$_Tree_simple_types@U?$pair@$$CBVQString@@URadioInfo@NereusSDR@@@std@@@std@@@std@@U_Iterator_base0@2@@2@@Z
 	?_Extract@?$_Tree_val@U?$_Tree_simple_types@U?$pair@$$CBVQString@@V1@@std@@@std@@@std@@QEAAPEAU?$_Tree_node@U?$pair@$$CBVQString@@V1@@std@@PEAX@2@V?$_Tree_unchecked_const_iterator@V?$_Tree_val@U?$_Tree_simple_types@U?$pair@$$CBVQString@@V1@@std@@@std@@@std@@U_Iterator_base0@2@@2@@Z
-	?_Extract@?$_Tree_val@U?$_Tree_simple_types@U?$pair@$$CBVQString@@V?$optional@USavedScreen@NereusSDR@@@std@@@std@@@std@@@std@@QEAAPEAU?$_Tree_node@U?$pair@$$CBVQString@@V?$optional@USavedScreen@NereusSDR@@@std@@@std@@PEAX@2@V?$_Tree_unchecked_const_iterator@V?$_Tree_val@U?$_Tree_simple_types@U?$pair@$$CBVQString@@V?$optional@USavedScreen@NereusSDR@@@std@@@std@@@std@@@std@@U_Iterator_base0@2@@2@@Z
 	?_Extract@?$_Tree_val@U?$_Tree_simple_types@U?$pair@$$CBVQString@@V?$optional@VQSize@@@std@@@std@@@std@@@std@@QEAAPEAU?$_Tree_node@U?$pair@$$CBVQString@@V?$optional@VQSize@@@std@@@std@@PEAX@2@V?$_Tree_unchecked_const_iterator@V?$_Tree_val@U?$_Tree_simple_types@U?$pair@$$CBVQString@@V?$optional@VQSize@@@std@@@std@@@std@@@std@@U_Iterator_base0@2@@2@@Z
 	?_Extract@?$_Tree_val@U?$_Tree_simple_types@U?$pair@$$CBVQString@@VQRect@@@std@@@std@@@std@@QEAAPEAU?$_Tree_node@U?$pair@$$CBVQString@@VQRect@@@std@@PEAX@2@V?$_Tree_unchecked_const_iterator@V?$_Tree_val@U?$_Tree_simple_types@U?$pair@$$CBVQString@@VQRect@@@std@@@std@@@std@@U_Iterator_base0@2@@2@@Z
 	?_Extract@?$_Tree_val@U?$_Tree_simple_types@U?$pair@$$CBVQString@@VQSize@@@std@@@std@@@std@@QEAAPEAU?$_Tree_node@U?$pair@$$CBVQString@@VQSize@@@std@@PEAX@2@V?$_Tree_unchecked_const_iterator@V?$_Tree_val@U?$_Tree_simple_types@U?$pair@$$CBVQString@@VQSize@@@std@@@std@@@std@@U_Iterator_base0@2@@2@@Z
@@ -9680,7 +9648,6 @@ EXPORTS
 	?_Insert_node@?$_Tree_val@U?$_Tree_simple_types@U?$pair@$$CBVQString@@URemoteDisplayPanTelemetry@NereusSDR@@@std@@@std@@@std@@QEAAPEAU?$_Tree_node@U?$pair@$$CBVQString@@URemoteDisplayPanTelemetry@NereusSDR@@@std@@PEAX@2@U?$_Tree_id@PEAU?$_Tree_node@U?$pair@$$CBVQString@@URemoteDisplayPanTelemetry@NereusSDR@@@std@@PEAX@std@@@2@QEAU32@@Z
 	?_Insert_node@?$_Tree_val@U?$_Tree_simple_types@U?$pair@$$CBVQString@@V1@@std@@@std@@@std@@QEAAPEAU?$_Tree_node@U?$pair@$$CBVQString@@V1@@std@@PEAX@2@U?$_Tree_id@PEAU?$_Tree_node@U?$pair@$$CBVQString@@V1@@std@@PEAX@std@@@2@QEAU32@@Z
 	?_Insert_node@?$_Tree_val@U?$_Tree_simple_types@U?$pair@$$CBVQString@@V?$QMap@VQString@@V1@@@@std@@@std@@@std@@QEAAPEAU?$_Tree_node@U?$pair@$$CBVQString@@V?$QMap@VQString@@V1@@@@std@@PEAX@2@U?$_Tree_id@PEAU?$_Tree_node@U?$pair@$$CBVQString@@V?$QMap@VQString@@V1@@@@std@@PEAX@std@@@2@QEAU32@@Z
-	?_Insert_node@?$_Tree_val@U?$_Tree_simple_types@U?$pair@$$CBVQString@@V?$optional@USavedScreen@NereusSDR@@@std@@@std@@@std@@@std@@QEAAPEAU?$_Tree_node@U?$pair@$$CBVQString@@V?$optional@USavedScreen@NereusSDR@@@std@@@std@@PEAX@2@U?$_Tree_id@PEAU?$_Tree_node@U?$pair@$$CBVQString@@V?$optional@USavedScreen@NereusSDR@@@std@@@std@@PEAX@std@@@2@QEAU32@@Z
 	?_Insert_node@?$_Tree_val@U?$_Tree_simple_types@U?$pair@$$CBVQString@@V?$optional@VQSize@@@std@@@std@@@std@@@std@@QEAAPEAU?$_Tree_node@U?$pair@$$CBVQString@@V?$optional@VQSize@@@std@@@std@@PEAX@2@U?$_Tree_id@PEAU?$_Tree_node@U?$pair@$$CBVQString@@V?$optional@VQSize@@@std@@@std@@PEAX@std@@@2@QEAU32@@Z
 	?_Insert_node@?$_Tree_val@U?$_Tree_simple_types@U?$pair@$$CBVQString@@VQRect@@@std@@@std@@@std@@QEAAPEAU?$_Tree_node@U?$pair@$$CBVQString@@VQRect@@@std@@PEAX@2@U?$_Tree_id@PEAU?$_Tree_node@U?$pair@$$CBVQString@@VQRect@@@std@@PEAX@std@@@2@QEAU32@@Z
 	?_Insert_node@?$_Tree_val@U?$_Tree_simple_types@U?$pair@$$CBVQString@@VQSize@@@std@@@std@@@std@@QEAAPEAU?$_Tree_node@U?$pair@$$CBVQString@@VQSize@@@std@@PEAX@2@U?$_Tree_id@PEAU?$_Tree_node@U?$pair@$$CBVQString@@VQSize@@@std@@PEAX@std@@@2@QEAU32@@Z
@@ -10734,11 +10701,6 @@ EXPORTS
 	?audioDetailNegotiated@RemoteMediaController@NereusSDR@@QEBA_NXZ
 	?audioDeviceEntries@NereusSDR@@YA?AV?$QList@UAudioDeviceEntry@NereusSDR@@@@AEBVIAudioDeviceCatalog@1@W4AudioEngineKind@1@AEBVQString@@W4AudioDeviceDirection@1@AEBUAudioDeviceConfig@1@@Z
 	?audioDriverEntries@NereusSDR@@YA?AV?$QList@UAudioDriverEntry@NereusSDR@@@@AEBVIAudioDeviceCatalog@1@_N@Z
-	?audioFlowState@ConnectionSegment@NereusSDR@@QEBA?AW4FlowState@AudioEngine@2@XZ
-	?audioMetricText@ConnectionSegment@NereusSDR@@SA?AVQString@@V?$optional@N@std@@W4State@RemoteAudioStatus@2@@Z
-	?audioPipClicked@ConnectionSegment@NereusSDR@@QEAAXXZ
-	?audioPipColor@ConnectionSegment@NereusSDR@@AEBA?AVQColor@@W4FlowState@AudioEngine@2@@Z
-	?audioPipRect@ConnectionSegment@NereusSDR@@QEBA?AVQRect@@XZ
 	?audioPresentationMapNs@NereusSDR@@YA?AV?$optional@_J@std@@AEBUAudioDelayInputs@1@@Z
 	?audioProfileChoice@RemoteMediaController@NereusSDR@@QEBA?AW4RemoteAudioProfile@2@XZ
 	?audioProfileNegotiated@RemoteMediaController@NereusSDR@@QEBA_NXZ
@@ -10970,7 +10932,6 @@ EXPORTS
 	?bindingValid@NnrControls@NereusSDR@@QEBA_NXZ
 	?bindings@MidiProfile@NereusSDR@@QEBAAEBV?$QList@UMidiBinding@NereusSDR@@@@XZ
 	?bitDepthText@StationBlock@NereusSDR@@QEBA?AVQString@@XZ
-	?blankWaterfallRow@SpectrumWidget@NereusSDR@@AEAAXAEAV?$QList@M@@@Z
 	?blink@LEDItem@NereusSDR@@QEBA_NXZ
 	?blockTxAnt2Now@AntennaAlexAntennaControlTab@NereusSDR@@AEBA_NXZ
 	?blockTxAnt3Now@AntennaAlexAntennaControlTab@NereusSDR@@AEBA_NXZ
@@ -11550,7 +11511,6 @@ EXPORTS
 	?clear@?$QList@VQString@@@@QEAAXXZ
 	?clear@?$QList@_J@@QEAAXXZ
 	?clear@?$QMap@VQString@@V1@@@QEAAXXZ
-	?clear@?$QMap@VQString@@V?$optional@USavedScreen@NereusSDR@@@std@@@@QEAAXXZ
 	?clear@?$QMap@VQString@@VQRect@@@@QEAAXXZ
 	?clear@?$QMap@VQString@@VQVariant@@@@QEAAXXZ
 	?clear@DssRenderer@NereusSDR@@QEAAXXZ
@@ -11811,7 +11771,6 @@ EXPORTS
 	?connectionLineTextForTesting@Rf2ksApplet@NereusSDR@@QEBA?AVQString@@XZ
 	?connectionOptionsForTarget@GuiConnectionController@NereusSDR@@SA?AURemoteStationOptions@2@AEBUSavedCoreTarget@2@@Z
 	?connectionRequestedByOperator@MainWindow@NereusSDR@@AEAAXXZ
-	?connectionSegment@TitleBar@NereusSDR@@QEBAPEAVConnectionSegment@2@XZ
 	?connectionStateChanged@ITransportWorker@NereusSDR@@QEAAXW4State@12@@Z
 	?connectionToggleRequested@AmpApplet@NereusSDR@@QEAAXXZ
 	?connectionToggleRequested@Rf2ksApplet@NereusSDR@@QEAAXXZ
@@ -11881,7 +11840,6 @@ EXPORTS
 	?contextMenuEvent@SpectrumWidget@NereusSDR@@MEAAXPEAVQContextMenuEvent@@@Z
 	?contextMenuEvent@TunerApplet@NereusSDR@@MEAAXPEAVQContextMenuEvent@@@Z
 	?contextMenuEvent@VfoWidget@NereusSDR@@MEAAXPEAVQContextMenuEvent@@@Z
-	?contextMenuRequested@ConnectionSegment@NereusSDR@@QEAAXAEBVQPoint@@@Z
 	?contextMenuRequested@StationBlock@NereusSDR@@QEAAXAEBVQPoint@@@Z
 	?contextMenuSliceForTest@VfoWidget@NereusSDR@@QEBAPEAVSliceModel@2@XZ
 	?continueTxBadgeTake@MainWindow@NereusSDR@@AEAAXXZ
@@ -11935,7 +11893,6 @@ EXPORTS
 	?copyIfNotEquivalentTo@?$QMapData@V?$map@VQString@@UDown@GestureEngine@NereusSDR@@U?$less@VQString@@@std@@V?$allocator@U?$pair@$$CBVQString@@UDown@GestureEngine@NereusSDR@@@std@@@6@@std@@@@QEAA@AEBV?$map@VQString@@UDown@GestureEngine@NereusSDR@@U?$less@VQString@@@std@@V?$allocator@U?$pair@$$CBVQString@@UDown@GestureEngine@NereusSDR@@@std@@@6@@std@@AEBVQString@@@Z
 	?copyIfNotEquivalentTo@?$QMapData@V?$map@VQString@@URadioInfo@NereusSDR@@U?$less@VQString@@@std@@V?$allocator@U?$pair@$$CBVQString@@URadioInfo@NereusSDR@@@std@@@5@@std@@@@QEAA@AEBV?$map@VQString@@URadioInfo@NereusSDR@@U?$less@VQString@@@std@@V?$allocator@U?$pair@$$CBVQString@@URadioInfo@NereusSDR@@@std@@@5@@std@@AEBVQString@@@Z
 	?copyIfNotEquivalentTo@?$QMapData@V?$map@VQString@@V1@U?$less@VQString@@@std@@V?$allocator@U?$pair@$$CBVQString@@V1@@std@@@3@@std@@@@QEAA@AEBV?$map@VQString@@V1@U?$less@VQString@@@std@@V?$allocator@U?$pair@$$CBVQString@@V1@@std@@@3@@std@@AEBVQString@@@Z
-	?copyIfNotEquivalentTo@?$QMapData@V?$map@VQString@@V?$optional@USavedScreen@NereusSDR@@@std@@U?$less@VQString@@@3@V?$allocator@U?$pair@$$CBVQString@@V?$optional@USavedScreen@NereusSDR@@@std@@@std@@@3@@std@@@@QEAA@AEBV?$map@VQString@@V?$optional@USavedScreen@NereusSDR@@@std@@U?$less@VQString@@@3@V?$allocator@U?$pair@$$CBVQString@@V?$optional@USavedScreen@NereusSDR@@@std@@@std@@@3@@std@@AEBVQString@@@Z
 	?copyIfNotEquivalentTo@?$QMapData@V?$map@VQString@@V?$optional@VQSize@@@std@@U?$less@VQString@@@3@V?$allocator@U?$pair@$$CBVQString@@V?$optional@VQSize@@@std@@@std@@@3@@std@@@@QEAA@AEBV?$map@VQString@@V?$optional@VQSize@@@std@@U?$less@VQString@@@3@V?$allocator@U?$pair@$$CBVQString@@V?$optional@VQSize@@@std@@@std@@@3@@std@@AEBVQString@@@Z
 	?copyIfNotEquivalentTo@?$QMapData@V?$map@VQString@@VQRect@@U?$less@VQString@@@std@@V?$allocator@U?$pair@$$CBVQString@@VQRect@@@std@@@4@@std@@@@QEAA@AEBV?$map@VQString@@VQRect@@U?$less@VQString@@@std@@V?$allocator@U?$pair@$$CBVQString@@VQRect@@@std@@@4@@std@@AEBVQString@@@Z
 	?copyIfNotEquivalentTo@?$QMapData@V?$map@VQString@@VQSize@@U?$less@VQString@@@std@@V?$allocator@U?$pair@$$CBVQString@@VQSize@@@std@@@4@@std@@@@QEAA@AEBV?$map@VQString@@VQSize@@U?$less@VQString@@@std@@V?$allocator@U?$pair@$$CBVQString@@VQSize@@@std@@@4@@std@@AEBVQString@@@Z
@@ -12518,7 +12475,6 @@ EXPORTS
 	?detach@?$QExplicitlySharedDataPointerV2@V?$QMapData@V?$map@VQString@@URemoteDisplayPanTelemetry@NereusSDR@@U?$less@VQString@@@std@@V?$allocator@U?$pair@$$CBVQString@@URemoteDisplayPanTelemetry@NereusSDR@@@std@@@5@@std@@@@@QtPrivate@@QEAAXXZ
 	?detach@?$QExplicitlySharedDataPointerV2@V?$QMapData@V?$map@VQString@@V1@U?$less@VQString@@@std@@V?$allocator@U?$pair@$$CBVQString@@V1@@std@@@3@@std@@@@@QtPrivate@@QEAAXXZ
 	?detach@?$QExplicitlySharedDataPointerV2@V?$QMapData@V?$map@VQString@@V?$QMap@VQString@@V1@@@U?$less@VQString@@@std@@V?$allocator@U?$pair@$$CBVQString@@V?$QMap@VQString@@V1@@@@std@@@4@@std@@@@@QtPrivate@@QEAAXXZ
-	?detach@?$QExplicitlySharedDataPointerV2@V?$QMapData@V?$map@VQString@@V?$optional@USavedScreen@NereusSDR@@@std@@U?$less@VQString@@@3@V?$allocator@U?$pair@$$CBVQString@@V?$optional@USavedScreen@NereusSDR@@@std@@@std@@@3@@std@@@@@QtPrivate@@QEAAXXZ
 	?detach@?$QExplicitlySharedDataPointerV2@V?$QMapData@V?$map@VQString@@V?$optional@VQSize@@@std@@U?$less@VQString@@@3@V?$allocator@U?$pair@$$CBVQString@@V?$optional@VQSize@@@std@@@std@@@3@@std@@@@@QtPrivate@@QEAAXXZ
 	?detach@?$QExplicitlySharedDataPointerV2@V?$QMapData@V?$map@VQString@@VQRect@@U?$less@VQString@@@std@@V?$allocator@U?$pair@$$CBVQString@@VQRect@@@std@@@4@@std@@@@@QtPrivate@@QEAAXXZ
 	?detach@?$QExplicitlySharedDataPointerV2@V?$QMapData@V?$map@VQString@@VQSize@@U?$less@VQString@@@std@@V?$allocator@U?$pair@$$CBVQString@@VQSize@@@std@@@4@@std@@@@@QtPrivate@@QEAAXXZ
@@ -12841,7 +12797,6 @@ EXPORTS
 	?diagnosticsCopyRequested@AmpApplet@NereusSDR@@QEAAXXZ
 	?diagnosticsCopyRequested@Rf2ksApplet@NereusSDR@@QEAAXXZ
 	?diagnosticsCopyRequested@TunerApplet@NereusSDR@@QEAAXXZ
-	?diagnosticsRequested@ConnectionSegment@NereusSDR@@QEAAXXZ
 	?diagnosticsRequested@CoresSetupPage@NereusSDR@@QEAAXXZ
 	?diagnosticsTextForTesting@RfKitPage@NereusSDR@@QEBA?AVQString@@XZ
 	?dialMatched@UlanziMacInput@NereusSDR@@UEAAXPEBX@Z
@@ -12870,7 +12825,6 @@ EXPORTS
 	?dispNormalize@SpectrumWidget@NereusSDR@@QEBA_NXZ
 	?dispatch@PanClarityRegistry@NereusSDR@@AEAAXAEBVQString@@AEBV?$QSharedPointer@UEntry@PanClarityRegistry@NereusSDR@@@@V?$function@$$A6AXPEAVClarityController@NereusSDR@@@Z@std@@W4OperationAuthority@12@_NV?$optional@_N@6@@Z
 	?dispatchFftFrameToPans@MainWindow@NereusSDR@@AEAAXHAEBV?$QList@M@@NN_K@Z
-	?displacedWindowRect@ContainerManager@NereusSDR@@AEBA?AVQRect@@AEBVQString@@AEBV3@AEBV?$optional@USavedScreen@NereusSDR@@@std@@AEBVQSize@@@Z
 	?display@HotKeyStateFeed@NereusSDR@@QEBA?AUDisplay@12@XZ
 	?displayCalOffsetDb@SpectrumWidget@NereusSDR@@QEBAMXZ
 	?displayChanged@HotKeyStateFeed@NereusSDR@@QEAAXXZ
@@ -13889,7 +13843,6 @@ EXPORTS
 	?frameCentreHz@FilterDisplayItem@NereusSDR@@QEBANXZ
 	?framePixels@FilterDisplayItem@NereusSDR@@QEBAHXZ
 	?frameSpanHz@FilterDisplayItem@NereusSDR@@QEBANXZ
-	?frameTick@ConnectionSegment@NereusSDR@@QEAAXXZ
 	?frameTransmitting@FilterDisplayItem@NereusSDR@@QEBA_NXZ
 	?freeCanvasExtent@ContainerDocument@NereusSDR@@QEBA?AVQSizeF@@XZ
 	?freeCanvasGeometryRestored@ContainerPreviewWidget@NereusSDR@@QEAAXAEBUContentEntry@2@@Z
@@ -14329,463 +14282,6 @@ EXPORTS
 	?imdSelectedProduct@SpectrumWidget@NereusSDR@@QEBA?AW4ImdProduct@2@XZ
 	?imdWarningText@AntennaAlexAlex1Tab@NereusSDR@@SA?AVQString@@XZ
 	?imdWaterfallAnnotationsForTest@SpectrumWidget@NereusSDR@@QEBAAEBVImdWaterfallAnnotations@2@XZ
-	?impl@?$QCallableObject@P6AXXZU?$List@$$V@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8AddCustomRadioDialog@NereusSDR@@EAAXH@ZU?$List@H@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8AddCustomRadioDialog@NereusSDR@@EAAXXZU?$List@$$V@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8AlexAntennaFacade@NereusSDR@@EAAX_N@ZU?$List@_N@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8AlexController@NereusSDR@@EAAX_N@ZU?$List@_N@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8AmpApplet@NereusSDR@@EAAXI_NAEBVQString@@@ZU?$List@I_NAEBVQString@@@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8AmpApplet@NereusSDR@@EAAXXZU?$List@$$V@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8AmpViewWindow@NereusSDR@@EAAXAEBUPs3Snapshot@2@@ZU?$List@AEBUPs3Snapshot@NereusSDR@@@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8AmpViewWindow@NereusSDR@@EAAXXZU?$List@$$V@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8AmpViewWindow@NereusSDR@@EAAX_N@ZU?$List@_N@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8AntennaAlexAlex1Tab@NereusSDR@@EAAXN@ZU?$List@N@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8AntennaAlexAlex1Tab@NereusSDR@@EAAXXZU?$List@$$V@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8AntennaAlexAlex1Tab@NereusSDR@@EAAX_N@ZU?$List@_N@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8AntennaAlexAlex2Tab@NereusSDR@@EAAXN@ZU?$List@N@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8AntennaAlexAlex2Tab@NereusSDR@@EAAXXZU?$List@$$V@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8AntennaAlexAntennaControlTab@NereusSDR@@EAAXW4Band@2@@ZU?$List@W4Band@NereusSDR@@@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8AntennaAlexAntennaControlTab@NereusSDR@@EAAXXZU?$List@$$V@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8AntennaAlexTab@NereusSDR@@EAAX_N@ZU?$List@_N@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8AntennaButtonItem@NereusSDR@@EAAXHW4MouseButton@Qt@@@ZU?$List@HW4MouseButton@Qt@@@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8AntennaSwitchToast@NereusSDR@@EAAXXZU?$List@$$V@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8AppletVisibilityController@NereusSDR@@EAAXXZU?$List@$$V@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8AppletVisibilityController@NereusSDR@@EAAX_N@ZU?$List@_N@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8ArrangeHoldFilter@NereusSDR@@EAAXXZU?$List@$$V@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8AudioAdvancedPage@NereusSDR@@EAAXXZU?$List@$$V@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8AudioOutputsPage@NereusSDR@@EAAXXZU?$List@$$V@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8AudioTxInputPage@NereusSDR@@EAAXH@ZU?$List@H@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8AudioTxInputPage@NereusSDR@@EAAXH_N@ZU?$List@H_N@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8AudioTxInputPage@NereusSDR@@EAAXN@ZU?$List@N@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8AudioTxInputPage@NereusSDR@@EAAXW4MicSource@2@@ZU?$List@W4MicSource@NereusSDR@@@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8AudioTxInputPage@NereusSDR@@EAAXXZU?$List@$$V@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8AudioTxInputPage@NereusSDR@@EAAX_N@ZU?$List@_N@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8AudioVaxPage@NereusSDR@@EAAXXZU?$List@$$V@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8BandButtonItem@NereusSDR@@EAAXHW4MouseButton@Qt@@@ZU?$List@HW4MouseButton@Qt@@@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8BandStackPanel@NereusSDR@@EAAXAEBVQPoint@@@ZU?$List@VQPoint@@@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8BandStackPanel@NereusSDR@@EAAXW4Band@2@AEBVQPoint@@@ZU?$List@W4Band@NereusSDR@@VQPoint@@@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8BandStackPanel@NereusSDR@@EAAXXZU?$List@$$V@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8BandStackPopup@NereusSDR@@EAAXXZU?$List@$$V@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8BandStackRowList@NereusSDR@@EAAXXZU?$List@$$V@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8CalibrationTab@NereusSDR@@EAAXXZU?$List@$$V@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8CatLogWindow@NereusSDR@@EAAXXZU?$List@$$V@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8CatOptionsSetupPage@NereusSDR@@EAAXXZU?$List@$$V@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8CatTciServerPage@NereusSDR@@EAAXXZU?$List@$$V@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8CfcSetupPage@NereusSDR@@EAAXXZU?$List@$$V@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8ClientChainApplet@NereusSDR@@EAAXPEAVQWebSocket@@@ZU?$List@PEAVQWebSocket@@@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8ClientChainApplet@NereusSDR@@EAAXXZU?$List@$$V@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8ClientChainApplet@NereusSDR@@EAAX_N@ZU?$List@_N@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8ColorSwatchButton@NereusSDR@@EAAXXZU?$List@$$V@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8ConnectedDevicesList@NereusSDR@@EAAXXZU?$List@$$V@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8ConnectionPanel@NereusSDR@@EAAXAEBURadioInfo@2@@ZU?$List@AEBURadioInfo@NereusSDR@@@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8ConnectionPanel@NereusSDR@@EAAXAEBVQPoint@@@ZU?$List@AEBVQPoint@@@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8ConnectionPanel@NereusSDR@@EAAXAEBVQString@@@ZU?$List@AEBVQString@@@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8ConnectionPanel@NereusSDR@@EAAXH@ZU?$List@H@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8ConnectionPanel@NereusSDR@@EAAXHH@ZU?$List@HH@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8ConnectionPanel@NereusSDR@@EAAXXZU?$List@$$V@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8ConnectionQualityPage@NereusSDR@@EAAXXZU?$List@$$V@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8ConnectionSegment@NereusSDR@@EAAXH@ZU?$List@H@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8ConnectionSegment@NereusSDR@@EAAXW4ConnectionState@2@@ZU?$List@W4ConnectionState@NereusSDR@@@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8ConnectionSegment@NereusSDR@@EAAXW4FlowState@AudioEngine@2@@ZU?$List@W4FlowState@AudioEngine@NereusSDR@@@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8ConnectionSegment@NereusSDR@@EAAXXZU?$List@$$V@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8ConnectionSelector@NereusSDR@@EAAXXZU?$List@$$V@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8ContainerContentHost@NereusSDR@@EAAXAEBVQString@@@ZU?$List@AEBVQString@@@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8ContainerContentHost@NereusSDR@@EAAXXZU?$List@$$V@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8ContainerManager@NereusSDR@@EAAXAEBVQString@@@ZU?$List@AEBVQString@@@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8ContainerManager@NereusSDR@@EAAXPEAVMeterWidget@2@AEBVQJsonObject@@@ZU?$List@PEAVMeterWidget@NereusSDR@@AEBVQJsonObject@@@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8ContainerManager@NereusSDR@@EAAXPEAVQScreen@@@ZU?$List@PEAVQScreen@@@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8ContainerManager@NereusSDR@@EAAXXZU?$List@$$V@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8ContainerManager@NereusSDR@@EAAX_N@ZU?$List@_N@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8ContainerPreviewWidget@NereusSDR@@EAAXAEBVQString@@@ZU?$List@AEBVQString@@@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8ContainerPreviewWidget@NereusSDR@@EAAX_J@ZU?$List@_J@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8ContainerSettingsDialog@NereusSDR@@EAAXH@ZU?$List@H@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8ContainerSettingsDialog@NereusSDR@@EAAXXZU?$List@$$V@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8ContainerWidget@NereusSDR@@EAAXXZU?$List@$$V@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8ContainerWidget@NereusSDR@@EAAX_N@ZU?$List@_N@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8ContentFadeOverlay@NereusSDR@@EAAXXZU?$List@$$V@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8ContentPropertyEditor@NereusSDR@@EAAXAEBVQString@@@ZU?$List@AEBVQString@@@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8ControllerHost@NereusSDR@@EAAXAEBVQString@@@ZU?$List@VQString@@@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8ControllerHost@NereusSDR@@EAAXAEBVQString@@W4MidiControlKind@2@HH@ZU?$List@VQString@@W4MidiControlKind@NereusSDR@@HH@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8ControllerHost@NereusSDR@@EAAXW4DeviceId@2@AEBUDeviceEvent@2@@ZU?$List@W4DeviceId@NereusSDR@@UDeviceEvent@2@@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8ControllerHost@NereusSDR@@EAAXW4DeviceId@2@_NAEBVQString@@@ZU?$List@W4DeviceId@NereusSDR@@_NVQString@@@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8ControllerHost@NereusSDR@@EAAXXZU?$List@$$V@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8ControllerHost@NereusSDR@@EAAX_N@ZU?$List@_N@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8ControllerHost@NereusSDR@@EAAX_NAEBVQString@@@ZU?$List@_NVQString@@@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8CoreAddressController@NereusSDR@@EAAXW4Outcome@CoreAddressProbe@2@AEBVQString@@@ZU?$List@W4Outcome@CoreAddressProbe@NereusSDR@@AEBVQString@@@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8CoreRenameController@NereusSDR@@EAAXXZU?$List@$$V@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8CoreStopBanner@NereusSDR@@EAAXXZU?$List@$$V@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8CoreTargetEditor@NereusSDR@@EAAXXZU?$List@$$V@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8CoresSetupPage@NereusSDR@@EAAXXZU?$List@$$V@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8CwxApplet@NereusSDR@@EAAXAEBVQString@@@ZU?$List@AEBVQString@@@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8DataOutItem@NereusSDR@@EAAXXZU?$List@$$V@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8DeckLink@NereusSDR@@EAAXAEBVQString@@_N@ZU?$List@VQString@@_N@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8DeckLink@NereusSDR@@EAAXXZU?$List@$$V@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8DeckPluginsSetupPage@NereusSDR@@EAAXXZU?$List@$$V@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8DeckPluginsSetupPage@NereusSDR@@EAAX_N@ZU?$List@_N@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8DeviceCard@NereusSDR@@EAAXXZU?$List@$$V@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8DeviceInput@NereusSDR@@EAAXXZU?$List@$$V@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8DisplaySettingsModel@NereusSDR@@EAAXH@ZU?$List@H@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8DisplaySettingsModel@NereusSDR@@EAAX_N@ZU?$List@_N@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8DiversityDialog@NereusSDR@@EAAXH@ZU?$List@H@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8DiversityDialog@NereusSDR@@EAAXXZU?$List@$$V@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8DiversityDialog@NereusSDR@@EAAX_N@ZU?$List@_N@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8DspAssetDialog@NereusSDR@@EAAXI_NAEBVQString@@AEBV?$QMap@VQString@@VQVariant@@@@@ZU?$List@I_NVQString@@V?$QMap@VQString@@VQVariant@@@@@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8DspAssetDialog@NereusSDR@@EAAXXZU?$List@$$V@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8EdgeDockArea@NereusSDR@@EAAXXZU?$List@$$V@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8EdgeDockStrip@NereusSDR@@EAAXXZU?$List@$$V@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8ExportImportConfigPage@NereusSDR@@EAAXI_NAEBVQString@@AEBVQByteArray@@@ZU?$List@I_NAEBVQString@@AEBVQByteArray@@@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8ExportImportConfigPage@NereusSDR@@EAAXXZU?$List@$$V@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8ExternalVariableEngine@NereusSDR@@EAAXAEBV?$QHash@VQString@@VQVariant@@@@@ZU?$List@AEBV?$QHash@VQString@@VQVariant@@@@@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8FaultLogTableModel@NereusSDR@@EAAXXZU?$List@$$V@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8FftEnginePool@NereusSDR@@EAAXXZU?$List@$$V@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8FilterButtonItem@NereusSDR@@EAAXHW4MouseButton@Qt@@@ZU?$List@HW4MouseButton@Qt@@@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8FilterPresetEditDialog@NereusSDR@@EAAXXZU?$List@$$V@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8FilterPresetsSetupPage@NereusSDR@@EAAXH@ZU?$List@H@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8FilterPresetsSetupPage@NereusSDR@@EAAXW4DSPMode@2@@ZU?$List@W4DSPMode@NereusSDR@@@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8FilterPresetsSetupPage@NereusSDR@@EAAXXZU?$List@$$V@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8FlexControlInput@NereusSDR@@EAAXAEBVQByteArray@@@ZU?$List@VQByteArray@@@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8FlexControlInput@NereusSDR@@EAAXAEBVQString@@@ZU?$List@VQString@@@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8FlexControlInput@NereusSDR@@EAAXXZU?$List@$$V@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8FloatingContainer@NereusSDR@@EAAX_N@ZU?$List@_N@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8FourO3APage@NereusSDR@@EAAXXZU?$List@$$V@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8FourO3APage@NereusSDR@@EAAX_N@ZU?$List@_N@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8FourO3APage@NereusSDR@@EAAX_NAEBVQString@@@ZU?$List@_NAEBVQString@@@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8FreeDVReporterDialog@NereusSDR@@EAAXAEBVQItemSelection@@0@ZU?$List@AEBVQItemSelection@@AEBV1@@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8FreeDVReporterDialog@NereusSDR@@EAAXAEBVQModelIndex@@@ZU?$List@AEBVQModelIndex@@@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8FreeDVReporterDialog@NereusSDR@@EAAXAEBVQPoint@@@ZU?$List@AEBVQPoint@@@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8FreeDVReporterDialog@NereusSDR@@EAAXAEBVQString@@@ZU?$List@AEBVQString@@@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8FreeDVReporterDialog@NereusSDR@@EAAXAEBVQString@@AEBUFreeDVStation@2@@ZU?$List@AEBVQString@@AEBUFreeDVStation@NereusSDR@@@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8FreeDVReporterDialog@NereusSDR@@EAAXH@ZU?$List@H@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8FreeDVReporterDialog@NereusSDR@@EAAXPEAVQAction@@@ZU?$List@PEAVQAction@@@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8FreeDVReporterDialog@NereusSDR@@EAAXXZU?$List@$$V@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8FrequencyInstrument@NereusSDR@@EAAXXZU?$List@$$V@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8GeneralOptionsPage@NereusSDR@@EAAXAEBURadioInfo@2@@ZU?$List@AEBURadioInfo@NereusSDR@@@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8GuiConnectionController@NereusSDR@@EAAXAEBUPairedStationRecord@2@@ZU?$List@AEBUPairedStationRecord@NereusSDR@@@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8GuiConnectionController@NereusSDR@@EAAXAEBVQString@@@ZU?$List@AEBVQString@@@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8GuiConnectionController@NereusSDR@@EAAXAEBVQString@@@ZU?$List@VQString@@@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8GuiConnectionController@NereusSDR@@EAAXPEAVMainWindow@2@@ZU?$List@PEAVMainWindow@NereusSDR@@@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8GuiConnectionController@NereusSDR@@EAAXXZU?$List@$$V@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8GuiDesktopStationRuntime@NereusSDR@@EAAXPEAVSetupDialog@2@@ZU?$List@PEAVSetupDialog@NereusSDR@@@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8GuiSessionCoordinator@NereusSDR@@EAAXAEBVQString@@@ZU?$List@AEBVQString@@@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8HardwarePage@NereusSDR@@EAAXAEBURadioInfo@2@@ZU?$List@AEBURadioInfo@NereusSDR@@@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8HardwarePage@NereusSDR@@EAAX_N@ZU?$List@_N@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8HelperApps@NereusSDR@@EAAXAEBVQUuid@@@ZU?$List@AEBVQUuid@@@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8HelperApps@NereusSDR@@EAAXXZU?$List@$$V@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8Hl2IoBoardTab@NereusSDR@@EAAXH@ZU?$List@H@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8Hl2IoBoardTab@NereusSDR@@EAAXW4Register@IoBoardHl2@2@E@ZU?$List@W4Register@IoBoardHl2@NereusSDR@@E@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8Hl2IoBoardTab@NereusSDR@@EAAXXZU?$List@$$V@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8Hl2IoBoardTab@NereusSDR@@EAAX_N@ZU?$List@_N@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8Hl2OptionsTab@NereusSDR@@EAAXH@ZU?$List@H@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8Hl2OptionsTab@NereusSDR@@EAAXXZU?$List@$$V@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8Hl2OptionsTab@NereusSDR@@EAAX_N@ZU?$List@_N@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8HotKeyBindings@NereusSDR@@EAAX_N@ZU?$List@_N@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8HotKeyDispatcher@NereusSDR@@EAAXXZU?$List@$$V@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8HotKeyStateFeed@NereusSDR@@EAAXXZU?$List@$$V@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8ImdMeasurementPanel@NereusSDR@@EAAXXZU?$List@$$V@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8ImdMeasurementPanel@NereusSDR@@EAAX_N@ZU?$List@_N@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8KeyboardMapWidget@NereusSDR@@EAAXXZU?$List@$$V@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8KeyboardPage@NereusSDR@@EAAXAEBVQString@@@ZU?$List@VQString@@@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8KeyboardPage@NereusSDR@@EAAXXZU?$List@$$V@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8KeyboardPage@NereusSDR@@EAAX_N@ZU?$List@_N@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8KeyboardRouter@NereusSDR@@EAAXXZU?$List@$$V@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8KnobsSetupPage@NereusSDR@@EAAXXZU?$List@$$V@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8LanScanDialog@NereusSDR@@EAAXAEBVQString@@0G000@ZU?$List@AEBVQString@@AEBV1@GAEBV1@AEBV1@AEBV1@@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8LanScanDialog@NereusSDR@@EAAXHH@ZU?$List@HH@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8LanScanDialog@NereusSDR@@EAAXXZU?$List@$$V@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8LevelCalGridFollowGuard@NereusSDR@@EAAXXZU?$List@$$V@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8LogsPage@NereusSDR@@EAAXXZU?$List@$$V@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8MainWindow@NereusSDR@@EAAXAEBUSessionMessage@2@@ZU?$List@AEBUSessionMessage@NereusSDR@@@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8MainWindow@NereusSDR@@EAAXAEBVQPoint@@@ZU?$List@AEBVQPoint@@@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8MainWindow@NereusSDR@@EAAXAEBVQString@@@ZU?$List@AEBVQString@@@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8MainWindow@NereusSDR@@EAAXAEBVQString@@H@ZU?$List@AEBVQString@@H@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8MainWindow@NereusSDR@@EAAXH@ZU?$List@H@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8MainWindow@NereusSDR@@EAAXHAEBV?$QList@M@@0NN_N1@ZU?$List@HAEBV?$QList@M@@AEBV1@NN_N_N@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8MainWindow@NereusSDR@@EAAXHAEBV?$QList@M@@NN_K@ZU?$List@HAEBV?$QList@M@@NN_K@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8MainWindow@NereusSDR@@EAAXHN@ZU?$List@HN@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8MainWindow@NereusSDR@@EAAXH_N@ZU?$List@H_N@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8MainWindow@NereusSDR@@EAAXN_N@ZU?$List@N_N@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8MainWindow@NereusSDR@@EAAXPEAVMeterItem@2@@ZU?$List@PEAVMeterItem@NereusSDR@@@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8MainWindow@NereusSDR@@EAAXPEAVQWidget@@@ZU?$List@PEAVQWidget@@@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8MainWindow@NereusSDR@@EAAXXZU?$List@$$V@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8MainWindow@NereusSDR@@EAAX_N@ZU?$List@_N@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8MasterOutputWidget@NereusSDR@@EAAXAEBUAudioDeviceConfig@2@@ZU?$List@UAudioDeviceConfig@NereusSDR@@@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8MasterOutputWidget@NereusSDR@@EAAXAEBVQPoint@@@ZU?$List@AEBVQPoint@@@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8MasterOutputWidget@NereusSDR@@EAAXM@ZU?$List@M@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8MasterOutputWidget@NereusSDR@@EAAX_N@ZU?$List@_N@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8MeterPoller@NereusSDR@@EAAXPEAVMeterWidget@2@AEBVQJsonObject@@@ZU?$List@PEAVMeterWidget@NereusSDR@@AEBVQJsonObject@@@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8MeterPoller@NereusSDR@@EAAXXZU?$List@$$V@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8MeterPoller@NereusSDR@@EAAX_N@ZU?$List@_N@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8MidiInput@NereusSDR@@EAAXXZU?$List@$$V@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8MidiSetupPage@NereusSDR@@EAAXAEBVQString@@W4MidiControlKind@2@@ZU?$List@VQString@@W4MidiControlKind@NereusSDR@@@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8MidiSetupPage@NereusSDR@@EAAXXZU?$List@$$V@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8MmioEndpointsDialog@NereusSDR@@EAAXXZU?$List@$$V@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8MmioVariablePickerPopup@NereusSDR@@EAAXXZU?$List@$$V@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8MnfSetupPage@NereusSDR@@EAAXH@ZU?$List@H@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8MnfSetupPage@NereusSDR@@EAAXXZU?$List@$$V@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8ModMonitorApplet@NereusSDR@@EAAXXZU?$List@$$V@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8ModMonitorApplet@NereusSDR@@EAAX_N@ZU?$List@_N@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8ModeButtonItem@NereusSDR@@EAAXHW4MouseButton@Qt@@@ZU?$List@HW4MouseButton@Qt@@@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8MoxDisplayController@NereusSDR@@EAAXPEAVPureSignal@2@@ZU?$List@PEAVPureSignal@NereusSDR@@@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8MoxDisplayController@NereusSDR@@EAAXXZU?$List@$$V@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8MoxDisplayController@NereusSDR@@EAAX_N@ZU?$List@_N@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8MultiDeviceController@NereusSDR@@EAAXAEBVQByteArray@@I_NAEBVQString@@1@ZU?$List@AEBVQByteArray@@I_NAEBVQString@@_N@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8MultiDeviceController@NereusSDR@@EAAXXZU?$List@$$V@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8MultimeterPage@NereusSDR@@EAAXXZU?$List@$$V@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8NetworkDiagnosticsDialog@NereusSDR@@EAAXXZU?$List@$$V@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8NnrControls@NereusSDR@@EAAXXZU?$List@$$V@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8NotchModel@NereusSDR@@EAAX_N@ZU?$List@_N@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8Nr3ModelPicker@NereusSDR@@EAAXH@ZU?$List@H@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8Nr3ModelPicker@NereusSDR@@EAAXI_NAEBVQString@@AEBV?$QMap@VQString@@VQVariant@@@@@ZU?$List@I_NVQString@@V?$QMap@VQString@@VQVariant@@@@@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8Nr3ModelPicker@NereusSDR@@EAAXXZU?$List@$$V@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8OcOutputsHfTab@NereusSDR@@EAAXXZU?$List@$$V@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8OcOutputsSwlTab@NereusSDR@@EAAXXZU?$List@$$V@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8OcOutputsTab@NereusSDR@@EAAXH@ZU?$List@H@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8OcOutputsTab@NereusSDR@@EAAXXZU?$List@$$V@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8OtherButtonItem@NereusSDR@@EAAXHW4MouseButton@Qt@@@ZU?$List@HW4MouseButton@Qt@@@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8PaValuesPage@NereusSDR@@EAAXXZU?$List@$$V@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8PaWattMeterPage@NereusSDR@@EAAXXZU?$List@$$V@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8PanClarityRegistry@NereusSDR@@EAAX_N@ZU?$List@_N@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8PanModels@NereusSDR@@EAAXAEBVQString@@@ZU?$List@AEBVQString@@@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8PanadapterApplet@NereusSDR@@EAAXXZU?$List@$$V@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8PanadapterApplet@NereusSDR@@EAAX_N@ZU?$List@_N@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8PanadapterModel@NereusSDR@@EAAXAEBVQString@@@ZU?$List@AEBVQString@@@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8PanadapterModel@NereusSDR@@EAAXN@ZU?$List@N@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8PanadapterStack@NereusSDR@@EAAXAEBVQString@@@ZU?$List@AEBVQString@@@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8PeripheralsPage@NereusSDR@@EAAXXZU?$List@$$V@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8PgxlAdvancedPage@NereusSDR@@EAAXAEBV?$QMap@VQString@@V1@@@@ZU?$List@AEBV?$QMap@VQString@@V1@@@@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8PgxlAdvancedPage@NereusSDR@@EAAXH@ZU?$List@H@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8PgxlAdvancedPage@NereusSDR@@EAAXH@ZU?$List@_N@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8PgxlAdvancedPage@NereusSDR@@EAAXXZU?$List@$$V@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8PgxlAdvancedPage@NereusSDR@@EAAX_N@ZU?$List@_N@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8PgxlInterlockPage@NereusSDR@@EAAXH@ZU?$List@H@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8PgxlInterlockPage@NereusSDR@@EAAXN@ZU?$List@N@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8PgxlInterlockPage@NereusSDR@@EAAXXZU?$List@$$V@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8PgxlInterlockPage@NereusSDR@@EAAX_N@ZU?$List@_N@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8PhoneCwApplet@NereusSDR@@EAAXAEBVQString@@0@ZU?$List@AEBVQString@@AEBV1@@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8PhoneCwApplet@NereusSDR@@EAAXXZU?$List@$$V@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8PowerPage@NereusSDR@@EAAXAEBVQString@@@ZU?$List@AEBVQString@@@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8ProfileRail@NereusSDR@@EAAXXZU?$List@$$V@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8ProfileRailDock@NereusSDR@@EAAXXZU?$List@$$V@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8PsForm@NereusSDR@@EAAXH@ZU?$List@H@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8PsForm@NereusSDR@@EAAXIW4Ps3ActionPhase@2@AEBVQString@@AEBV?$QMap@VQString@@VQVariant@@@@@ZU?$List@IW4Ps3ActionPhase@NereusSDR@@VQString@@V?$QMap@VQString@@VQVariant@@@@@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8PsForm@NereusSDR@@EAAXN@ZU?$List@N@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8PsForm@NereusSDR@@EAAXXZU?$List@$$V@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8PsForm@NereusSDR@@EAAX_N@ZU?$List@_N@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8PureSignal@NereusSDR@@EAAX_N@ZU?$List@_N@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8PureSignalApplet@NereusSDR@@EAAXPEAVPureSignal@2@@ZU?$List@PEAVPureSignal@NereusSDR@@@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8PureSignalApplet@NereusSDR@@EAAXXZU?$List@$$V@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8QAbstractButton@@EAAXXZU?$List@$$V@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8QAbstractSlider@@EAAXH@ZU?$List@H@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8QAction@@EAAX_N@ZU?$List@_N@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8QDialog@@EAAXXZU?$List@$$V@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8QObject@@EAAXXZU?$List@$$V@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8QPlainTextEdit@@EAAXXZU?$List@$$V@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8QWidget@@EAAXXZU?$List@$$V@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8QWidget@@EAAX_N@ZU?$List@_N@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8QWidget@@EAA_NXZU?$List@$$V@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8RadeApplet@NereusSDR@@EAAXAEBURxDecode@2@@ZU?$List@AEBURxDecode@NereusSDR@@@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8RadeApplet@NereusSDR@@EAAXAEBVQString@@@ZU?$List@AEBVQString@@@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8RadeApplet@NereusSDR@@EAAXHM@ZU?$List@HM@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8RadeApplet@NereusSDR@@EAAXH_N@ZU?$List@H_N@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8RadeApplet@NereusSDR@@EAAXXZU?$List@$$V@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8RadioInfoTab@NereusSDR@@EAAXH@ZU?$List@H@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8RadioInfoTab@NereusSDR@@EAAXN@ZU?$List@N@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8RadioModel@NereusSDR@@EAAXXZU?$List@$$V@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8RadioModel@NereusSDR@@EAAX_N@ZU?$List@_N@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8RadioSpeakerWidget@NereusSDR@@EAAXXZU?$List@$$V@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8RadioStatusPage@NereusSDR@@EAAXNNN@ZU?$List@NNN@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8RadioStatusPage@NereusSDR@@EAAXXZU?$List@$$V@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8RemoteAudioWidget@NereusSDR@@EAAXXZU?$List@$$V@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8RemoteConnectionController@NereusSDR@@EAAXIAEBVQString@@@ZU?$List@IAEBVQString@@@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8RemoteConnectionController@NereusSDR@@EAAXXZU?$List@$$V@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8RemoteConnectionPanel@NereusSDR@@EAAXXZU?$List@$$V@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8RemoteDiagnosticsDialog@NereusSDR@@EAAXH@ZU?$List@H@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8RemoteDiagnosticsDialog@NereusSDR@@EAAXXZU?$List@$$V@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8RemoteMediaController@NereusSDR@@EAAXAEBV?$QList@UWaveformRequest@NereusSDR@@@@@ZU?$List@AEBV?$QList@UWaveformRequest@NereusSDR@@@@@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8RemoteMediaController@NereusSDR@@EAAXAEBVQJsonObject@@I@ZU?$List@AEBVQJsonObject@@I@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8RemoteMediaController@NereusSDR@@EAAXAEBVQString@@W4Fault@RemoteAudioReceiver@2@@ZU?$List@AEBVQString@@W4Fault@RemoteAudioReceiver@NereusSDR@@@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8RemoteMediaController@NereusSDR@@EAAXH_K_N@ZU?$List@H_K_N@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8RemoteMediaController@NereusSDR@@EAAXXZU?$List@$$V@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8RemoteMediaController@NereusSDR@@EAAX_N@ZU?$List@_N@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8RemoteRigctlServer@NereusSDR@@EAAXH@ZU?$List@H@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8RemoteRigctlServer@NereusSDR@@EAAXPEAVQTcpSocket@@@ZU?$List@PEAVQTcpSocket@@@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8RemoteRigctlServer@NereusSDR@@EAAXXZU?$List@$$V@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8RemoteRigctlServer@NereusSDR@@EAAX_K@ZU?$List@_K@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8RemoteRigctlServer@NereusSDR@@EAAX_KAEBVQByteArray@@@ZU?$List@_KVQByteArray@@@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8RemoteRigctldPage@NereusSDR@@EAAXXZU?$List@$$V@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8RemoteStationPage@NereusSDR@@EAAXXZU?$List@$$V@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8RemoteTelemetryController@NereusSDR@@EAAXAEBUStationTelemetrySnapshot@2@I@ZU?$List@AEBUStationTelemetrySnapshot@NereusSDR@@I@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8RemoteTelemetryController@NereusSDR@@EAAXXZU?$List@$$V@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8RemoteVaxRouter@NereusSDR@@EAAXXZU?$List@$$V@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8Rf2ksApplet@NereusSDR@@EAAXI_NAEBVQString@@@ZU?$List@I_NAEBVQString@@@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8Rf2ksApplet@NereusSDR@@EAAXXZU?$List@$$V@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8RfKitPage@NereusSDR@@EAAXXZU?$List@$$V@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8RfKitPage@NereusSDR@@EAAX_N@ZU?$List@_N@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8RotatorItem@NereusSDR@@EAAXXZU?$List@$$V@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8RotorApplet@NereusSDR@@EAAXI_NAEBVQString@@@ZU?$List@I_NAEBVQString@@@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8RotorApplet@NereusSDR@@EAAXXZU?$List@$$V@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8RotorDialWidget@NereusSDR@@EAAXXZU?$List@$$V@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8RotorSetupPage@NereusSDR@@EAAXI_NAEBVQString@@@ZU?$List@I_NAEBVQString@@@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8RotorSetupPage@NereusSDR@@EAAXXZU?$List@$$V@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8RoundtableApplet@NereusSDR@@EAAXXZU?$List@$$V@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8RoundtableApplet@NereusSDR@@EAAX_JAEBVQString@@@ZU?$List@_JAEBVQString@@@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8RoundtableFirstRunDialog@NereusSDR@@EAAXAEBVQString@@0@ZU?$List@AEBVQString@@AEBV1@@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8RoundtableFirstRunDialog@NereusSDR@@EAAXXZU?$List@$$V@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8RoundtableFrequencyPeek@NereusSDR@@EAAXXZU?$List@$$V@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8RoundtablePanel@NereusSDR@@EAAXAEBVQString@@@ZU?$List@AEBVQString@@@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8RoundtablePanel@NereusSDR@@EAAXAEBVQString@@_N0@ZU?$List@AEBVQString@@_NAEBV1@@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8RoundtablePanel@NereusSDR@@EAAXXZU?$List@$$V@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8RoundtableWindow@NereusSDR@@EAAXPEAVQListWidgetItem@@@ZU?$List@PEAVQListWidgetItem@@@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8RoundtableWindow@NereusSDR@@EAAXXZU?$List@$$V@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8RxApplet@NereusSDR@@EAAXW4Band@2@@ZU?$List@W4Band@NereusSDR@@@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8RxDashboard@NereusSDR@@EAAXH@ZU?$List@H@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8RxDashboard@NereusSDR@@EAAXXZU?$List@$$V@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8RxDashboard@NereusSDR@@EAAX_N@ZU?$List@_N@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8SMeterWidget@NereusSDR@@EAAXXZU?$List@$$V@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8SMeterWidget@NereusSDR@@EAAX_N@ZU?$List@_N@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8ScrollableLabel@NereusSDR@@EAAXXZU?$List@$$V@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8SerialEndpointWorker@NereusSDR@@EAAXXZU?$List@$$V@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8SettingsValidationPage@NereusSDR@@EAAXXZU?$List@$$V@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8SetupDialog@NereusSDR@@EAAXAEBURadioInfo@2@@ZU?$List@AEBURadioInfo@NereusSDR@@@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8SetupDialog@NereusSDR@@EAAXAEBVQString@@@ZU?$List@AEBVQString@@@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8SetupDialog@NereusSDR@@EAAXAEBVQString@@G@ZU?$List@AEBVQString@@G@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8SetupDialog@NereusSDR@@EAAXH@ZU?$List@H@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8SetupDialog@NereusSDR@@EAAXHAEBVQString@@@ZU?$List@HAEBVQString@@@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8SetupDialog@NereusSDR@@EAAXXZU?$List@$$V@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8SetupDialog@NereusSDR@@EAAX_N@ZU?$List@_N@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8SetupDialog@NereusSDR@@EAAX_NG@ZU?$List@_NG@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8SetupPage@NereusSDR@@EAAXXZU?$List@$$V@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8SliceChooser@NereusSDR@@EAAXXZU?$List@$$V@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8SliceModel@NereusSDR@@EAAXH@ZU?$List@H@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8SliceModel@NereusSDR@@EAAX_N@ZU?$List@_N@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8SpectrumDefaultsPage@NereusSDR@@EAAXXZU?$List@$$V@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8SpectrumOverlayMenu@NereusSDR@@EAAX_N@ZU?$List@_N@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8SpectrumOverlayPanel@NereusSDR@@EAAXH@ZU?$List@H@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8SpectrumOverlayPanel@NereusSDR@@EAAXXZU?$List@$$V@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8SpectrumPeaksPage@NereusSDR@@EAAXXZU?$List@$$V@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8SpectrumWidget@NereusSDR@@EAAXH@ZU?$List@H@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8SpectrumWidget@NereusSDR@@EAAXHH@ZU?$List@HH@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8SpectrumWidget@NereusSDR@@EAAXW4ImdProduct@2@@ZU?$List@W4ImdProduct@NereusSDR@@@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8SpectrumWidget@NereusSDR@@EAAXXZU?$List@$$V@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8SpectrumWidget@NereusSDR@@EAAX_N@ZU?$List@_N@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8SpotBeamTurner@NereusSDR@@EAAXAEBVQString@@N@ZU?$List@AEBVQString@@N@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8SpotHubDialog@NereusSDR@@EAAXAEBVQString@@0@ZU?$List@AEBVQString@@AEBV1@@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8SpotHubDialog@NereusSDR@@EAAXAEBVQString@@@ZU?$List@AEBVQString@@@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8SpotHubDialog@NereusSDR@@EAAXH@ZU?$List@H@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8SpotHubDialog@NereusSDR@@EAAXXZU?$List@$$V@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8SpotModel@NereusSDR@@EAAXH@ZU?$List@H@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8SpotSourceHost@NereusSDR@@EAAXAEBVQString@@0@ZU?$List@AEBVQString@@AEBV1@@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8SpotSourceHost@NereusSDR@@EAAXAEBVQString@@@ZU?$List@AEBVQString@@@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8SpotSourceHost@NereusSDR@@EAAXAEBVQString@@G0@ZU?$List@AEBVQString@@GAEBV1@@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8SpotSourceHost@NereusSDR@@EAAXAEBVQString@@G@ZU?$List@AEBVQString@@G@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8SpotSourceHost@NereusSDR@@EAAXG@ZU?$List@G@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8SpotSourceHost@NereusSDR@@EAAXH@ZU?$List@H@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8SpotSourceHost@NereusSDR@@EAAXXZU?$List@$$V@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8SsbModMonitorApplet@NereusSDR@@EAAXXZU?$List@$$V@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8SsbModMonitorApplet@NereusSDR@@EAAX_N@ZU?$List@_N@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8StepAttenuatorController@NereusSDR@@EAAXH@ZU?$List@H@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8StepAttenuatorController@NereusSDR@@EAAX_N@ZU?$List@_N@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8StepAttenuatorFacade@NereusSDR@@EAAXH@ZU?$List@H@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8StepAttenuatorFacade@NereusSDR@@EAAX_N@ZU?$List@_N@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8SupportDialog@NereusSDR@@EAAXXZU?$List@$$V@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8TciApplet@NereusSDR@@EAAXG@ZU?$List@G@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8TciApplet@NereusSDR@@EAAXH@ZU?$List@H@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8TciApplet@NereusSDR@@EAAXPEAVQWebSocket@@@ZU?$List@PEAVQWebSocket@@@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8TciApplet@NereusSDR@@EAAXXZU?$List@$$V@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8TciLogWindow@NereusSDR@@EAAXH@ZU?$List@H@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8TciLogWindow@NereusSDR@@EAAXXZU?$List@$$V@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8TciLogWindow@NereusSDR@@EAAX_N@ZU?$List@_N@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8TciServer@NereusSDR@@EAAXHAEBVQString@@@ZU?$List@HAEBVQString@@@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8TciServer@NereusSDR@@EAAXHH@ZU?$List@HH@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8TciServer@NereusSDR@@EAAXHHAEBV?$QList@M@@@ZU?$List@HHAEBV?$QList@M@@@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8TciServer@NereusSDR@@EAAXXZU?$List@$$V@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8TcpClientEndpointWorker@NereusSDR@@EAAXXZU?$List@$$V@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8TcpListenerEndpointWorker@NereusSDR@@EAAXXZU?$List@$$V@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8TestTwoTonePage@NereusSDR@@EAAXH@ZU?$List@H@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8TestTwoTonePage@NereusSDR@@EAAXH_N@ZU?$List@H_N@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8TestTwoTonePage@NereusSDR@@EAAXN@ZU?$List@N@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8TestTwoTonePage@NereusSDR@@EAAXW4DrivePowerSource@2@@ZU?$List@W4DrivePowerSource@NereusSDR@@@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8TestTwoTonePage@NereusSDR@@EAAXXZU?$List@$$V@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8TestTwoTonePage@NereusSDR@@EAAX_N@ZU?$List@_N@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8TgxlAdvancedPage@NereusSDR@@EAAXAEBV?$QMap@VQString@@V1@@@@ZU?$List@AEBV?$QMap@VQString@@V1@@@@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8TgxlAdvancedPage@NereusSDR@@EAAXXZU?$List@$$V@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8TgxlAdvancedPage@NereusSDR@@EAAX_N@ZU?$List@_N@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8TgxlFaultLogTableModel@NereusSDR@@EAAXXZU?$List@$$V@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8ThisCorePage@NereusSDR@@EAAXXZU?$List@$$V@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8TitleBar@NereusSDR@@EAAXXZU?$List@$$V@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8TransmitModel@NereusSDR@@EAAXH@ZU?$List@H@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8TransmitModel@NereusSDR@@EAAXN@ZU?$List@N@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8TransmitModel@NereusSDR@@EAAX_N@ZU?$List@_N@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8TuneMemoryTableModel@NereusSDR@@EAAXXZU?$List@$$V@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8TuneStepButtonItem@NereusSDR@@EAAXHW4MouseButton@Qt@@@ZU?$List@HW4MouseButton@Qt@@@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8TunerApplet@NereusSDR@@EAAXHAEBVQString@@@ZU?$List@HAEBVQString@@@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8TunerApplet@NereusSDR@@EAAXMM@ZU?$List@MM@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8TunerApplet@NereusSDR@@EAAXW4Band@2@@ZU?$List@W4Band@NereusSDR@@@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8TunerApplet@NereusSDR@@EAAXXZU?$List@$$V@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8TxApplet@NereusSDR@@EAAXPEAVPureSignal@2@@ZU?$List@PEAVPureSignal@NereusSDR@@@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8TxApplet@NereusSDR@@EAAXXZU?$List@$$V@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8TxApplet@NereusSDR@@EAAX_N@ZU?$List@_N@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8TxCfcDialog@NereusSDR@@EAAXH@ZU?$List@H@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8TxCfcDialog@NereusSDR@@EAAXI_NAEBVQString@@@ZU?$List@I_NAEBVQString@@@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8TxCfcDialog@NereusSDR@@EAAXN@ZU?$List@N@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8TxCfcDialog@NereusSDR@@EAAXXZU?$List@$$V@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8TxCfcDialog@NereusSDR@@EAAX_N@ZU?$List@_N@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8TxDisplayPage@NereusSDR@@EAAXXZU?$List@$$V@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8TxEqDialog@NereusSDR@@EAAXH@ZU?$List@H@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8TxEqDialog@NereusSDR@@EAAXN@ZU?$List@N@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8TxEqDialog@NereusSDR@@EAAXXZU?$List@$$V@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8TxEqDialog@NereusSDR@@EAAX_N@ZU?$List@_N@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8TxHeldIndicator@NereusSDR@@EAAXXZU?$List@$$V@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8TxProfileSetupPage@NereusSDR@@EAAXAEBVQString@@@ZU?$List@AEBVQString@@@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8TxProfileSetupPage@NereusSDR@@EAAXXZU?$List@$$V@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8UdpEndpointWorker@NereusSDR@@EAAXXZU?$List@$$V@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8UlanziDialInput@NereusSDR@@EAAXXZU?$List@$$V@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8UlanziLinuxInput@NereusSDR@@EAAXGGH@ZU?$List@GGH@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8UlanziLinuxInput@NereusSDR@@EAAXXZU?$List@$$V@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8UlanziMacInput@NereusSDR@@EAAXXZU?$List@$$V@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8UlanziWindowsInput@NereusSDR@@EAAXXZU?$List@$$V@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8VaxApplet@NereusSDR@@EAAXXZU?$List@$$V@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8VaxChannelCard@NereusSDR@@EAAXH@ZU?$List@H@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8VaxChannelCard@NereusSDR@@EAAXUAudioDeviceConfig@2@@ZU?$List@UAudioDeviceConfig@NereusSDR@@@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8VaxChannelCard@NereusSDR@@EAAXXZU?$List@$$V@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8VaxChannelCard@NereusSDR@@EAAX_N@ZU?$List@_N@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8VaxChannelSelector@NereusSDR@@EAAXH@ZU?$List@H@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8VaxFirstRunCheck@NereusSDR@@EAAXXZU?$List@$$V@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8VaxFirstRunDialog@NereusSDR@@EAAXXZU?$List@$$V@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8VfoDisplayItem@NereusSDR@@EAAXXZU?$List@$$V@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8VfoWidget@NereusSDR@@EAAXAEBVQString@@@ZU?$List@AEBVQString@@@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8VfoWidget@NereusSDR@@EAAXH@ZU?$List@H@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8VfoWidget@NereusSDR@@EAAXN@ZU?$List@N@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8VfoWidget@NereusSDR@@EAAXW4AGCMode@2@@ZU?$List@W4AGCMode@NereusSDR@@@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8VfoWidget@NereusSDR@@EAAXW4NbMode@2@@ZU?$List@W4NbMode@NereusSDR@@@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8VfoWidget@NereusSDR@@EAAXW4NrSlot@2@@ZU?$List@W4NrSlot@NereusSDR@@@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8VfoWidget@NereusSDR@@EAAXW4OutputRoute@SliceModel@2@@ZU?$List@W4OutputRoute@SliceModel@NereusSDR@@@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8VfoWidget@NereusSDR@@EAAXXZU?$List@$$V@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8VfoWidget@NereusSDR@@EAAX_N@ZU?$List@_N@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8VoiceRecordPlayItem@NereusSDR@@EAAXHW4MouseButton@Qt@@@ZU?$List@HW4MouseButton@Qt@@@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8WaterfallTicker@NereusSDR@@EAAXXZU?$List@$$V@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8WdspEngine@NereusSDR@@EAAXHAEBV?$QList@M@@@ZU?$List@HAEBV?$QList@M@@@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8WebImageItem@NereusSDR@@EAAXPEAVQNetworkReply@@@ZU?$List@PEAVQNetworkReply@@@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8WebImageItem@NereusSDR@@EAAXXZU?$List@$$V@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8WebImageItemEditor@NereusSDR@@EAAXXZU?$List@$$V@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8WorkspaceEntryHeader@NereusSDR@@EAAXXZU?$List@$$V@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8WorkspaceGroupHeader@NereusSDR@@EAAXXZU?$List@$$V@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8WorkspaceGroupHeader@NereusSDR@@EAAX_N@ZU?$List@_N@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8WorkspaceProfilesDialog@NereusSDR@@EAAXXZU?$List@$$V@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@P8XvtrTab@NereusSDR@@EAAXPEAVQTableWidgetItem@@@ZU?$List@PEAVQTableWidgetItem@@@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@V<lambda_1>@?1???$trackCopy@VRxAgcSection@NereusSDR@@@RxApplet@NereusSDR@@AEAAXAEAV?$QList@V?$QPointer@VRxAgcSection@NereusSDR@@@@@@PEAVRxAgcSection@3@@Z@U?$List@$$V@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@V<lambda_1>@?1???$trackCopy@VRxAntennasSection@NereusSDR@@@RxApplet@NereusSDR@@AEAAXAEAV?$QList@V?$QPointer@VRxAntennasSection@NereusSDR@@@@@@PEAVRxAntennasSection@3@@Z@U?$List@$$V@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@V<lambda_1>@?1???$trackCopy@VRxAttenuatorSection@NereusSDR@@@RxApplet@NereusSDR@@AEAAXAEAV?$QList@V?$QPointer@VRxAttenuatorSection@NereusSDR@@@@@@PEAVRxAttenuatorSection@3@@Z@U?$List@$$V@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@V<lambda_1>@?1???$trackCopy@VRxFilterSection@NereusSDR@@@RxApplet@NereusSDR@@AEAAXAEAV?$QList@V?$QPointer@VRxFilterSection@NereusSDR@@@@@@PEAVRxFilterSection@3@@Z@U?$List@$$V@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@V<lambda_1>@?1???$trackCopy@VRxModeSection@NereusSDR@@@RxApplet@NereusSDR@@AEAAXAEAV?$QList@V?$QPointer@VRxModeSection@NereusSDR@@@@@@PEAVRxModeSection@3@@Z@U?$List@$$V@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@V<lambda_1>@?1???$trackCopy@VRxPanSection@NereusSDR@@@RxApplet@NereusSDR@@AEAAXAEAV?$QList@V?$QPointer@VRxPanSection@NereusSDR@@@@@@PEAVRxPanSection@3@@Z@U?$List@$$V@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@V<lambda_1>@?1???$trackCopy@VRxRitSection@NereusSDR@@@RxApplet@NereusSDR@@AEAAXAEAV?$QList@V?$QPointer@VRxRitSection@NereusSDR@@@@@@PEAVRxRitSection@3@@Z@U?$List@$$V@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@V<lambda_1>@?1???$trackCopy@VRxSquelchSection@NereusSDR@@@RxApplet@NereusSDR@@AEAAXAEAV?$QList@V?$QPointer@VRxSquelchSection@NereusSDR@@@@@@PEAVRxSquelchSection@3@@Z@U?$List@$$V@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@V<lambda_1>@?1???$trackCopy@VRxStepSection@NereusSDR@@@RxApplet@NereusSDR@@AEAAXAEAV?$QList@V?$QPointer@VRxStepSection@NereusSDR@@@@@@PEAVRxStepSection@3@@Z@U?$List@$$V@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@V<lambda_1>@?1???$trackCopy@VRxXitSection@NereusSDR@@@RxApplet@NereusSDR@@AEAAXAEAV?$QList@V?$QPointer@VRxXitSection@NereusSDR@@@@@@PEAVRxXitSection@3@@Z@U?$List@$$V@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@V<lambda_1>@?M@??setSourceModel@OrderKeepingProxyModel@NereusSDR@@UEAAXPEAVQAbstractItemModel@@@Z@U?$List@$$V@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@V<lambda_2>@?M@??setSourceModel@OrderKeepingProxyModel@NereusSDR@@UEAAXPEAVQAbstractItemModel@@@Z@U?$List@AEBVQModelIndex@@AEBV1@@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
-	?impl@?$QCallableObject@V?$function@$$A6AXXZ@std@@U?$List@$$V@QtPrivate@@X@QtPrivate@@CAXHPEAVQSlotObjectBase@2@PEAVQObject@@PEAPEAXPEA_N@Z
 	?importContainer@ContainerDocumentCodec@NereusSDR@@SA?AUDocumentResult@2@AEBVQByteArray@@@Z
 	?importEntries@ContainerDocumentCodec@NereusSDR@@SA?AUDocumentResult@2@AEBVQString@@@Z
 	?importFile@DspAssetDialog@NereusSDR@@QEAA_NAEBVQString@@0@Z
@@ -15097,7 +14593,6 @@ EXPORTS
 	?keyNow@DesktopStationController@NereusSDR@@AEAAXW4Key@12@@Z
 	?keyPressEvent@AmpViewChart@NereusSDR@@MEAAXPEAVQKeyEvent@@@Z
 	?keyPressEvent@BandStackRowList@NereusSDR@@MEAAXPEAVQKeyEvent@@@Z
-	?keyPressEvent@ConnectionSegment@NereusSDR@@MEAAXPEAVQKeyEvent@@@Z
 	?keyPressEvent@ImdMeasurementPanel@NereusSDR@@MEAAXPEAVQKeyEvent@@@Z
 	?keyPressEvent@MeterWidget@NereusSDR@@MEAAXPEAVQKeyEvent@@@Z
 	?keyPressEvent@RoundtableWindow@NereusSDR@@MEAAXPEAVQKeyEvent@@@Z
@@ -15440,7 +14935,6 @@ EXPORTS
 	?markersChanged@MultiDeviceController@NereusSDR@@QEAAXXZ
 	?masterOutput@TitleBar@NereusSDR@@QEBAPEAVMasterOutputWidget@2@XZ
 	?matchImdProducts@ImdOverlay@NereusSDR@@SA?AUProductMatches@12@AEBV?$vector@UMaximum@NereusSDR@@V?$allocator@UMaximum@NereusSDR@@@std@@@std@@@Z
-	?matching@ScreenSource@NereusSDR@@QEBA?AV?$optional@UScreenInfo@NereusSDR@@@std@@AEBUSavedScreen@2@AEBVQRect@@@Z
 	?matchingSavedCores@NereusSDR@@YA?AV?$QList@USavedCoreTarget@NereusSDR@@@@AEBUStationLanEndpoint@1@AEBV2@@Z
 	?maxBinSpectrumFor@MainWindow@NereusSDR@@AEBAPEAVSpectrumWidget@2@PEBVSliceModel@2@@Z
 	?maxHistory@MagicEyeItem@NereusSDR@@QEBAMXZ
@@ -15540,7 +15034,6 @@ EXPORTS
 	?metaObject@ConnectedDevicesList@NereusSDR@@UEBAPEBUQMetaObject@@XZ
 	?metaObject@ConnectionPanel@NereusSDR@@UEBAPEBUQMetaObject@@XZ
 	?metaObject@ConnectionQualityPage@NereusSDR@@UEBAPEBUQMetaObject@@XZ
-	?metaObject@ConnectionSegment@NereusSDR@@UEBAPEBUQMetaObject@@XZ
 	?metaObject@ConnectionSelector@NereusSDR@@UEBAPEBUQMetaObject@@XZ
 	?metaObject@ContainerArrangeController@NereusSDR@@UEBAPEBUQMetaObject@@XZ
 	?metaObject@ContainerContentHost@NereusSDR@@UEBAPEBUQMetaObject@@XZ
@@ -15967,7 +15460,6 @@ EXPORTS
 	?metaObjectFunction@?$MetaObjectForType@VConnectedDevicesList@NereusSDR@@X@QtPrivate@@SAPEBUQMetaObject@@PEBVQMetaTypeInterface@2@@Z
 	?metaObjectFunction@?$MetaObjectForType@VConnectionPanel@NereusSDR@@X@QtPrivate@@SAPEBUQMetaObject@@PEBVQMetaTypeInterface@2@@Z
 	?metaObjectFunction@?$MetaObjectForType@VConnectionQualityPage@NereusSDR@@X@QtPrivate@@SAPEBUQMetaObject@@PEBVQMetaTypeInterface@2@@Z
-	?metaObjectFunction@?$MetaObjectForType@VConnectionSegment@NereusSDR@@X@QtPrivate@@SAPEBUQMetaObject@@PEBVQMetaTypeInterface@2@@Z
 	?metaObjectFunction@?$MetaObjectForType@VConnectionSelector@NereusSDR@@X@QtPrivate@@SAPEBUQMetaObject@@PEBVQMetaTypeInterface@2@@Z
 	?metaObjectFunction@?$MetaObjectForType@VContainerArrangeController@NereusSDR@@X@QtPrivate@@SAPEBUQMetaObject@@PEBVQMetaTypeInterface@2@@Z
 	?metaObjectFunction@?$MetaObjectForType@VContainerContentHost@NereusSDR@@X@QtPrivate@@SAPEBUQMetaObject@@PEBVQMetaTypeInterface@2@@Z
@@ -16452,7 +15944,6 @@ EXPORTS
 	?mousePressEvent@AmpViewChart@NereusSDR@@MEAAXPEAVQMouseEvent@@@Z
 	?mousePressEvent@BandStackRowList@NereusSDR@@MEAAXPEAVQMouseEvent@@@Z
 	?mousePressEvent@BandwidthFilterPane@NereusSDR@@MEAAXPEAVQMouseEvent@@@Z
-	?mousePressEvent@ConnectionSegment@NereusSDR@@MEAAXPEAVQMouseEvent@@@Z
 	?mousePressEvent@DiversityRadarWidget@NereusSDR@@MEAAXPEAVQMouseEvent@@@Z
 	?mousePressEvent@FilterPassbandWidget@NereusSDR@@MEAAXPEAVQMouseEvent@@@Z
 	?mousePressEvent@GradientPickerWidget@NereusSDR@@MEAAXPEAVQMouseEvent@@@Z
@@ -17408,11 +16899,8 @@ EXPORTS
 	?paintElevationArc@RotatorItem@NereusSDR@@AEAAXAEAVQPainter@@AEBVQRect@@@Z
 	?paintEvent@AmpViewChart@NereusSDR@@MEAAXPEAVQPaintEvent@@@Z
 	?paintEvent@AntennaSwitchToast@NereusSDR@@MEAAXPEAVQPaintEvent@@@Z
-	?paintEvent@AsymmetryBarWidget@NereusSDR@@MEAAXPEAVQPaintEvent@@@Z
 	?paintEvent@BandStackRowList@NereusSDR@@MEAAXPEAVQPaintEvent@@@Z
 	?paintEvent@BandwidthFilterPane@NereusSDR@@MEAAXPEAVQPaintEvent@@@Z
-	?paintEvent@BarInstrument@NereusSDR@@MEAAXPEAVQPaintEvent@@@Z
-	?paintEvent@ConnectionSegment@NereusSDR@@MEAAXPEAVQPaintEvent@@@Z
 	?paintEvent@ContentFadeOverlay@NereusSDR@@MEAAXPEAVQPaintEvent@@@Z
 	?paintEvent@DexpPeakMeter@NereusSDR@@MEAAXPEAVQPaintEvent@@@Z
 	?paintEvent@DiversityRadarWidget@NereusSDR@@MEAAXPEAVQPaintEvent@@@Z
@@ -17437,13 +16925,11 @@ EXPORTS
 	?paintEvent@SMeterWidget@NereusSDR@@MEAAXPEAVQPaintEvent@@@Z
 	?paintEvent@SpectrumStatusOverlay@NereusSDR@@MEAAXPEAVQPaintEvent@@@Z
 	?paintEvent@SpectrumWidget@NereusSDR@@MEAAXPEAVQPaintEvent@@@Z
-	?paintEvent@SsbModScopeWidget@NereusSDR@@MEAAXPEAVQPaintEvent@@@Z
 	?paintEvent@StatusToast@NereusSDR@@MEAAXPEAVQPaintEvent@@@Z
 	?paintEvent@TimeSeriesGraphWidget@NereusSDR@@MEAAXPEAVQPaintEvent@@@Z
 	?paintEvent@TriBtn@NereusSDR@@MEAAXPEAVQPaintEvent@@@Z
 	?paintEvent@VfoLevelBar@NereusSDR@@MEAAXPEAVQPaintEvent@@@Z
 	?paintEvent@VfoWidget@NereusSDR@@MEAAXPEAVQPaintEvent@@@Z
-	?paintEvent@VintageModMeterWidget@NereusSDR@@MEAAXPEAVQPaintEvent@@@Z
 	?paintEvent@WorkspaceCornerGrip@NereusSDR@@MEAAXPEAVQPaintEvent@@@Z
 	?paintEvent@WorkspaceEntryHeader@NereusSDR@@MEAAXPEAVQPaintEvent@@@Z
 	?paintEvent@WorkspaceSourceChip@NereusSDR@@MEAAXPEAVQPaintEvent@@@Z
@@ -17493,7 +16979,6 @@ EXPORTS
 	?paintPlaced@LEDItem@NereusSDR@@AEAAXAEAVQPainter@@HH@Z
 	?paintPointer@VintageMeterFace@NereusSDR@@SAXAEAVQPainter@@AEBUGeometry@12@AEBUVintageFaceTheme@2@M_N@Z
 	?paintReadingTypeGlyph@SignalTextItem@NereusSDR@@SAXAEAVQPainter@@AEBVQRectF@@HAEBVQColor@@AEBVQString@@N@Z
-	?paintRoundtableCard@NereusSDR@@YAXAEAVQPainter@@AEBURoundtableCardModel@1@AEBURoundtableCardPlacement@1@AEBVQString@@AEBVQFontMetrics@@_N@Z
 	?paintRoundtableFoldList@NereusSDR@@YAXAEAVQPainter@@AEBV?$QList@URoundtableFoldRow@NereusSDR@@@@AEBVQRect@@HH@Z
 	?paintRoundtableGlyph@NereusSDR@@YAXAEAVQPainter@@AEBVQPointF@@NH_N2@Z
 	?paintRoundtableStripes@NereusSDR@@YAXAEAVQPainter@@AEBVQRectF@@AEBVQColor@@2NN@Z
@@ -17613,7 +17098,6 @@ EXPORTS
 	?pasteClipboardExtras@ContainerSettingsDialog@NereusSDR@@AEBAXAEAVMeterItem@2@@Z
 	?pasteItemSettings@ContainerSettingsDialog@NereusSDR@@SA_NAEBVQString@@0AEAVMeterItem@2@AEBV?$QList@VQString@@@@@Z
 	?pasteTypeId@ContainerSettingsDialog@NereusSDR@@SA?AVQString@@AEBVMeterItem@2@@Z
-	?pathsRefreshRequested@ConnectionSegment@NereusSDR@@QEAAXXZ
 	?patternInputs@DiversityRadarWidget@NereusSDR@@AEBA?AUInputs@DiversityPattern@2@XZ
 	?pausedTimeLabelForAge@SpectrumWidget@NereusSDR@@AEBA?AVQString@@H@Z
 	?pbackfail@?$basic_stringbuf@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@MEAAHH@Z
@@ -17697,7 +17181,6 @@ EXPORTS
 	?placeCoreStopBanner@MainWindow@NereusSDR@@AEAAXXZ
 	?placeEditor@BandStackRowList@NereusSDR@@AEAAXXZ
 	?placeFirstLaunchApplet@ContainerContentRegistry@NereusSDR@@SAXAEAV?$QList@UContentEntry@NereusSDR@@@@AEBUContentEntry@2@@Z
-	?placeFloatingWindow@ContainerManager@NereusSDR@@AEAAXAEBVQString@@AEBVQRect@@AEBV?$optional@USavedScreen@NereusSDR@@@std@@PEAVFloatingContainer@2@_N4@Z
 	?placeFreeCanvas@ContainerArrangeController@NereusSDR@@QEAA?AUArrangeResult@2@AEBVQString@@AEBVQRectF@@1@Z
 	?placeFreeContainers@ContainerManager@NereusSDR@@QEAAXXZ
 	?placeFreeContainersIn@ContainerManager@NereusSDR@@AEAAXAEBVQSize@@@Z
@@ -17707,8 +17190,6 @@ EXPORTS
 	?placeKeys@KeyboardMapWidget@NereusSDR@@AEAAXH@Z
 	?placeMessages@RoundtablePanel@NereusSDR@@AEAAXXZ
 	?placePopover@ProfileRailDock@NereusSDR@@AEAAXXZ
-	?placeRoundtableCard@NereusSDR@@YA?AURoundtableCardPlacement@1@AEBURoundtableCardModel@1@AEBVQRect@@HAEBV?$QList@VQRect@@@@_NAEBVQFontMetrics@@@Z
-	?placeRoundtableInspector@NereusSDR@@YA?AVQRect@@AEBV2@HAEBV?$QList@VQRect@@@@_NH@Z
 	?placeRowId@BandStackRowList@NereusSDR@@QEBA?AVQString@@XZ
 	?placeUnavailableLabel@AppletWidget@NereusSDR@@AEAAXXZ
 	?placeViews@FreeCanvasSurface@NereusSDR@@AEAAXXZ
@@ -17722,7 +17203,6 @@ EXPORTS
 	?planAutoZoomFft@ControlRanges@NereusSDR@@YA?AUAutoZoomPlan@12@HNNN@Z
 	?planFold@ChromeFoldPlan@NereusSDR@@SAHAEBV?$QList@UChromeFoldEntry@NereusSDR@@@@H@Z
 	?planNowForTest@RemoteMediaController@NereusSDR@@QEAAXXZ
-	?planSpectrumTraceFrame@NereusSDR@@YA?AUSpectrumTraceFramePlan@1@AEBUSpectrumTraceFrameInputs@1@@Z
 	?plateRect@SMeterWidget@NereusSDR@@QEBA?AVQRectF@@XZ
 	?platformBadgeColor@VaxFirstRunDialog@NereusSDR@@AEBA?AVQString@@XZ
 	?platformBadgeText@VaxFirstRunDialog@NereusSDR@@AEBA?AVQString@@XZ
@@ -18023,7 +17503,6 @@ EXPORTS
 	?qt_metacall@ConnectedDevicesList@NereusSDR@@UEAAHW4Call@QMetaObject@@HPEAPEAX@Z
 	?qt_metacall@ConnectionPanel@NereusSDR@@UEAAHW4Call@QMetaObject@@HPEAPEAX@Z
 	?qt_metacall@ConnectionQualityPage@NereusSDR@@UEAAHW4Call@QMetaObject@@HPEAPEAX@Z
-	?qt_metacall@ConnectionSegment@NereusSDR@@UEAAHW4Call@QMetaObject@@HPEAPEAX@Z
 	?qt_metacall@ConnectionSelector@NereusSDR@@UEAAHW4Call@QMetaObject@@HPEAPEAX@Z
 	?qt_metacall@ContainerArrangeController@NereusSDR@@UEAAHW4Call@QMetaObject@@HPEAPEAX@Z
 	?qt_metacall@ContainerContentHost@NereusSDR@@UEAAHW4Call@QMetaObject@@HPEAPEAX@Z
@@ -18432,7 +17911,6 @@ EXPORTS
 	?qt_metacast@ConnectedDevicesList@NereusSDR@@UEAAPEAXPEBD@Z
 	?qt_metacast@ConnectionPanel@NereusSDR@@UEAAPEAXPEBD@Z
 	?qt_metacast@ConnectionQualityPage@NereusSDR@@UEAAPEAXPEBD@Z
-	?qt_metacast@ConnectionSegment@NereusSDR@@UEAAPEAXPEBD@Z
 	?qt_metacast@ConnectionSelector@NereusSDR@@UEAAPEAXPEBD@Z
 	?qt_metacast@ContainerArrangeController@NereusSDR@@UEAAPEAXPEBD@Z
 	?qt_metacast@ContainerContentHost@NereusSDR@@UEAAPEAXPEBD@Z
@@ -18867,7 +18345,6 @@ EXPORTS
 	?qt_static_metacall@ConnectedDevicesList@NereusSDR@@CAXPEAVQObject@@W4Call@QMetaObject@@HPEAPEAX@Z
 	?qt_static_metacall@ConnectionPanel@NereusSDR@@CAXPEAVQObject@@W4Call@QMetaObject@@HPEAPEAX@Z
 	?qt_static_metacall@ConnectionQualityPage@NereusSDR@@CAXPEAVQObject@@W4Call@QMetaObject@@HPEAPEAX@Z
-	?qt_static_metacall@ConnectionSegment@NereusSDR@@CAXPEAVQObject@@W4Call@QMetaObject@@HPEAPEAX@Z
 	?qt_static_metacall@ConnectionSelector@NereusSDR@@CAXPEAVQObject@@W4Call@QMetaObject@@HPEAPEAX@Z
 	?qt_static_metacall@ContainerArrangeController@NereusSDR@@CAXPEAVQObject@@W4Call@QMetaObject@@HPEAPEAX@Z
 	?qt_static_metacall@ContainerContentHost@NereusSDR@@CAXPEAVQObject@@W4Call@QMetaObject@@HPEAPEAX@Z
@@ -20199,7 +19676,6 @@ EXPORTS
 	?remoteNoteForTesting@PgxlInterlockPage@NereusSDR@@QEBA?AVQString@@XZ
 	?remoteOperateControl@AmpApplet@NereusSDR@@AEBA_NXZ
 	?remotePaddleMissing@MainWindowHotKeyTargets@NereusSDR@@AEBA_NAEBVQString@@@Z
-	?remotePresentationText@ConnectionSegment@NereusSDR@@QEBA?AVQString@@XZ
 	?remoteRadioVoxReason@NereusSDR@@YA?AVQString@@XZ
 	?remoteReceiverAudioIsCompressed@NereusSDR@@YA_NAEBURemoteAudioStatus@1@@Z
 	?remoteReceiverAudioNote@NereusSDR@@YA?AW4RemoteReceiverAudioNote@1@AEBURemoteAudioStatus@1@_N@Z
@@ -20223,10 +19699,7 @@ EXPORTS
 	?remoteSpectrumGrantChanged@SpectrumWidget@NereusSDR@@QEAAXXZ
 	?remoteStatusRect@SpectrumStatusOverlay@NereusSDR@@AEBA?AVQRect@@XZ
 	?remoteStatusRowWidth@SpectrumStatusOverlay@NereusSDR@@QEBAHXZ
-	?remoteStatusText@ConnectionSegment@NereusSDR@@QEBA?AVQString@@XZ
 	?remoteStatusTextWidth@SpectrumStatusOverlay@NereusSDR@@QEBAHAEBVQString@@@Z
-	?remoteTelemetryText@ConnectionSegment@NereusSDR@@QEBA?AVQString@@XZ
-	?remoteTextForWidth@ConnectionSegment@NereusSDR@@QEBA?AVQString@@H@Z
 	?remoteTraceStartShareForTest@SpectrumWidget@NereusSDR@@QEBANXZ
 	?remoteTransmitForwarder@NereusSDR@@YA?AURemoteTransmit@TciServer@1@PEAVRemoteTransmitClient@1@PEAVRemoteMediaController@1@@Z
 	?remoteTransmitReason@MainWindow@NereusSDR@@AEBA?AVQString@@XZ
@@ -20485,7 +19958,6 @@ EXPORTS
 	?reserve@?$QList@VQByteArray@@@@QEAAX_J@Z
 	?reserve@?$QList@VQColor@@@@QEAAX_J@Z
 	?reserve@?$QList@VQPointF@@@@QEAAX_J@Z
-	?reserve@?$QList@VQRect@@@@QEAAX_J@Z
 	?reserve@?$QList@VQString@@@@QEAAX_J@Z
 	?reserve@?$QList@_N@@QEAAX_J@Z
 	?reserve@?$vector@PEAVQFrame@@V?$allocator@PEAVQFrame@@@std@@@std@@QEAAX_K@Z
@@ -20505,7 +19977,6 @@ EXPORTS
 	?reset@?$QExplicitlySharedDataPointerV2@V?$QMapData@V?$map@VQString@@UDown@GestureEngine@NereusSDR@@U?$less@VQString@@@std@@V?$allocator@U?$pair@$$CBVQString@@UDown@GestureEngine@NereusSDR@@@std@@@6@@std@@@@@QtPrivate@@QEAAXPEAV?$QMapData@V?$map@VQString@@UDown@GestureEngine@NereusSDR@@U?$less@VQString@@@std@@V?$allocator@U?$pair@$$CBVQString@@UDown@GestureEngine@NereusSDR@@@std@@@6@@std@@@@@Z
 	?reset@?$QExplicitlySharedDataPointerV2@V?$QMapData@V?$map@VQString@@URadioInfo@NereusSDR@@U?$less@VQString@@@std@@V?$allocator@U?$pair@$$CBVQString@@URadioInfo@NereusSDR@@@std@@@5@@std@@@@@QtPrivate@@QEAAXPEAV?$QMapData@V?$map@VQString@@URadioInfo@NereusSDR@@U?$less@VQString@@@std@@V?$allocator@U?$pair@$$CBVQString@@URadioInfo@NereusSDR@@@std@@@5@@std@@@@@Z
 	?reset@?$QExplicitlySharedDataPointerV2@V?$QMapData@V?$map@VQString@@V1@U?$less@VQString@@@std@@V?$allocator@U?$pair@$$CBVQString@@V1@@std@@@3@@std@@@@@QtPrivate@@QEAAXPEAV?$QMapData@V?$map@VQString@@V1@U?$less@VQString@@@std@@V?$allocator@U?$pair@$$CBVQString@@V1@@std@@@3@@std@@@@@Z
-	?reset@?$QExplicitlySharedDataPointerV2@V?$QMapData@V?$map@VQString@@V?$optional@USavedScreen@NereusSDR@@@std@@U?$less@VQString@@@3@V?$allocator@U?$pair@$$CBVQString@@V?$optional@USavedScreen@NereusSDR@@@std@@@std@@@3@@std@@@@@QtPrivate@@QEAAXPEAV?$QMapData@V?$map@VQString@@V?$optional@USavedScreen@NereusSDR@@@std@@U?$less@VQString@@@3@V?$allocator@U?$pair@$$CBVQString@@V?$optional@USavedScreen@NereusSDR@@@std@@@std@@@3@@std@@@@@Z
 	?reset@?$QExplicitlySharedDataPointerV2@V?$QMapData@V?$map@VQString@@V?$optional@VQSize@@@std@@U?$less@VQString@@@3@V?$allocator@U?$pair@$$CBVQString@@V?$optional@VQSize@@@std@@@std@@@3@@std@@@@@QtPrivate@@QEAAXPEAV?$QMapData@V?$map@VQString@@V?$optional@VQSize@@@std@@U?$less@VQString@@@3@V?$allocator@U?$pair@$$CBVQString@@V?$optional@VQSize@@@std@@@std@@@3@@std@@@@@Z
 	?reset@?$QExplicitlySharedDataPointerV2@V?$QMapData@V?$map@VQString@@VQRect@@U?$less@VQString@@@std@@V?$allocator@U?$pair@$$CBVQString@@VQRect@@@std@@@4@@std@@@@@QtPrivate@@QEAAXPEAV?$QMapData@V?$map@VQString@@VQRect@@U?$less@VQString@@@std@@V?$allocator@U?$pair@$$CBVQString@@VQRect@@@std@@@4@@std@@@@@Z
 	?reset@?$QExplicitlySharedDataPointerV2@V?$QMapData@V?$map@VQString@@VQSize@@U?$less@VQString@@@std@@V?$allocator@U?$pair@$$CBVQString@@VQSize@@@std@@@4@@std@@@@@QtPrivate@@QEAAXPEAV?$QMapData@V?$map@VQString@@VQSize@@U?$less@VQString@@@std@@V?$allocator@U?$pair@$$CBVQString@@VQSize@@@std@@@4@@std@@@@@Z
@@ -20742,7 +20213,6 @@ EXPORTS
 	?roundtableFrequencyText@NereusSDR@@YA?AVQString@@_J@Z
 	?roundtableGlyphColor@NereusSDR@@YA?AVQColor@@H@Z
 	?roundtableInspectorRect@SpectrumWidget@NereusSDR@@QEBAAEBVQRect@@XZ
-	?roundtableInspectorSpot@SpectrumWidget@NereusSDR@@QEBA?AURoundtableInspectorSpot@12@H_J@Z
 	?roundtableInspectorSpotChanged@SpectrumWidget@NereusSDR@@QEAAXXZ
 	?roundtableIsDouble@NereusSDR@@YA_NAEBVQJsonObject@@AEBVQJsonArray@@_JAEBVQString@@@Z
 	?roundtableKeyed@SpectrumWidget@NereusSDR@@QEBA_NXZ
@@ -20794,9 +20264,7 @@ EXPORTS
 	?roundtableViewedRoom@SpectrumWidget@NereusSDR@@QEBAAEBVQString@@XZ
 	?route@RotorDialWidget@NereusSDR@@AEBA_NPEAN@Z
 	?routeAbsolute@ControllerHost@NereusSDR@@AEAAXAEBUMidiBinding@2@H@Z
-	?routePopup@ConnectionSegment@NereusSDR@@QEBAPEAVQWidget@@XZ
 	?routeRtp@RemoteMediaController@NereusSDR@@AEAAXAEBVQByteArray@@PEBVMediaPeer@2@@Z
-	?routeText@ConnectionSegment@NereusSDR@@SA?AVQString@@AEBV?$optional@UNetworkPathSnapshot@NereusSDR@@@std@@@Z
 	?routeTurn@ControllerHost@NereusSDR@@AEAAXAEBUMidiBinding@2@H@Z
 	?row@CpuRowCycler@NereusSDR@@QEBA?AURow@12@XZ
 	?rowBandwidthMhzAtAge@DssRenderer@NereusSDR@@QEBANH@Z
@@ -20825,10 +20293,6 @@ EXPORTS
 	?rowsForHostingDesktop@SliceChooser@NereusSDR@@SA?AV?$QList@URow@SliceChooser@NereusSDR@@@@AEAVRadioModel@2@AEAVStationServer@2@@Z
 	?rowsForRemoteWindow@SliceChooser@NereusSDR@@SA?AV?$QList@URow@SliceChooser@NereusSDR@@@@AEBVRadioModel@2@PEBVSliceAccessMirror@2@AEBVRemoteDevicesState@2@@Z
 	?rowsLayout@BandStackPanel@NereusSDR@@QEBAPEAVQVBoxLayout@@XZ
-	?rttClicked@ConnectionSegment@NereusSDR@@QEAAXXZ
-	?rttColor@ConnectionSegment@NereusSDR@@AEBA?AVQColor@@H@Z
-	?rttMs@ConnectionSegment@NereusSDR@@QEBAHXZ
-	?rttRect@ConnectionSegment@NereusSDR@@QEBA?AVQRect@@XZ
 	?run@HostingSliceActions@NereusSDR@@AEAAXAEBVQByteArray@@HAEBV?$QList@UMirrorUpdate@NereusSDR@@@@_J@Z
 	?run@StationServiceManager@NereusSDR@@AEBA_NAEBVQString@@AEBV?$QList@VQString@@@@PEAV3@@Z
 	?run@VaxFirstRunCheck@NereusSDR@@QEAAXXZ
@@ -20951,7 +20415,6 @@ EXPORTS
 	?savedEnabled@DeckLink@NereusSDR@@SA_NXZ
 	?savedMidiDevice@ControllerHost@NereusSDR@@SA?AVQString@@XZ
 	?savedNames@MidiProfile@NereusSDR@@SA?AV?$QList@VQString@@@@XZ
-	?savedScreenOf@NereusSDR@@YA?AUSavedScreen@1@AEBUScreenInfo@1@@Z
 	?scaleFont@HGauge@NereusSDR@@AEBA?AVQFont@@AEBVQString@@@Z
 	?scaleFreqStepHz@SpectrumWidget@NereusSDR@@AEBANXZ
 	?scaleFreqStepHzForTest@SpectrumWidget@NereusSDR@@QEBANXZ
@@ -20979,9 +20442,7 @@ EXPORTS
 	?screenColumns@VfoDisplayItem@NereusSDR@@CAHW4Screen@12@@Z
 	?screenFor@ScreenSource@NereusSDR@@QEBA?AUScreenInfo@2@AEBVQRect@@@Z
 	?screenFor@VfoDisplayItem@NereusSDR@@QEBA?AW4Screen@12@H@Z
-	?screenForNewWindow@ContainerManager@NereusSDR@@QEBA?AV?$optional@USavedScreen@NereusSDR@@@std@@AEBVQRect@@@Z
 	?screenHolding@ScreenSource@NereusSDR@@QEBA?AV?$optional@UScreenInfo@NereusSDR@@@std@@AEBVQRect@@@Z
-	?screenMatches@NereusSDR@@YA_NAEBUScreenInfo@1@AEBUSavedScreen@1@@Z
 	?screens@ScreenSource@NereusSDR@@UEBA?AV?$QList@UScreenInfo@NereusSDR@@@@XZ
 	?screensChanged@ContainerManager@NereusSDR@@QEAAXXZ
 	?scriptsDirectory@ScriptRunner@NereusSDR@@SA?AVQString@@XZ
@@ -21232,7 +20693,6 @@ EXPORTS
 	?setAudioEngine@MasterOutputWidget@NereusSDR@@QEAAXPEAVAudioEngine@2@@Z
 	?setAudioEngine@VaxChannelCard@NereusSDR@@QEAAXPEAVAudioEngine@2@@Z
 	?setAudioEngine@VaxFirstRunDialog@NereusSDR@@QEAAXPEAVAudioEngine@2@@Z
-	?setAudioFlowState@ConnectionSegment@NereusSDR@@QEAAXW4FlowState@AudioEngine@2@@Z
 	?setAudioPan@VfoWidget@NereusSDR@@QEAAXN@Z
 	?setAudioProfileChoice@RemoteMediaController@NereusSDR@@QEAAXW4RemoteAudioProfile@2@@Z
 	?setAudioQualityChoice@RemoteMediaController@NereusSDR@@QEAAXW4RemoteAudioQualityChoice@2@@Z
@@ -21752,7 +21212,6 @@ EXPORTS
 	?setInTx@MeterPoller@NereusSDR@@QEAAX_N@Z
 	?setInUseByRadio@VfoWidget@NereusSDR@@QEAAX_N@Z
 	?setIncludeAlphaInPreview@GradientPickerWidget@NereusSDR@@QEAAX_N@Z
-	?setInspectorSpot@RoundtableFrequencyPeek@NereusSDR@@QEAAXAEBVQRect@@HAEBV?$QList@VQRect@@@@_N@Z
 	?setInspectorVisible@ImdMeasurementPanel@NereusSDR@@QEAAX_N@Z
 	?setInstallPlacesForTest@DeckPluginsSetupPage@NereusSDR@@QEAAXAEBVQString@@00@Z
 	?setInteractive@NnrControls@NereusSDR@@AEAAX_N@Z
@@ -22039,7 +21498,6 @@ EXPORTS
 	?setPsPaused@SpectrumStatusOverlay@NereusSDR@@QEAAX_N@Z
 	?setPublishEnabled@LEDItem@NereusSDR@@QEAAX_N@Z
 	?setPulsate@LEDItem@NereusSDR@@QEAAX_N@Z
-	?setPulsePausedForTest@ConnectionSegment@NereusSDR@@QEAAX_N0@Z
 	?setPumpRunning@RemoteRigctlServer@NereusSDR@@AEAAX_N@Z
 	?setPureSignal@PureSignalApplet@NereusSDR@@QEAAXPEAVPureSignal@2@@Z
 	?setPureSignal@TxApplet@NereusSDR@@QEAAXPEAVPureSignal@2@@Z
@@ -22065,7 +21523,6 @@ EXPORTS
 	?setRange@ScrollableLabel@NereusSDR@@QEAAXHH@Z
 	?setRange@VintageModMeterWidget@NereusSDR@@QEAAXNN@Z
 	?setRangeFromSelector@RemoteDiagnosticsDialog@NereusSDR@@AEAAXH@Z
-	?setRates@ConnectionSegment@NereusSDR@@QEAAXNN@Z
 	?setReaderState@VaxChannelCard@NereusSDR@@QEAAXV?$optional@_N@std@@@Z
 	?setReading@BarInstrument@NereusSDR@@QEAAXAEBUReadingDescriptor@2@AEBVQString@@@Z
 	?setReceiveDbmRange@SpectrumWidget@NereusSDR@@QEAAXMM@Z
@@ -22092,17 +21549,13 @@ EXPORTS
 	?setRemoteDisplayStatus@SpectrumStatusOverlay@NereusSDR@@QEAAXAEBUPanStatusText@2@@Z
 	?setRemoteKeyDown@CwxApplet@NereusSDR@@AEAAX_N@Z
 	?setRemoteMeterReadingsAvailable@MeterPoller@NereusSDR@@QEAAXV?$function@$$A6A_NXZ@std@@@Z
-	?setRemoteMetrics@ConnectionSegment@NereusSDR@@QEAAXAEBV?$QList@VQString@@@@@Z
 	?setRemotePaddleKey@MainWindowHotKeyTargets@NereusSDR@@AEAAX_N0@Z
-	?setRemotePaths@ConnectionSegment@NereusSDR@@QEAAXV?$optional@UNetworkPathSnapshot@NereusSDR@@@std@@0@Z
 	?setRemoteRadioModel@MeterPoller@NereusSDR@@QEAAXPEAVRadioModel@2@V?$function@$$A6A_NXZ@std@@V?$function@$$A6ANPEBVSliceModel@NereusSDR@@@Z@5@@Z
 	?setRemoteRigctlServer@SetupDialog@NereusSDR@@QEAAXPEAVRemoteRigctlServer@2@@Z
 	?setRemoteRowNowNsForTest@SpectrumWidget@NereusSDR@@QEAAX_J@Z
 	?setRemoteSender@CwxApplet@NereusSDR@@QEAAXURemoteSender@12@@Z
 	?setRemoteSpectrumContext@SpectrumWidget@NereusSDR@@QEAAXAEBUSpectrumEndpointContext@2@NNHV?$optional@_N@std@@@Z
 	?setRemoteStationPageBinder@SetupDialog@NereusSDR@@QEAAXV?$function@$$A6AXPEAVRemoteStationPage@NereusSDR@@@Z@std@@@Z
-	?setRemoteStatusText@ConnectionSegment@NereusSDR@@QEAAXAEBVQString@@@Z
-	?setRemoteTelemetryText@ConnectionSegment@NereusSDR@@QEAAXAEBVQString@@@Z
 	?setRemoteTransmit@RemoteRigctlServer@NereusSDR@@QEAAXURemoteTransmit@TciServer@2@@Z
 	?setRemoteTransmitState@MeterPoller@NereusSDR@@QEAAXPEAVTransmitState@2@V?$function@$$A6A?AVQString@@XZ@std@@@Z
 	?setRemoteTxPeakReadingsAvailable@MeterPoller@NereusSDR@@QEAAXV?$function@$$A6A_NXZ@std@@@Z
@@ -22131,7 +21584,6 @@ EXPORTS
 	?setRoundtableUrlOpener@SpotHubDialog@NereusSDR@@QEAAXV?$function@$$A6A_NAEBVQUrl@@@Z@std@@@Z
 	?setRoundtableViewedRoom@SpectrumWidget@NereusSDR@@QEAAXAEBVQString@@_N@Z
 	?setRowHighlight@FreeDVReporterRowHighlightDelegate@NereusSDR@@QEAAXAEBVQString@@AEBVQColor@@@Z
-	?setRttMs@ConnectionSegment@NereusSDR@@QEAAXH@Z
 	?setRunCore@GuiDesktopStationRuntime@NereusSDR@@QEAA_N_N@Z
 	?setRxAntenna@VfoWidget@NereusSDR@@QEAAXAEBVQString@@@Z
 	?setRxBypassActive@VfoWidget@NereusSDR@@QEAAX_N@Z
@@ -22322,7 +21774,6 @@ EXPORTS
 	?setStartWithComputer@GuiDesktopStationRuntime@NereusSDR@@QEAA_N_N@Z
 	?setStartWithComputer@StationServiceManager@NereusSDR@@QEAA_N_N@Z
 	?setState@AmpApplet@NereusSDR@@QEAAXAEBVQString@@@Z
-	?setState@ConnectionSegment@NereusSDR@@QEAAXW4ConnectionState@2@@Z
 	?setState@RemoteStationPage@NereusSDR@@QEAAXAEBUState@12@@Z
 	?setState@WebImageItem@NereusSDR@@AEAAXW4State@12@@Z
 	?setStateFeed@ControllerHost@NereusSDR@@QEAAXPEAVHotKeyStateFeed@2@@Z
@@ -22869,7 +22320,6 @@ EXPORTS
 	?showRestoreDialog@PureSignalApplet@NereusSDR@@AEAAXXZ
 	?showResult@SliceChooser@NereusSDR@@QEAAXAEBVQString@@@Z
 	?showRoundtablePanel@MainWindow@NereusSDR@@AEAAXXZ
-	?showRoutePopup@ConnectionSegment@NereusSDR@@QEAAXXZ
 	?showRowMenu@BandStackRowList@NereusSDR@@AEAAXAEBVQString@@AEBVQPoint@@@Z
 	?showRxAntennaMenu@RxApplet@NereusSDR@@AEAAXPEAVQPushButton@@@Z
 	?showRxFilterOnWaterfall@SpectrumWidget@NereusSDR@@QEBA_NXZ
@@ -22947,7 +22397,6 @@ EXPORTS
 	?sizeHint@BandStackRowList@NereusSDR@@UEBA?AVQSize@@XZ
 	?sizeHint@BandwidthFilterPane@NereusSDR@@UEBA?AVQSize@@XZ
 	?sizeHint@BarInstrument@NereusSDR@@UEBA?AVQSize@@XZ
-	?sizeHint@ConnectionSegment@NereusSDR@@UEBA?AVQSize@@XZ
 	?sizeHint@CurrentPageSizedStack@NereusSDR@@UEBA?AVQSize@@XZ
 	?sizeHint@DexpPeakMeter@NereusSDR@@UEBA?AVQSize@@XZ
 	?sizeHint@DspParamPopup@NereusSDR@@UEBA?AVQSize@@XZ
@@ -23031,7 +22480,6 @@ EXPORTS
 	?smeterForTest@MeterPoller@NereusSDR@@QEBAPEAVSMeterWidget@2@XZ
 	?smeterWidget@AppletPanelWidget@NereusSDR@@QEBAPEAVSMeterWidget@2@XZ
 	?smoothDefaultsQuestion@SpectrumDefaultsPage@NereusSDR@@SA?AVQString@@XZ
-	?smoothedRttMs@ConnectionSegment@NereusSDR@@QEBAHXZ
 	?smoothedSpeed@DialItem@NereusSDR@@QEBAMXZ
 	?snapFrequencies@FilterDisplayItem@NereusSDR@@SAAEBV?$QList@M@@W4DSPMode@2@@Z
 	?snapLineColour@FilterDisplayItem@NereusSDR@@QEBA?AVQColor@@XZ
@@ -23154,7 +22602,6 @@ EXPORTS
 	?startWithComputerRequested@RemoteStationPage@NereusSDR@@QEAAX_N@Z
 	?startWorker@ExternalVariableEngine@NereusSDR@@AEAAXPEAVMmioEndpoint@2@@Z
 	?startsWithComputer@StationServiceManager@NereusSDR@@QEBA_NXZ
-	?state@ConnectionSegment@NereusSDR@@QEBA?AW4ConnectionState@2@XZ
 	?state@ITransportWorker@NereusSDR@@UEBA?AW4State@12@XZ
 	?state@RemoteConnectionController@NereusSDR@@QEBA?AW4ConnectionState@2@XZ
 	?state@RemoteStationPage@NereusSDR@@QEBAAEBUState@12@XZ
@@ -23165,7 +22612,6 @@ EXPORTS
 	?stateChanged@HotKeyStateFeed@NereusSDR@@QEAAXVQString@@_N@Z
 	?stateChanged@VaxChannelCard@NereusSDR@@QEAAXH@Z
 	?stateChanged@WebImageItem@NereusSDR@@QEAAXXZ
-	?stateDotColor@ConnectionSegment@NereusSDR@@AEBA?AVQColor@@XZ
 	?stateFeed@ControllerHost@NereusSDR@@QEBAPEAVHotKeyStateFeed@2@XZ
 	?stateFix@KnobsSetupPage@NereusSDR@@SA?AVQString@@W4DeviceId@2@_NAEBV3@W4Platform@12@@Z
 	?stateFor@VfoDisplayItem@NereusSDR@@AEBA?AUVfoSliceState@2@H@Z
@@ -23663,7 +23109,6 @@ EXPORTS
 	?tr@ClickBoxItem@NereusSDR@@SA?AVQString@@PEBD0H@Z
 	?tr@ColorSwatchButton@NereusSDR@@SA?AVQString@@PEBD0H@Z
 	?tr@ConnectionQualityPage@NereusSDR@@SA?AVQString@@PEBD0H@Z
-	?tr@ConnectionSegment@NereusSDR@@SA?AVQString@@PEBD0H@Z
 	?tr@ConnectionSelector@NereusSDR@@SA?AVQString@@PEBD0H@Z
 	?tr@ContainerContentHost@NereusSDR@@SA?AVQString@@PEBD0H@Z
 	?tr@ContainerContentRegistry@NereusSDR@@SA?AVQString@@PEBD0H@Z
@@ -24165,8 +23610,6 @@ EXPORTS
 	?updateResetFilterGate@AntennaAlexAlex2Tab@NereusSDR@@AEAAXXZ
 	?updateResize@ContainerWidget@NereusSDR@@AEAAXAEBVQPoint@@@Z
 	?updateReveal@FreeCanvasSurface@NereusSDR@@AEAAXAEBVQString@@@Z
-	?updateRoundtableInspectorSpot@MainWindow@NereusSDR@@AEAAXXZ
-	?updateRoutePopup@ConnectionSegment@NereusSDR@@AEAAXXZ
 	?updateSelectedRowEnable@TxCfcDialog@NereusSDR@@AEAAXXZ
 	?updateSelectionSummary@DspAssetDialog@NereusSDR@@AEAAXXZ
 	?updateSendTimer@DataOutItem@NereusSDR@@AEAAXXZ
@@ -24255,7 +23698,6 @@ EXPORTS
 	?value@?$QList@VQString@@@@QEBA?AVQString@@_J@Z
 	?value@?$QMap@VQString@@PEAVPanFloatingWindow@NereusSDR@@@@QEBAPEAVPanFloatingWindow@NereusSDR@@AEBVQString@@AEBQEAV23@@Z
 	?value@?$QMap@VQString@@V1@@@QEBA?AVQString@@AEBV2@0@Z
-	?value@?$QMap@VQString@@V?$optional@USavedScreen@NereusSDR@@@std@@@@QEBA?AV?$optional@USavedScreen@NereusSDR@@@std@@AEBVQString@@AEBV23@@Z
 	?value@?$QMap@VQString@@V?$optional@VQSize@@@std@@@@QEBA?AV?$optional@VQSize@@@std@@AEBVQString@@AEBV23@@Z
 	?value@?$QMap@VQString@@VQRect@@@@QEBA?AVQRect@@AEBVQString@@AEBV2@@Z
 	?value@?$QMap@VQString@@VQVariant@@@@QEBA?AVQVariant@@AEBVQString@@AEBV2@@Z
@@ -24445,7 +23887,6 @@ EXPORTS
 	?windowChanged@GuiSessionCoordinator@NereusSDR@@QEAAXPEAVMainWindow@2@@Z
 	?windowControlsSlice@MainWindow@NereusSDR@@AEBA_NH@Z
 	?windowHoldsTransmit@MainWindow@NereusSDR@@AEBA_NXZ
-	?windowIsHome@ContainerManager@NereusSDR@@AEBA_NAEBVQRect@@AEBV?$optional@USavedScreen@NereusSDR@@@std@@_N@Z
 	?windowListensTo@MainWindow@NereusSDR@@AEBA_NH@Z
 	?windowPaintFps@MainWindow@NereusSDR@@AEBAHXZ
 	?windowPanFor@MainWindow@NereusSDR@@AEBA?AVQString@@PEBVSliceModel@2@@Z
@@ -24617,3 +24058,5 @@ EXPORTS
 	hid_winapi_set_write_timeout
 	hid_write
 	swprintf
+?buildBandwidthTraceMesh@NereusSDR@@YA?AUBandwidthTraceMesh@1@AEBV?$QList@VQPointF@@@@AEBUBandwidthTraceStyle@1@AEBVQRectF@@AEBVQSizeF@@@Z
+?buildBandwidthTraceMesh@NereusSDR@@YAXAEBV?$QList@VQPointF@@@@AEBUBandwidthTraceStyle@1@AEBVQRectF@@AEBVQSizeF@@AEAUBandwidthTraceMesh@1@@Z

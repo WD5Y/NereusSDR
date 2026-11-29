@@ -910,6 +910,9 @@ nereus_add_test(tst_painted_texture_widget_cpu DEPENDENCY_ISOLATED
 if(TARGET tst_painted_texture_widget_cpu)
     target_include_directories(tst_painted_texture_widget_cpu PRIVATE ${CMAKE_SOURCE_DIR}/src)
     target_link_libraries(tst_painted_texture_widget_cpu PRIVATE Qt6::Widgets Qt6::Test)
+    # The module is compiled into this test, not linked from NereusSDRLib:
+    # its GUI export macro must define the meta-object here, not import it.
+    target_compile_definitions(tst_painted_texture_widget_cpu PRIVATE NEREUS_GUI_STATIC)
 endif()
 nereus_add_test(tst_workspace_spectrum_font_minimum)
 

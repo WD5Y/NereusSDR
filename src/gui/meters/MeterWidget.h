@@ -109,7 +109,16 @@ mw0lge@grange-lane.co.uk
 #include <QElapsedTimer>
 #include <functional>
 
-#ifdef NEREUS_GPU_SPECTRUM
+// Intel macOS meters stay on QPainter. Each QRhiWidget is its own Metal
+// swapchain, and Qt's beginFrame waits for every other swapchain before
+// the waterfall can present. A screen full of meter swapchains held the
+// row clock. The spectrum remains the one Metal surface. Apple silicon
+// keeps GPU meters.
+#if defined(NEREUS_GPU_SPECTRUM) && !(defined(Q_OS_MACOS) && defined(Q_PROCESSOR_X86_64))
+#define NEREUS_METER_GPU 1
+#endif
+
+#ifdef NEREUS_METER_GPU
 #include <QRhiWidget>
 #include <rhi/qrhi.h>
 using MeterBaseClass = QRhiWidget;
@@ -164,7 +173,7 @@ public:
     void setMonotonicClockForTest(std::function<qint64()> clock) { m_monotonicClock = std::move(clock); }
     // The fade veils drawItems and the GPU overlay draw.
     void drawFadeVeilsForTest(QPainter& p) const { drawFadeVeils(p); }
-#ifdef NEREUS_GPU_SPECTRUM
+#ifdef NEREUS_METER_GPU
     void clearReadingLayerDirtyFlagsForTest() { m_bgDirty = m_overlayStaticDirty = m_overlayDynamicDirty = false; }
     bool backgroundDirtyForTest() const { return m_bgDirty; }
     bool overlayStaticDirtyForTest() const { return m_overlayStaticDirty; }
@@ -283,7 +292,7 @@ signals:
     void displayVisibilityChanged();
 
 protected:
-#ifdef NEREUS_GPU_SPECTRUM
+#ifdef NEREUS_METER_GPU
     void initialize(QRhiCommandBuffer* cb) override;
     void render(QRhiCommandBuffer* cb) override;
     void releaseResources() override;
@@ -358,7 +367,7 @@ private:
     std::optional<MeterItem::MeterUnit> m_unitMode;
     void invalidateReadingLayers(bool staticLayers = false);
 
-#ifdef NEREUS_GPU_SPECTRUM
+#ifdef NEREUS_METER_GPU
     bool m_rhiInitialized{false};
 
     void initBackgroundPipeline();

@@ -15209,7 +15209,7 @@ EXPORTS
 	?engineOf@AudioStreamSupervisor@NereusSDR@@AEBA?AW4AudioEngineKind@2@W4AudioRole@2@@Z
 	?engineWindowResets@DaemonSpectrumSource@NereusSDR@@QEBA_KAEBUFftSourceKey@2@@Z
 	?engineWindowResetsSkipped@DaemonSpectrumSource@NereusSDR@@QEBA_KAEBUFftSourceKey@2@@Z
-	?enqueue@DspControlThread@NereusSDR@@AEAAXUEntry@12@@Z
+	?enqueue@DspControlThread@NereusSDR@@AEAA_NUEntry@12@@Z
 	?enqueue@RelayLeg@NereusSDR@@AEAAXHAEBVQByteArray@@@Z
 	?enqueue@RotorConnection@NereusSDR@@AEAAXAEBUOutgoing@12@@Z
 	?enqueueClockNs@ReceiverManager@NereusSDR@@SA_JXZ
@@ -28611,3 +28611,10 @@ EXPORTS
 	?zeroBeat@LevelCalibrationRun@NereusSDR@@AEAAXXZ
 	__local_stdio_printf_options
 	fprintf
+?process@PanSpectrumPipeline@NereusSDR@@QEAA?AUPanReducedFrame@2@UPanReductionInput@2@@Z
+?processQueued@PanSpectrumPipeline@NereusSDR@@QEAA?AV?$vector@UPanReducedFrame@NereusSDR@@V?$allocator@UPanReducedFrame@NereusSDR@@@std@@@std@@V?$vector@UPanReductionInput@NereusSDR@@V?$allocator@UPanReductionInput@NereusSDR@@@std@@@4@@Z
+??0SpectrumReductionThread@NereusSDR@@QEAA@AEBVQString@@@Z
+??1SpectrumReductionThread@NereusSDR@@QEAA@XZ
+?post@SpectrumReductionThread@NereusSDR@@QEAAXV?$function@$$A6AXXZ@std@@@Z
+?lcContainerTiming@NereusSDR@@YAAEBVQLoggingCategory@@XZ
+?waterfallRowMiddle@NereusSDR@@YA?AUWaterfallRowMiddle@1@PEBMH@Z

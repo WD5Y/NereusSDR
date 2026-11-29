@@ -34,6 +34,7 @@
 #pragma once
 
 // NereusSDR: NEREUS_METER_GPU (and <QRhiWidget>, <rhi/qrhi.h> with it).
+#include "gui/NereusGuiExport.h"
 #include "gui/meters/MeterWidget.h"
 
 #include <QImage>
@@ -53,7 +54,7 @@ using PaintedTextureBaseClass = QRhiWidget;
 using PaintedTextureBaseClass = QWidget;
 #endif
 
-class PaintedTextureWidget : public PaintedTextureBaseClass {
+class NEREUS_GUI_EXPORT PaintedTextureWidget : public PaintedTextureBaseClass {
     Q_OBJECT
 public:
     explicit PaintedTextureWidget(QWidget* parent = nullptr);

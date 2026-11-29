@@ -52,6 +52,12 @@ constexpr auto kKeyVintage  = "SsbModMon/VintageMeters";
 constexpr int  kRefreshMs   = 33;
 constexpr double kScopeMax  = 120.0;
 
+// The envelope's fraction of full scale: 0..1 for a 0..100% trace.
+double envelopeFraction(double pct)
+{
+    return std::clamp(pct / 100.0, 0.0, 1.0);
+}
+
 QString paFeedbackToolTip()
 {
     return QStringLiteral("Measure the PA output through PureSignal's feedback.");
@@ -102,7 +108,8 @@ void SsbModScopeWidget::paintContent(QPainter& p)
     if (m_vintage) {
         // Same screen as the AM monitor's VU scope: dark green, an orange
         // graticule of 10 columns by 6 rows, and the envelope mirrored
-        // about the centre line. 100% of full scale fills the screen.
+        // about the centre line. 100% of full scale is full deflection.
+        // The dashed pair is the OVER threshold on that same scale.
         p.fillRect(r, QColor(0x10, 0x30, 0x18));
         p.setPen(QPen(QColor(0xc0, 0x70, 0x30, 170), 1.0));
         constexpr int kCols = 10;
@@ -117,14 +124,14 @@ void SsbModScopeWidget::paintContent(QPainter& p)
         }
         p.setPen(QPen(QColor(0x90, 0x90, 0xa0), 1.0));
         p.drawRect(r);
+        const double mid = r.center().y();
+        const double half = r.height() / 2.0 * 0.92;
         if (m_trace.size() >= 2) {
-            const double mid = r.center().y();
-            const double half = r.height() / 2.0 * 0.92;
             const double dx = r.width() / static_cast<double>(m_trace.size() - 1);
             QPainterPath top;
             top.moveTo(r.left(), mid);
             for (std::size_t i = 0; i < m_trace.size(); ++i) {
-                const double amp = std::clamp(static_cast<double>(m_trace[i]) / 100.0, 0.0, 1.0);
+                const double amp = envelopeFraction(m_trace[i]);
                 const double x = r.left() + dx * static_cast<double>(i);
                 if (i == 0) {
                     top.moveTo(x, mid - amp * half);
@@ -134,7 +141,7 @@ void SsbModScopeWidget::paintContent(QPainter& p)
             }
             QPainterPath fill = top;
             for (std::size_t i = m_trace.size(); i-- > 0;) {
-                const double amp = std::clamp(static_cast<double>(m_trace[i]) / 100.0, 0.0, 1.0);
+                const double amp = envelopeFraction(m_trace[i]);
                 fill.lineTo(r.left() + dx * static_cast<double>(i), mid + amp * half);
             }
             fill.closeSubpath();
@@ -143,7 +150,7 @@ void SsbModScopeWidget::paintContent(QPainter& p)
             p.drawPath(top);
             QPainterPath bottom;
             for (std::size_t i = 0; i < m_trace.size(); ++i) {
-                const double amp = std::clamp(static_cast<double>(m_trace[i]) / 100.0, 0.0, 1.0);
+                const double amp = envelopeFraction(m_trace[i]);
                 const double x = r.left() + dx * static_cast<double>(i);
                 const double y = mid + amp * half;
                 if (i == 0) {
@@ -154,6 +161,10 @@ void SsbModScopeWidget::paintContent(QPainter& p)
             }
             p.drawPath(bottom);
         }
+        const double overAmp = envelopeFraction(m_overPct);
+        p.setPen(QPen(QColor(Style::kRedBorder), 1.0, Qt::DashLine));
+        p.drawLine(QPointF(r.left(), mid - overAmp * half), QPointF(r.right(), mid - overAmp * half));
+        p.drawLine(QPointF(r.left(), mid + overAmp * half), QPointF(r.right(), mid + overAmp * half));
         return;
     }
 
