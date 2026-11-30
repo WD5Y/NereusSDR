@@ -3801,20 +3801,21 @@ void RxApplet::refreshRxEqBadges()
                       && !m_model->transmitModel().txAudioCheckEnabled();
     const bool eqGuardOn =
         AppSettings::instance().value(QStringLiteral("rx/audioGuard"),
-                                      QStringLiteral("True")).toString()
+                                      QStringLiteral("False")).toString()
         != QStringLiteral("False");
     const bool panelGuardOn =
         AppSettings::instance().value(QStringLiteral("rx/stageGuard/panel/enabled"),
-                                      QStringLiteral("False")).toString()
+                                      QStringLiteral("True")).toString()
         != QStringLiteral("False");
-    const bool showRow = eqOn || panelGuardOn;
-
-    m_rxEqBadgeRow->setVisible(showRow);
+    // The badge row and the PNL reading stay visible even when a guard is
+    // off, just like the TX stage badges. The reading is the post-panel
+    // level; a guard only adds the "/trim" after it.
+    m_rxEqBadgeRow->setVisible(true);
     if (m_rxEqBoostBadge) { m_rxEqBoostBadge->setVisible(eqOn); }
     if (m_rxEqLevelBadge) { m_rxEqLevelBadge->setVisible(eqOn); }
-    if (m_rxPanelBadge) { m_rxPanelBadge->setVisible(panelGuardOn); }
+    if (m_rxPanelBadge) { m_rxPanelBadge->setVisible(true); }
     if (m_rxGuardBadge) {
-        m_rxGuardBadge->setVisible(showRow && (eqGuardOn || panelGuardOn));
+        m_rxGuardBadge->setVisible(eqGuardOn || panelGuardOn);
     }
 
     RxChannel* channel = m_slice
@@ -3835,13 +3836,6 @@ void RxApplet::refreshRxEqBadges()
         if (m_slice) {
             m_model->setRxPanelGuardTrimDb(m_slice->sliceIndex(), 0.0);
         }
-    }
-
-    if (!showRow) {
-        m_rxEqLevelHoldDb = -120.0;
-        m_rxPanelMeterDb = -120.0;
-        updateRxGuardIndication();
-        return;
     }
 
     if (eqOn) {
@@ -3881,11 +3875,11 @@ void RxApplet::pollRxEqMeters()
                       && !m_model->transmitModel().txAudioCheckEnabled();
     const bool eqGuardOn =
         AppSettings::instance().value(QStringLiteral("rx/audioGuard"),
-                                      QStringLiteral("True")).toString()
+                                      QStringLiteral("False")).toString()
         != QStringLiteral("False");
     const bool panelGuardOn =
         AppSettings::instance().value(QStringLiteral("rx/stageGuard/panel/enabled"),
-                                      QStringLiteral("False")).toString()
+                                      QStringLiteral("True")).toString()
         != QStringLiteral("False");
 
     RxChannel* channel = m_model->rxChannelForSlice(m_slice->sliceIndex());
@@ -4019,7 +4013,9 @@ void RxApplet::pollRxEqMeters()
         setGuardTip(m_rxEqLevelBadge, m_rxGuardTrimDb, m_rxGuardHot);
     }
 
-    if (panelGuardOn) {
+    {
+        // Always read the post-panel level. When the DAC-protection guard is
+        // off, m_rxPanelTrimDb is 0 and the badge shows the level alone.
         QString value = QStringLiteral("--");
         int level = 0;
         if (m_rxPanelMeterDb > -60.0) {

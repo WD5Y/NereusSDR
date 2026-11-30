@@ -334,9 +334,12 @@ AudioChainDialog::AudioChainDialog(RadioModel* model, Path path, QWidget* parent
 
         auto* guardRow = new QHBoxLayout;
         m_rxGuard = new QCheckBox(tr("RX audio guard (trim EQ on overdrive)"), this);
+        // Off by default, like every other stage guard. Thetis has no
+        // equivalent, and an on-by-default attenuator makes receive audio
+        // quieter than Thetis for no visible reason.
         m_rxGuard->setChecked(
             AppSettings::instance().value(QStringLiteral("rx/audioGuard"),
-                                          QStringLiteral("True")).toString()
+                                          QStringLiteral("False")).toString()
             != QStringLiteral("False"));
         m_rxGuard->setToolTip(tr("Ratchet the graphic-EQ preamp down when the "
                                  "post-EQ audio reaches full scale. The saved "
@@ -796,13 +799,22 @@ void AudioChainDialog::buildStageGuardGroup(QVBoxLayout* outer)
         row.key = key;
 
         row.enabled = new QCheckBox(names[rowIndex], m_stageGuardGroup);
-        const QString enabledDefault =
-            (!txPath && key == QStringLiteral("eq")) ? QStringLiteral("True")
-                                                     : QStringLiteral("False");
+        // The RX panel/output guard is DAC protection, so it starts on. Every
+        // other per-stage guard starts off until the operator enables it.
+        const bool panelProtected = !txPath && key == QStringLiteral("panel");
         row.enabled->setChecked(
-            AppSettings::instance().value(enabledKey, enabledDefault).toString()
+            AppSettings::instance()
+                .value(enabledKey,
+                       panelProtected ? QStringLiteral("True")
+                                      : QStringLiteral("False"))
+                .toString()
             != QStringLiteral("False"));
         row.enabled->setToolTip(tr("Guard this stage independently."));
+        if (panelProtected) {
+            row.enabled->setToolTip(tr(
+                "DAC protection: trims the panel/output gain when its peak "
+                "reaches the ceiling. Starts on."));
+        }
         connect(row.enabled, &QCheckBox::toggled, this,
                 [enabledKey](bool on) {
             AppSettings& s = AppSettings::instance();

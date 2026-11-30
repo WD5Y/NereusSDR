@@ -2,7 +2,8 @@
 
 ## Stage guards (2026.11.29 hotfix)
 
-- The new per-stage TX guards and the new RX panel guard default **off**. The existing input drive guard and RX EQ guard keep their previous defaults. Enable only the stages you want in the Audio Chain grid; ALC and leveler should normally stay off because their meters sit at the target.
+- **Per-stage guard defaults:** the TX EQ/CFC/COMP guards and the RX EQ guard start **off**. The RX panel/output guard starts **on** because it protects the output DAC from clipping. The input drive guard keeps its previous default. Saved enable choices are respected; a fresh settings load uses these defaults.
+- **The RX PNL badge reads continuously**, like the TX stage badges: it shows the post-panel level whether the guard is on or off. When the guard trims, the badge adds `/trim`.
 
 - **TX guards the stages that can run away.** EQ, CFC and COMP/PROC each read
   their own **average** WDSP meter (the meter Thetis shows for that stage) and
@@ -101,9 +102,9 @@
 
 - `NereusSDR-2026.11.29-Windows-x64.msi`
 - Size: 239,812,608 bytes
-- SHA-256: `215862E6071E9671B4E1060F84DE2DA8C4A1F9D094705E0CAE5E00627BC8FFE6`
+- SHA-256: `0C13D85FB351F5E96954C5F0A282775BA2F4697C624BEFE8F11EA0416B8C2F06`
 - Installed on 2026-11-29, `NereusSDR --version` reports `NereusSDR 2026.11.29`.
 - Installed hashes:
   - `NereusSDR.exe`: `BF655364162B72939DCBC5F69110A658972186345437EA8AF8E3DBA8D5488D71`
-  - `NereusSDRLib.dll`: `A1F0D77B6080BC1AA45A3B4985D941849C7402A760938E2F3406BDA00B2BB3BD`
+  - `NereusSDRLib.dll`: `8C62B520926B7E118C0ABF07816D3DE5D6CA38DC99AD14D27C19F42410EAB33F`
   - `NereusCore.dll`: `CE2A19427FCA4AA5011F45D0D4330BAFC96413DBB2D52D3199AE5F1FFED20678`
