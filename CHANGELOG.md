@@ -1,5 +1,49 @@
 # Changelog
 
+## [2026.11.29] - 2026-11-29
+
+Changes since 2026.11.28. Update the desktop and Core together.
+
+### Stage guards
+
+- **TX stage guards watch the average meter.** EQ, CFC and COMP/PROC each trim
+  only their own gain when that stage's average level reaches its ceiling. Peak
+  was the wrong input: speech peaks and a compressor's controlled peaks sit
+  near full scale continuously, so a peak guard trimmed average power without
+  ever lowering the peak it watched.
+- **ALC and leveler are no longer offered as stage guards.** They are the stages
+  that set the level themselves; trimming their gain does not lower a regulated
+  peak, it only makes them work harder. A stale enabled setting for either is
+  ignored.
+- **The TX drive guard is a safety, not a leveler.** It now trims only when the
+  mic peak is within 3 dB of digital clip, or the output/ALC is genuinely
+  overloaded. Normal speech peaks no longer walk the drive down.
+- **RX defaults:** the EQ-preamp guard is off; the panel/output guard is on as
+  DAC protection. The RX **PNL** badge reads continuously, like the TX stage
+  badges, whether the guard is on or off; a guard adds `/trim`.
+- **Saved settings are never changed.** Each guard layers a temporary trim and
+  removes it on release, reset or unkey.
+
+### Power hold
+
+- **TX Power hold** is a slow post-chain gain trim that holds the RF Power
+  setting from a measured forward-power reading. Saved power and drive are
+  untouched.
+- **Sensor choices:** WaveNode peak (`fwdpwr1`), WaveNode average
+  (`fwdpwravg1`), or the radio's own PA forward power (Anvelina TX output).
+  Peak is the sensor that matches a PEP setting; SSB average is naturally
+  lower.
+- **Target follows the slider's units.** A wattage row shows watts; a relative
+  0–100 row shows its percentage; the HL2 row shows dB. A relative row is
+  converted to watts with the band's PA max, or the radio's rated maximum.
+- **Attack/release is adjustable:** one step every 100 ms to 5 s, by 0.1 to
+  3 dB (defaults 500 ms and 0.3 dB). Maximum correction defaults to 6 dB.
+- **Bench trace is opt-in.** Tick **Bench trace to powerhold.csv** to record a
+  five-samples-a-second CSV beside the settings file while keyed. Off writes
+  nothing.
+- Power hold resets on unkey, disable, band change, TUNE/two-tone, stale sensor
+  or SWR foldback.
+
 ## [2026.11.1] - 2026-11-08
 
 Changes since desktop/Core 2026.11.0. Update the Core and desktop together.
