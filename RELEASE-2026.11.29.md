@@ -45,10 +45,11 @@
 - `tst_audio_engine_multi_slice_mix`: 17/17 passed.
 - `tst_audio_engine_antivox_mix`: 9/9 passed.
 - `tst_audio_engine_rx_leak_during_mox`: 9/9 passed.
-- `tst_audio_engine_slice_tap`: 7/7 assertions passed; the Qt test process
-  reports a teardown-only heap-corruption exit after `cleanupTestCase` (the
-  audio assertions themselves all pass). This is noted for follow-up, not a
-  guard failure.
+- `tst_audio_engine_slice_tap`: 7/7 passed and the process exits cleanly. The
+  earlier teardown crash was the test-only FFTW wisdom cache freeing a string
+  allocated in the FFTW DLL across CRT heaps; the support now leaks that small
+  process-lifetime string instead and no longer crashes. The application does
+  not link this test support.
 - The TX applet/section GUI tests cannot link in this shared-library build
   because the section classes' `staticMetaObject` symbols are not exported;
   this is a pre-existing test-link limitation, not a runtime failure.
