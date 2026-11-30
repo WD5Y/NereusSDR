@@ -2115,7 +2115,11 @@ bool TxApplet::readWaveNodeForwardWatts(double* watts,
 void TxApplet::logPowerHoldSample(qint64 nowMs)
 {
     if (m_model == nullptr || !m_model->powerHoldEnabled()
-        || !m_model->isTransmitting()) {
+        || !m_model->isTransmitting()
+        || AppSettings::instance()
+               .value(QStringLiteral("tx/powerHold/trace"),
+                      QStringLiteral("False")).toString()
+           == QStringLiteral("False")) {
         return;
     }
     if (nowMs < m_powerHoldLogNextMs) {

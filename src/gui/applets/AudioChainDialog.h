@@ -93,6 +93,7 @@ private:
     QDoubleSpinBox* m_powerHoldMax = nullptr;
     QSpinBox* m_powerHoldStepMs = nullptr;
     QDoubleSpinBox* m_powerHoldStepDb = nullptr;
+    QCheckBox* m_powerHoldTrace = nullptr;
     QLabel* m_powerHoldTarget = nullptr;
     QLabel* m_powerHoldMeasured = nullptr;
     QLabel* m_powerHoldTrim = nullptr;

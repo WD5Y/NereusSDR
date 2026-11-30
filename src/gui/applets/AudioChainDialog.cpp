@@ -606,6 +606,23 @@ void AudioChainDialog::buildPowerHoldGroup(QVBoxLayout* outer)
     controls->addStretch(1);
     grid->addLayout(controls, 1, 0, 1, 7);
 
+    // Off by default: no file is written unless the operator asks for it.
+    m_powerHoldTrace = new QCheckBox(tr("Bench trace to powerhold.csv"), group);
+    m_powerHoldTrace->setChecked(
+        AppSettings::instance().value(QStringLiteral("tx/powerHold/trace"),
+                                      QStringLiteral("False")).toString()
+        != QStringLiteral("False"));
+    m_powerHoldTrace->setToolTip(tr(
+        "Write a five-samples-a-second CSV beside the settings file while "
+        "Power Hold is enabled and keyed. Off means no file is written."));
+    connect(m_powerHoldTrace, &QCheckBox::toggled, this, [](bool on) {
+        AppSettings& s = AppSettings::instance();
+        s.setValue(QStringLiteral("tx/powerHold/trace"),
+                   on ? QStringLiteral("True") : QStringLiteral("False"));
+        s.save();
+    });
+    grid->addWidget(m_powerHoldTrace, 2, 0, 1, 4);
+
     auto* status = new QHBoxLayout;
     status->setSpacing(8);
     const auto addStatus = [&](const QString& name, QLabel*& value,
@@ -630,7 +647,7 @@ void AudioChainDialog::buildPowerHoldGroup(QVBoxLayout* outer)
     m_powerHoldState->setMinimumWidth(96);
     status->addWidget(m_powerHoldState);
     status->addStretch(1);
-    grid->addLayout(status, 2, 0, 1, 7);
+    grid->addLayout(status, 3, 0, 1, 7);
 
     auto* note = new QLabel(tr(
         "Target follows the RF Power row in its own units (W or %). A percent "
@@ -641,7 +658,7 @@ void AudioChainDialog::buildPowerHoldGroup(QVBoxLayout* outer)
         group);
     note->setWordWrap(true);
     note->setStyleSheet(QStringLiteral("color: #8fa8c0; font-size: 10px;"));
-    grid->addWidget(note, 3, 0, 1, 7);
+    grid->addWidget(note, 4, 0, 1, 7);
 
     outer->addWidget(group);
 }
@@ -725,8 +742,10 @@ void AudioChainDialog::buildStageGuardGroup(QVBoxLayout* outer)
     m_stageGuardGroup = new QGroupBox(tr("Stage guards"), this);
     m_stageGuardGroup->setToolTip(tr(
         "Each guard watches its own stage meter. Only the stage at or above "
-        "its ceiling is trimmed, by the shared attack/release above. The "
-        "operator's saved stage settings are never changed."));
+        "its ceiling is trimmed, by the shared attack/release above. EQ, CFC "
+        "and COMP are guardable; ALC and the leveler set their own level, so "
+        "guarding them is circular and they are not offered. The operator's "
+        "saved stage settings are never changed."));
     auto* grid = new QGridLayout(m_stageGuardGroup);
     grid->setContentsMargins(10, 8, 10, 8);
     grid->setHorizontalSpacing(14);
@@ -747,14 +766,14 @@ void AudioChainDialog::buildStageGuardGroup(QVBoxLayout* outer)
         grid->addWidget(label, 0, column);
     }
 
+    // ALC and the leveler set their own level; a guard on them would only
+    // fight their gain control. They are deliberately not offered here.
     const QStringList keys = txPath
         ? QStringList{ QStringLiteral("eq"), QStringLiteral("cfc"),
-                       QStringLiteral("comp"), QStringLiteral("alc"),
-                       QStringLiteral("leveler") }
+                       QStringLiteral("comp") }
         : QStringList{ QStringLiteral("eq"), QStringLiteral("panel") };
     const QStringList names = txPath
-        ? QStringList{ tr("EQ"), tr("CFC"), tr("COMP/PROC"), tr("ALC"),
-                       tr("Leveler") }
+        ? QStringList{ tr("EQ"), tr("CFC"), tr("COMP/PROC") }
         : QStringList{ tr("EQ"), tr("Panel/output") };
 
     for (int rowIndex = 0; rowIndex < keys.size(); ++rowIndex) {
@@ -880,6 +899,13 @@ void AudioChainDialog::buildStageGuardGroup(QVBoxLayout* outer)
     });
     footer->addWidget(reset);
     grid->addLayout(footer, keys.size() + 1, 0, 1, 6);
+
+    auto* guardNote = new QLabel(tr(
+        "Protective only: leave these off unless a stage is genuinely "
+        "running away."), m_stageGuardGroup);
+    guardNote->setWordWrap(true);
+    guardNote->setStyleSheet(QStringLiteral("color: #8fa8c0; font-size: 10px;"));
+    grid->addWidget(guardNote, keys.size() + 2, 0, 1, 6);
 
     outer->addWidget(m_stageGuardGroup);
 }

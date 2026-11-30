@@ -4,12 +4,15 @@
 
 - The new per-stage TX guards and the new RX panel guard default **off**. The existing input drive guard and RX EQ guard keep their previous defaults. Enable only the stages you want in the Audio Chain grid; ALC and leveler should normally stay off because their meters sit at the target.
 
-- **TX now guards each stage independently.** EQ, CFC, COMP/PROC, ALC and the
-  leveler each read their own **average** WDSP meter (the meter Thetis shows for
-  that stage) and trim only their own gain when the stage is over its ceiling.
-  Peak was the wrong input: speech peaks and a compressor's controlled peaks
-  sit near full scale continuously, so a peak guard trims away average power
-  without ever lowering the peak it watches.
+- **TX guards the stages that can run away.** EQ, CFC and COMP/PROC each read
+  their own **average** WDSP meter (the meter Thetis shows for that stage) and
+  trim only their own gain when the stage is over its ceiling. Peak was the
+  wrong input: speech peaks and a compressor's controlled peaks sit near full
+  scale continuously, so a peak guard trims away average power without ever
+  lowering the peak it watches.
+- **ALC and leveler are no longer offered.** They are the stages that set the
+  level themselves; trimming their gain does not lower a regulated peak, it
+  only makes them work harder. Any stale enabled setting for them is ignored.
 - **The TX drive guard is a safety, not a leveler.** It now trims only when the
   mic peak is within 3 dB of digital clip, or the output/ALC is genuinely
   overloaded. Normal speech peaks no longer walk the drive down.
@@ -49,10 +52,11 @@
   chain settings are untouched.
 - Stage guards and Power hold are independent. The guard State column's
   `holding` is guard status, not the Power Hold control.
-- **Bench trace:** while Power Hold is enabled and keyed, the app appends a
-  five-samples-a-second CSV beside the settings file (`powerhold.csv`): target,
-  measured, Power Hold trim, state, sensor, each stage guard's trim and meter,
-  the drive guard trim, mic peak/average, output peak and ALC gain.
+- **Bench trace is opt-in.** Tick **Bench trace to powerhold.csv** to append a
+  five-samples-a-second CSV beside the settings file while Power Hold is
+  enabled and keyed: target, measured, Power Hold trim, state, sensor, each
+  stage guard's trim and meter, the drive guard trim, mic peak/average, output
+  peak and ALC gain. Off writes nothing.
 
 ## Console and Audio Chain
 
@@ -97,9 +101,9 @@
 
 - `NereusSDR-2026.11.29-Windows-x64.msi`
 - Size: 239,812,608 bytes
-- SHA-256: `0C1E78C45B4A74DAD64515B6975FAF16FFE37FB84B7A938880C41AEFCBCC7DA5`
+- SHA-256: `215862E6071E9671B4E1060F84DE2DA8C4A1F9D094705E0CAE5E00627BC8FFE6`
 - Installed on 2026-11-29, `NereusSDR --version` reports `NereusSDR 2026.11.29`.
 - Installed hashes:
-  - `NereusSDR.exe`: `5F886BA49BED114C123FED627C2BC35A916DD819E670E13C61EFF9694595CF10`
-  - `NereusSDRLib.dll`: `37AC2557076E57701994F26B73728C33113742D25BF40F2247BF142A7D356DA1`
-  - `NereusCore.dll`: `5EDC3919061F9287A476DC3C8ED7A4C08D4AAF181D850BAD6C06D7D28F597B0B`
+  - `NereusSDR.exe`: `BF655364162B72939DCBC5F69110A658972186345437EA8AF8E3DBA8D5488D71`
+  - `NereusSDRLib.dll`: `A1F0D77B6080BC1AA45A3B4985D941849C7402A760938E2F3406BDA00B2BB3BD`
+  - `NereusCore.dll`: `CE2A19427FCA4AA5011F45D0D4330BAFC96413DBB2D52D3199AE5F1FFED20678`

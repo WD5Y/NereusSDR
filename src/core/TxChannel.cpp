@@ -4150,6 +4150,15 @@ QString txStageGuardKey(TxChannel::StageGuardStage stage, const char* leaf)
 
 bool txStageGuardEnabled(TxChannel::StageGuardStage stage)
 {
+    // ALC and the leveler are the stages that set the level themselves.
+    // Trimming their gain does not lower a regulated peak; it only makes
+    // them work harder and costs average power. They are not offered in the
+    // Audio Chain, and a stale "enabled" setting from an earlier build is
+    // ignored here so they can never run unseen.
+    if (stage == TxChannel::StageGuardStage::Alc
+        || stage == TxChannel::StageGuardStage::Leveler) {
+        return false;
+    }
     const QString value = AppSettings::instance()
         .value(txStageGuardKey(stage, "enabled"), QStringLiteral("False"))
         .toString().trimmed();
