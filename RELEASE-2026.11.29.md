@@ -1,6 +1,8 @@
 # NereusSDR 2026.11.29
 
-## Stage guards (2026.11.29 hotfix)\n\n- The new per-stage TX guards and the new RX panel guard now default **off**. The existing input drive guard and RX EQ guard keep their previous defaults. Enable only the stages you want in the Audio Chain grid.
+## Stage guards (2026.11.29 hotfix)
+
+- The new per-stage TX guards and the new RX panel guard default **off**. The existing input drive guard and RX EQ guard keep their previous defaults. Enable only the stages you want in the Audio Chain grid; ALC and leveler should normally stay off because their meters sit at the target.
 
 - **TX now guards each stage independently.** EQ, CFC, COMP/PROC, ALC and the
   leveler each read their own WDSP peak meter and trim only their own gain when
@@ -16,6 +18,19 @@
   value.
 - **Saved settings are never changed.** Each guard layers a temporary trim on
   top of the operator's value and removes it on release, reset or unkey.
+
+## Power hold
+
+- TX Audio Chain gains a slow **Power hold** loop. It reads the WaveNode
+  forward-power variable (`Zjjg.fwdpwr1`) and trims the post-chain TX gain to
+  hold the current RF Power slider setting.
+- Target follows the RF Power slider live; moving it re-centres the servo.
+- It only runs while keyed in normal transmit, resets on unkey/disable/band
+  change/TUNE/two-tone/SWR foldback, and holds when the sensor is stale.
+- The correction is temporary (default max 6 dB); saved power, drive and audio
+  chain settings are untouched.
+- Stage guards and Power hold are independent. The guard State column's
+  `holding` is guard status, not the Power Hold control.
 
 ## Console and Audio Chain
 
@@ -45,6 +60,8 @@
 - `tst_audio_engine_multi_slice_mix`: 17/17 passed.
 - `tst_audio_engine_antivox_mix`: 9/9 passed.
 - `tst_audio_engine_rx_leak_during_mox`: 9/9 passed.
+- `tst_power_servo`: 11/11 passed (deadband, step limits, target change,
+  stale sensor, unkey reset).
 - `tst_audio_engine_slice_tap`: 7/7 passed and the process exits cleanly. The
   earlier teardown crash was the test-only FFTW wisdom cache freeing a string
   allocated in the FFTW DLL across CRT heaps; the support now leaks that small
@@ -57,10 +74,10 @@
 ## Installer
 
 - `NereusSDR-2026.11.29-Windows-x64.msi`
-- Size: 239,796,224 bytes
-- SHA-256: `28414EA200DF89B78C37EBA7D2B27C9345FBB417E5661CCB4B55D8EEF592D6D5`
+- Size: 239,808,512 bytes
+- SHA-256: `1920B45A5648FDEF7DC44DB95C14D70C0C7A63856C2416A2DC727657DB9A2FAC`
 - Installed on 2026-11-29, `NereusSDR --version` reports `NereusSDR 2026.11.29`.
 - Installed hashes:
-  - `NereusSDR.exe`: `9F0A81BEDA7A118FEB58D9506388197977A1AD31784066818A6B0F4EB75FED8D`
-  - `NereusSDRLib.dll`: `52296FDCC95F27F74318722836C173141446C9CFDFA64C47E37EBDC31C8B4BDF`
-  - `NereusCore.dll`: `4B5C8F86F066570838DC05AB229A53B4583FE61A3E4C9CF27C8768C7A2612AD0`
+  - `NereusSDR.exe`: `D9F4D76BA394EEA6BF4CE114D7CBDB0A6D2BB84A71C392384A8901BD346A15F2`
+  - `NereusSDRLib.dll`: `33D6CC6894AA2A786DFC918ED77CA6BD10F06B469A4D490CEF2AA722DBCDD2AD`
+  - `NereusCore.dll`: `82BDA23C859C5A9D2EB78F69DD6F0054E694794B5BDE69263834E20815EB0D12`

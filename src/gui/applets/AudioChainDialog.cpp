@@ -252,6 +252,7 @@ AudioChainDialog::AudioChainDialog(RadioModel* model, Path path, QWidget* parent
             speedRow, this, QStringLiteral("tx/guardRelease"), m_driveGuard);
         speedRow->addStretch(1);
         outer->addLayout(speedRow);
+        buildPowerHoldGroup(outer);
         buildStageGuardGroup(outer);
     }
 
@@ -451,6 +452,164 @@ void AudioChainDialog::hideEvent(QHideEvent* event)
         }
     }
     QDialog::hideEvent(event);
+}
+
+void AudioChainDialog::buildPowerHoldGroup(QVBoxLayout* outer)
+{
+    if (outer == nullptr || m_path != Path::Tx) {
+        return;
+    }
+
+    auto* group = new QGroupBox(tr("Power hold"), this);
+    group->setToolTip(tr(
+        "Slow outer loop around the ALC: reads the WaveNode forward-power "
+        "variable and trims the post-chain TX gain to hold the RF Power "
+        "setting. The saved power and drive are never changed."));
+    auto* grid = new QGridLayout(group);
+    grid->setContentsMargins(8, 6, 8, 6);
+    grid->setHorizontalSpacing(8);
+    grid->setVerticalSpacing(4);
+
+    m_powerHold = new QCheckBox(tr("Hold TX power at the RF Power setting"),
+                                group);
+    m_powerHold->setChecked(
+        AppSettings::instance().value(QStringLiteral("tx/powerHold/enabled"),
+                                      QStringLiteral("False")).toString()
+        != QStringLiteral("False"));
+    m_powerHold->setToolTip(tr(
+        "Target follows the TX RF Power setting. Uses the WaveNode "
+        "fwdpwr1 forward-power reading. Only runs while keyed."));
+    connect(m_powerHold, &QCheckBox::toggled, this, [this](bool on) {
+        AppSettings& s = AppSettings::instance();
+        s.setValue(QStringLiteral("tx/powerHold/enabled"),
+                   on ? QStringLiteral("True") : QStringLiteral("False"));
+        s.save();
+        if (!on && m_model) { m_model->resetPowerHold(); }
+    });
+    grid->addWidget(m_powerHold, 0, 0, 1, 2);
+
+    auto* maxLabel = new QLabel(tr("Max correction:"), group);
+    maxLabel->setStyleSheet(QStringLiteral("color: #8fa8c0; font-size: 10px;"));
+    grid->addWidget(maxLabel, 0, 2);
+    m_powerHoldMax = new QDoubleSpinBox(group);
+    m_powerHoldMax->setRange(0.5, 12.0);
+    m_powerHoldMax->setSingleStep(0.5);
+    m_powerHoldMax->setDecimals(1);
+    m_powerHoldMax->setSuffix(tr(" dB"));
+    m_powerHoldMax->setValue(AppSettings::instance()
+                                 .value(QStringLiteral("tx/powerHold/maxTrimDb"), 6.0)
+                                 .toDouble());
+    m_powerHoldMax->setToolTip(tr(
+        "Largest temporary post-chain gain correction the servo may apply."));
+    connect(m_powerHoldMax, QOverload<double>::of(&QDoubleSpinBox::valueChanged),
+            this, [](double value) {
+        AppSettings& s = AppSettings::instance();
+        s.setValue(QStringLiteral("tx/powerHold/maxTrimDb"), value);
+        s.save();
+    });
+    grid->addWidget(m_powerHoldMax, 0, 3);
+
+    auto* reset = new QPushButton(tr("Reset"), group);
+    reset->setToolTip(tr("Release the Power Hold trim immediately."));
+    connect(reset, &QPushButton::clicked, this, [this]() {
+        if (m_model) { m_model->resetPowerHold(); }
+    });
+    grid->addWidget(reset, 0, 4);
+
+    auto* status = new QHBoxLayout;
+    const auto addStatus = [&](const QString& name, QLabel*& value,
+                               int width) {
+        auto* label = new QLabel(name, group);
+        label->setStyleSheet(QStringLiteral("color: #8fa8c0; font-size: 10px;"));
+        status->addWidget(label);
+        value = readingLabel(group);
+        value->setMinimumWidth(width);
+        status->addWidget(value);
+    };
+    addStatus(tr("Target"), m_powerHoldTarget, 56);
+    addStatus(tr("Measured"), m_powerHoldMeasured, 64);
+    addStatus(tr("Trim"), m_powerHoldTrim, 56);
+    auto* stateLabel = new QLabel(tr("State"), group);
+    stateLabel->setStyleSheet(QStringLiteral("color: #8fa8c0; font-size: 10px;"));
+    status->addWidget(stateLabel);
+    m_powerHoldState = detailLabel(group);
+    m_powerHoldState->setMinimumWidth(82);
+    status->addWidget(m_powerHoldState);
+    status->addStretch(1);
+    grid->addLayout(status, 1, 0, 1, 5);
+
+    auto* note = new QLabel(tr(
+        "Uses WaveNode fwdpwr1. Target follows the RF Power setting. "
+        "Temporary post-chain trim only; stage guards and saved power are separate."),
+        group);
+    note->setWordWrap(true);
+    note->setStyleSheet(QStringLiteral("color: #8fa8c0; font-size: 10px;"));
+    grid->addWidget(note, 2, 0, 1, 5);
+
+    outer->addWidget(group);
+}
+
+void AudioChainDialog::refreshPowerHoldGroup()
+{
+    if (m_powerHold == nullptr || m_powerHoldTarget == nullptr
+        || m_powerHoldMeasured == nullptr || m_powerHoldTrim == nullptr
+        || m_powerHoldState == nullptr) {
+        return;
+    }
+
+    const bool on = m_powerHold->isChecked();
+    const double target = m_model ? m_model->powerHoldTargetWatts() : 0.0;
+    const double measured = m_model ? m_model->powerHoldMeasuredWatts() : 0.0;
+    const double trim = m_model ? m_model->powerHoldTrimDb() : 0.0;
+    const bool fresh = m_model && m_model->powerHoldSensorFresh();
+    const PowerServo::State state = m_model ? m_model->powerHoldState()
+                                            : PowerServo::State::Idle;
+
+    m_powerHoldTarget->setText(target > 0.0
+                                   ? QStringLiteral("%1 W").arg(target, 0, 'f', 1)
+                                   : QStringLiteral("--"));
+    m_powerHoldMeasured->setText(fresh
+                                     ? QStringLiteral("%1 W").arg(measured, 0, 'f', 1)
+                                     : QStringLiteral("--"));
+    m_powerHoldTrim->setText(QStringLiteral("%1 dB").arg(trim, 0, 'f', 1));
+
+    QString text;
+    QString color;
+    if (!on) {
+        text = tr("off");
+        color = QStringLiteral("#8fa8c0");
+    } else {
+        switch (state) {
+        case PowerServo::State::Waiting:
+            text = tr("settling");
+            color = QStringLiteral("#ffcc55");
+            break;
+        case PowerServo::State::Holding:
+            text = tr("holding");
+            color = QStringLiteral("#66cc77");
+            break;
+        case PowerServo::State::Correcting:
+            text = tr("correcting");
+            color = QStringLiteral("#ffcc55");
+            break;
+        case PowerServo::State::AtLimit:
+            text = tr("at limit");
+            color = QStringLiteral("#ff7777");
+            break;
+        case PowerServo::State::NoSensor:
+            text = tr("no sensor");
+            color = QStringLiteral("#ffb36b");
+            break;
+        case PowerServo::State::Idle:
+        default:
+            text = tr("idle");
+            color = QStringLiteral("#8fa8c0");
+            break;
+        }
+    }
+    m_powerHoldState->setText(text);
+    m_powerHoldState->setStyleSheet(
+        QStringLiteral("color: %1; font-size: 10px;").arg(color));
 }
 
 void AudioChainDialog::buildStageGuardGroup(QVBoxLayout* outer)
@@ -832,6 +991,7 @@ void AudioChainDialog::refresh()
                 m_driveGuard->setText(guardText);
             }
         }
+        refreshPowerHoldGroup();
         refreshStageGuardGroup();
         return;
     }

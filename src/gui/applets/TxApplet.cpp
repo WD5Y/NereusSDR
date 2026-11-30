@@ -443,7 +443,11 @@
 #include <QComboBox>
 #include <QContextMenuEvent>
 #include "core/AppSettings.h"
+#include "core/mmio/ExternalVariableEngine.h"
+#include "core/mmio/MmioEndpoint.h"
 #include <QDateTime>
+#include <QUuid>
+#include <QVariant>
 #include <QEvent>
 #include <QHBoxLayout>
 #include <QLabel>
@@ -2057,6 +2061,48 @@ void TxApplet::pollVoxMeter()
 // badges stay blank when idle; TX/N (TX audio check) runs the chain without
 // RF, so the badges work there too.
 // ---------------------------------------------------------------------------
+bool TxApplet::readWaveNodeForwardWatts(double* watts) const
+{
+    if (watts == nullptr) {
+        return false;
+    }
+    *watts = 0.0;
+
+    ExternalVariableEngine& engine = ExternalVariableEngine::instance();
+    MmioEndpoint* endpoint = nullptr;
+    const QString guidText = AppSettings::instance()
+        .value(QStringLiteral("Helpers/WaveNodeEndpointGuid")).toString().trimmed();
+    if (!guidText.isEmpty()) {
+        endpoint = engine.endpoint(QUuid::fromString(guidText));
+    }
+    if (endpoint == nullptr) {
+        endpoint = engine.endpointByFourChar(QStringLiteral("Zjjg"));
+    }
+    if (endpoint == nullptr) {
+        return false;
+    }
+
+    const QString variable = AppSettings::instance()
+        .value(QStringLiteral("tx/powerHold/sensorVariable"),
+               QStringLiteral("fwdpwr1")).toString().trimmed();
+    if (variable.isEmpty()) {
+        return false;
+    }
+    const QVariant value = endpoint->valueForName(variable);
+    bool ok = false;
+    const double reading = value.toDouble(&ok);
+    if (!ok || !std::isfinite(reading)) {
+        return false;
+    }
+    const QDateTime last = endpoint->lastUpdate(variable);
+    if (!last.isValid()
+        || qAbs(last.msecsTo(QDateTime::currentDateTime())) > 2000) {
+        return false;
+    }
+    *watts = std::max(0.0, reading);
+    return true;
+}
+
 void TxApplet::pollTxStageBadges()
 {
     if (!m_model) {
@@ -2080,6 +2126,11 @@ void TxApplet::pollTxStageBadges()
     if (channel != nullptr) {
         channel->pollStageGuards(stageNow, readings.keyed);
     }
+    // Slow outer power loop; reads the WaveNode forward-power variable and
+    // trims the post-chain TX gain. It is a no-op unless Power Hold is on.
+    double waveNodeWatts = 0.0;
+    const bool waveNodeFresh = readWaveNodeForwardWatts(&waveNodeWatts);
+    m_model->pollPowerHold(stageNow, waveNodeWatts, waveNodeFresh);
 
     if (channel != nullptr) {
         const auto readRaw = [channel](TxMeterType meter) {

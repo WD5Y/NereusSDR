@@ -2165,6 +2165,8 @@ mw0lge@grange-lane.co.uk
 #include <QCoreApplication>
 #include <QCryptographicHash>
 #include <QDateTime>
+#include <QUuid>
+#include <QVariant>
 #include <QElapsedTimer>
 #include <QEventLoop>
 #include <QFile>
@@ -32509,6 +32511,7 @@ void RadioModel::applyDriveSliderPower()
 
 void RadioModel::pumpAudioVolume(double audioVolume)
 {
+    m_lastAudioVolumeValid = true;
     if (!m_connection) {
         // No live connection â€” cache the value but skip the wire write.
         // The next setPowerUsingTargetDbm after Connected will re-emit
@@ -32533,7 +32536,14 @@ void RadioModel::pumpAudioVolume(double audioVolume)
 
     // IQ scalar â€” Audio.RadioVolume * Audio.HighSWRScale, with
     // HighSWRScale = 1.0 (baseline Thetis).  No SWR factor.
-    const double iqGain = audioVolume;
+    // Power Hold adds its temporary post-chain correction here; the saved
+    // audio volume and wire drive are untouched. Clamp at unity so the servo
+    // cannot overdrive the DAC input when the operator's level is maxed.
+    double iqGain = audioVolume;
+    if (m_powerHoldTrimDb != 0.0) {
+        iqGain *= std::pow(10.0, m_powerHoldTrimDb / 20.0);
+    }
+    iqGain = std::clamp(iqGain, 0.0, 1.0);
 
     if (m_txChannel) {
         m_txChannel->setTxFixedGain(iqGain);
@@ -32542,6 +32552,91 @@ void RadioModel::pumpAudioVolume(double audioVolume)
     QMetaObject::invokeMethod(conn, [conn, wireDrive]() {
         conn->setTxDrive(wireDrive);
     });
+}
+
+// ---------------------------------------------------------------------------
+// 2026.11.29 Power Hold
+// ---------------------------------------------------------------------------
+//
+// The RF Power setting is a drive setting, not a calibrated wattage. This
+// outer loop reads the WaveNode forward-power variable and trims the
+// post-chain TX fixed gain until the measured power is back at the setting.
+// It deliberately never writes the saved power, never touches the stage
+// guards, and only runs while keyed in normal transmit.
+//
+// Sensor: the WaveNode helper publishes Zjjg.fwdpwr1 through the MMIO engine.
+// The endpoint GUID comes from Helpers/WaveNodeEndpointGuid; the variable name
+// can be overridden with tx/powerHold/sensorVariable. A reading older than two
+// seconds is treated as missing.
+
+bool RadioModel::powerHoldEnabled() const
+{
+    return AppSettings::instance()
+               .value(QStringLiteral("tx/powerHold/enabled"),
+                      QStringLiteral("False")).toString()
+        != QStringLiteral("False");
+}
+
+void RadioModel::applyPowerHoldTrim(double trimDb)
+{
+    trimDb = std::clamp(trimDb, -12.0, 12.0);
+    if (qFuzzyCompare(m_powerHoldTrimDb + 1.0, trimDb + 1.0)) {
+        return;
+    }
+    m_powerHoldTrimDb = trimDb;
+    // Recompute the IQ fixed gain with the new correction. The wire drive
+    // byte is unchanged; this is a post-chain output trim. Wait for the first
+    // real audio volume; pumping a zero seed would mute the first key.
+    if (m_lastAudioVolumeValid) {
+        pumpAudioVolume(m_lastAudioVolume);
+    }
+}
+
+void RadioModel::pollPowerHold(qint64 nowMs, double measuredWatts,
+                               bool sensorFresh)
+{
+    const bool enabled = powerHoldEnabled();
+    if (!enabled || !ownsLocalDsp() || !isTransmitting()
+        || m_txChannel == nullptr
+        || m_transmitModel.isTune() || m_transmitModel.isTwoToneActive()
+        || m_transmitModel.swrProtectFactor() < 0.999f) {
+        m_powerServo.reset();
+        m_powerHoldTargetW = m_transmitModel.power();
+        m_powerHoldMeasuredW = 0.0;
+        m_powerHoldSensorFresh = false;
+        m_powerHoldState = PowerServo::State::Idle;
+        applyPowerHoldTrim(0.0);
+        return;
+    }
+
+    m_powerHoldTargetW = static_cast<double>(m_transmitModel.power());
+    m_powerHoldSensorFresh = sensorFresh;
+    m_powerHoldMeasuredW = sensorFresh ? std::max(0.0, measuredWatts) : 0.0;
+
+    PowerServo::Config config;
+    config.maxTrimDb = std::clamp(
+        AppSettings::instance()
+            .value(QStringLiteral("tx/powerHold/maxTrimDb"), 6.0)
+            .toDouble(), 0.5, 12.0);
+    // Five percent of target, with a small floor for low-power settings.
+    config.deadbandWatts = std::max(0.1, m_powerHoldTargetW * 0.05);
+    m_powerServo.setConfig(config);
+
+    m_powerServo.step(measuredWatts, m_powerHoldTargetW, true, sensorFresh,
+                      nowMs);
+    m_powerHoldState = m_powerServo.state();
+    // The servo can reset its trim on a target change without reporting a
+    // step, so always reconcile the applied gain with its state.
+    applyPowerHoldTrim(m_powerServo.trimDb());
+}
+
+void RadioModel::resetPowerHold()
+{
+    m_powerServo.reset();
+    m_powerHoldState = PowerServo::State::Idle;
+    m_powerHoldMeasuredW = 0.0;
+    m_powerHoldSensorFresh = false;
+    applyPowerHoldTrim(0.0);
 }
 
 // â”€â”€ Phase 3M-0 Task 6: Ganymede PA-trip live state â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€

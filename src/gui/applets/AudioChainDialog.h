@@ -65,6 +65,8 @@ private:
     void addRow(const QString& name, const QString& detail);
     void setRow(int index, bool present, double db, const QString& detail);
     static int meterPercent(double db);
+    void buildPowerHoldGroup(QVBoxLayout* outer);
+    void refreshPowerHoldGroup();
     void buildStageGuardGroup(QVBoxLayout* outer);
     void refreshStageGuardGroup();
 
@@ -85,6 +87,12 @@ private:
     QComboBox* m_rxGuardRelease = nullptr;
     QGroupBox* m_stageGuardGroup = nullptr;
     QVector<StageGuardRow> m_stageGuardRows;
+    QCheckBox* m_powerHold = nullptr;
+    QDoubleSpinBox* m_powerHoldMax = nullptr;
+    QLabel* m_powerHoldTarget = nullptr;
+    QLabel* m_powerHoldMeasured = nullptr;
+    QLabel* m_powerHoldTrim = nullptr;
+    QLabel* m_powerHoldState = nullptr;
 };
 
 } // namespace NereusSDR

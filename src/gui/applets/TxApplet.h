@@ -612,6 +612,10 @@ private slots:
     /// 100 ms tick that paints the TX chain's stage badges (LEV/COMP, EQ,
     /// CFC, ALC) from the same readings Thetis shows on its TX meters.
     void pollTxStageBadges();
+    // Power Hold sensor: the WaveNode forward-power variable (default
+    // Zjjg.fwdpwr1). Returns false when the endpoint/variable is missing or
+    // the reading is older than two seconds.
+    bool readWaveNodeForwardWatts(double* watts) const;
 
 private:
     void buildUI();
