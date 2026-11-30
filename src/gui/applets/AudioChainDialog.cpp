@@ -529,8 +529,10 @@ void AudioChainDialog::buildPowerHoldGroup(QVBoxLayout* outer)
     controls->addWidget(sensorLabel);
 
     m_powerHoldSensor = new QComboBox(group);
-    m_powerHoldSensor->addItem(tr("WaveNode fwdpwr1"),
+    m_powerHoldSensor->addItem(tr("WaveNode peak"),
                                QStringLiteral("wavenode"));
+    m_powerHoldSensor->addItem(tr("WaveNode average"),
+                               QStringLiteral("wavenodeavg"));
     m_powerHoldSensor->addItem(tr("Anvelina TX output"),
                                QStringLiteral("radio"));
     const QString savedSource = AppSettings::instance()

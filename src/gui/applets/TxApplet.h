@@ -613,12 +613,16 @@ private slots:
     /// CFC, ALC) from the same readings Thetis shows on its TX meters.
     void pollTxStageBadges();
     // Power Hold sensor: the WaveNode forward-power variable (default
-    // Zjjg.fwdpwr1). Returns false when the endpoint/variable is missing or
-    // the reading is older than two seconds.
-    bool readWaveNodeForwardWatts(double* watts) const;
+    // Zjjg.fwdpwr1, peak; "fwdpwravg1" for average). Returns false when the
+    // endpoint/variable is missing or the reading is older than two seconds.
+    bool readWaveNodeForwardWatts(
+        double* watts, const QString& variableOverride = QString()) const;
 
 private:
     void buildUI();
+    // 2026.11.29: CSV trace beside the settings file, five samples a second
+    // while Power Hold is enabled and keyed, for bench diagnosis.
+    void logPowerHoldSample(qint64 nowMs);
     void refreshMicSourceBadge();
     static QString micSourceBadgeStyle(bool amber);
     void wireControls();  // called after buildUI() — attaches signals/slots
@@ -938,6 +942,7 @@ private:
     int    m_driveLowPolls{0};
     qint64 m_driveLastChangeMs{0};
     qint64 m_driveHotUntilMs{0};
+    qint64 m_powerHoldLogNextMs{0};
     qint64 m_driveReleaseLastMs{0};
     qint64 m_driveUnkeySinceMs{0};
     double m_lastSeenTrimDb{0.0};

@@ -463,6 +463,11 @@
 #include <algorithm>
 #include <cmath>
 
+#include <QDir>
+#include <QFile>
+#include <QFileInfo>
+#include <QTextStream>
+
 namespace NereusSDR {
 
 namespace {
@@ -2061,7 +2066,8 @@ void TxApplet::pollVoxMeter()
 // badges stay blank when idle; TX/N (TX audio check) runs the chain without
 // RF, so the badges work there too.
 // ---------------------------------------------------------------------------
-bool TxApplet::readWaveNodeForwardWatts(double* watts) const
+bool TxApplet::readWaveNodeForwardWatts(double* watts,
+                                        const QString& variableOverride) const
 {
     if (watts == nullptr) {
         return false;
@@ -2082,9 +2088,12 @@ bool TxApplet::readWaveNodeForwardWatts(double* watts) const
         return false;
     }
 
-    const QString variable = AppSettings::instance()
-        .value(QStringLiteral("tx/powerHold/sensorVariable"),
-               QStringLiteral("fwdpwr1")).toString().trimmed();
+    QString variable = variableOverride.trimmed();
+    if (variable.isEmpty()) {
+        variable = AppSettings::instance()
+            .value(QStringLiteral("tx/powerHold/sensorVariable"),
+                   QStringLiteral("fwdpwr1")).toString().trimmed();
+    }
     if (variable.isEmpty()) {
         return false;
     }
@@ -2101,6 +2110,90 @@ bool TxApplet::readWaveNodeForwardWatts(double* watts) const
     }
     *watts = std::max(0.0, reading);
     return true;
+}
+
+void TxApplet::logPowerHoldSample(qint64 nowMs)
+{
+    if (m_model == nullptr || !m_model->powerHoldEnabled()
+        || !m_model->isTransmitting()) {
+        return;
+    }
+    if (nowMs < m_powerHoldLogNextMs) {
+        return;
+    }
+    m_powerHoldLogNextMs = nowMs + 200;   // five lines a second
+
+    const QString folder = QFileInfo(AppSettings::instance().filePath())
+                               .absolutePath();
+    if (folder.isEmpty()) {
+        return;
+    }
+    QDir().mkpath(folder);
+    QFile file(folder + QStringLiteral("/powerhold.csv"));
+    if (!file.open(QIODevice::Append | QIODevice::Text)) {
+        return;
+    }
+    QTextStream out(&file);
+    if (file.size() == 0) {
+        out << "utc,target_text,target_w,measured_w,trim_db,state,sensor,"
+               "eq_trim,cfc_trim,comp_trim,alc_trim,lev_trim,drive_trim,"
+               "mic_peak,mic_avg,out_peak,alc_gain,"
+               "eq_db,cfc_db,comp_db,alc_db,lev_db\n";
+    }
+
+    QString trims;
+    QString meters;
+    TxChannel* channel = m_model->txChannel();
+    const auto appendStage = [channel](QString& text,
+                                       TxChannel::StageGuardStage stage) {
+        if (!text.isEmpty()) { text += QLatin1Char(','); }
+        text += channel != nullptr
+            ? QString::number(channel->stageGuardTrimDb(stage), 'f', 2)
+            : QStringLiteral("0");
+    };
+    const auto appendMeter = [channel](QString& text,
+                                       TxChannel::StageGuardStage stage) {
+        if (!text.isEmpty()) { text += QLatin1Char(','); }
+        text += channel != nullptr
+            ? QString::number(channel->stageGuardMeterDb(stage), 'f', 1)
+            : QStringLiteral("-400");
+    };
+    for (const auto stage : { TxChannel::StageGuardStage::Eq,
+                              TxChannel::StageGuardStage::Cfc,
+                              TxChannel::StageGuardStage::Comp,
+                              TxChannel::StageGuardStage::Alc,
+                              TxChannel::StageGuardStage::Leveler }) {
+        appendStage(trims, stage);
+        appendMeter(meters, stage);
+    }
+
+    const auto rawMeter = [channel](TxMeterType meter) {
+        return channel != nullptr ? channel->txMeter(meter) : -400.0;
+    };
+    const double micPeak = rawMeter(TxMeterType::MicPeak);
+    const double micAvg = rawMeter(TxMeterType::MicAvg);
+    const double outPeak = rawMeter(TxMeterType::OutPeak);
+    const double alcGain = channel != nullptr
+        ? thetisTxReading(ThetisTxReading::AlcG, rawMeter) : 0.0;
+
+    out << QDateTime::currentDateTimeUtc().toString(Qt::ISODateWithMs) << ','
+        << m_model->powerHoldTargetText() << ','
+        << QString::number(m_model->powerHoldTargetWatts(), 'f', 2) << ','
+        << QString::number(m_model->powerHoldMeasuredWatts(), 'f', 2) << ','
+        << QString::number(m_model->powerHoldTrimDb(), 'f', 2) << ','
+        << static_cast<int>(m_model->powerHoldState()) << ','
+        << AppSettings::instance()
+               .value(QStringLiteral("tx/powerHold/sensorSource"),
+                      QStringLiteral("wavenode")).toString()
+        << ',' << trims << ','
+        << (channel != nullptr
+                ? QString::number(channel->autoDriveTrimDb(), 'f', 2)
+                : QStringLiteral("0"))
+        << ',' << QString::number(micPeak, 'f', 1)
+        << ',' << QString::number(micAvg, 'f', 2)
+        << ',' << QString::number(outPeak, 'f', 1)
+        << ',' << QString::number(alcGain, 'f', 2)
+        << ',' << meters << '\n';
 }
 
 void TxApplet::pollTxStageBadges()
@@ -2171,10 +2264,16 @@ void TxApplet::pollTxStageBadges()
                       && std::isfinite(radioWatts) && radioWatts >= 0.0;
         sensorWatts = radioWatts;
     } else {
-        sensorFresh = readWaveNodeForwardWatts(&sensorWatts);
+        // fwdpwr1 is the WaveNode's peak detector; fwdpwravg1 is its
+        // average. A speech signal has a much lower average than peak, so
+        // the two choices hold very different readings.
+        const QString variable = sensorSource == QStringLiteral("wavenodeavg")
+            ? QStringLiteral("fwdpwravg1") : QString();
+        sensorFresh = readWaveNodeForwardWatts(&sensorWatts, variable);
     }
     m_model->pollPowerHold(stageNow, targetWatts, targetText, sensorWatts,
                            sensorFresh);
+    logPowerHoldSample(stageNow);
 
     if (channel != nullptr) {
         const auto readRaw = [channel](TxMeterType meter) {
@@ -2271,9 +2370,14 @@ void TxApplet::pollTxStageBadges()
             }
             const double micPeak = channel->txMeter(TxMeterType::MicPeak);
             const double outPeak = channel->txMeter(TxMeterType::OutPeak);
+            // This is a safety guard, not a leveler. Normal speech peaks
+            // live around -12 to -6 dBFS; trimming on those walked the drive
+            // down 1 dB every 250 ms and crushed average power. Only a peak
+            // close to the digital clip point (or a genuinely overloaded
+            // output/ALC) should move it.
             const bool outputHot =
                 outPeak >= -0.5 || readings.alcReductionDb < -8.0;
-            const bool micHot = micPeak > -15.0;   // target about -18 dBFS, +3
+            const bool micHot = micPeak > -3.0;
             if (outputHot || micHot) {
                 m_driveHotUntilMs = now + 1500;
                 readings.driveGuardHot = true;
@@ -2293,7 +2397,7 @@ void TxApplet::pollTxStageBadges()
                 // meter can look clean while the raw signal is still hot.
                 const double rawMicPeak = micPeak - m_autoDriveTrimDb;
                 const bool silent = rawMicPeak < -40.0;
-                const bool clean = rawMicPeak < -18.0 && outPeak < -3.0
+                const bool clean = rawMicPeak < -12.0 && outPeak < -3.0
                                    && readings.alcReductionDb > -1.0;
                 if (clean) {
                     ++m_driveLowPolls;

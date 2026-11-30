@@ -5,8 +5,14 @@
 - The new per-stage TX guards and the new RX panel guard default **off**. The existing input drive guard and RX EQ guard keep their previous defaults. Enable only the stages you want in the Audio Chain grid; ALC and leveler should normally stay off because their meters sit at the target.
 
 - **TX now guards each stage independently.** EQ, CFC, COMP/PROC, ALC and the
-  leveler each read their own WDSP peak meter and trim only their own gain when
-  that stage is over its ceiling. The existing input/mic drive guard remains.
+  leveler each read their own **average** WDSP meter (the meter Thetis shows for
+  that stage) and trim only their own gain when the stage is over its ceiling.
+  Peak was the wrong input: speech peaks and a compressor's controlled peaks
+  sit near full scale continuously, so a peak guard trims away average power
+  without ever lowering the peak it watches.
+- **The TX drive guard is a safety, not a leveler.** It now trims only when the
+  mic peak is within 3 dB of digital clip, or the output/ALC is genuinely
+  overloaded. Normal speech peaks no longer walk the drive down.
 - **RX now guards two stages.** The existing EQ-preamp guard is joined by a
   panel/output guard. The panel guard is a temporary output gain applied by the
   audio mixer; the saved AF and slice levels are untouched.
@@ -23,8 +29,13 @@
 
 - TX Audio Chain gains a slow **Power hold** loop. It trims the post-chain TX
   gain to hold the RF Power row's displayed setting.
-- **Sensor choice:** WaveNode `Zjjg.fwdpwr1`, or the radio's own PA forward
-  power (the Anvelina TX output).
+- **Sensor choice:** WaveNode peak (`Zjjg.fwdpwr1`), WaveNode average
+  (`Zjjg.fwdpwravg1`), or the radio's own PA forward power (the Anvelina TX
+  output).
+- **Peak or average matters on speech.** The RF Power setting is a PEP
+  setting, so the peak sensor is the one that holds it. SSB average power is
+  naturally about half the PEP; an average sensor tries to hold that average at
+  the PEP setting and runs into the digital ceiling.
 - **The target follows the slider's own units.** A wattage row shows watts; a
   relative 0–100 row shows its percentage, and the HL2 dB row shows dB. The
   servo converts a relative row to watts with that band's PA max, or the
@@ -38,6 +49,10 @@
   chain settings are untouched.
 - Stage guards and Power hold are independent. The guard State column's
   `holding` is guard status, not the Power Hold control.
+- **Bench trace:** while Power Hold is enabled and keyed, the app appends a
+  five-samples-a-second CSV beside the settings file (`powerhold.csv`): target,
+  measured, Power Hold trim, state, sensor, each stage guard's trim and meter,
+  the drive guard trim, mic peak/average, output peak and ALC gain.
 
 ## Console and Audio Chain
 
@@ -82,9 +97,9 @@
 
 - `NereusSDR-2026.11.29-Windows-x64.msi`
 - Size: 239,812,608 bytes
-- SHA-256: `C662EBC29CA7248B67578B98C7632DC8EC90C96AB7E4EC07ACD3134C73C16B63`
+- SHA-256: `0C1E78C45B4A74DAD64515B6975FAF16FFE37FB84B7A938880C41AEFCBCC7DA5`
 - Installed on 2026-11-29, `NereusSDR --version` reports `NereusSDR 2026.11.29`.
 - Installed hashes:
-  - `NereusSDR.exe`: `716E74810958D03F42D2FEFBAD6F7B5B2F6A15D8410054494F886494D96AAAA8`
-  - `NereusSDRLib.dll`: `D6AF62FF93C0D92496551A894C814573F18A1F0A1F5B2FAA9417CD4C93AD9721`
-  - `NereusCore.dll`: `EDF4645C1E6AD4B8232546225E9D6E3D857FA599366CC8CC7E5E1ABB18DD36BD`
+  - `NereusSDR.exe`: `5F886BA49BED114C123FED627C2BC35A916DD819E670E13C61EFF9694595CF10`
+  - `NereusSDRLib.dll`: `37AC2557076E57701994F26B73728C33113742D25BF40F2247BF142A7D356DA1`
+  - `NereusCore.dll`: `5EDC3919061F9287A476DC3C8ED7A4C08D4AAF181D850BAD6C06D7D28F597B0B`

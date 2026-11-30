@@ -4204,12 +4204,18 @@ TxGuardTiming txGuardTiming()
 
 double TxChannel::stageGuardMeter(StageGuardStage stage) const
 {
+    // Use the stage's average reading, the meter Thetis shows for EQ,
+    // CFC, COMP, ALC and LEVELER. Peak is the wrong input for a guard:
+    // speech peaks and a compressor's controlled peaks sit near full scale
+    // continuously, so a peak guard trims away average power without ever
+    // lowering the peak it is watching. The average only stays high when
+    // the stage is genuinely running hot.
     switch (stage) {
-    case StageGuardStage::Eq:      return txMeter(TxMeterType::EqPeak);
-    case StageGuardStage::Cfc:     return txMeter(TxMeterType::CfcPeak);
-    case StageGuardStage::Comp:    return txMeter(TxMeterType::CompPeak);
-    case StageGuardStage::Alc:     return txMeter(TxMeterType::AlcPeak);
-    case StageGuardStage::Leveler: return txMeter(TxMeterType::LevelerPeak);
+    case StageGuardStage::Eq:      return txMeter(TxMeterType::EqAvg);
+    case StageGuardStage::Cfc:     return txMeter(TxMeterType::CfcAvg);
+    case StageGuardStage::Comp:    return txMeter(TxMeterType::CompAvg);
+    case StageGuardStage::Alc:     return txMeter(TxMeterType::AlcAvg);
+    case StageGuardStage::Leveler: return txMeter(TxMeterType::LevelerAvg);
     case StageGuardStage::Count:   break;
     }
     return -400.0;
