@@ -1,6 +1,6 @@
 # NereusSDR 2026.11.29
 
-## Stage guards
+## Stage guards (2026.11.29 hotfix)\n\n- The new per-stage TX guards and the new RX panel guard now default **off**. The existing input drive guard and RX EQ guard keep their previous defaults. Enable only the stages you want in the Audio Chain grid.
 
 - **TX now guards each stage independently.** EQ, CFC, COMP/PROC, ALC and the
   leveler each read their own WDSP peak meter and trim only their own gain when
@@ -58,9 +58,9 @@
 
 - `NereusSDR-2026.11.29-Windows-x64.msi`
 - Size: 239,796,224 bytes
-- SHA-256: `0A2E1DF89E4E0799054D2ECCD4966A83C63692E2029DA69FB90CB3E110A8CC4E`
+- SHA-256: `28414EA200DF89B78C37EBA7D2B27C9345FBB417E5661CCB4B55D8EEF592D6D5`
 - Installed on 2026-11-29, `NereusSDR --version` reports `NereusSDR 2026.11.29`.
 - Installed hashes:
-  - `NereusSDR.exe`: `52A1A3B720044081C92646110A9494EE9C42516D42CF1C45E7CC7B6707A0DBB1`
-  - `NereusSDRLib.dll`: `8B25D49D8952D8EF99A238E4DE152B982B6B47A06C9CF091D26E93B18DA1A3BD`
-  - `NereusCore.dll`: `708F3FCD7269B6ACE0AE3DAC0E68F64CA64F4D84D7CB10CFC4CCF1FC809A4BA3`
+  - `NereusSDR.exe`: `9F0A81BEDA7A118FEB58D9506388197977A1AD31784066818A6B0F4EB75FED8D`
+  - `NereusSDRLib.dll`: `52296FDCC95F27F74318722836C173141446C9CFDFA64C47E37EBDC31C8B4BDF`
+  - `NereusCore.dll`: `4B5C8F86F066570838DC05AB229A53B4583FE61A3E4C9CF27C8768C7A2612AD0`

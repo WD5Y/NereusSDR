@@ -3805,7 +3805,7 @@ void RxApplet::refreshRxEqBadges()
         != QStringLiteral("False");
     const bool panelGuardOn =
         AppSettings::instance().value(QStringLiteral("rx/stageGuard/panel/enabled"),
-                                      QStringLiteral("True")).toString()
+                                      QStringLiteral("False")).toString()
         != QStringLiteral("False");
     const bool showRow = eqOn || panelGuardOn;
 
@@ -3885,7 +3885,7 @@ void RxApplet::pollRxEqMeters()
         != QStringLiteral("False");
     const bool panelGuardOn =
         AppSettings::instance().value(QStringLiteral("rx/stageGuard/panel/enabled"),
-                                      QStringLiteral("True")).toString()
+                                      QStringLiteral("False")).toString()
         != QStringLiteral("False");
 
     RxChannel* channel = m_model->rxChannelForSlice(m_slice->sliceIndex());

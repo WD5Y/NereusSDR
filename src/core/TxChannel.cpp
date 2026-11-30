@@ -4151,7 +4151,7 @@ QString txStageGuardKey(TxChannel::StageGuardStage stage, const char* leaf)
 bool txStageGuardEnabled(TxChannel::StageGuardStage stage)
 {
     const QString value = AppSettings::instance()
-        .value(txStageGuardKey(stage, "enabled"), QStringLiteral("True"))
+        .value(txStageGuardKey(stage, "enabled"), QStringLiteral("False"))
         .toString().trimmed();
     return value.compare(QStringLiteral("False"), Qt::CaseInsensitive) != 0;
 }

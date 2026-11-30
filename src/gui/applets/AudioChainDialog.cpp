@@ -510,9 +510,11 @@ void AudioChainDialog::buildStageGuardGroup(QVBoxLayout* outer)
         row.key = key;
 
         row.enabled = new QCheckBox(names[rowIndex], m_stageGuardGroup);
+        const QString enabledDefault =
+            (!txPath && key == QStringLiteral("eq")) ? QStringLiteral("True")
+                                                     : QStringLiteral("False");
         row.enabled->setChecked(
-            AppSettings::instance().value(enabledKey,
-                                          QStringLiteral("True")).toString()
+            AppSettings::instance().value(enabledKey, enabledDefault).toString()
             != QStringLiteral("False"));
         row.enabled->setToolTip(tr("Guard this stage independently."));
         connect(row.enabled, &QCheckBox::toggled, this,
@@ -678,7 +680,7 @@ void AudioChainDialog::refreshStageGuardGroup()
                       && !m_model->transmitModel().txAudioCheckEnabled();
     const bool panelOn =
         AppSettings::instance().value(QStringLiteral("rx/stageGuard/panel/enabled"),
-                                      QStringLiteral("True")).toString()
+                                      QStringLiteral("False")).toString()
         != QStringLiteral("False");
 
     for (const StageGuardRow& row : m_stageGuardRows) {
