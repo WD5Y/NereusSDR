@@ -4390,17 +4390,26 @@ public:
     // -----------------------------------------------------------------
     // 2026.11.29 Power Hold: a slow outer loop around the existing ALC.
     //
-    // Target is the TX RF Power setting (watts). Measured power comes from the
-    // WaveNode forward-power variable (default Zjjg.fwdpwr1). The correction is
-    // a temporary post-chain TX gain trim; the saved power and drive are never
-    // changed. Only runs while keyed, in normal transmit, with a fresh sensor.
+    // Target is the TX RF Power setting, in the row's own units (watts, a
+    // 0..100 share, or the HL2 dB scale). A relative row is converted to
+    // watts with the band's PA max or the radio's rated maximum. Measured
+    // power comes from the sensor the operator selects: the WaveNode
+    // forward-power variable (default Zjjg.fwdpwr1) or the radio's own PA
+    // telemetry (the Anvelina TX output). The correction is a temporary
+    // post-chain TX gain trim; the saved power and drive are never changed.
+    // Only runs while keyed, in normal transmit, with a fresh sensor.
+    // `targetText` is the target exactly as the RF Power row reads it
+    // ("5W", "50%"), so the Audio Chain readout uses the row's own units.
     // -----------------------------------------------------------------
-    void pollPowerHold(qint64 nowMs, double measuredWatts, bool sensorFresh);
+    void pollPowerHold(qint64 nowMs, double targetWatts,
+                       const QString& targetText, double measuredWatts,
+                       bool sensorFresh);
     void resetPowerHold();
     bool powerHoldEnabled() const;
     double powerHoldTrimDb() const noexcept { return m_powerHoldTrimDb; }
     double powerHoldMeasuredWatts() const noexcept { return m_powerHoldMeasuredW; }
     double powerHoldTargetWatts() const noexcept { return m_powerHoldTargetW; }
+    QString powerHoldTargetText() const { return m_powerHoldTargetText; }
     bool powerHoldSensorFresh() const noexcept { return m_powerHoldSensorFresh; }
     PowerServo::State powerHoldState() const noexcept { return m_powerHoldState; }
 
@@ -9532,6 +9541,7 @@ private:
     double m_powerHoldTrimDb{0.0};
     double m_powerHoldMeasuredW{0.0};
     double m_powerHoldTargetW{0.0};
+    QString m_powerHoldTargetText;
     bool   m_powerHoldSensorFresh{false};
     PowerServo::State m_powerHoldState{PowerServo::State::Idle};
 

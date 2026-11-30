@@ -21,6 +21,7 @@ class QCheckBox;
 class QDoubleSpinBox;
 class QGroupBox;
 class QPushButton;
+class QSpinBox;
 
 namespace NereusSDR {
 
@@ -88,7 +89,10 @@ private:
     QGroupBox* m_stageGuardGroup = nullptr;
     QVector<StageGuardRow> m_stageGuardRows;
     QCheckBox* m_powerHold = nullptr;
+    QComboBox* m_powerHoldSensor = nullptr;
     QDoubleSpinBox* m_powerHoldMax = nullptr;
+    QSpinBox* m_powerHoldStepMs = nullptr;
+    QDoubleSpinBox* m_powerHoldStepDb = nullptr;
     QLabel* m_powerHoldTarget = nullptr;
     QLabel* m_powerHoldMeasured = nullptr;
     QLabel* m_powerHoldTrim = nullptr;

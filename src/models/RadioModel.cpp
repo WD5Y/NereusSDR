@@ -32592,16 +32592,22 @@ void RadioModel::applyPowerHoldTrim(double trimDb)
     }
 }
 
-void RadioModel::pollPowerHold(qint64 nowMs, double measuredWatts,
+void RadioModel::pollPowerHold(qint64 nowMs, double targetWatts,
+                               const QString& targetText, double measuredWatts,
                                bool sensorFresh)
 {
     const bool enabled = powerHoldEnabled();
-    if (!enabled || !ownsLocalDsp() || !isTransmitting()
-        || m_txChannel == nullptr
+    // targetWatts is the wattage the RF Power row represents; targetText is
+    // the same setting in the row's own units (W, share or dB). Zero watts
+    // means the band has no usable wattage reference.
+    targetWatts = std::max(0.0, targetWatts);
+    m_powerHoldTargetText = targetText;
+    if (!enabled || targetWatts <= 0.0 || !ownsLocalDsp()
+        || !isTransmitting() || m_txChannel == nullptr
         || m_transmitModel.isTune() || m_transmitModel.isTwoToneActive()
         || m_transmitModel.swrProtectFactor() < 0.999f) {
         m_powerServo.reset();
-        m_powerHoldTargetW = m_transmitModel.power();
+        m_powerHoldTargetW = targetWatts;
         m_powerHoldMeasuredW = 0.0;
         m_powerHoldSensorFresh = false;
         m_powerHoldState = PowerServo::State::Idle;
@@ -32609,15 +32615,23 @@ void RadioModel::pollPowerHold(qint64 nowMs, double measuredWatts,
         return;
     }
 
-    m_powerHoldTargetW = static_cast<double>(m_transmitModel.power());
+    m_powerHoldTargetW = targetWatts;
     m_powerHoldSensorFresh = sensorFresh;
     m_powerHoldMeasuredW = sensorFresh ? std::max(0.0, measuredWatts) : 0.0;
 
+    AppSettings& settings = AppSettings::instance();
     PowerServo::Config config;
     config.maxTrimDb = std::clamp(
-        AppSettings::instance()
-            .value(QStringLiteral("tx/powerHold/maxTrimDb"), 6.0)
+        settings.value(QStringLiteral("tx/powerHold/maxTrimDb"), 6.0)
             .toDouble(), 0.5, 12.0);
+    // Attack/release speed. One step in either direction every stepMs, by
+    // stepDb. The defaults are deliberately slow (two 0.3 dB steps a second).
+    config.stepMs = std::clamp<qint64>(
+        settings.value(QStringLiteral("tx/powerHold/stepMs"), 500)
+            .toLongLong(), 100, 5000);
+    config.stepDb = std::clamp(
+        settings.value(QStringLiteral("tx/powerHold/stepDb"), 0.3)
+            .toDouble(), 0.05, 3.0);
     // Five percent of target, with a small floor for low-power settings.
     config.deadbandWatts = std::max(0.1, m_powerHoldTargetW * 0.05);
     m_powerServo.setConfig(config);

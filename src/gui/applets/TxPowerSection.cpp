@@ -14,6 +14,8 @@
 #include <QVBoxLayout>
 #include <QWidget>
 
+#include <algorithm>
+
 // =================================================================
 // src/gui/applets/TxPowerSection.cpp  (NereusSDR)
 // =================================================================
@@ -467,6 +469,64 @@ int TxPowerSection::sliderToPercent(int sliderValue) const
 {
     if (m_paMaxWatts <= 0) { return percent; }
     return qBound(0, qRound(percent * m_paMaxWatts / 100.0), m_paMaxWatts);
+}
+
+double TxPowerSection::rfPowerDisplayWatts() const
+{
+    if (m_rfPowerSlider == nullptr || m_paMaxWatts <= 0) {
+        return 0.0;
+    }
+    int value = m_rfPowerSlider->value();
+    // The row shows the limited reading while the thumb is past the limit,
+    // and that limited drive is what actually reaches the PA.
+    if (const auto* limit =
+            qobject_cast<const NereusSDR::LimitSlider*>(m_rfPowerSlider)) {
+        if (limit->limitEnabled()) {
+            value = qMin(value, limit->limitValue());
+        }
+    }
+    return qBound(0, value, m_paMaxWatts);
+}
+
+double TxPowerSection::rfPowerDriveFraction() const
+{
+    if (m_rfPowerSlider == nullptr) {
+        return 0.0;
+    }
+    int value = m_rfPowerSlider->value();
+    if (const auto* limit =
+            qobject_cast<const NereusSDR::LimitSlider*>(m_rfPowerSlider)) {
+        if (limit->limitEnabled()) {
+            value = qMin(value, limit->limitValue());
+        }
+    }
+    const int top = std::max(1, m_rfPowerSlider->maximum());
+    return std::clamp(static_cast<double>(value) / top, 0.0, 1.0);
+}
+
+QString TxPowerSection::rfPowerDisplayText() const
+{
+    if (m_rfPowerSlider == nullptr) {
+        return QString();
+    }
+    int value = m_rfPowerSlider->value();
+    if (const auto* limit =
+            qobject_cast<const NereusSDR::LimitSlider*>(m_rfPowerSlider)) {
+        if (limit->limitEnabled()) {
+            value = qMin(value, limit->limitValue());
+        }
+    }
+
+    if (m_paMaxWatts > 0) {
+        // Same text as updatePowerSliderLabels(): the row is in watts.
+        return QString::number(value) + QStringLiteral("W");
+    }
+
+    const double shown = rfPowerShownFor(m_powerSliderModel, value);
+    const int decimals = powerSliderShownDecimalsFor(m_powerSliderModel);
+    const QString suffix = m_powerSliderModel == HPSDRModel::HERMESLITE
+        ? QStringLiteral(" dB") : QStringLiteral("%");
+    return QString::number(shown, 'f', decimals) + suffix;
 }
 
 QString TxPowerSection::limitText(int sliderValue, bool tune) const

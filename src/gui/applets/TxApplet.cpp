@@ -2126,11 +2126,55 @@ void TxApplet::pollTxStageBadges()
     if (channel != nullptr) {
         channel->pollStageGuards(stageNow, readings.keyed);
     }
-    // Slow outer power loop; reads the WaveNode forward-power variable and
-    // trims the post-chain TX gain. It is a no-op unless Power Hold is on.
-    double waveNodeWatts = 0.0;
-    const bool waveNodeFresh = readWaveNodeForwardWatts(&waveNodeWatts);
-    m_model->pollPowerHold(stageNow, waveNodeWatts, waveNodeFresh);
+    // Slow outer power loop. The target is the RF Power row's displayed
+    // wattage (not the internal drive percentage). The operator picks the
+    // measured source: the WaveNode forward-power variable or the radio's
+    // own PA telemetry (the Anvelina TX output). It is a no-op unless Power
+    // Hold is on.
+    double targetWatts = 0.0;
+    QString targetText;
+    if (m_powerSection != nullptr) {
+        // The target is the slider's own value, in its own units. Watts rows
+        // convert directly; a 0..100 row (or the HL2 dB row) needs a band
+        // reference to turn its fraction into watts for the servo.
+        targetText = m_powerSection->rfPowerDisplayText();
+        int referenceWatts = m_powerSection->paMaxWatts();
+        if (referenceWatts <= 0) {
+            if (PaProfileManager* manager = m_model->paProfileManager()) {
+                if (const PaProfile* profile = manager->activeProfile()) {
+                    referenceWatts = qRound(profile->getMaxPower(txBand()));
+                }
+            }
+        }
+        if (referenceWatts <= 0 && m_model->hardwareProfile().model
+                                       != HPSDRModel::FIRST) {
+            // No PA profile figure: fall back to the SKU's rated ceiling.
+            referenceWatts = paMaxWattsFor(m_model->hardwareProfile().model);
+        }
+        if (referenceWatts > 0) {
+            targetWatts = referenceWatts * m_powerSection->rfPowerDriveFraction();
+        } else {
+            // No reference at all: the row still shows its number, but the
+            // servo cannot compare it with a wattage.
+            targetText.clear();
+        }
+    }
+
+    double sensorWatts = 0.0;
+    bool sensorFresh = false;
+    const QString sensorSource = AppSettings::instance()
+        .value(QStringLiteral("tx/powerHold/sensorSource"),
+               QStringLiteral("wavenode")).toString().trimmed().toLower();
+    if (sensorSource == QStringLiteral("radio")) {
+        const double radioWatts = m_model->radioStatus().forwardPowerWatts();
+        sensorFresh = m_model->isTransmitting()
+                      && std::isfinite(radioWatts) && radioWatts >= 0.0;
+        sensorWatts = radioWatts;
+    } else {
+        sensorFresh = readWaveNodeForwardWatts(&sensorWatts);
+    }
+    m_model->pollPowerHold(stageNow, targetWatts, targetText, sensorWatts,
+                           sensorFresh);
 
     if (channel != nullptr) {
         const auto readRaw = [channel](TxMeterType meter) {

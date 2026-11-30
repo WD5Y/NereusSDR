@@ -28,6 +28,7 @@
 #include <QScrollArea>
 #include <QShowEvent>
 #include <QSignalBlocker>
+#include <QSpinBox>
 #include <QStringList>
 #include <QTimer>
 #include <QVBoxLayout>
@@ -49,7 +50,8 @@ QLabel* readingLabel(QWidget* parent)
 {
     auto* label = new QLabel(QStringLiteral("—"), parent);
     label->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
-    label->setMinimumWidth(74);
+    label->setMinimumWidth(80);
+    label->setContentsMargins(6, 0, 6, 0);
     label->setStyleSheet(QStringLiteral("color: #c8d8e8; font-family: Consolas;"));
     return label;
 }
@@ -462,13 +464,14 @@ void AudioChainDialog::buildPowerHoldGroup(QVBoxLayout* outer)
 
     auto* group = new QGroupBox(tr("Power hold"), this);
     group->setToolTip(tr(
-        "Slow outer loop around the ALC: reads the WaveNode forward-power "
-        "variable and trims the post-chain TX gain to hold the RF Power "
-        "setting. The saved power and drive are never changed."));
+        "Slow outer loop around the ALC: holds the RF Power setting by "
+        "trimming the post-chain TX gain from the selected sensor. The saved "
+        "power and drive are never changed."));
     auto* grid = new QGridLayout(group);
-    grid->setContentsMargins(8, 6, 8, 6);
-    grid->setHorizontalSpacing(8);
-    grid->setVerticalSpacing(4);
+    grid->setContentsMargins(10, 8, 10, 8);
+    grid->setHorizontalSpacing(10);
+    grid->setVerticalSpacing(6);
+    grid->setColumnStretch(6, 1);
 
     m_powerHold = new QCheckBox(tr("Hold TX power at the RF Power setting"),
                                 group);
@@ -477,8 +480,8 @@ void AudioChainDialog::buildPowerHoldGroup(QVBoxLayout* outer)
                                       QStringLiteral("False")).toString()
         != QStringLiteral("False"));
     m_powerHold->setToolTip(tr(
-        "Target follows the TX RF Power setting. Uses the WaveNode "
-        "fwdpwr1 forward-power reading. Only runs while keyed."));
+        "Target follows the RF Power row in its own units (W or %). Choose "
+        "the measured source below. Only runs while keyed."));
     connect(m_powerHold, &QCheckBox::toggled, this, [this](bool on) {
         AppSettings& s = AppSettings::instance();
         s.setValue(QStringLiteral("tx/powerHold/enabled"),
@@ -486,16 +489,17 @@ void AudioChainDialog::buildPowerHoldGroup(QVBoxLayout* outer)
         s.save();
         if (!on && m_model) { m_model->resetPowerHold(); }
     });
-    grid->addWidget(m_powerHold, 0, 0, 1, 2);
+    grid->addWidget(m_powerHold, 0, 0, 1, 3);
 
     auto* maxLabel = new QLabel(tr("Max correction:"), group);
     maxLabel->setStyleSheet(QStringLiteral("color: #8fa8c0; font-size: 10px;"));
-    grid->addWidget(maxLabel, 0, 2);
+    grid->addWidget(maxLabel, 0, 3);
     m_powerHoldMax = new QDoubleSpinBox(group);
     m_powerHoldMax->setRange(0.5, 12.0);
     m_powerHoldMax->setSingleStep(0.5);
     m_powerHoldMax->setDecimals(1);
     m_powerHoldMax->setSuffix(tr(" dB"));
+    m_powerHoldMax->setMinimumWidth(88);
     m_powerHoldMax->setValue(AppSettings::instance()
                                  .value(QStringLiteral("tx/powerHold/maxTrimDb"), 6.0)
                                  .toDouble());
@@ -507,16 +511,101 @@ void AudioChainDialog::buildPowerHoldGroup(QVBoxLayout* outer)
         s.setValue(QStringLiteral("tx/powerHold/maxTrimDb"), value);
         s.save();
     });
-    grid->addWidget(m_powerHoldMax, 0, 3);
+    grid->addWidget(m_powerHoldMax, 0, 4);
 
     auto* reset = new QPushButton(tr("Reset"), group);
     reset->setToolTip(tr("Release the Power Hold trim immediately."));
     connect(reset, &QPushButton::clicked, this, [this]() {
         if (m_model) { m_model->resetPowerHold(); }
     });
-    grid->addWidget(reset, 0, 4);
+    grid->addWidget(reset, 0, 5);
+
+    // Sensor choice and the servo's step interval (its attack/release).
+    auto* controls = new QHBoxLayout;
+    controls->setSpacing(8);
+
+    auto* sensorLabel = new QLabel(tr("Sensor:"), group);
+    sensorLabel->setStyleSheet(QStringLiteral("color: #8fa8c0; font-size: 10px;"));
+    controls->addWidget(sensorLabel);
+
+    m_powerHoldSensor = new QComboBox(group);
+    m_powerHoldSensor->addItem(tr("WaveNode fwdpwr1"),
+                               QStringLiteral("wavenode"));
+    m_powerHoldSensor->addItem(tr("Anvelina TX output"),
+                               QStringLiteral("radio"));
+    const QString savedSource = AppSettings::instance()
+        .value(QStringLiteral("tx/powerHold/sensorSource"),
+               QStringLiteral("wavenode")).toString().trimmed().toLower();
+    int sensorIndex = m_powerHoldSensor->findData(savedSource);
+    if (sensorIndex < 0) { sensorIndex = 0; }
+    m_powerHoldSensor->setCurrentIndex(sensorIndex);
+    m_powerHoldSensor->setMinimumWidth(150);
+    m_powerHoldSensor->setToolTip(tr(
+        "WaveNode fwdpwr1: the external WaveNode forward-power reading. "
+        "Anvelina TX output: the radio's own PA forward-power telemetry."));
+    connect(m_powerHoldSensor,
+            QOverload<int>::of(&QComboBox::currentIndexChanged),
+            this, [this](int) {
+        AppSettings& s = AppSettings::instance();
+        s.setValue(QStringLiteral("tx/powerHold/sensorSource"),
+                   m_powerHoldSensor->currentData().toString());
+        s.save();
+        if (m_model) { m_model->resetPowerHold(); }
+    });
+    controls->addWidget(m_powerHoldSensor, 1);
+    controls->addSpacing(18);
+
+    auto* stepLabel = new QLabel(tr("Step every"), group);
+    stepLabel->setStyleSheet(QStringLiteral("color: #8fa8c0; font-size: 10px;"));
+    controls->addWidget(stepLabel);
+
+    m_powerHoldStepMs = new QSpinBox(group);
+    m_powerHoldStepMs->setRange(100, 5000);
+    m_powerHoldStepMs->setSingleStep(50);
+    m_powerHoldStepMs->setSuffix(tr(" ms"));
+    m_powerHoldStepMs->setMinimumWidth(82);
+    m_powerHoldStepMs->setValue(AppSettings::instance()
+                                    .value(QStringLiteral("tx/powerHold/stepMs"), 500)
+                                    .toInt());
+    m_powerHoldStepMs->setToolTip(tr(
+        "Attack/release speed: how often the servo may take one step. "
+        "Short is faster and less steady; long is slower and steadier."));
+    connect(m_powerHoldStepMs, QOverload<int>::of(&QSpinBox::valueChanged),
+            this, [](int value) {
+        AppSettings& s = AppSettings::instance();
+        s.setValue(QStringLiteral("tx/powerHold/stepMs"), value);
+        s.save();
+    });
+    controls->addWidget(m_powerHoldStepMs);
+
+    auto* byLabel = new QLabel(tr("by"), group);
+    byLabel->setStyleSheet(QStringLiteral("color: #8fa8c0; font-size: 10px;"));
+    controls->addWidget(byLabel);
+
+    m_powerHoldStepDb = new QDoubleSpinBox(group);
+    m_powerHoldStepDb->setRange(0.1, 3.0);
+    m_powerHoldStepDb->setSingleStep(0.1);
+    m_powerHoldStepDb->setDecimals(1);
+    m_powerHoldStepDb->setSuffix(tr(" dB"));
+    m_powerHoldStepDb->setMinimumWidth(82);
+    m_powerHoldStepDb->setValue(AppSettings::instance()
+                                    .value(QStringLiteral("tx/powerHold/stepDb"), 0.3)
+                                    .toDouble());
+    m_powerHoldStepDb->setToolTip(tr(
+        "How far one correction step moves. Smaller is gentler; larger "
+        "reaches the target sooner."));
+    connect(m_powerHoldStepDb, QOverload<double>::of(&QDoubleSpinBox::valueChanged),
+            this, [](double value) {
+        AppSettings& s = AppSettings::instance();
+        s.setValue(QStringLiteral("tx/powerHold/stepDb"), value);
+        s.save();
+    });
+    controls->addWidget(m_powerHoldStepDb);
+    controls->addStretch(1);
+    grid->addLayout(controls, 1, 0, 1, 7);
 
     auto* status = new QHBoxLayout;
+    status->setSpacing(8);
     const auto addStatus = [&](const QString& name, QLabel*& value,
                                int width) {
         auto* label = new QLabel(name, group);
@@ -526,25 +615,31 @@ void AudioChainDialog::buildPowerHoldGroup(QVBoxLayout* outer)
         value->setMinimumWidth(width);
         status->addWidget(value);
     };
-    addStatus(tr("Target"), m_powerHoldTarget, 56);
-    addStatus(tr("Measured"), m_powerHoldMeasured, 64);
-    addStatus(tr("Trim"), m_powerHoldTrim, 56);
+    addStatus(tr("Target"), m_powerHoldTarget, 64);
+    status->addSpacing(18);
+    addStatus(tr("Measured"), m_powerHoldMeasured, 70);
+    status->addSpacing(18);
+    addStatus(tr("Trim"), m_powerHoldTrim, 64);
+    status->addSpacing(18);
     auto* stateLabel = new QLabel(tr("State"), group);
     stateLabel->setStyleSheet(QStringLiteral("color: #8fa8c0; font-size: 10px;"));
     status->addWidget(stateLabel);
     m_powerHoldState = detailLabel(group);
-    m_powerHoldState->setMinimumWidth(82);
+    m_powerHoldState->setMinimumWidth(96);
     status->addWidget(m_powerHoldState);
     status->addStretch(1);
-    grid->addLayout(status, 1, 0, 1, 5);
+    grid->addLayout(status, 2, 0, 1, 7);
 
     auto* note = new QLabel(tr(
-        "Uses WaveNode fwdpwr1. Target follows the RF Power setting. "
-        "Temporary post-chain trim only; stage guards and saved power are separate."),
+        "Target follows the RF Power row in its own units (W or %). A percent "
+        "row is converted with the band's PA max, or the radio's rated "
+        "maximum. Sensor: WaveNode fwdpwr1 or the radio's own PA telemetry. "
+        "Temporary post-chain trim only; stage guards and saved power are "
+        "separate."),
         group);
     note->setWordWrap(true);
     note->setStyleSheet(QStringLiteral("color: #8fa8c0; font-size: 10px;"));
-    grid->addWidget(note, 2, 0, 1, 5);
+    grid->addWidget(note, 3, 0, 1, 7);
 
     outer->addWidget(group);
 }
@@ -558,16 +653,17 @@ void AudioChainDialog::refreshPowerHoldGroup()
     }
 
     const bool on = m_powerHold->isChecked();
-    const double target = m_model ? m_model->powerHoldTargetWatts() : 0.0;
+    const QString targetText = m_model ? m_model->powerHoldTargetText()
+                                       : QString();
     const double measured = m_model ? m_model->powerHoldMeasuredWatts() : 0.0;
     const double trim = m_model ? m_model->powerHoldTrimDb() : 0.0;
     const bool fresh = m_model && m_model->powerHoldSensorFresh();
     const PowerServo::State state = m_model ? m_model->powerHoldState()
                                             : PowerServo::State::Idle;
 
-    m_powerHoldTarget->setText(target > 0.0
-                                   ? QStringLiteral("%1 W").arg(target, 0, 'f', 1)
-                                   : QStringLiteral("--"));
+    m_powerHoldTarget->setText(targetText.isEmpty()
+                                   ? QStringLiteral("--")
+                                   : targetText);
     m_powerHoldMeasured->setText(fresh
                                      ? QStringLiteral("%1 W").arg(measured, 0, 'f', 1)
                                      : QStringLiteral("--"));
@@ -602,8 +698,13 @@ void AudioChainDialog::refreshPowerHoldGroup()
             break;
         case PowerServo::State::Idle:
         default:
-            text = tr("idle");
-            color = QStringLiteral("#8fa8c0");
+            if (targetText.isEmpty()) {
+                text = tr("no watt target");
+                color = QStringLiteral("#ffb36b");
+            } else {
+                text = tr("idle");
+                color = QStringLiteral("#8fa8c0");
+            }
             break;
         }
     }
@@ -625,10 +726,15 @@ void AudioChainDialog::buildStageGuardGroup(QVBoxLayout* outer)
         "its ceiling is trimmed, by the shared attack/release above. The "
         "operator's saved stage settings are never changed."));
     auto* grid = new QGridLayout(m_stageGuardGroup);
-    grid->setContentsMargins(8, 6, 8, 6);
-    grid->setHorizontalSpacing(8);
-    grid->setVerticalSpacing(3);
+    grid->setContentsMargins(10, 8, 10, 8);
+    grid->setHorizontalSpacing(14);
+    grid->setVerticalSpacing(4);
     grid->setColumnStretch(0, 1);
+    // Keep the reading columns from crowding into the next label.
+    grid->setColumnMinimumWidth(1, 92);
+    grid->setColumnMinimumWidth(2, 84);
+    grid->setColumnMinimumWidth(3, 72);
+    grid->setColumnMinimumWidth(4, 96);
 
     const QStringList headers = {
         tr("Stage"), tr("Ceiling"), tr("Meter"), tr("Trim"), tr("State"),

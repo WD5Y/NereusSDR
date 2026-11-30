@@ -154,6 +154,16 @@ public:
     int  paMaxWatts() const { return m_paMaxWatts; }
     int  sliderToPercent(int sliderValue) const;
     int  percentToSlider(int percent) const;
+    /// The RF Power row's current setting in watts, exactly as the row shows
+    /// it, including the slider's limit. 0 when the band is on the relative
+    /// drive scale, where the row has no wattage to report.
+    double rfPowerDisplayWatts() const;
+    /// The row's setting as a 0..1 fraction of the slider's top value, after
+    /// the limit. A wattage target can be derived from this with any band
+    /// reference, so percent and dB rows work as well as watt rows.
+    double rfPowerDriveFraction() const;
+    /// The row's setting exactly as it reads, with unit: "5W", "50%", "-9 dB".
+    QString rfPowerDisplayText() const;
     QLabel* rfPowerMaxLabel() const { return m_rfPowerMax; }
     QLabel* tunePowerMaxLabel() const { return m_tunePwrMax; }
 

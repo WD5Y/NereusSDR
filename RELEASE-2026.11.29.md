@@ -21,10 +21,17 @@
 
 ## Power hold
 
-- TX Audio Chain gains a slow **Power hold** loop. It reads the WaveNode
-  forward-power variable (`Zjjg.fwdpwr1`) and trims the post-chain TX gain to
-  hold the current RF Power slider setting.
-- Target follows the RF Power slider live; moving it re-centres the servo.
+- TX Audio Chain gains a slow **Power hold** loop. It trims the post-chain TX
+  gain to hold the RF Power row's displayed setting.
+- **Sensor choice:** WaveNode `Zjjg.fwdpwr1`, or the radio's own PA forward
+  power (the Anvelina TX output).
+- **The target follows the slider's own units.** A wattage row shows watts; a
+  relative 0–100 row shows its percentage, and the HL2 dB row shows dB. The
+  servo converts a relative row to watts with that band's PA max, or the
+  radio's rated maximum when no PA max is set. Moving the slider re-centres
+  the servo.
+- **Attack/release:** one correction step every 100 ms to 5 s, by 0.1 to 3 dB
+  (defaults 500 ms and 0.3 dB).
 - It only runs while keyed in normal transmit, resets on unkey/disable/band
   change/TUNE/two-tone/SWR foldback, and holds when the sensor is stale.
 - The correction is temporary (default max 6 dB); saved power, drive and audio
@@ -74,10 +81,10 @@
 ## Installer
 
 - `NereusSDR-2026.11.29-Windows-x64.msi`
-- Size: 239,808,512 bytes
-- SHA-256: `1920B45A5648FDEF7DC44DB95C14D70C0C7A63856C2416A2DC727657DB9A2FAC`
+- Size: 239,812,608 bytes
+- SHA-256: `C662EBC29CA7248B67578B98C7632DC8EC90C96AB7E4EC07ACD3134C73C16B63`
 - Installed on 2026-11-29, `NereusSDR --version` reports `NereusSDR 2026.11.29`.
 - Installed hashes:
-  - `NereusSDR.exe`: `D9F4D76BA394EEA6BF4CE114D7CBDB0A6D2BB84A71C392384A8901BD346A15F2`
-  - `NereusSDRLib.dll`: `33D6CC6894AA2A786DFC918ED77CA6BD10F06B469A4D490CEF2AA722DBCDD2AD`
-  - `NereusCore.dll`: `82BDA23C859C5A9D2EB78F69DD6F0054E694794B5BDE69263834E20815EB0D12`
+  - `NereusSDR.exe`: `716E74810958D03F42D2FEFBAD6F7B5B2F6A15D8410054494F886494D96AAAA8`
+  - `NereusSDRLib.dll`: `D6AF62FF93C0D92496551A894C814573F18A1F0A1F5B2FAA9417CD4C93AD9721`
+  - `NereusCore.dll`: `EDF4645C1E6AD4B8232546225E9D6E3D857FA599366CC8CC7E5E1ABB18DD36BD`
