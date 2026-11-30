@@ -6,7 +6,7 @@ place. It covers three eras:
 1. **Thetis additions** - 2023-01-14 through 2026-11-22.
 2. **Hand-offs into Nereus** - the HF-Auto MMIO helper, the WaveNode helper and
    the Thetis display/control ideas carried into the Nereus container model.
-3. **Nereus additions** - 2026-11-21 through 2026-11-23.
+3. **Nereus additions** - 2026-11-21 through 2026-11-29.
 
 The commits remain the authoritative record; this is the human-readable map.
 
@@ -102,6 +102,10 @@ WaveNode helper safety and Output Spectrum
 | 2026-11-29 | Nereus | Console shows CPU% and GPU% side by side; General Options adds a System usage window listing per-process CPU and GPU |
 | 2026-11-29 | Nereus | AMD GPU path fixed by priming the first GPU frame: spectrum/waterfall, meters and filter strip run on the GPU; texture-painted instruments stay on the CPU on Windows |
 | 2026-11-29 | Nereus | Retune clicks removed by a 120 ms click-free audio fade around each frequency change; the panadapter still recentres and scrolls normally |
+| 2026-11-29 | Nereus | TX stage guards: EQ/CFC/COMP watch their **average** stage meter; ALC and leveler guards removed; the drive guard becomes a clip-only safety |
+| 2026-11-29 | Nereus | RX defaults: EQ guard off, panel/output DAC guard on; the **PNL** badge reads continuously whether the guard is on or off |
+| 2026-11-29 | Nereus | Power hold: RF Power target in the slider's own units, WaveNode peak/average or Anvelina PA sensor, adjustable step, opt-in bench trace |
+| 2026-11-29 | Nereus | Release 2026.11.29 MSI built and verified; hashes and test totals in `RELEASE-2026.11.29.md` |
 
 ---
 
@@ -284,7 +288,7 @@ approach. The Thetis commits are listed in Appendix A (notably 2023-09
 
 ---
 
-# Part 3 â€” Nereus additions (2026-11-21/22)
+# Part 3 â€” Nereus additions (2026-11-21/29)
 
 ## 3.1 WDSP 2.11 and the TX chain â€” `ce659fe1e`
 
@@ -398,6 +402,36 @@ Primary areas: `third_party/wdsp`, `src/gui/applets/TxApplet.cpp`,
   sensor 1, lower 8 bits, scope hidden.
 
 ---
+
+## 3.8 Stage guards and Power hold (2026-11-29)
+
+- **TX stage guards use the average meter.** EQ, CFC/PROC and COMP each trim
+  only their own gain when that stage's average level reaches its ceiling.
+  Peak was the wrong input: speech peaks and a compressor's controlled peaks
+  sit near full scale continuously, so a peak guard trimmed average power
+  without ever lowering the peak it watched.
+- **ALC and leveler are not guardable.** They set their own level; trimming
+  their gain makes them work harder instead of lowering a regulated peak.
+  Their rows are removed and a stale enabled setting is ignored.
+- **The TX drive guard is a clip guard.** It trims only when the mic peak is
+  within 3 dB of digital clip, or the output/ALC is genuinely overloaded.
+  Normal speech peaks no longer walk the input down.
+- **RX defaults.** The EQ-preamp guard starts off; the panel/output guard
+  starts on as DAC protection. The **PNL** badge reads continuously, like the
+  TX stage badges, and adds `/trim` only while the guard is correcting.
+- **Power hold.** A slow post-chain gain trim holds the RF Power setting from
+  a selected sensor: WaveNode peak (`fwdpwr1`), WaveNode average
+  (`fwdpwravg1`), or the radio's own PA forward power (Anvelina TX output).
+  The target follows the slider's units (watts, 0-100 share, or HL2 dB) and a
+  relative row is converted with the band's PA max or the radio's rating.
+  One correction step every 100 ms to 5 s, by 0.1 to 3 dB (defaults 500 ms and
+  0.3 dB); maximum correction 6 dB. Saved power and drive are never changed.
+- **Bench trace is opt-in.** A CSV beside the settings file records target,
+  measured, trims, guard states and the mic/output/ALC levels while Power
+  hold is keyed. Off writes nothing.
+- **Verification.** `tst_stage_guard` 7/7, `tst_power_servo` 11/11, TX EQ
+  17/17, CFC/CPDR 50/50, leveler/ALC 22/22, audio-engine 9/9, 17/17, 9/9 and
+  7/7. Clean install; installed hashes match the build.
 
 ## Where the work lives
 
@@ -584,7 +618,7 @@ When a change lands, add it to the matching part above and to the appendix.
 
 ---
 
-# Appendix B â€” Nereus feature branch `wd5y/2026.11.21`
+# Appendix B â€” Nereus feature branches `wd5y/2026.11.21` to `2026.11.29`
 
 | Commit | Date | Subject |
 |---|---|---|
@@ -672,6 +706,12 @@ When a change lands, add it to the matching part above and to the appendix.
 | `955035566` | 2026-11-28 | Bring Roundtable tag layout to the perf baseline |
 | `87c1029e8` | 2026-11-28 | Align Roundtable tests with the perf inspector API |
 | `59e1a3caf` | 2026-11-28 | Integrate the perf spectrum, Roundtable, S-meter and container APIs |
+| `cdd41f047` | 2026-11-29 | Add WaveNode Power Hold servo and TX Audio Chain control |
+| `2004b0c8d` | 2026-11-29 | Power hold: follow RF Power units, choose sensor, tune step speed |
+| `d668ca3ba` | 2026-11-29 | Stop guard over-trimming: average stage meters, clip-only drive guard |
+| `d30f578c0` | 2026-11-29 | Remove ALC/leveler stage guards; make Power Hold trace opt-in |
+| `60b02833a` | 2026-11-29 | RX: panel badge reads continuously; EQ guard off, panel DAC guard on by default |
+| `4661b6d6a` | 2026-11-29 | Docs: add 2026.11.29 changelog |
 
 ---
 
