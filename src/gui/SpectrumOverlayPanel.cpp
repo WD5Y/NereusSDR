@@ -21,6 +21,16 @@
 //
 // =================================================================
 // Modification history (NereusSDR):
+//   2026-11-17 - The default frequency scale height is 16 px (the slim
+//                row). J.J. Boyd (KG4VCF), AI-assisted via Anthropic
+//                Claude Code.
+//   2026-12-02 - The press that closed a flyout, and its moves, release and
+//                 context menu, are taken by the application-wide watch
+//                 again, ahead of every filter on the pan, as the
+//                 application filter took them before 2026-11-26; a filter
+//                 installed on the pan after the strip saw them (CI,
+//                 tst_flyout_owns_the_mouse). J.J. Boyd (KG4VCF),
+//                 AI-assisted via Anthropic Claude Code.
 //   2026-11-26 - The panel filters the Display pill's own widgets, its pan
 //                and itself, not the whole application; the outside-click
 //                watch is on the application only while a flyout is open.
@@ -263,31 +273,29 @@
 #include <QTimer>
 #include <algorithm>
 #include <cmath>
+#include <functional>
 #include <utility>
 
 namespace NereusSDR {
 
 namespace {
 
-// Hands every mouse press in the application to the panel while it watches
-// for a click outside its open flyout. Nothing else it sees is looked at,
-// and it never takes an event.
+// Hands every event in the application to the panel while it watches for a
+// click outside its open flyout or follows the press that closed one. As an
+// application filter it sees each event before any filter on a widget does.
 class OutsideClickWatch final : public QObject {
 public:
-    OutsideClickWatch(std::function<void(QObject*, QMouseEvent*)> onPress, QObject* parent)
-        : QObject(parent), m_onPress(std::move(onPress)) {}
+    OutsideClickWatch(std::function<bool(QObject*, QEvent*)> onEvent, QObject* parent)
+        : QObject(parent), m_onEvent(std::move(onEvent)) {}
 
 protected:
     bool eventFilter(QObject* obj, QEvent* event) override
     {
-        if (event->type() == QEvent::MouseButtonPress) {
-            m_onPress(obj, static_cast<QMouseEvent*>(event));
-        }
-        return false;
+        return m_onEvent(obj, event);
     }
 
 private:
-    std::function<void(QObject*, QMouseEvent*)> m_onPress;
+    std::function<bool(QObject*, QEvent*)> m_onEvent;
 };
 
 } // namespace
@@ -641,7 +649,21 @@ SpectrumOverlayPanel::SpectrumOverlayPanel(QWidget* parent)
     // while a flyout is open (syncOutsideClickWatch); the panel filters
     // itself, its pan, and the Display pill's own widgets.
     m_outsideClickWatch = new OutsideClickWatch(
-        [this](QObject* obj, QMouseEvent* press) { handleFlyoutPress(obj, press); }, this);
+        [this](QObject* obj, QEvent* event) {
+            if (event->type() == QEvent::MouseButtonPress) {
+                handleFlyoutPress(obj, static_cast<QMouseEvent*>(event));
+            }
+            // The press that closed a flyout only closes it. Where it lands
+            // on this strip's own pan (the spectrum itself, not a flag or a
+            // button on it) the pan never sees it, so it starts no drag,
+            // tunes nothing and does not make the pan the active one; the
+            // moves, the release and the context menu that belong to it go
+            // the same way. A press on another pan or anywhere else in the
+            // window closes the flyout and carries on. [2026-12-02] Taken
+            // here, on the application, so no filter on the pan sees it
+            // either, as before 2026-11-26.
+            return obj == parentWidget() && swallowAfterClosingPress(event);
+        }, this);
     installEventFilter(this);
     watchPillWidget(m_displayFlyout);
     if (parentWidget()) {
@@ -741,16 +763,8 @@ bool SpectrumOverlayPanel::eventFilter(QObject* obj, QEvent* event)
     // [2026-11-26] The outside-click auto-close is handleFlyoutPress, fed
     // by the application-wide watch while a flyout is open. It runs before
     // this filter sees the same press on the pan.
-
-    // The press that closed a flyout only closes it. Where it lands on this
-    // strip's own pan (the spectrum itself, not a flag or a button on it)
-    // the pan never sees it, so it starts no drag, tunes nothing and does
-    // not make the pan the active one; the moves, the release and the
-    // context menu that belong to it go the same way. A press on another
-    // pan or anywhere else in the window closes the flyout and carries on.
-    if (obj == parentWidget() && swallowAfterClosingPress(event)) {
-        return true;
-    }
+    // [2026-12-02] The press that closed a flyout is swallowed by that
+    // watch too (see the constructor), before any filter on the pan.
 
     // Reposition zoom buttons when parent (spectrum widget) resizes
     if (obj == parentWidget() && event->type() == QEvent::Resize) {
@@ -765,6 +779,82 @@ bool SpectrumOverlayPanel::eventFilter(QObject* obj, QEvent* event)
     }
 
     return QWidget::eventFilter(obj, event);
+}
+
+// Every press in the application while the outside-click watch is on (a
+// flyout is open, or the press that closed one is still being followed).
+void SpectrumOverlayPanel::handleFlyoutPress(QObject* obj, QMouseEvent* me)
+{
+    // Auto-close flyout on outside click (from AetherSDR)
+    // Display pill plan Task 16: a click in a dialog the pill opened (a
+    // colour or picture chooser) or in one of its combos' open lists is not
+    // an outside click.
+    const bool pillOwnsClick = m_activeFlyout == m_displayFlyout
+        && (QApplication::activeModalWidget() != nullptr || isInDisplayPill(obj, true));
+    // Band stack plan Task 10: the band stack popup a flyout button opened, or
+    // a row menu from it, sits over the flyout, so a press in it is not an
+    // outside click. A press outside the popup closes the popup and Qt replays
+    // it with no popup up, which is when it counts here.
+    const bool bandPopupUp = m_activeFlyout == m_bandFlyout
+        && QApplication::activePopupWidget() != nullptr;
+    // The same press is seen several times: at its window, at the
+    // widget under the pointer, and at each parent it is handed on to.
+    // Only a press that is not the one that just closed a flyout ends
+    // what that one started.
+    if (!isClosingPress(me)) {
+        m_closingPress.valid = false;
+        m_swallowPanMouse = false;
+        m_swallowPanContextMenu = false;
+    }
+    if (m_activeFlyout && !pillOwnsClick && !bandPopupUp) {
+        QPoint gp = me->globalPosition().toPoint();
+        bool inFlyout = m_activeFlyout->rect().contains(
+                            m_activeFlyout->mapFromGlobal(gp));
+        bool inButton = m_activeButton &&
+                        m_activeButton->rect().contains(
+                            m_activeButton->mapFromGlobal(gp));
+        bool inPanel  = rect().contains(mapFromGlobal(gp));
+        if (!inFlyout && !inButton && !inPanel) {
+            hideFlyout();
+            m_closingPress.valid = true;
+            m_closingPress.timestamp = me->timestamp();
+            m_closingPress.globalPos = gp;
+            m_closingPress.button = me->button();
+        }
+    }
+    syncOutsideClickWatch();
+}
+
+// The watch stays on while a flyout is open or a closing press is still
+// being followed; the next press after that turns it off. Removing it from
+// inside its own filter call is safe (QObject::removeEventFilter).
+void SpectrumOverlayPanel::syncOutsideClickWatch()
+{
+    const bool needed = m_activeFlyout != nullptr || m_closingPress.valid
+        || m_swallowPanMouse || m_swallowPanContextMenu;
+    if (needed == m_outsideClickWatching || !m_outsideClickWatch) {
+        return;
+    }
+    m_outsideClickWatching = needed;
+    if (needed) {
+        qApp->installEventFilter(m_outsideClickWatch);
+    } else {
+        qApp->removeEventFilter(m_outsideClickWatch);
+    }
+}
+
+void SpectrumOverlayPanel::watchPillWidget(QWidget* widget)
+{
+    if (!widget) {
+        return;
+    }
+    // installEventFilter moves a filter already there, so a widget seen
+    // twice is filtered once.
+    widget->installEventFilter(this);
+    const QList<QWidget*> descendants = widget->findChildren<QWidget*>();
+    for (QWidget* child : descendants) {
+        child->installEventFilter(this);
+    }
 }
 
 // Every press in the application while the outside-click watch is on (a
@@ -5158,10 +5248,10 @@ void SpectrumOverlayPanel::repositionZoomButtons()
     // Place at bottom-left of the waterfall area, above the frequency scale
     // (approximate: leave 32px from bottom for frequency scale bar)
     // Display pill plan Task 4: the bar is as tall as the pan's scale
-    // text needs (28 px at the default size), plus the 4 px this always
-    // left over it.
+    // text needs (16 px at the default size since 2026-11-17, was 28),
+    // plus the 4 px this always left over it.
     static constexpr int kFreqScaleGap     = 4;
-    static constexpr int kFreqScaleDefault = 28;
+    static constexpr int kFreqScaleDefault = 16;
     const auto* pan = qobject_cast<const SpectrumWidget*>(spectrum);
     const int freqScaleH =
         (pan ? pan->freqScaleHeight() : kFreqScaleDefault) + kFreqScaleGap;

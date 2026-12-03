@@ -824,6 +824,8 @@ nereus_add_test(tst_container_document)
 # Container picker: every type's plain name and heading, the grouped
 # Available list, and old default names taking the new ones on load.
 nereus_add_test(tst_container_picker_catalog)
+# QRZ callsign lookup: the XML session, an encoded password, and the applet card.
+nereus_add_test(tst_qrz_lookup)
 # Container item colours and button grid styling survive a save and reload;
 # records saved before those fields existed still load.
 nereus_add_test(tst_container_item_persistence)
@@ -2086,6 +2088,9 @@ target_compile_definitions(tst_radio_model_drive_path PRIVATE NEREUS_BUILD_TESTS
 # btnTXProfileSave_Click / btnTXProfileDelete_Click handlers).
 nereus_add_test(tst_mic_profile_manager)
 
+# One transmit profile file: the JSON document, and import into the bank.
+nereus_add_test(tst_tx_profile_file)
+
 # ── AM Mod Monitor: AmModulationAnalyzer + ModMonitorApplet ──
 # Synthetic AM I/Q (carrier + symmetric / asymmetric audio) through the
 # peak-reading analyzer: +/- peak %, carrier tracking, no-carrier, peak
@@ -2438,6 +2443,9 @@ nereus_add_test(tst_audio_engine_vax_gain)
 # the MOX gate, before mute/gain/pan/mix/master volume) with no AF level in
 # it; the master tap and speakers stay byte-for-byte unchanged.
 nereus_add_test(tst_audio_engine_slice_tap)
+# Receive leveler (2026-11-14): VAX and the receiver taps stay plain with
+# RXL on, RXL off is bit-identical at the speakers, the AF slider stays 1:1.
+nereus_add_test(tst_audio_engine_rx_leveler)
 # iPhone app Task 76 (R-IOS-31, ruling 9.2): one mix per owner, and the
 # Core's local output playing the station device's slices only.
 nereus_add_test(tst_audio_engine_owner_mix)
@@ -4033,6 +4041,10 @@ target_compile_definitions(tst_tx_mic_latency PRIVATE NEREUS_BUILD_TESTS)
 # WDSP channels: the Setup > DSP filter type reaches TXASetMP / RXASetMP as
 # Thetis sends it (Low Latency is minimum phase).
 nereus_add_test(tst_tx_latency_dsp)
+# Receive leveler (2026-11-14): the leveler and its station check on
+# synthetic voice nets (tests/RxLevelerSynth.h); the measurement the Auto
+# values came from prints with NEREUS_RXL_MATRIX=1.
+nereus_add_test(tst_rx_leveler)
 # Leveler lane (2026-10-01): remote microphone audio (the phone's Opus, a
 # desktop remote window's Opus or L16, the local microphone) through the real
 # WDSP TX channel with the Leveler and PROC, offline; the measurement matrix
@@ -8608,6 +8620,10 @@ nereus_add_test(tst_spectrum_widget_display_signals)
 # and the frequency scale's text size (AetherSDR ports), and that Auto
 # spacing and 10 px text draw what they drew before. Test sandbox.
 nereus_add_test(tst_spectrum_widget_additions)
+# NEREUS_SOURCE_DIR: the test reads src/main.cpp to prove only the window
+# forgets a stored grid text colour equal to the old yellow default.
+target_compile_definitions(tst_spectrum_widget_additions PRIVATE
+    NEREUS_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
 
 # -- The GPU spectrum trace and its peak hold sit on their grid line with
 #    the band plan shown and with the 1 Hz normalization on, and a new bin
@@ -10142,6 +10158,10 @@ nereus_add_test(tst_slice_chooser
 # with that reason, never writes the slice, and offers Take control and
 # Stop listening; a controlled flag offers Release. No radio, no RF.
 nereus_add_test(tst_vfo_widget_slice_access EXTRA_LABELS gui)
+# The RXL tag on the flag's "You control" line (JJ, 2026-11-15): text,
+# when it shows, colours, the slice's reading, folding. NEREUS_FLAG_CAPTURE_DIR
+# saves captures. No radio, no RF.
+nereus_add_test(tst_vfo_widget_rxl_tag EXTRA_LABELS gui)
 # Radio speaker plan Task 7 (R-SPK-18, D6): the flag's audio tab shows
 # pc-on / pc-muted from the mute its audio controls show (the slice's, or
 # this device's listen mute on a listened flag). NEREUS_FLAG_CAPTURE_DIR
@@ -10364,11 +10384,18 @@ nereus_add_test(tst_roundtable_model)
 nereus_add_test(tst_roundtable_spothub)
 target_compile_definitions(tst_roundtable_spothub PRIVATE
     NEREUS_ROUNDTABLE_CONFORMANCE_DIR="${CMAKE_SOURCE_DIR}/roundtable/conformance/v1")
+# The small Roundtable controls panel: Start/Stop, Hide your status, both
+# greyed with a reason, the refusal line, and where an existing workspace
+# and a first launch place it.
+nereus_add_test(tst_roundtable_controls)
 # Roundtable plan Task 13 (design 11.1, 11.2 Panel): the room panel the
 # applet and the pop-out show: its order, readings, earlier turns and Name,
 # the read bar, keyed, the connection line, drafts, the counter, Not sent,
 # the message menus, the mute fold, the pills and the keyboard.
 nereus_add_test(tst_roundtable_panel)
+# A live room's steady traffic remakes no earlier turn or message, and a
+# new message makes only its own row; both timed, workspace look on.
+nereus_add_test(tst_roundtable_panel_rebuild)
 # PR 657 container bugs: the Roundtable applet as a container item like any
 # other in the real MainWindow, workspace look on: Move to a new container
 # applies, a drag drops, the container Pop Out is the pop-out container (its
@@ -10380,6 +10407,33 @@ nereus_add_test(tst_roundtable_containers fakes/RemoteWindowHarness.cpp)
 # lone neighbor moves aside, folds widen only when the tags don't fit),
 # the tags a model gives, and how each link state shows them.
 nereus_add_test(tst_roundtable_tag_layout)
+# The one case of it that needs the spectrum composited as a GPU texture
+# (theTagChildRepaintsOnlyChangedTags skips offscreen), run again on the
+# caller's platform: xcb under xvfb in CI, the desktop locally. Native-window
+# rules: no offscreen override, the desktop lock, the native-window label.
+if(TEST tst_roundtable_tag_layout)
+    add_test(NAME tst_roundtable_tag_layout_gpu
+        COMMAND tst_roundtable_tag_layout theTagChildRepaintsOnlyChangedTags)
+    set_tests_properties(tst_roundtable_tag_layout_gpu PROPERTIES
+        LABELS "native-window"
+        TIMEOUT 120
+        RESOURCE_LOCK "native-window-desktop"
+        ENVIRONMENT "NEREUS_WORKSPACE_PREVIEW=0")
+    if(WIN32 AND CMAKE_VERSION VERSION_GREATER_EQUAL 3.22)
+        set_property(TEST tst_roundtable_tag_layout_gpu APPEND PROPERTY ENVIRONMENT_MODIFICATION
+            "PATH=path_list_prepend:$<TARGET_FILE_DIR:NereusSDRLib>")
+    endif()
+    if(NOT WIN32)
+        set(_rt_gpu_home "${CMAKE_CURRENT_BINARY_DIR}/test-home/tst_roundtable_tag_layout_gpu")
+        file(MAKE_DIRECTORY "${_rt_gpu_home}")
+        set_property(TEST tst_roundtable_tag_layout_gpu APPEND PROPERTY ENVIRONMENT
+            "HOME=${_rt_gpu_home}" "NEREUS_TEST_HOME=${_rt_gpu_home}")
+        if(APPLE)
+            set_property(TEST tst_roundtable_tag_layout_gpu APPEND PROPERTY ENVIRONMENT
+                "CFFIXED_USER_HOME=${_rt_gpu_home}")
+        endif()
+    endif()
+endif()
 # Overlay redesign D21 to D24: the floating view of another frequency: what it
 # says, the Tune gates, Your pan and how it closes, offscreen.
 nereus_add_test(tst_roundtable_frequency_peek)
@@ -12121,6 +12175,7 @@ nereus_add_test(tst_waveform_codec CORE_ONLY)
 nereus_add_test(tst_waveform_publisher CORE_ONLY)
 nereus_add_test(tst_waveform_history CORE_ONLY)
 nereus_add_test(tst_container_content_host)
+nereus_add_test(tst_startup_splash)
 nereus_add_test(tst_container_content_host_native NATIVE_WINDOW)
 
 # The NR3 regression compiles the production module with bounded dependency

@@ -30,11 +30,17 @@
 // Modification history (NereusSDR):
 //   2026-11-26 - Created for the modulation meters and the SSB scope.
 //                 J.J. Boyd (KG4VCF), AI-assisted via Anthropic Claude Code.
+//   2026-12-02 - paintContentInto: drawing into an image keeps the text of
+//                 a widget's paintEvent (WidgetDevicePainter). J.J. Boyd
+//                 (KG4VCF), AI-assisted via Anthropic Claude Code.
+//   2026-12-02 - Moved to another window, the widget forgets that window's
+//                 QRhi when the QRhi goes before the widget draws again
+//                 (watchOutgoingRhi). J.J. Boyd (KG4VCF), AI-assisted via
+//                 Anthropic Claude Code.
 // =================================================================
 #pragma once
 
 // NereusSDR: NEREUS_METER_GPU (and <QRhiWidget>, <rhi/qrhi.h> with it).
-#include "gui/NereusGuiExport.h"
 #include "gui/meters/MeterWidget.h"
 
 #include <QImage>
@@ -48,13 +54,15 @@ class QPainter;
 
 namespace NereusSDR {
 
-#if defined(NEREUS_METER_GPU) && !defined(NEREUS_PAINTED_TEXTURE_CPU)
+class WidgetDevicePainter;
+
+#ifdef NEREUS_METER_GPU
 using PaintedTextureBaseClass = QRhiWidget;
 #else
 using PaintedTextureBaseClass = QWidget;
 #endif
 
-class NEREUS_GUI_EXPORT PaintedTextureWidget : public PaintedTextureBaseClass {
+class PaintedTextureWidget : public PaintedTextureBaseClass {
     Q_OBJECT
 public:
     explicit PaintedTextureWidget(QWidget* parent = nullptr);
@@ -78,7 +86,7 @@ protected:
     void paintEvent(QPaintEvent* event) override;
     bool event(QEvent* event) override;
 
-#if defined(NEREUS_METER_GPU) && !defined(NEREUS_PAINTED_TEXTURE_CPU)
+#ifdef NEREUS_METER_GPU
     void initialize(QRhiCommandBuffer* cb) override;
     void render(QRhiCommandBuffer* cb) override;
     void releaseResources() override;
@@ -87,20 +95,25 @@ protected:
 private:
     // A painter on `img` set up as QPainter(this) would be on the widget.
     void preparePainter(QPainter& p) const;
+    // paintContent over what `img` holds (logical size(), the image's
+    // pixel ratio), with text drawn as on the widget (WidgetDevicePainter).
+    void paintContentInto(QImage& img);
+
+    std::unique_ptr<WidgetDevicePainter> m_devicePainter;
 
     bool   m_stale{true};
-    // AMD's D3D11 driver faults when this surface's first GPU frame uploads
-    // its texture (RX 9060 XT, Adrenalin 26.11.2). The first frame only
-    // primes the surface; the content uploads on the second.
-    bool   m_primed{false};
     quint64 m_contentPaints{0};
 
-#if defined(NEREUS_METER_GPU) && !defined(NEREUS_PAINTED_TEXTURE_CPU)
+#ifdef NEREUS_METER_GPU
     static bool platformRendersRhi();
     void paintBackdrop(QImage& img) const;
     void rebuildImage(const QSize& px, qreal dpr);
     void bindTexture();
     void dropGpuResources();
+    // QRhiWidget keeps the outgoing window's QRhi after a window change
+    // until it next draws; this clears it if that QRhi is destroyed first.
+    void watchOutgoingRhi(QRhi* outgoing);
+    void unwatchOutgoingRhi();
 
     // What the kept backdrop was painted for.
     struct BackdropKey {
@@ -117,6 +130,8 @@ private:
     std::unique_ptr<QRhiShaderResourceBindings> m_srb;
     std::unique_ptr<QRhiGraphicsPipeline> m_pipeline;
     QRhi* m_rhiUsed{nullptr};
+    // The outgoing window's QRhi this widget watches (watchOutgoingRhi).
+    QRhi* m_outgoingRhi{nullptr};
     QImage m_image;
     QImage m_backdrop;
     BackdropKey m_backdropKey;

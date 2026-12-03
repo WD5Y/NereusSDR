@@ -8,6 +8,41 @@
 //
 // =================================================================
 // Modification history (NereusSDR):
+//   2026-12-02 - The dynamic overlay's painter ends before its texture
+//                upload is described, so the upload shares the image
+//                instead of deep-copying it every frame (about 15% of the
+//                screen thread in a stack sample of the combined build).
+//                J.J. Boyd (KG4VCF), AI-assisted via Anthropic Claude Code.
+//   2026-12-02 - A waterfall tick waits for the frames that arrived before
+//                it to come back from the reduction thread
+//                (flushDeferredWaterfallTicks), so the rows of a
+//                screen-thread stall are the stall's own frames instead of
+//                the last row from before it repeated. J.J. Boyd (KG4VCF),
+//                AI-assisted via Anthropic Claude Code.
+//   2026-11-30: Lookup on QRZ asks the window's QRZ container
+//               (setQrzLookup); without one it opens the call's QRZ page.
+//               Brian Sutton (W4KZO), AI-assisted via xAI Grok. History
+//               line added in review by J.J. Boyd (KG4VCF), AI-assisted via
+//               Anthropic Claude Code (Opus 5.5).
+//   2026-11-30 - Rewound, the past spectrum goes through the pan's own
+//                spectrum averaging (the live plane's settings, its own
+//                average, fresh on entering, leaving or a jump in time)
+//                and the visual notch, and an answer is drawn on the next
+//                display tick like a live frame (JJ: playback "jittery",
+//                "ignoring the display settings"). J.J. Boyd (KG4VCF),
+//                AI-assisted via Anthropic Claude Code.
+//   2026-11-30 - Rewind asks the Core for the row just below the rows
+//                shown too, which the GPU blend weighs into the bottom
+//                line; a change of your line's font alone repaints the
+//                tag child again. J.J. Boyd (KG4VCF), AI-assisted via
+//                Anthropic Claude Code.
+//   2026-11-30 - The waterfall ring holds kWaterfallRingMarginRows rows
+//                below the rows shown, so a picture held back after a
+//                stall shows real older rows at its bottom edge, on the
+//                GPU and in drawWaterfall, instead of the oldest row
+//                repeated. Everything that counts rows shown reads
+//                m_wfVisibleRows. J.J. Boyd (KG4VCF), AI-assisted via
+//                Anthropic Claude Code.
 //   2026-11-27 - Frames waiting for the reduction thread go to it as one
 //                job and are drawn in order when it returns; a backlog
 //                over 8 frames is logged once. J.J. Boyd (KG4VCF),
@@ -50,6 +85,18 @@
 //                 (the level bar layer, refreshLevelBarSurfaces), so a
 //                 level step repaints no raster widget (screen-thread plan,
 //                 D6). AI-assisted via Anthropic Claude Code.
+//   2026-11-17: The frequency row slimmed to 16 px with short ticks along
+//                 its top edge; its numbers plain weight, and the grid text
+//                 colour defaults to the workspace's bright white-grey
+//                 instead of yellow; the LIVE button fits the slim row.
+//                 J.J. Boyd (KG4VCF), AI-assisted via Anthropic Claude Code.
+//   2026-11-18 J.J. Boyd / KG4VCF : Roundtable holds still (JJ: "roundtable
+//                 jumps around the screen"): your line is placed outside
+//                 paint (roundtableStripLineNow) and keeps its side while
+//                 only data changes; a new line re-places the open details
+//                 at once, not after the paint; a tag is as wide as the
+//                 widest callsign of its stations, not its current talker's.
+//                 AI-assisted via Anthropic Claude Code.
 //   2026-11-16 J.J. Boyd / KG4VCF : rewind plays on release (JJ's design
 //                 change): letting go of the picture in the past plays the
 //                 pan's slice from the top row at its own frequency; a
@@ -753,6 +800,7 @@
 #include "SpectrumWidget.h"
 #include "gui/ScopedChildWidget.h"
 #include "gui/PureSignalViewStyle.h"
+#include "gui/styles/WorkspacePalette.h"
 #include "gui/styles/WorkspacePreview.h"
 #include "gui/PanadapterStack.h"
 #include "gui/RemoteDisplayPresenter.h"
@@ -1442,7 +1490,12 @@ const QColor kPanDefaultBackgroundColor{0x0a, 0x0a, 0x14};
 const QColor kPanDefaultGridColor{255, 255, 255, 40};
 const QColor kPanDefaultGridFineColor{255, 255, 255, 20};
 const QColor kPanDefaultHGridColor{255, 255, 255, 40};
-const QColor kPanDefaultGridTextColor{255, 255, 0};
+// NereusSDR differs here by the maintainer's design choice (2026-11-17):
+// the workspace's bright white-grey text, not Thetis's yellow
+// (display.cs:2003 grid_text_color, AetherSDR's {255, 255, 0}). A stored
+// yellow from before is forgotten once at startup, see
+// AppSettings::forgetOldDefaultGridTextColor().
+const QColor kPanDefaultGridTextColor = QColor::fromString(Workspace::kTextPrimary);
 const QColor kPanDefaultRxZeroLineColor{255, 0, 0};
 const QColor kPanDefaultTxZeroLineColor{255, 184, 0};
 const QColor kPanDefaultBandEdgeColor{255, 0, 0};
@@ -2884,6 +2937,9 @@ void SpectrumWidget::invalidateRemoteSpectrumFrame()
     // being reduced).
     m_localReductionQueue.clear();
     ++m_localReductionGeneration;
+    // The dropped frames will not be drawn: no tick waits for them.
+    m_localFramesDrawn = m_localFramesSubmitted;
+    m_wfDeferredTicks.clear();
     recomputeExtendedMode();
     m_remoteCodec = {};
     m_pxPeakHold.clear();
@@ -3117,15 +3173,50 @@ void SpectrumWidget::onWaterfallTick()
         // transmit rows, as the one pending row was; none plays out late.
         m_remoteRowQueue.clear();
         m_remoteRowClock.reset("transmit-view");
+        m_wfDeferredTicks.clear();
         return;
     }
     // Core controls remote waterfall cadence. Replaying a cached row
     // would invent new waterfall time during loss or a paused session;
     // R-R3-21: a remote pan draws only the rows its queue holds.
     if (m_remoteSpectrum) {
+        m_wfDeferredTicks.clear();
         drainRemoteWaterfallRows();
         return;
     }
+    // 2026-12-02: frames that arrived before this tick and are still on the
+    // reduction thread are drawn first; the tick writes its row after them
+    // (m_wfDeferredTicks in SpectrumWidget.h has the why). A tick with
+    // ticks already waiting waits behind them, so rows keep their order.
+    if (m_localFramesDrawn < m_localFramesSubmitted || !m_wfDeferredTicks.empty()) {
+        if (m_wfDeferredTicks.size() >= kMaxDeferredWaterfallTicks) {
+            m_wfDeferredTicks.pop_front();
+            writeLocalTickerRow();
+        }
+        m_wfDeferredTicks.push_back(m_localFramesSubmitted);
+        flushDeferredWaterfallTicks();
+        return;
+    }
+    writeLocalTickerRow();
+}
+
+void SpectrumWidget::flushDeferredWaterfallTicks()
+{
+    while (!m_wfDeferredTicks.empty()
+           && m_wfDeferredTicks.front() <= m_localFramesDrawn) {
+        m_wfDeferredTicks.pop_front();
+        // A transmit view or a remote pan since the tick: its rows come
+        // from elsewhere, as onWaterfallTick would have found.
+        if (m_txExternalWaterfall || m_remoteSpectrum) {
+            m_wfDeferredTicks.clear();
+            return;
+        }
+        writeLocalTickerRow();
+    }
+}
+
+void SpectrumWidget::writeLocalTickerRow()
+{
     const bool imdFreshReceiverRow = m_pendingWfPixelsDbmDirty
         && m_imdPresenter.frame().context.sourceEligible;
     const quint64 imdAcceptedOrdinal = m_pendingWfImdAcceptedOrdinal;
@@ -3758,6 +3849,9 @@ double SpectrumWidget::waterfallCatchUpRows(qint64 nowMs)
     if (!m_wfLive || m_remoteSpectrum) {
         m_wfCatchUp.reset();
         return 0.0;
+    }
+    if (m_wfCatchUpRowsForTest >= 0) {
+        return double(m_wfCatchUpRowsForTest);
     }
     return m_wfCatchUp.advance(nowMs, waterfallRowPeriodMs(),
                                double(m_displayTimer.interval()));
@@ -4412,6 +4506,7 @@ void SpectrumWidget::setSpectrumAveraging(SpectrumAveraging a)
     // Reset avenger state so mode change doesn't carry stale history.
     // From WDSP analyzer.c:1854 [v2.10.3.13] SetDisplayAverageMode re-init.
     requestSpectrumAveragingClear();
+    resetDsrPastAverage();   // the rewound average too
     scheduleSettingsSave();
     update();
     announceDisplaySetting(QStringLiteral("DisplaySpectrumAveraging"));
@@ -6649,7 +6744,7 @@ int SpectrumWidget::effectiveDssRowDivider() const
     if (m_dssRowDivider > 0) {
         return m_dssRowDivider;
     }
-    return std::clamp(qRound(double(m_waterfall.height()) / kDssVisibleRows),
+    return std::clamp(qRound(double(m_wfVisibleRows) / kDssVisibleRows),
                        1, kDssMaxAutoRowDivider);
 }
 
@@ -7109,15 +7204,19 @@ void SpectrumWidget::setFreqScaleFontPx(int px)
 }
 
 // From AetherSDR src/gui/SpectrumWidget.cpp:16989-16996 [@1e0718ad]
-// NereusSDR, based on AetherSDR: the default text is 10 px in a 28 px
+// NereusSDR, based on AetherSDR: the default text is 10 px in a 16 px
 // strip (AetherSDR: 8 pt in 20), so the strip only grows when the chosen
-// text plus AetherSDR's 6 px of padding is taller than 28.
+// text plus AetherSDR's 6 px of padding is taller than 16.
+// NereusSDR differs here by the maintainer's design choice (2026-11-17):
+// 16 px, was 28. At the default size the row still holds a whole line of
+// the text as drawn (the workspace look's 11 px minimum) under the ticks.
 int SpectrumWidget::freqScaleHeight() const
 {
-    if (m_freqScaleFontPx <= kPanDefaultFreqScaleFontPx) {
-        return kFreqScaleH;
-    }
     QFont f = font();
+    if (m_freqScaleFontPx <= kPanDefaultFreqScaleFontPx) {
+        f.setPixelSize(WorkspacePreview::readableTextPixelSize(kPanDefaultFreqScaleFontPx));
+        return std::max(kFreqScaleH, QFontMetrics(f).height() + kFreqScaleTickH);
+    }
     f.setPixelSize(m_freqScaleFontPx);
     return std::max(kFreqScaleH, QFontMetrics(f).height() + 6);
 }
@@ -7192,7 +7291,7 @@ void SpectrumWidget::resetDisplayColorsToDefaults()
     // m_gridColor default
     // m_gridFineColor default
     // m_hGridColor default
-    // m_gridTextColor default (yellow)
+    // m_gridTextColor default (white-grey since 2026-11-17, was yellow)
     // m_bandEdgeColor default (red)
     // Zero-line colours — Plan 4 D9c-1 (unchanged values, kept for test compat)
     // red — Thetis convention
@@ -7385,9 +7484,11 @@ void SpectrumWidget::updateSpectrumLinear(int receiverId,
     std::optional<LocalReductionJob> job = prepareLocalReduction(
         receiverId, binsLinear, windowEnb, dbmOffset, computedAfterInputPurge);
     if (!job) { return; }
+    job->sequence = ++m_localFramesSubmitted;
     attachDrawnRows(*job);
     NereusSDR::PanReducedFrame frame = m_localPipeline->process(std::move(job->input));
     finishLocalReduction(*job, std::move(frame));
+    flushDeferredWaterfallTicks();
 }
 
 void SpectrumWidget::submitSpectrumLinear(int receiverId,
@@ -7399,6 +7500,7 @@ void SpectrumWidget::submitSpectrumLinear(int receiverId,
     std::optional<LocalReductionJob> job = prepareLocalReduction(
         receiverId, binsLinear, windowEnb, dbmOffset, computedAfterInputPurge);
     if (!job) { return; }
+    job->sequence = ++m_localFramesSubmitted;
     m_localReductionQueue.push_back(std::move(*job));
     reduceNextQueuedFrame();
 }
@@ -7456,6 +7558,9 @@ void SpectrumWidget::reduceNextQueuedFrame()
                 // from a slot of this one joins the queue behind them.
                 m_localReductionInFlight = (i + 1 < jobs->size());
                 finishLocalReduction((*jobs)[i], std::move((*frames)[i]));
+                // The ticks that came after this frame and before the next
+                // write their rows now, between the two.
+                flushDeferredWaterfallTicks();
             }
             m_localReductionInFlight = false;
             if (m_localReductionQueue.empty()) {
@@ -7470,6 +7575,56 @@ void SpectrumWidget::attachDrawnRows(LocalReductionJob& job)
 {
     job.input.renderedPixels = m_renderedPixels;
     job.input.wfRenderedPixels = m_wfRenderedPixels;
+}
+
+namespace {
+
+// One plane's reduction settings (prepareLocalReduction's, moved here on
+// 2026-11-30 so the rewound average takes the same).
+NereusSDR::PanReductionPlane reductionPlaneFor(SpectrumDetector detector,
+                                               SpectrumAveraging averaging,
+                                               float averageAlpha,
+                                               int averageTimeMs,
+                                               int displayIntervalMs)
+{
+    auto avengerMode = [](SpectrumAveraging m) -> int {
+        // Wire-format integer codes per WDSP analyzer.c:464 [v2.10.3.13].
+        switch (m) {
+        case SpectrumAveraging::None:         return 0;
+        case SpectrumAveraging::Recursive:    return 1;
+        case SpectrumAveraging::TimeWindow:   return 2;
+        case SpectrumAveraging::LogRecursive: return 3;
+        default: return 0;
+        }
+    };
+    // Reuse recomputeAverageAlphas' existing native timer authority for
+    // accepted call 51. Remote rows are already reduced by their endpoint.
+    constexpr int kMillisecondsPerSecond = 1000;
+    constexpr int kFallbackAverageFps = 30; // recomputeAverageAlphas existing fallback
+    const int intervalMs = displayIntervalMs;
+    const int averageFps = (intervalMs > 0)
+        ? qMax(1, kMillisecondsPerSecond / intervalMs) : kFallbackAverageFps;
+
+    NereusSDR::PanReductionPlane plane;
+    plane.detector      = detector;
+    plane.averageMode   = avengerMode(averaging);
+    plane.averageAlpha  = static_cast<double>(averageAlpha);
+    plane.averageFrames = SpectrumAvenger::windowFramesForTimeMs(averageTimeMs, averageFps);
+    return plane;
+}
+
+} // namespace
+
+NereusSDR::PanReductionPlane SpectrumWidget::spectrumReductionPlane() const
+{
+    return reductionPlaneFor(m_spectrumDetector, m_spectrumAveraging, m_spectrumAverageAlpha,
+                             m_spectrumAverageTimeMs, m_displayTimer.interval());
+}
+
+NereusSDR::PanReductionPlane SpectrumWidget::waterfallReductionPlane() const
+{
+    return reductionPlaneFor(m_waterfallDetector, m_waterfallAveraging, m_waterfallAverageAlpha,
+                             m_waterfallAverageTimeMs, m_displayTimer.interval());
 }
 
 std::optional<SpectrumWidget::LocalReductionJob> SpectrumWidget::prepareLocalReduction(
@@ -7578,16 +7733,11 @@ std::optional<SpectrumWidget::LocalReductionJob> SpectrumWidget::prepareLocalRed
     const bool islandVisible = (sliceCount > 0) && (islandWidth > 0);
     if (!islandVisible && !m_extendedMode) { return std::nullopt; }
 
-    auto avengerMode = [](SpectrumAveraging m) -> int {
-        // Wire-format integer codes per WDSP analyzer.c:464 [v2.10.3.13].
-        switch (m) {
-        case SpectrumAveraging::None:         return 0;
-        case SpectrumAveraging::Recursive:    return 1;
-        case SpectrumAveraging::TimeWindow:   return 2;
-        case SpectrumAveraging::LogRecursive: return 3;
-        default: return 0;
-        }
-    };
+    LocalReductionJob job;
+    NereusSDR::PanReductionInput& in = job.input;
+    in.binsLinear = binsLinear;
+    in.windowEnb = windowEnb;
+    in.dbmOffset = dbmOffset;
 
     LocalReductionJob job;
     NereusSDR::PanReductionInput& in = job.input;
@@ -7603,27 +7753,11 @@ std::optional<SpectrumWidget::LocalReductionJob> SpectrumWidget::prepareLocalRed
     cfg.spanHz         = m_bandwidthHz;
     cfg.streamCentreHz = m_ddcCenterHz;
     cfg.sampleRateHz   = m_sampleRateHz;
-    // Reuse recomputeAverageAlphas' existing native timer authority for
-    // accepted call 51. Remote rows are already reduced by their endpoint.
-    constexpr int kMillisecondsPerSecond = 1000;
-    constexpr int kFallbackAverageFps = 30; // recomputeAverageAlphas existing fallback
-    const int intervalMs = m_displayTimer.interval();
-    const int averageFps = (intervalMs > 0)
-        ? qMax(1, kMillisecondsPerSecond / intervalMs) : kFallbackAverageFps;
-
     // --- Spectrum plane: detector -> avenger -> m_renderedPixels (dBm) ---
-    in.spectrum.detector      = m_spectrumDetector;
-    in.spectrum.averageMode   = avengerMode(m_spectrumAveraging);
-    in.spectrum.averageAlpha  = static_cast<double>(m_spectrumAverageAlpha);
-    in.spectrum.averageFrames = SpectrumAvenger::windowFramesForTimeMs(
-        m_spectrumAverageTimeMs, averageFps);
+    in.spectrum = spectrumReductionPlane();
 
     // --- Waterfall plane: own detector + avenger -> m_wfRenderedPixels ---
-    in.waterfall.detector      = m_waterfallDetector;
-    in.waterfall.averageMode   = avengerMode(m_waterfallAveraging);
-    in.waterfall.averageAlpha  = static_cast<double>(m_waterfallAverageAlpha);
-    in.waterfall.averageFrames = SpectrumAvenger::windowFramesForTimeMs(
-        m_waterfallAverageTimeMs, averageFps);
+    in.waterfall = waterfallReductionPlane();
 
     // Pipeline state changed since the last frame reduced.
     in.clearSpectrumAveraging = m_pendingSpectrumAveragingClear;
@@ -7698,6 +7832,7 @@ std::optional<SpectrumWidget::LocalReductionJob> SpectrumWidget::prepareLocalRed
 void SpectrumWidget::finishLocalReduction(const LocalReductionJob& job,
                                           NereusSDR::PanReducedFrame&& frame)
 {
+    m_localFramesDrawn = std::max(m_localFramesDrawn, job.sequence);
     // A pan that became remote while this frame was reduced draws only the
     // Core's rows.
     if (m_remoteSpectrum) { return; }
@@ -8079,9 +8214,14 @@ void SpectrumWidget::rebuildWaterfallImage()
     const SpectrumLayout layout = spectrumLayout();
     const int wfW = layout.waterfall.width();
     const int wfH = layout.waterfall.height();
+    // 2026-11-30: the ring holds kWaterfallRingMarginRows rows below the
+    // wfH rows shown (WaterfallCatchUp.h), so a picture held back by the
+    // catch-up has real older rows for its bottom edge. The buffer's
+    // bucket is checked at the ring's size, the size it is shaped to.
+    const int ringRows = wfH + kWaterfallRingMarginRows;
     if (wfW > 0 && wfH > 0 && (m_waterfall.isNull() ||
-        m_waterfall.width() != wfW || m_waterfall.height() != wfH)) {
-        const QSize wfSize(wfW, wfH);
+        m_waterfall.width() != wfW || m_waterfall.height() != ringRows)) {
+        const QSize wfSize(wfW, ringRows);
         // Screen-thread plan (D7): while a resize is settling, a size that
         // needs a new buffer keeps the previous image, which goes on
         // taking rows and is drawn scaled into the new rectangle; the
@@ -8098,6 +8238,7 @@ void SpectrumWidget::rebuildWaterfallImage()
         // set of the whole process: the spectrum drew one frame a second
         // while JJ resized it.
         m_waterfallStore.reshape(m_waterfall, wfSize, QImage::Format_RGB32);
+        m_wfVisibleRows = wfH;
         m_waterfall.fill(WorkspacePreview::dataBackground(QColor(0x0f, 0x0f, 0x1a), "app-bg"));
         m_wfWriteRow = 0;
         m_wfCatchUp.reset();
@@ -8909,42 +9050,30 @@ void SpectrumWidget::drawWaterfall(QPainter& p, const QRect& wfRect)
     // Ring buffer display — newest row at top, oldest at bottom (normal scroll).
     // From Thetis display.cs:7719-7729: new row written at top, old content shifts down.
     // W5 (reverse scroll) removed in Task 2.8; migration in Task 5.1.
-    int wfH = m_waterfall.height();
+    // 2026-11-30: the ring holds kWaterfallRingMarginRows rows below the
+    // shownRows rows the picture shows (WaterfallCatchUp.h); shownRows are
+    // drawn, from the newest down.
+    const int ringRows = m_waterfall.height();
+    const int shownRows = std::clamp(m_wfVisibleRows, 1, ringRows);
 
     // Screen-thread plan (D9): this path has no glide, so it is held back by
     // the whole catch-up rows (WaterfallCatchUp.h), 0 in steady running:
-    // the picture then starts that many rows below the newest and, as the
-    // GPU shader does, the bottom lines repeat the oldest row held.
+    // the picture then starts that many rows below the newest, and the
+    // ring's margin gives its bottom lines the real older rows.
     const int catchUpRows = std::clamp(
         static_cast<int>(std::floor(waterfallCatchUpRows(QDateTime::currentMSecsSinceEpoch()))),
-        0, std::max(0, wfH - 1));
-    if (catchUpRows > 0) {
-        const int shownRows = wfH - catchUpRows;
-        const int firstRow = (m_wfWriteRow + catchUpRows) % wfH;
-        const int firstPart = std::min(shownRows, wfH - firstRow);
-        p.drawImage(QRect(wfRect.left(), wfRect.top(), wfRect.width(), firstPart),
-                    m_waterfall, QRect(0, firstRow, m_waterfall.width(), firstPart));
-        if (shownRows > firstPart) {
-            p.drawImage(QRect(wfRect.left(), wfRect.top() + firstPart, wfRect.width(),
-                              shownRows - firstPart),
-                        m_waterfall, QRect(0, 0, m_waterfall.width(), shownRows - firstPart));
-        }
-        const int oldestRow = (m_wfWriteRow + wfH - 1) % wfH;
-        p.drawImage(QRect(wfRect.left(), wfRect.top() + shownRows, wfRect.width(), catchUpRows),
-                    m_waterfall, QRect(0, oldestRow, m_waterfall.width(), 1));
-    } else {
-        // Part 1 (top of screen): from writeRow to end of image
-        int part1Rows = wfH - m_wfWriteRow;
-        if (part1Rows > 0) {
-            QRect src(0, m_wfWriteRow, m_waterfall.width(), part1Rows);
-            QRect dst(wfRect.left(), wfRect.top(), wfRect.width(), part1Rows);
-            p.drawImage(dst, m_waterfall, src);
-        }
-        if (m_wfWriteRow > 0) {
-            QRect src(0, 0, m_waterfall.width(), m_wfWriteRow);
-            QRect dst(wfRect.left(), wfRect.top() + part1Rows, wfRect.width(), m_wfWriteRow);
-            p.drawImage(dst, m_waterfall, src);
-        }
+        0, ringRows - shownRows);
+    // Part 1 (top of screen): from writeRow to end of image
+    // (2026-11-30: from the first row shown, writeRow plus the catch-up
+    // rows; part 2 wraps to the image's first row.)
+    const int firstRow = (m_wfWriteRow + catchUpRows) % ringRows;
+    const int firstPart = std::min(shownRows, ringRows - firstRow);
+    p.drawImage(QRect(wfRect.left(), wfRect.top(), wfRect.width(), firstPart),
+                m_waterfall, QRect(0, firstRow, m_waterfall.width(), firstPart));
+    if (shownRows > firstPart) {
+        p.drawImage(QRect(wfRect.left(), wfRect.top() + firstPart, wfRect.width(),
+                          shownRows - firstPart),
+                    m_waterfall, QRect(0, 0, m_waterfall.width(), shownRows - firstPart));
     }
 
     if (!qFuzzyCompare(opacity, 1.0f)) {
@@ -9095,6 +9224,10 @@ void SpectrumWidget::drawFreqScale(QPainter& p, const QRect& r)
     // From AetherSDR src/gui/SpectrumWidget.cpp:17009-17011 [@1e0718ad]
     QFont font = WorkspacePreview::readableFont(p.font(), p.device());
     font.setPixelSize(WorkspacePreview::readableTextPixelSize(m_freqScaleFontPx));
+    // NereusSDR differs here by the maintainer's design choice (2026-11-17):
+    // plain weight. The painter arrives carrying the band plan's bold label
+    // font (drawBandPlan), which made these numbers bold.
+    font.setWeight(QFont::Normal);
     p.setFont(font);
     // From Thetis display.cs:2003 — grid_text_color (now configurable).
     p.setPen(m_gridTextColor);
@@ -9130,6 +9263,25 @@ void SpectrumWidget::drawFreqScale(QPainter& p, const QRect& r)
     // 25 kHz) needs the third decimal; Auto keeps the decimals it had.
     const bool fixedNeedsKhzDigit = m_freqGridSpacingHz > 0
         && (m_freqGridSpacingHz % 10000) != 0;
+
+    // NereusSDR differs here by the maintainer's design choice (2026-11-17):
+    // short ticks along the row's top edge, at every label position and
+    // evenly between neighbouring ones (kFreqScaleTicksPerLabel per label
+    // step), all the same length, in the label colour at about half opacity.
+    // They follow the labels' thinning: a thinned-out grid line gets a tick
+    // when it falls on one of the in-between marks.
+    {
+        const double tickStep = freqStep * labelEvery / kFreqScaleTicksPerLabel;
+        QColor tickColor = m_gridTextColor;
+        tickColor.setAlpha(kFreqScaleTickAlpha);
+        const double lowHz = m_centerHz - m_bandwidthHz / 2.0;
+        const double highHz = m_centerHz + m_bandwidthHz / 2.0;
+        if (tickStep > 0.0) {
+            for (double t = std::ceil(lowHz / tickStep) * tickStep; t < highHz; t += tickStep) {
+                p.fillRect(QRect(hzToX(t, r), r.top(), 1, kFreqScaleTickH), tickColor);
+            }
+        }
+    }
 
     double startFreq = std::ceil((m_centerHz - m_bandwidthHz / 2.0) / freqStep) * freqStep;
     for (double f = startFreq; f < m_centerHz + m_bandwidthHz / 2.0; f += freqStep) {
@@ -9167,7 +9319,9 @@ void SpectrumWidget::drawFreqScale(QPainter& p, const QRect& r)
         // Position the cached text inside the same 60-wide rect that
         // drawText was using, honoring the configured alignment.  The
         // rect itself isn't drawn; it's only used to anchor the label.
-        const QRectF textRect(x - 30, r.top() + 2, 60, r.height() - 2);
+        // The numbers sit below the ticks, centred in the room left.
+        const QRectF textRect(x - 30, r.top() + kFreqScaleTickH, 60,
+                              r.height() - kFreqScaleTickH);
         const QSizeF labelSize = cit.value().size();
         qreal lx = textRect.left();   // AlignLeft default
         if (baseFlags & Qt::AlignHCenter) {
@@ -9509,7 +9663,7 @@ void SpectrumWidget::drawTimeScale(QPainter& p, const QRect& wfRect)
     // Rewind (Task 24): your transmit rows, marked down the strip's left
     // edge while it shows times.
     if (!m_wfLive && !m_waterfall.isNull() && wfRect.height() > 0) {
-        const int rows = m_waterfall.height();
+        const int rows = std::max(1, m_wfVisibleRows);
         const QColor yours(0xff, 0x5a, 0x5a);
         int runStart = -1;
         for (int y = 0; y <= rows; ++y) {
@@ -9798,7 +9952,7 @@ int SpectrumWidget::waterfallHistoryCapacityRows() const
 
 int SpectrumWidget::maxWaterfallHistoryOffsetRows() const
 {
-    const int own = std::max(0, m_wfHistoryRowCount - m_waterfall.height());
+    const int own = std::max(0, m_wfHistoryRowCount - m_wfVisibleRows);
     if (!m_dsrAvailable || m_dsrOldestUtcMs <= 0) {
         return own;
     }
@@ -10057,7 +10211,12 @@ void SpectrumWidget::rebuildWaterfallViewport(double centerHz, double bandwidthH
                         dst[x] = dbmToRgb(row->dbm[qsizetype(k)] + coreRowCalDb);
                     }
                 }
-            } else if (!dsrAnswered(t)) {
+            } else if (y <= m_wfVisibleRows && !dsrAnswered(t)) {
+                // The rows shown are asked for, and the one just below
+                // them: at glide 0 the shader blends it into the bottom
+                // line (waterfall.frag), so left black it dims that line.
+                // The rest of the ring's margin is for the live catch-up
+                // (WaterfallCatchUp.h). The loop's bound keeps y in the ring.
                 if (missing == 0) {
                     missingToMs = t;   // the top row: the newest
                 }
@@ -10129,6 +10288,7 @@ void SpectrumWidget::setWaterfallLive(bool live)
         // Rewind (Task 24): the picture and the spectrum are live again.
         m_dsrRewound = false;
         m_dsrPastTrace = NereusSDR::DsrPastFrames{};
+        resetDsrPastAverage();
         m_dsrSpectrumInFlight = false;
         m_dsrDrawing = false;
         m_dsrRowsRefusal.clear();
@@ -10157,7 +10317,8 @@ QRect SpectrumWidget::waterfallTimeScaleRect(const QRect& wfRect) const
 }
 
 // From AetherSDR SpectrumWidget.cpp:728-735 [@0cd4559]
-//   adapter: NereusSDR uses kFreqScaleH = 28 (vs AetherSDR's 20),
+//   adapter: NereusSDR uses kFreqScaleH = 16 (vs AetherSDR's 20; 28 until
+//   2026-11-17),
 //   button Y inset adjusted accordingly.
 QRect SpectrumWidget::waterfallLiveButtonRect(const QRect& wfRect) const
 {
@@ -10167,10 +10328,19 @@ QRect SpectrumWidget::waterfallLiveButtonRect(const QRect& wfRect) const
     // when paused (strip widens to 72 px and the user is actively trying
     // to click it to resume — bigger target is friendlier).
     const int buttonW = m_wfLive ? 32 : 40;
-    const int buttonH = m_wfLive ? 16 : 20;
     const int padding = m_wfLive ? 2 : 4;
     const int buttonX = strip.right() - buttonW - 2;
-    const int buttonY = wfRect.top() - freqScaleHeight() + padding;
+    // Anchored to the frequency scale row, so the Roundtable strip between
+    // the scale and the waterfall leaves it where it was.
+    // NereusSDR, 2026-11-17: the row is 16 px at the default text size, so
+    // the button keeps its height only while the row has room for it and
+    // its padding; otherwise it shrinks to the row less 1 px above and
+    // below (the maintainer's slim row), so it never reaches past the row.
+    constexpr int kLiveButtonMinInset = 1;
+    const QRect row = spectrumLayout().frequency;
+    const int rowH = row.height() > 0 ? row.height() : freqScaleHeight();
+    const int buttonH = std::min(m_wfLive ? 16 : 20, rowH - 2 * kLiveButtonMinInset);
+    const int buttonY = row.top() + std::min(padding, (rowH - buttonH) / 2);
     return QRect(buttonX, buttonY, buttonW, buttonH);
 }
 
@@ -10346,7 +10516,7 @@ void SpectrumWidget::askDsrRows(qint64 fromMs, qint64 toMs, int missing)
     m_dsrRowsInFlight = true;
     m_dsrInFlightFromMs = fromMs;
     m_dsrInFlightToMs = toMs;
-    if (missing * kDsrDrawingShareDivisor >= std::max(1, m_waterfall.height())) {
+    if (missing * kDsrDrawingShareDivisor >= std::max(1, m_wfVisibleRows)) {
         // Much of the picture waits: dim it with "Drawing" until it comes.
         m_dsrDrawing = true;
         m_dsrDrawingAtMs = waterfallTopUtcMs();
@@ -10383,7 +10553,7 @@ void SpectrumWidget::addDsrPastRows(const NereusSDR::DsrPastFrames& rows)
         m_dsrDrawing = false;
     }
     // Keep the rows nearest the picture.
-    const qsizetype keep = qsizetype(std::max(1, m_waterfall.height())) * kDsrCacheHeights;
+    const qsizetype keep = qsizetype(std::max(1, m_wfVisibleRows)) * kDsrCacheHeights;
     if (m_dsrRows.size() > keep) {
         const qint64 top = waterfallTopUtcMs();
         while (m_dsrRows.size() > keep) {
@@ -10454,11 +10624,19 @@ void SpectrumWidget::setDsrRewound(bool rewound, qint64 playedUtcMs)
     const bool was = m_dsrRewound;
     m_dsrRewound = rewound;
     if (rewound) {
+        // Entering the past: its average starts from its first frame.
+        if (!was) {
+            resetDsrPastAverage();
+        }
         if (playedUtcMs > 0) {
             const int age = std::clamp(waterfallAgeForUtcMs(playedUtcMs), 0,
                                        maxWaterfallHistoryOffsetRows());
             // Already following: a row or two of drift is left alone.
             if (!was || std::abs(age - m_wfHistoryOffsetRows) > 2) {
+                // More is a jump in time: the average starts again there.
+                if (was) {
+                    resetDsrPastAverage();
+                }
                 m_wfHistoryOffsetRows = age;
             }
         }
@@ -10468,6 +10646,7 @@ void SpectrumWidget::setDsrRewound(bool rewound, qint64 playedUtcMs)
         askDsrPastSpectrum();
     } else {
         m_dsrPastTrace = NereusSDR::DsrPastFrames{};
+        resetDsrPastAverage();
         m_dsrSpectrumInFlight = false;
     }
     markOverlayDirty();
@@ -10523,13 +10702,18 @@ void SpectrumWidget::setDsrPastSpectrum(const NereusSDR::DsrPastFrames& frame)
     if (!m_dsrRewound) {
         return;
     }
+    // The PAST tag is in the static overlay: redrawn when it appears.
+    const bool tagWas = !m_dsrPastTrace.rows.isEmpty();
     m_dsrPastTrace = frame;
-    substituteDsrPastTrace();
-    updateReducedSpectrumOverlays();
+    averageDsrPastFrame();
+    updateReducedSpectrumOverlays();   // substitutes the trace first
+    // Drawn on the next display tick, as a live frame is (m_hasNewSpectrum),
+    // so answers that come unevenly still show at the display's own pace.
     m_hasNewSpectrum = true;
     emit spectrumFrameRendered();
-    markOverlayDirty();
-    update();
+    if (!tagWas && !m_dsrPastTrace.rows.isEmpty()) {
+        markOverlayDirty();
+    }
     // An answer that took a frame or more: the moment has moved on, so the
     // next is asked for now rather than on the next tick.
     askDsrPastSpectrum();
@@ -10540,12 +10724,59 @@ void SpectrumWidget::dsrPastSpectrumRefused()
     m_dsrSpectrumInFlight = false;
 }
 
+void SpectrumWidget::resetDsrPastAverage()
+{
+    m_dsrPastAvenger.clear();
+    m_dsrPastAveraged.clear();
+}
+
+void SpectrumWidget::averageDsrPastFrame()
+{
+    if (m_dsrPastTrace.rows.isEmpty()) {
+        return;
+    }
+    const QVector<float>& past = m_dsrPastTrace.rows.constFirst();
+    if (past.isEmpty()) {
+        return;
+    }
+    // The live trace's averaging, as PanSpectrumPipeline runs it on a live
+    // frame (SpectrumReducer::reduce: the avenger after the detector). The
+    // Core already took the Peak detector and the window's dBm offset
+    // (DsrPastRenderer::toPixels), so the points go in as linear power with
+    // no further scale.
+    const NereusSDR::PanReductionPlane plane = spectrumReductionPlane();
+    // After a reset (resetDsrPastAverage) or a new layout the average
+    // starts from this frame.
+    const bool fresh = m_dsrPastAveraged.size() != past.size();
+    if (m_dsrPastAvenger.numPixels() != past.size()) {
+        m_dsrPastAvenger.resize(int(past.size()));
+    }
+    if (plane.averageMode == SpectrumAvenger::kTimeWindowMode) {
+        m_dsrPastAvenger.setNumAverage(plane.averageFrames);
+    }
+    QVector<float> linear(past.size());
+    for (qsizetype k = 0; k < past.size(); ++k) {
+        linear[k] = std::pow(10.0f, past[k] / 10.0f);
+    }
+    // Fresh, it starts from this frame rather than climbing from WDSP's
+    // starting value (-160 dB in Log Recursive): the first frame there is
+    // drawn as it is and the next ones average onto it, as a warm live
+    // trace looks.
+    if (fresh) {
+        m_dsrPastAvenger.clear();
+        m_dsrPastAvenger.startFrom(linear, plane.averageMode, 1.0);
+    }
+    m_dsrPastAvenger.apply(linear, plane.averageMode, plane.averageAlpha, 1.0, {}, false, 0.0,
+                           m_dsrPastAveraged);
+}
+
 void SpectrumWidget::substituteDsrPastTrace()
 {
     if (!m_dsrRewound || m_dsrPastTrace.rows.isEmpty() || m_dsrPastTrace.hzPerBin <= 0.0) {
         return;
     }
-    const QVector<float>& past = m_dsrPastTrace.rows.constFirst();
+    const QVector<float>& past = m_dsrPastAveraged.size() == m_dsrPastTrace.rows.constFirst().size()
+        ? m_dsrPastAveraged : m_dsrPastTrace.rows.constFirst();
     const int n = !m_renderedPixels.isEmpty() ? int(m_renderedPixels.size())
                                               : qMax(width() - effectiveStripW(), 800);
     if (m_renderedPixels.size() != n) {
@@ -10557,6 +10788,14 @@ void SpectrumWidget::substituteDsrPastTrace()
         const double k = std::floor((hz - m_dsrPastTrace.firstBinHz) / m_dsrPastTrace.hzPerBin);
         m_renderedPixels[x] = k >= 0.0 && k < double(past.size())
             ? past[qsizetype(k)] : NereusSDR::DsrPastRenderer::kFloorDbm;
+    }
+    // The visual notch dents the past trace as a live one (the pipeline's
+    // notchDent), and the S-meter reads it undented (measurementPixels).
+    if (visualNotchWillDent()) {
+        m_undentedPixels = m_renderedPixels;
+        applyVisualNotchDent(m_renderedPixels);
+    } else {
+        m_undentedPixels.clear();
     }
 }
 
@@ -10585,6 +10824,8 @@ void SpectrumWidget::dsrPlayFromTop()
     }
     m_dsrPlayRefusal.clear();
     markOverlayDirty();
+    // A new moment: the past average starts again from its first frame.
+    resetDsrPastAverage();
     if (m_dsrRewound) {
         // Already playing the past: the sound follows the picture's top.
         emit dsrPastSeekWanted(waterfallTopUtcMs());
@@ -11038,7 +11279,7 @@ std::optional<qreal> SpectrumWidget::imdEventY(quint64 sequence,
         return std::nullopt;
     }
     return ImdWaterfallAnnotations::visibleRowY(static_cast<int>(age),
-        m_wfHistoryOffsetRows, m_waterfall.height(), glideRows);
+        m_wfHistoryOffsetRows, m_wfVisibleRows, glideRows);
 }
 
 // Phase 3F Sub-Epic F Task 6: store the latest per-ADC wideband bins.
@@ -14181,7 +14422,7 @@ bool roundtableCardRowsEqual(const QVector<RoundtableCardRow>& a, const QVector<
         const RoundtableCardRow& x = a.at(i);
         const RoundtableCardRow& y = b.at(i);
         if (x.call != y.call || x.dbm != y.dbm || x.ageMs != y.ageMs || x.you != y.you || x.old != y.old
-            || x.peakDbm != y.peakDbm || x.hasPeak != y.hasPeak) {
+            || x.peakDbm != y.peakDbm || x.hasPeak != y.hasPeak || x.reported != y.reported || x.id != y.id) {
             return false;
         }
     }
@@ -14228,6 +14469,24 @@ QFont roundtableTagFont(const QPaintDevice* device, int pixels, int weight)
     return font;
 }
 
+// The words a tag may name while its stations stay: its own label and each of
+// its stations' callsigns. A tag is as wide as the widest of them, so a key or
+// an unkey there renames it in place and moves no neighbor.
+QStringList roundtableTagLabelChoices(const RoundtableTag& tag)
+{
+    QStringList choices{tag.label};
+    for (const QJsonValue& value : tag.stations) {
+        const QJsonObject station = value.toObject();
+        const QString call = station.value(QStringLiteral("callsign")).toString();
+        const int nth = station.value(QStringLiteral("nth")).toInt(1);
+        const QString label = nth > 1 ? QStringLiteral("%1 (%2)").arg(call).arg(nth) : call;
+        if (!label.isEmpty() && !choices.contains(label)) {
+            choices.append(label);
+        }
+    }
+    return choices;
+}
+
 QString roundtableFoldWho(const RoundtableTag& tag)
 {
     if (static_cast<RoundtableGlyph>(tag.state) == RoundtableGlyph::Unknown) {
@@ -14250,9 +14509,11 @@ void SpectrumWidget::setRoundtableTags(const QList<RoundtableTag>& tags, Roundta
     ++m_roundtableTagContentSerial;
     // The child repaints the tags. The spectrum frame is left alone.
     refreshRoundtableTagLayer();
+    announceRoundtableStripLine();
 }
 
-// Each tag is as wide as its own text (D20), within the bound. A paint with
+// Each tag is as wide as its own text (D20) at its widest station's callsign,
+// within the bound. A paint with
 // nothing new measures nothing; new tags measure only text not yet seen.
 void SpectrumWidget::measureRoundtableTags(const QFont& labelFont, const QFont& countFont, const QPaintDevice* device)
 {
@@ -14270,15 +14531,21 @@ void SpectrumWidget::measureRoundtableTags(const QFont& labelFont, const QFont& 
         + kRoundtableTagInnerGap + kRoundtableTagPadRight;
     for (RoundtableTag& tag : m_roundtablePanTags) {
         const QString count = roundtableTagCountText(tag);
-        const int names = roundtableTagNameLines(tag);
-        QString key = tag.label + QChar(0x1f) + count;
+        const int names = roundtableTagNames(tag);
+        // A double names who is on it; any other tag takes room for any of its stations.
+        const QStringList choices = names > 0 ? QStringList{tag.label} : roundtableTagLabelChoices(tag);
+        QString key = choices.join(QChar(0x1e)) + QChar(0x1f) + count;
         for (int k = 0; k < names; ++k) {
             key += QChar(0x1f) + tag.keyed.at(k);
         }
         auto found = m_roundtableTagWidths.constFind(key);
         if (found == m_roundtableTagWidths.constEnd()) {
+            int labelWidth = 0;
+            for (const QString& choice : choices) {
+                labelWidth = std::max(labelWidth, labelMetrics.horizontalAdvance(choice));
+            }
             // 2 px over: advances round, and a name must not elide at its own width.
-            int width = fixed + labelMetrics.horizontalAdvance(tag.label) + 2;
+            int width = fixed + labelWidth + 2;
             if (names == 0 && !count.isEmpty()) {
                 width += labelMetrics.horizontalAdvance(QLatin1Char(' ')) + countMetrics.horizontalAdvance(count);
             }
@@ -14325,6 +14592,111 @@ void SpectrumWidget::setRoundtableCard(const RoundtableCardModel& card, const QS
     }
     ++m_roundtableTagContentSerial;
     refreshRoundtableTagLayer();
+    announceRoundtableStripLine();
+}
+
+void SpectrumWidget::announceRoundtableStripLine()
+{
+    // The line placed now, before the paint: open details move with it in the
+    // same pass, not a frame after it (strip design 5).
+    const QRect line = roundtableStripLineNow().line;
+    if (line != m_roundtableStripLineAnnounced) {
+        m_roundtableStripLineAnnounced = line;
+        emit roundtableInspectorSpotChanged();
+    }
+}
+
+const QPaintDevice* SpectrumWidget::roundtableTagDevice() const
+{
+    // The tag child when there is one (GPU builds), else this widget (CPU
+    // builds paint the tags in paintEvent): the device the tags and your line
+    // are measured and drawn in, so placing the line outside paint uses the
+    // same font metrics as the paint.
+    if (m_roundtableTagLayer) {
+        return m_roundtableTagLayer;
+    }
+    return this;
+}
+
+RoundtableStripLinePlacement SpectrumWidget::roundtableStripLineNow() const
+{
+    const QRect strip = spectrumLayout().roundtableStrip;
+    const QRect specRect = spectrumLayout().spectrum;
+    const bool wantsLine = m_roundtableCard.kind != RoundtableCardModel::Kind::Quiet || !m_roundtableCard.note.isEmpty();
+    if (!wantsLine || m_roundtableTagDisplay == RoundtableTagDisplay::Hidden || strip.isEmpty() || m_bandwidthHz <= 0.0
+        || specRect.width() <= 0) {
+        return {};
+    }
+    const int dialX = hzToX(static_cast<double>(m_roundtableCard.hz), specRect);
+    if (dialX < specRect.left() || dialX > specRect.right()) {
+        return {};
+    }
+    // The flag whose dial this is says which side it hangs on.
+    bool flipped = false;
+    double nearest = -1.0;
+    for (const VfoWidget* vfo : std::as_const(m_vfoWidgets)) {
+        const double off = std::abs(vfo->frequency() - static_cast<double>(m_roundtableCard.hz));
+        if (nearest < 0.0 || off < nearest) {
+            nearest = off;
+            flipped = vfo->geometry().center().x() < dialX;
+        }
+    }
+    // The flag hanging into the strip nearest the dial sends the line to
+    // the dial's other side, when at least its head fits there.
+    RoundtableStripLineSide side = RoundtableStripLineSide::Either;
+    int nearestFlag = -1;
+    for (const QRect& rect : m_receiverFlagRegion) {
+        if (rect.top() > strip.bottom() || rect.bottom() < strip.top()) {
+            continue;
+        }
+        const int off = std::min(std::abs(rect.left() - dialX), std::abs(rect.right() - dialX));
+        if (nearestFlag < 0 || off < nearestFlag) {
+            nearestFlag = off;
+            side = rect.center().x() < dialX ? RoundtableStripLineSide::Right : RoundtableStripLineSide::Left;
+        }
+    }
+    // The line's text size, which a workspace text size changes. Placed in the
+    // fonts of the device the tags draw into, as layoutAndDrawRoundtableTags
+    // measures and paints them.
+    const QPaintDevice* const device = roundtableTagDevice();
+    const QFont lineFont = roundtableTagFont(device, 12, QFont::Bold);
+    const qsizetype places = m_roundtableCard.rows.size();
+    const bool reasons = strip != m_roundtableStripLinePlacedStrip || dialX != m_roundtableStripLinePlacedDialX
+        || flipped != m_roundtableStripLinePlacedFlipped || side != m_roundtableStripLinePlacedSide
+        || lineFont != m_roundtableStripLinePlacedFont || places != m_roundtableStripLinePlacedPlaces;
+    if (m_roundtableStripLinePlacedValid && !reasons) {
+        return m_roundtableStripLinePlaced;
+    }
+    const RoundtableStripLineSide held = m_roundtableStripLineHeldSide;
+    RoundtableStripLinePlacement placed;
+    if (side == RoundtableStripLineSide::Either && held != RoundtableStripLineSide::Either && !reasons) {
+        // Only the data changed: the line keeps its side, whatever its width.
+        placed = placeRoundtableStripLine(m_roundtableCard, strip, dialX, flipped, m_roundtableCardFormat, device, held);
+    }
+    if (placed.line.isNull()) {
+        // A tune, zoom, resize, flag or station change: the side it sits on
+        // stays when the whole line still fits there.
+        placed = placeRoundtableStripLine(m_roundtableCard, strip, dialX, flipped, m_roundtableCardFormat, device, side,
+                                          held);
+    }
+    if (placed.line.isNull() && side != RoundtableStripLineSide::Either) {
+        // Not even the head fits there: the rule as without the flag.
+        placed = placeRoundtableStripLine(m_roundtableCard, strip, dialX, flipped, m_roundtableCardFormat, device,
+                                          RoundtableStripLineSide::Either, held);
+    }
+    if (!placed.line.isNull()) {
+        m_roundtableStripLineHeldSide = roundtableStripLineSideOf(placed, dialX);
+    }
+    m_roundtableStripLinePlaced = placed;
+    m_roundtableStripLinePlacedStrip = strip;
+    m_roundtableStripLinePlacedDialX = dialX;
+    m_roundtableStripLinePlacedFlipped = flipped;
+    m_roundtableStripLinePlacedSide = side;
+    m_roundtableStripLinePlacedFont = lineFont;
+    m_roundtableStripLinePlacedPlaces = places;
+    m_roundtableStripLinePlacedValid = true;
+    ++m_roundtableCardPlacements;
+    return placed;
 }
 
 namespace {
@@ -14352,6 +14724,15 @@ bool roundtableTagHitsSamePlaces(const QList<SpectrumWidget::RoundtableTagHit>& 
 
 void SpectrumWidget::refreshRoundtableTagLayer()
 {
+    // What the child last showed, taken before the announce below: placing
+    // your line there already records its new font, and a font change alone
+    // must still count as a restyle.
+    const QList<RoundtableTagHit> before = m_roundtableTagHits;
+    const QFont tagFontBefore = m_roundtableTagMeasuredFont;
+    const QFont lineFontBefore = m_roundtableStripLinePlacedFont;
+    // Said before the layout below: open details move with your line in this
+    // pass, not on a queued signal from the layout's own watch.
+    announceRoundtableStripLine();
     if (!m_roundtableTagLayer) {
         // CPU builds paint tags in paintEvent. With no incoming FFT there
         // is no other frame to reveal a changed, hidden or aged tag.
@@ -14361,9 +14742,6 @@ void SpectrumWidget::refreshRoundtableTagLayer()
     // Lay the tags out as the child will paint them, without painting: a
     // whole-child update copies the whole window with the next GPU frame (D6),
     // so the child repaints only where a tag or your line was or now is.
-    const QList<RoundtableTagHit> before = m_roundtableTagHits;
-    const QFont tagFontBefore = m_roundtableTagMeasuredFont;
-    const QFont lineFontBefore = m_roundtableStripLinePlacedFont;
     layoutAndDrawRoundtableTags(nullptr, m_roundtableTagLayer, spectrumLayout().spectrum);
     if (m_roundtableTagHits.isEmpty()) {
         m_roundtableTagShownSerial = m_roundtableTagContentSerial;
@@ -14420,18 +14798,19 @@ void SpectrumWidget::drawRoundtableTags(QPainter& p, const QRect& specRect)
 
 void SpectrumWidget::layoutAndDrawRoundtableTags(QPainter* painter, const QPaintDevice* device, const QRect& specRect)
 {
-    // Open details line up with your line: when it moves, appears or goes, they
-    // re-place, after this paint (strip design 5).
+    // Open details line up with your line. Its moves are announced before the
+    // paint (announceRoundtableStripLine); one no setter announced is caught
+    // here and re-places them after this paint.
     struct LineWatch {
         SpectrumWidget* widget;
-        QRect before;
         ~LineWatch()
         {
-            if (widget->m_roundtableStripLineDrawn.line != before) {
+            if (widget->m_roundtableStripLineDrawn.line != widget->m_roundtableStripLineAnnounced) {
+                widget->m_roundtableStripLineAnnounced = widget->m_roundtableStripLineDrawn.line;
                 QMetaObject::invokeMethod(widget, &SpectrumWidget::roundtableInspectorSpotChanged, Qt::QueuedConnection);
             }
         }
-    } lineWatch{this, m_roundtableStripLineDrawn.line};
+    } lineWatch{this};
     m_roundtableTagHits.clear();
     m_roundtableStripLineDrawn = RoundtableStripLinePlacement{};
     // Everything Roundtable sits in the strip under the frequency scale (strip
@@ -14458,55 +14837,9 @@ void SpectrumWidget::layoutAndDrawRoundtableTags(QPainter* painter, const QPaint
         }
     }
 
-    // Your frequency's line, beside its dial (strip design 3), when the dial is here.
-    RoundtableStripLinePlacement placed;
-    if (wantsLine) {
-        const int dialX = hzToX(static_cast<double>(m_roundtableCard.hz), specRect);
-        if (dialX >= specRect.left() && dialX <= specRect.right()) {
-            // The flag whose dial this is says which side it hangs on.
-            bool flipped = false;
-            double nearest = -1.0;
-            for (const VfoWidget* vfo : std::as_const(m_vfoWidgets)) {
-                const double off = std::abs(vfo->frequency() - static_cast<double>(m_roundtableCard.hz));
-                if (nearest < 0.0 || off < nearest) {
-                    nearest = off;
-                    flipped = vfo->geometry().center().x() < dialX;
-                }
-            }
-            // The flag hanging into the strip nearest the dial sends the line to
-            // the dial's other side, when at least its head fits there.
-            RoundtableStripLineSide side = RoundtableStripLineSide::Either;
-            int nearestFlag = -1;
-            for (const QRect& rect : std::as_const(flagsInStrip)) {
-                const int off = std::min(std::abs(rect.left() - dialX), std::abs(rect.right() - dialX));
-                if (nearestFlag < 0 || off < nearestFlag) {
-                    nearestFlag = off;
-                    side = rect.center().x() < dialX ? RoundtableStripLineSide::Right : RoundtableStripLineSide::Left;
-                }
-            }
-            // The line's text size, which a workspace text size changes.
-            const QFont lineFont = roundtableTagFont(device, 12, QFont::Bold);
-            if (!m_roundtableStripLinePlacedValid || strip != m_roundtableStripLinePlacedStrip
-                || dialX != m_roundtableStripLinePlacedDialX || flipped != m_roundtableStripLinePlacedFlipped
-                || side != m_roundtableStripLinePlacedSide || lineFont != m_roundtableStripLinePlacedFont) {
-                m_roundtableStripLinePlaced = placeRoundtableStripLine(m_roundtableCard, strip, dialX, flipped,
-                                                                       m_roundtableCardFormat, device, side);
-                if (m_roundtableStripLinePlaced.line.isNull() && side != RoundtableStripLineSide::Either) {
-                    // Not even the head fits there: the rule as without the flag.
-                    m_roundtableStripLinePlaced = placeRoundtableStripLine(m_roundtableCard, strip, dialX, flipped,
-                                                                           m_roundtableCardFormat, device);
-                }
-                m_roundtableStripLinePlacedStrip = strip;
-                m_roundtableStripLinePlacedDialX = dialX;
-                m_roundtableStripLinePlacedFlipped = flipped;
-                m_roundtableStripLinePlacedSide = side;
-                m_roundtableStripLinePlacedFont = lineFont;
-                m_roundtableStripLinePlacedValid = true;
-                ++m_roundtableCardPlacements;
-            }
-            placed = m_roundtableStripLinePlaced;
-        }
-    }
+    // Your frequency's line, beside its dial (strip design 3), when the dial is
+    // here, as placed for the details too.
+    const RoundtableStripLinePlacement placed = roundtableStripLineNow();
     const bool hasLine = !placed.line.isNull();
 
     const QFont labelFont = roundtableTagFont(device, 11, QFont::Bold);
@@ -14786,9 +15119,10 @@ SpectrumWidget::RoundtableInspectorSpot SpectrumWidget::roundtableInspectorSpot(
     }
     // Lined up with your line when it is drawn here, whatever the details show;
     // else beside the dial on the flag's far side (strip design 5).
-    const bool lineDrawn = !layout.roundtableStrip.isNull() && !m_roundtableStripLineDrawn.line.isNull();
-    if (lineDrawn) {
-        spot.anchorLeft = m_roundtableStripLineDrawn.line.left();
+    // The line as the next paint draws it, so the details move in the same pass.
+    const QRect line = layout.roundtableStrip.isNull() ? QRect() : roundtableStripLineNow().line;
+    if (!line.isNull()) {
+        spot.anchorLeft = line.left();
     } else if (spot.flagFlipped) {
         const int width = std::min(kRoundtableInspectorWidth, std::max(0, below.width()));
         spot.anchorLeft = spot.dialX - kRoundtableDetailsDialGap - width;
@@ -16157,7 +16491,7 @@ void SpectrumWidget::mousePressEvent(QMouseEvent* event)
         // Menu actions (non-Memory source):
         //   - Tune to <call>         -> frequencyClicked(hz)
         //   - Copy Callsign          -> clipboard
-        //   - Lookup on QRZ          -> https://www.qrz.com/db/<call>
+        //   - Lookup on QRZ          -> this window's QRZ container
         //   - Remove Spot            -> spotRemoveRequested(index)
         // Memory source replaces the menu with a single action that
         // applies the memory (different verb: "Apply <call>"), matching
@@ -17287,7 +17621,11 @@ void SpectrumWidget::buildSpotContextMenu(int markerIdx, QMenu& menu)
             QApplication::clipboard()->setText(call);
         });
     menu.addAction(QStringLiteral("Lookup on QRZ"), this,
-        [call]() {
+        [this, call]() {
+            if (m_qrzLookup) {
+                m_qrzLookup(call);
+                return;
+            }
             QDesktopServices::openUrl(
                 QUrl(QStringLiteral("https://www.qrz.com/db/")
                      + call));
@@ -17403,7 +17741,7 @@ void SpectrumWidget::mouseReleaseEvent(QMouseEvent* event)
             const SpectrumLayout layout = spectrumLayout();
             const QRect wf = layout.waterfall;
             const int y = static_cast<int>(event->position().y());
-            const int rows = m_waterfall.height();
+            const int rows = m_wfVisibleRows;
             const int row = wf.height() > 0 ? (y - wf.top()) * rows / wf.height() : 0;
             openDsrGoto(waterfallUtcMsForAge(m_wfHistoryOffsetRows + std::max(0, row)), y);
         } else if (m_timeScaleDragMoved) {
@@ -18911,8 +19249,9 @@ void SpectrumWidget::renderGpuFrame(QRhiCommandBuffer* cb)
     // and glides down to them over the next frames, at most two rows a
     // frame (WaterfallCatchUp.h). The catch-up is 0 in steady running, so
     // the glide is the one above to the bit. The shader holds every row it
-    // samples to the ring's rows (waterfall.frag), so while held back the
-    // bottom lines repeat the oldest row held.
+    // samples to the ring's rows (waterfall.frag); the ring holds
+    // kWaterfallRingMarginRows rows below the rows shown (2026-11-30), so
+    // while held back the bottom lines show those real older rows.
     const float catchUpRows = static_cast<float>(waterfallCatchUpRows(nowMs));
     const float clockGlideRows = m_wfLive ? 1.0f - pushFrac + catchUpRows : 0.0f;
     // A native test may hold the glide at a point of its choosing.
@@ -18936,8 +19275,11 @@ void SpectrumWidget::renderGpuFrame(QRhiCommandBuffer* cb)
     // Written further down, from the frame plan, only when the waterfall
     // draws (GUI-M1).
     m_imdWaterfallGlideRows = glideRows;
+    // 2026-11-30: the fourth value, padding before, is the rows the picture
+    // shows; the ring holds kWaterfallRingMarginRows more (waterfall.frag).
     const float wfUniforms[] = {static_cast<float>(m_wfWriteRow), glideRows,
-                                static_cast<float>(qMax(1, m_wfGpuTexH)), 0.0f};
+                                static_cast<float>(qMax(1, m_wfGpuTexH)),
+                                static_cast<float>(qMax(1, m_wfVisibleRows))};
 
     // ---- Overlay texture (static, only on state change) ----
     {
@@ -19289,7 +19631,7 @@ void SpectrumWidget::renderGpuFrame(QRhiCommandBuffer* cb)
             m_overlayDynamicDirty = true;
         }
 
-        if (uploadOverlays && m_overlayDynamicDirty && m_overlayDynamic.size() == overlaySize) {
+        if (m_overlayDynamicDirty && m_overlayDynamic.size() == overlaySize) {
             QElapsedTimer dynTimer;
             dynTimer.start();
 
@@ -19349,12 +19691,23 @@ void SpectrumWidget::renderGpuFrame(QRhiCommandBuffer* cb)
             PerfMonitor::instance().recordOverlayRebuild(
                 static_cast<double>(dynTimer.nsecsElapsed()) / 1e6);
 
+            // 2026-12-02: ended before the upload is described. QImage's copy
+            // constructor deep-copies an image a painter is still open on,
+            // so building the description with pd open copied the whole
+            // overlay on every frame (stack sample: renderGpuFrame ->
+            // QRhiTextureSubresourceUploadDescription -> QImage::copy).
+            pd.end();
+
             // Partial-region upload.  setSourceTopLeft / setSourceSize
             // tell QRhi to copy only the spectrum portion of the QImage
             // into the matching region of the texture; the rest of the
             // texture is untouched.  Cuts Metal command-buffer payload
             // by 30-50% depending on spectrum / waterfall split.
             QRhiTextureSubresourceUploadDescription desc(m_overlayDynamic);
+            ++m_overlayDynamicUploads;
+            if (desc.image().constBits() != m_overlayDynamic.constBits()) {
+                ++m_overlayDynamicUploadCopies;
+            }
             desc.setSourceTopLeft(QPoint(0, 0));
             desc.setSourceSize(dynRectDevPx.size());
             desc.setDestinationTopLeft(QPoint(0, 0));
@@ -20356,6 +20709,8 @@ void SpectrumWidget::updateVfoPositions()
         emit flagsRaised();
     }
     refreshReceiverFlagRegion();
+    // A tune, zoom or pan moves the dial: the details move with your line now.
+    announceRoundtableStripLine();
 }
 
 void SpectrumWidget::refreshReceiverFlagRegion()

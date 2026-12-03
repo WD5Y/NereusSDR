@@ -6,16 +6,27 @@
 // Modification history (NereusSDR):
 //   2026-11-26 - Created for the modulation meters and the SSB scope.
 //                 J.J. Boyd (KG4VCF), AI-assisted via Anthropic Claude Code.
+//   2026-12-02 - The kept image and renderContentForTest draw through
+//                 WidgetDevicePainter, so text keeps the antialiasing the
+//                 widget's own paintEvent gives it (subpixel on Linux; a
+//                 painter on a QImage drew it grayscale there). The painter
+//                 font carries every property of the widget's font. J.J.
+//                 Boyd (KG4VCF), AI-assisted via Anthropic Claude Code.
+//   2026-12-02 - watchOutgoingRhi: a widget moved to another window clears
+//                 its outgoing QRhi pointer if that QRhi is destroyed before
+//                 the widget draws again; its destructor crashed on it.
+//                 J.J. Boyd (KG4VCF), AI-assisted via Anthropic Claude Code.
 // =================================================================
 #include "gui/widgets/PaintedTextureWidget.h"
+#include "gui/widgets/WidgetDevicePainter.h"
 
 #include <QEvent>
+#include <QFont>
 #include <QPaintEvent>
-#include <QTimer>
 #include <QPainter>
 #include <QPalette>
 
-#if defined(NEREUS_METER_GPU) && !defined(NEREUS_PAINTED_TEXTURE_CPU)
+#ifdef NEREUS_METER_GPU
 #include "core/LogCategories.h"
 #include "gui/styles/WorkspacePreview.h"
 
@@ -23,6 +34,7 @@
 #include <QList>
 
 #include <QtGui/private/qguiapplication_p.h>
+#include <QtWidgets/private/qrhiwidget_p.h>
 #include <qpa/qplatformintegration.h>
 #endif
 
@@ -30,7 +42,7 @@ namespace NereusSDR {
 
 PaintedTextureWidget::PaintedTextureWidget(QWidget* parent) : PaintedTextureBaseClass(parent)
 {
-#if defined(NEREUS_METER_GPU) && !defined(NEREUS_PAINTED_TEXTURE_CPU)
+#ifdef NEREUS_METER_GPU
     // The API MeterWidget and the spectrum use, so every GPU widget of a
     // window agrees on one. Not a native window (WA_NativeWindow): the
     // widget is composited by Qt, and its cursor, mouse and tooltips work
@@ -43,7 +55,23 @@ PaintedTextureWidget::PaintedTextureWidget(QWidget* parent) : PaintedTextureBase
 #endif
 }
 
-PaintedTextureWidget::~PaintedTextureWidget() = default;
+PaintedTextureWidget::~PaintedTextureWidget()
+{
+#ifdef NEREUS_METER_GPU
+    unwatchOutgoingRhi();
+#endif
+}
+
+void PaintedTextureWidget::paintContentInto(QImage& img)
+{
+    if (!m_devicePainter) {
+        m_devicePainter = std::make_unique<WidgetDevicePainter>();
+    }
+    m_devicePainter->paint(img, size(), [this](QPainter& p) {
+        preparePainter(p);
+        paintContent(p);
+    });
+}
 
 void PaintedTextureWidget::requestRepaint()
 {
@@ -56,7 +84,11 @@ void PaintedTextureWidget::preparePainter(QPainter& p) const
     // What QPainter::begin takes from a widget it paints on.
     p.setPen(palette().color(QPalette::WindowText));
     p.setBackground(palette().brush(QPalette::Window));
-    p.setFont(font());
+    // Every property the widget's own, none filled in from the device's
+    // font (the stand-in widget of paintContentInto).
+    QFont f = font();
+    f.setResolveMask(QFont::AllPropertiesResolved);
+    p.setFont(f);
     p.setLayoutDirection(layoutDirection());
 }
 
@@ -65,26 +97,16 @@ QImage PaintedTextureWidget::renderContentForTest(qreal dpr) const
     QImage img(size() * dpr, QImage::Format_ARGB32_Premultiplied);
     img.setDevicePixelRatio(dpr);
     img.fill(Qt::transparent);
-    QPainter p(&img);
-    preparePainter(p);
     // paintContent is the widget's paint code, which may advance its own
     // animation as paintEvent did.
-    const_cast<PaintedTextureWidget*>(this)->paintContent(p);
+    const_cast<PaintedTextureWidget*>(this)->paintContentInto(img);
     return img;
 }
 
 void PaintedTextureWidget::paintEvent(QPaintEvent* event)
 {
-#if defined(NEREUS_METER_GPU) && !defined(NEREUS_PAINTED_TEXTURE_CPU)
+#ifdef NEREUS_METER_GPU
     if (platformRendersRhi()) {
-        // AMD's D3D11 driver faults when this surface's first GPU paint
-        // creates and uploads its resources (RX 9060 XT, Adrenalin 26.11.2).
-        // Prime on the next event-loop turn instead of inside the show.
-        if (!m_primed) {
-            m_primed = true;
-            QTimer::singleShot(0, this, [this]() { update(); });
-            return;
-        }
         PaintedTextureBaseClass::paintEvent(event);
         return;
     }
@@ -101,7 +123,7 @@ void PaintedTextureWidget::paintEvent(QPaintEvent* event)
 
 bool PaintedTextureWidget::event(QEvent* event)
 {
-#if defined(NEREUS_METER_GPU) && !defined(NEREUS_PAINTED_TEXTURE_CPU)
+#ifdef NEREUS_METER_GPU
     switch (event->type()) {
     case QEvent::StyleChange:
     case QEvent::PaletteChange:
@@ -117,6 +139,14 @@ bool PaintedTextureWidget::event(QEvent* event)
     case QEvent::EnabledChange:
         requestRepaint();
         break;
+    case QEvent::WindowAboutToChangeInternal: {
+        // QRhiWidget drops its cleanup callback from the outgoing window's
+        // QRhi here but keeps the pointer until it next draws (ensureRhi).
+        QRhi* const outgoing = rhi();
+        const bool handled = PaintedTextureBaseClass::event(event);
+        watchOutgoingRhi(outgoing);
+        return handled;
+    }
     default:
         break;
     }
@@ -124,7 +154,7 @@ bool PaintedTextureWidget::event(QEvent* event)
     return PaintedTextureBaseClass::event(event);
 }
 
-#if defined(NEREUS_METER_GPU) && !defined(NEREUS_PAINTED_TEXTURE_CPU)
+#ifdef NEREUS_METER_GPU
 
 namespace {
 
@@ -244,11 +274,6 @@ void PaintedTextureWidget::render(QRhiCommandBuffer* cb)
     if (!m_pipeline || r == nullptr || r != m_rhiUsed) {
         return;
     }
-    // The AMD first-frame guard: prime the surface, upload on the next frame.
-    if (!m_primed) {
-        m_primed = true;
-        return;
-    }
     const QSize px = renderTarget()->pixelSize();
     if (px.isEmpty() || width() <= 0 || height() <= 0) {
         return;
@@ -284,6 +309,41 @@ void PaintedTextureWidget::render(QRhiCommandBuffer* cb)
     cb->endPass();
 }
 
+void PaintedTextureWidget::watchOutgoingRhi(QRhi* outgoing)
+{
+    // Qt 6.8.3 and 6.11 qrhiwidget.cpp, QRhiWidget::event
+    // (WindowAboutToChangeInternal): the cleanup callback goes, d->rhi stays
+    // ("must _not_ null out d->rhi here"), and ~QRhiWidget calls
+    // d->rhi->removeCleanupCallback(this). A widget moved to another window
+    // that is destroyed before it draws there (an applet docked back from a
+    // floating container that then closes) keeps a pointer to a destroyed
+    // QRhi, and its destructor crashes in removeCleanupCallback (Linux CI,
+    // tst_container_meter_native). Our own callback on the outgoing QRhi
+    // clears the pointer when that QRhi goes first, as Qt's own callback
+    // does before the window change; a widget that drew in its new window
+    // already holds the new QRhi and is left alone. NereusSDR-original.
+    unwatchOutgoingRhi();
+    if (outgoing == nullptr || outgoing != rhi()) {
+        return;
+    }
+    m_outgoingRhi = outgoing;
+    outgoing->addCleanupCallback(&m_outgoingRhi, [this](QRhi* dying) {
+        auto* d = static_cast<QRhiWidgetPrivate*>(QWidgetPrivate::get(this));
+        if (d->rhi == dying) {
+            d->rhi = nullptr;
+        }
+        m_outgoingRhi = nullptr;
+    });
+}
+
+void PaintedTextureWidget::unwatchOutgoingRhi()
+{
+    if (m_outgoingRhi != nullptr) {
+        m_outgoingRhi->removeCleanupCallback(&m_outgoingRhi);
+        m_outgoingRhi = nullptr;
+    }
+}
+
 void PaintedTextureWidget::releaseResources()
 {
     dropGpuResources();
@@ -316,10 +376,8 @@ void PaintedTextureWidget::rebuildImage(const QSize& px, qreal dpr)
     }
     m_image = m_backdrop.copy();
     m_image.setDevicePixelRatio(dpr);
-    QPainter p(&m_image);
-    preparePainter(p);
     ++m_contentPaints;
-    paintContent(p);
+    paintContentInto(m_image);
 }
 
 // What the window shows under the widget: each ancestor's own background

@@ -11,6 +11,14 @@
 //
 // =================================================================
 // Modification history (NereusSDR):
+//   2026-12-01 - Review fixes (PR 824): m_reconciledConnection;
+//                 qrzPlaceToRemember is const and trackQrzExpandedWidth
+//                 keeps the expanded width while collapsed. J.J. Boyd
+//                 (KG4VCF), AI-assisted via Claude Code / Opus 5.5.
+//   2026-12-01 - QRZ only: Place Free and a popped-out window collapse to
+//                 the header for the session. The saved place keeps the
+//                 expanded height. Brian Sutton (W4KZO), AI-assisted via
+//                 xAI Grok.
 //   2026-11-26 - One style sheet at the container frame (applyStyleSheet),
 //                 set only when it changes: the frame rule from
 //                 setupBorder() and the title bar, button, content holder,
@@ -229,7 +237,6 @@ class MeterItem;
 
 class FloatingContainer;
 class WorkspaceGroupHeader;
-class HfAutoControls;
 
 class NEREUS_GUI_EXPORT ContainerWidget : public QWidget {
     Q_OBJECT
@@ -298,8 +305,6 @@ public:
     void setBorder(bool border);
     bool isLocked() const { return m_locked; }
     void setLocked(bool locked);
-    bool lockItemPositions() const { return m_lockItemPositions; }
-    void setLockItemPositions(bool locked) { m_lockItemPositions = locked; }
     bool isContainerEnabled() const { return m_enabled; }
     void setContainerEnabled(bool enabled);
     bool showOnRx() const { return m_showOnRx; }
@@ -314,12 +319,6 @@ public:
     void setContainerHidesWhenRxNotUsed(bool hides);
     QString notes() const { return m_notes; }
     void setNotes(const QString& notes);
-    // A helper's own container: "helper.hfauto" adds the TF (Tuner Follow)
-    // button to the title bar. Anything else removes it.
-    void setHelperKind(const QString& kind);
-    QString helperKind() const { return m_helperKind; }
-    // WaveNode's Output-Spectrum button: checked while the panel is shown.
-    void setWaveNodeSpectrumOpen(bool open);
     bool noControls() const { return m_noControls; }
     void setNoControls(bool noControls);
     bool autoHeight() const { return m_autoHeight; }
@@ -417,6 +416,23 @@ public:
     // above; whether it *is* currently minimised lives here.
     bool isMinimised() const { return m_minimised; }
     void setMinimised(bool minimised);
+    // QRZ lookup only, and only while Place Free or popped out. The body
+    // hides and the frame drops to the header. The saved place keeps the
+    // expanded height, so the next launch opens full size. A double-click
+    // on the title and the options menu both call this.
+    bool holdsQrzLookup() const;
+    bool qrzCollapseAvailable() const;
+    void setQrzCollapsed(bool collapsed);
+    // While collapsed, a width change of the live frame becomes the
+    // expanded width the frame restores to.
+    void trackQrzExpandedWidth(int width);
+    // The frame to write while collapsed: `live`, with the expanded height.
+    QRect qrzPlaceToRemember(const QRect& live) const;
+    QSize qrzExpandedSize() const { return m_qrzExpandedSize; }
+    static constexpr int qrzCollapsedHeight() { return kMinContainerHeight; }
+    // Put a collapsed QRZ frame back to header height after a layout pass
+    // sized it from the saved place.
+    void applyQrzCollapsedFrame();
 
     // Highlight-for-setup runtime flag (not persisted). Paints a 2px
     // accent outline around the container frame while the settings
@@ -483,8 +499,6 @@ signals:
     void floatRequested();
     void dockRequested();
     void settingsRequested();
-    // WaveNode container: open or reveal the centred output spectrum panel.
-    void waveNodeSpectrumRequested(bool open);
     void dockedMoved();
     void dockModeChanged(DockMode mode);
     void titleBarVisibilityChanged(bool visible);
@@ -538,6 +552,9 @@ private:
     void placeWorkspaceOverlays();
     void showWorkspaceOptions();
     void showSourceMenu();
+    void addQrzCollapseAction(QMenu& menu);
+    QSize qrzFrameSize() const;
+    void resizeQrzFrame(const QSize& frame);
     void requestPinOnTop(bool pin);
     void populateWorkspaceMenu(QMenu& menu);
     void buildUI();
@@ -595,7 +612,6 @@ private:
     bool m_border{true};
     bool m_noControls{false};
     bool m_locked{false};
-    bool m_lockItemPositions{false};
     bool m_enabled{true};
     bool m_showOnRx{true};
     bool m_showOnTx{true};
@@ -607,6 +623,11 @@ private:
     bool m_autoHeight{false};
     bool m_titleBarVisible{true};
     bool m_minimised{false};          // runtime only, not persisted
+    // The Place Free widget, or the popped-out window, before a QRZ collapse.
+    // Invalid unless that collapse is in effect. Not saved.
+    QSize m_qrzExpandedSize;
+    // The content host's reconciled signal, dropped when the content changes.
+    QMetaObject::Connection m_reconciledConnection;
     bool m_highlighted{false};        // runtime only, not persisted
     QColor m_backgroundColor{0x0f, 0x0f, 0x1a};
     bool m_clearFloatingBackground{false};
@@ -651,17 +672,12 @@ private:
     QString m_chromeRules;
     QString m_holderRule;
     QWidget* m_content{nullptr};
-    HfAutoControls* m_hfAutoControls{nullptr};
-    QWidget* m_waveNodeControls{nullptr};
-    QPushButton* m_waveNodeSpecButton{nullptr};
     QWidget* m_resizeGrip{nullptr};
     QLabel* m_titleLabel{nullptr};
     QPushButton* m_btnFloat{nullptr};
     QPushButton* m_btnAxis{nullptr};
     QPushButton* m_btnPin{nullptr};
-    QPushButton* m_btnFollow{nullptr};
     QPushButton* m_btnSettings{nullptr};
-    QString m_helperKind;
 
     // --- Workspace preview header ---
     WorkspaceGroupHeader* m_groupHeader{nullptr};

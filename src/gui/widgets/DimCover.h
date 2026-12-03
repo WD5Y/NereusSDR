@@ -7,8 +7,6 @@
 //                 (KG4VCF), AI-assisted via Anthropic Claude Code.
 #pragma once
 
-#include "gui/NereusGuiExport.h"
-
 #include <QWidget>
 
 namespace NereusSDR {
@@ -28,7 +26,7 @@ namespace NereusSDR {
 // palette Window color of the target's parent (what an opacity effect let
 // show through), or the target's own when it has none, read at paint time
 // so a theme change follows.
-class NEREUS_GUI_EXPORT DimCover : public QWidget {
+class DimCover : public QWidget {
     Q_OBJECT
 
 public:

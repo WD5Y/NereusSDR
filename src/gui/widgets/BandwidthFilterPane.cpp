@@ -131,10 +131,10 @@
 #include "gui/instruments/InstrumentStyle.h"
 #include "core/LogCategories.h"
 
+#include <QEvent>
 #include <QFile>
 #include <QLinearGradient>
 #include <QMouseEvent>
-#include <QTimer>
 #include <QResizeEvent>
 #include <QPaintEngine>
 #include <QPainter>
@@ -1624,25 +1624,7 @@ void BandwidthFilterPane::GpuSurface::initialize(QRhiCommandBuffer* cb)
 
 void BandwidthFilterPane::GpuSurface::render(QRhiCommandBuffer* cb)
 {
-    // The AMD first-frame guard: prime the surface, upload on the next frame.
-    if (!m_primed) {
-        m_primed = true;
-        return;
-    }
     m_pane->gpuRender(cb);
-}
-
-void BandwidthFilterPane::GpuSurface::paintEvent(QPaintEvent* event)
-{
-    // AMD's D3D11 driver faults when this surface's first GPU paint creates
-    // and uploads its layers (RX 9060 XT, Adrenalin 26.11.2). Prime on the
-    // next event-loop turn instead of inside the show.
-    if (!m_primed) {
-        m_primed = true;
-        QTimer::singleShot(0, this, [this]() { update(); });
-        return;
-    }
-    QRhiWidget::paintEvent(event);
 }
 
 void BandwidthFilterPane::GpuSurface::releaseResources()

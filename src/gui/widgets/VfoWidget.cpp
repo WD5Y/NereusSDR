@@ -14,6 +14,11 @@
 //
 // =================================================================
 // Modification history (NereusSDR):
+//   2026-12-02 - levelBarPicture draws the panel and the bar through a
+//                 WidgetDevicePainter: a painter begun on the image drew
+//                 the bar's text grayscale on Linux, where the bar itself
+//                 draws it subpixel. J.J. Boyd (KG4VCF), AI-assisted via
+//                 Anthropic Claude Code.
 //   2026-11-27 - setRoundtableLineMenuEnabled sets the line's menu policy
 //                 and tooltip only when they change; the 1 s report-age
 //                 refresh calls it. J.J. Boyd (KG4VCF), AI-assisted via
@@ -26,6 +31,21 @@
 //   2026-11-26 - updateAgcAutoVisuals sets the AUTO badge's style sheet only
 //                 when it changes, so the auto-AGC timer no longer redraws it.
 //                 J.J. Boyd (KG4VCF), AI-assisted via Anthropic Claude Code.
+//   2026-11-15 - RXL's words say "voice" or "signal" where they said
+//                "station", which user text keeps for one meaning.
+//                J.J. Boyd (KG4VCF), AI-assisted via Anthropic Claude Code.
+//   2026-11-15 - The RXL tag redraws only when its whole-dB value changes.
+//                J.J. Boyd (KG4VCF), AI-assisted via Anthropic Claude Code.
+//   2026-11-15 - The RXL tag at the right end of the "You control" line:
+//                how far RXL turns the station up (green) or down (amber),
+//                from SliceModel::rxLevelerGainDb, while RXL is on in a
+//                voice mode. The access words and the tag share one line.
+//                J.J. Boyd (KG4VCF), AI-assisted via Anthropic Claude Code.
+//   2026-11-22 - The RXL popup's Maximum boost help says "leveler". J.J.
+//                Boyd (KG4VCF), AI-assisted via Claude Code.
+//   2026-11-14 - RXL flag and popup (Brian Sutton, W4KZO, AI-assisted via
+//                xAI Grok): reset values follow the new Auto preset. J.J.
+//                Boyd (KG4VCF), AI-assisted via Anthropic Claude Code.
 //   2026-11-04 - The flag's ⋯ button opens the right-click list; the S-meter
 //                 item and the bar's source tag (overlay design D39 to D41);
 //                 the Roundtable line's open state. J.J. Boyd (KG4VCF),
@@ -241,6 +261,12 @@
 //               from Longpath) frees each once, so a parent that dies
 //               while its menu is open no longer frees it twice. With
 //               AI-assisted transformation via Claude Code.
+//   2026-11-15 - Recording plan Task 6: the side buttons run x, lock,
+//                 Record, Play, then the more button at the bottom. Record
+//                 and Play are no longer hidden as unbuilt (UnbuiltFeatures):
+//                 they show on every flag, disabled with the reason until
+//                 FlagRecordPlay drives them. J.J. Boyd (KG4VCF), with
+//                 AI-assisted implementation via Anthropic Claude Code.
 // =================================================================
 
 //=================================================================
@@ -487,20 +513,20 @@ warren@wpratt.com
 */
 
 #include "VfoWidget.h"
-#include "models/recordings/RecordingsAccess.h"
 #include "gui/ScopedChildWidget.h"
 #include "gui/styles/RequestedStyleSheet.h"
 #include "gui/widgets/AppIcon.h"
 #include "gui/TuneStepLabel.h"
 #include "DspParamPopup.h"
+#include "GuardedSlider.h"
 #include "NnrControls.h"
 #include "VaxChannelSelector.h"
 #include "gui/AntennaPopupBuilder.h"
-#include "gui/UnbuiltFeatures.h"
 #include "gui/OperatorReasonText.h"
 #include "gui/QtCocoaAccessibleTableCache.h"
 #include "core/BoardCapabilities.h"
 #include "core/ControlRanges.h"
+#include "core/dsp/RxLeveler.h"
 #include "core/SkuUiProfile.h"
 #include "core/HpsdrModel.h"
 #include "core/accessories/AlexController.h"
@@ -510,20 +536,22 @@ warren@wpratt.com
 #include "gui/widgets/AntennaPickerMenu.h"
 #include "models/FilterPresetStore.h"
 #include "models/RadioModel.h"
+#include "models/recordings/RecordingsAccess.h"
 #include "core/RadeV2Feature.h"
 #include "core/dsp/DspAssetService.h"
 #include "models/SliceModel.h"
 #include "gui/widgets/FilterPresetEditDialog.h"
+#include "gui/widgets/WidgetDevicePainter.h"
 #include "core/AppSettings.h"
 
 #include <QFontMetrics>
 #include <QAccessible>
 #include <QAccessibleWidget>
 #include <QApplication>
-#include <QCursor>
 #include <QCoreApplication>
 #include <QEvent>
 #include <QGuiApplication>
+#include <QImage>
 #include <QPainter>
 #include <QAbstractButton>
 #include <QContextMenuEvent>
@@ -531,6 +559,8 @@ warren@wpratt.com
 #include <QWheelEvent>
 #include <QVBoxLayout>
 #include <QHBoxLayout>
+#include <QButtonGroup>
+#include <QRadioButton>
 #include <QGridLayout>
 #include <QMenu>
 #include <QVariant>
@@ -546,136 +576,6 @@ warren@wpratt.com
 namespace NereusSDR {
 
 namespace {
-
-// Frequency readout with per-digit wheel tuning, as Thetis allows: the
-// digit under the pointer is highlighted, and a wheel notch moves that
-// digit's place (1 Hz, 10 Hz, ... 10 MHz) instead of the current tune step.
-// Dots and the label's padding are not digits; the wheel there keeps the
-// normal step tuning.
-class FrequencyDigitsLabel : public QLabel
-{
-public:
-    explicit FrequencyDigitsLabel(QWidget* parent = nullptr) : QLabel(parent)
-    {
-        setMouseTracking(true);
-    }
-
-    void setHoveredDigit(int index)
-    {
-        if (index == m_hoverDigit) { return; }
-        m_hoverDigit = index;
-        update();
-    }
-
-    // Text index of the digit under `pos`, or -1 for a separator or blank.
-    int digitAt(const QPoint& pos) const
-    {
-        const QString value = text();
-        if (value.isEmpty()) { return -1; }
-        const QFontMetrics fm = fontMetrics();
-        const int cell = cellWidth();
-        const int left = textLeft();
-        const int right = left + cell * value.size();
-        const int top = (height() - fm.height()) / 2;
-        if (pos.x() < left || pos.x() >= right
-            || pos.y() < top || pos.y() > top + fm.height()) {
-            return -1;
-        }
-        const int index = (pos.x() - left) / cell;
-        if (index < 0 || index >= value.size()) { return -1; }
-        if (!value.at(index).isDigit()) { return -1; }
-        return index;
-    }
-
-    QRect digitRect(int index) const
-    {
-        const QString value = text();
-        if (index < 0 || index >= value.size()) { return {}; }
-        const QFontMetrics fm = fontMetrics();
-        const int cell = cellWidth();
-        const int top = (height() - fm.height()) / 2;
-        return QRect(textLeft() + index * cell, top, cell, fm.height());
-    }
-
-    // Hz value of one step at this digit: 1 for the rightmost digit, 10 for
-    // the next, and so on, ignoring the separators.
-    static qint64 placeForDigit(const QString& value, int index)
-    {
-        int digitsRight = 0;
-        for (int i = index + 1; i < value.size(); ++i) {
-            if (value.at(i).isDigit()) { ++digitsRight; }
-        }
-        static constexpr qint64 kPlaces[] = {
-            1LL, 10LL, 100LL, 1000LL, 10000LL, 100000LL, 1000000LL,
-            10000000LL, 100000000LL
-        };
-        return kPlaces[std::clamp(digitsRight, 0, 8)];
-    }
-
-    void noteHoverPosition(const QPoint& pos)
-    {
-        m_lastMousePos = pos;
-        setHoveredDigit(digitAt(pos));
-    }
-
-    void clearHover()
-    {
-        m_lastMousePos = QPoint(-1, -1);
-        setHoveredDigit(-1);
-    }
-
-    // Keep the highlight on the digit under the pointer after a carry changes
-    // the text width (9.999.999 -> 10.000.000, for example).
-    void refreshHover()
-    {
-        if (m_lastMousePos.x() < 0) { return; }
-        setHoveredDigit(digitAt(m_lastMousePos));
-    }
-
-protected:
-    void paintEvent(QPaintEvent*) override
-    {
-        QPainter painter(this);
-        painter.setRenderHint(QPainter::Antialiasing, true);
-
-        // The box and the text are drawn here from one geometry, so the
-        // highlight cannot drift away from the glyph it names.
-        painter.setPen(QPen(QColor(255, 255, 255, 50), 1));
-        painter.setBrush(Qt::NoBrush);
-        painter.drawRoundedRect(rect().adjusted(0, 0, -1, -1), 3, 3);
-
-        if (m_hoverDigit >= 0) {
-            const QRect cell = digitRect(m_hoverDigit).adjusted(0, 1, 0, -1);
-            painter.setPen(QPen(QColor(0, 229, 255, 190), 1));
-            painter.setBrush(QColor(0, 229, 255, 45));
-            painter.drawRoundedRect(cell, 3, 3);
-        }
-
-        const int cell = cellWidth();
-        painter.setFont(font());
-        painter.setPen(QColor(0, 229, 255));
-        painter.drawText(QRect(textLeft(), 0, cell * text().size(), height()),
-                         Qt::AlignLeft | Qt::AlignVCenter, text());
-    }
-
-private:
-    static constexpr int kTextInset = 5;   // 1 px border + 4 px padding
-
-    int cellWidth() const
-    {
-        const int cell = fontMetrics().horizontalAdvance(QLatin1Char('0'));
-        return cell > 0 ? cell : 1;
-    }
-
-    int textLeft() const
-    {
-        return width() - kTextInset - cellWidth() * text().size();
-    }
-
-    int m_hoverDigit{-1};
-    QPoint m_lastMousePos{-1, -1};
-};
-
 
 // The Roundtable line (design 11.2; board.html .rt-fline): a dark strip
 // with the state glyph, the text, and @N in cyan or a chevron at the end.
@@ -1123,16 +1023,10 @@ VfoWidget::VfoWidget(QWidget* parent)
     // SpectrumWidget, is left out of the pass (JJ, 2026-10-11).
     setProperty(WorkspacePreview::kThemedIslandProperty, true);
 
-    m_wheelFollowTimer.setSingleShot(true);
-    m_wheelFollowTimer.setInterval(300);
-    connect(&m_wheelFollowTimer, &QTimer::timeout, this, [this] {
-        m_wheelFollowActive = false;
-    });
-
     buildUI();
 }
 
-// Floating buttons (m_closeBtn/m_lockBtn/m_moreBtn/m_recBtn/m_playBtn) are parented to
+// Floating buttons (m_closeBtn/m_lockBtn/m_recBtn/m_playBtn/m_moreBtn) are parented to
 // parentWidget() (SpectrumWidget), i.e. they are SIBLINGS of VfoWidget in
 // SpectrumWidget's children list. Qt's parent chain already owns them — do
 // NOT explicitly delete here. Explicit deletes caused issue #113: Qt's
@@ -1147,7 +1041,7 @@ VfoWidget::~VfoWidget() = default;
 // still alive keeps the ordering ours, so it cannot reproduce issue #113.
 void VfoWidget::destroyFloatingButtons()
 {
-    for (QPushButton** btn : {&m_closeBtn, &m_lockBtn, &m_moreBtn, &m_recBtn, &m_playBtn}) {
+    for (QPushButton** btn : {&m_closeBtn, &m_lockBtn, &m_recBtn, &m_playBtn, &m_moreBtn}) {
         if (*btn) {
             delete *btn;
             *btn = nullptr;
@@ -1391,13 +1285,28 @@ void VfoWidget::buildHeaderRow()
     static_cast<QVBoxLayout*>(layout())->addLayout(hdr);
 
     // Task 14a: who controls this slice. Hidden while nobody else shares it.
-    m_accessLine = new QLabel(this);
+    // It shares its line with the RXL tag at the right end; the line shows
+    // while either has something to say.
+    m_topLine = new QWidget(this);
+    m_topLine->setObjectName(QStringLiteral("VfoTopLine"));
+    auto* topRow = new QHBoxLayout(m_topLine);
+    topRow->setContentsMargins(0, 0, 0, 0);
+    topRow->setSpacing(4);
+    m_accessLine = new QLabel(m_topLine);
     m_accessLine->setObjectName(QStringLiteral("VfoAccessLine"));
     m_accessLine->setWordWrap(true);
     m_accessLine->setStyleSheet(
         QStringLiteral("color: #c8d8e8; font-size: 10px;"));
     m_accessLine->setVisible(false);
-    static_cast<QVBoxLayout*>(layout())->addWidget(m_accessLine);
+    topRow->addWidget(m_accessLine, 1);
+    m_rxlTag = new QLabel(m_topLine);
+    m_rxlTag->setObjectName(QStringLiteral("VfoRxlTag"));
+    m_rxlTag->setAlignment(Qt::AlignCenter);
+    m_rxlTag->setVisible(false);
+    topRow->addStretch(0);
+    topRow->addWidget(m_rxlTag, 0, Qt::AlignRight | Qt::AlignTop);
+    m_topLine->setVisible(false);
+    static_cast<QVBoxLayout*>(layout())->addWidget(m_topLine);
 }
 
 void VfoWidget::buildFrequencyRow()
@@ -1405,18 +1314,15 @@ void VfoWidget::buildFrequencyRow()
     m_freqStack = new QStackedWidget(this);
     m_freqStack->setFixedHeight(30);
 
-    // Display label: the font is set here rather than in the stylesheet so
-    // the per-digit hit testing measures the same glyphs the label paints.
-    m_freqLabel = new FrequencyDigitsLabel(this);
+    // Display label
+    m_freqLabel = new QLabel(this);
     m_freqLabel->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
-    QFont freqFont;
-    freqFont.setFamilies({QStringLiteral("Consolas"), QStringLiteral("Menlo"),
-                          QStringLiteral("monospace")});
-    freqFont.setStyleHint(QFont::Monospace);
-    freqFont.setPixelSize(24);
-    freqFont.setBold(true);
-    m_freqLabel->setFont(freqFont);
-    m_freqLabel->setStyleSheet(QString());
+    m_freqLabel->setStyleSheet(
+        QStringLiteral("color: #00e5ff; font-size: 24px; font-weight: bold;"
+                        "font-family: 'Consolas', 'Menlo', monospace;"
+                        "background: transparent;"
+                        "border: 1px solid rgba(255,255,255,50);"
+                        "border-radius: 3px; padding: 0 4px;"));
     updateFreqLabel();
     m_freqStack->addWidget(m_freqLabel);
 
@@ -2444,6 +2350,18 @@ void VfoWidget::buildDspTab()
     dspGrid->addWidget(m_anfToggle, 2, 0);
     dspGrid->addWidget(m_snbToggle, 2, 1);
 
+    m_rxlToggle = makeToggle(QStringLiteral("RXL"));
+    m_rxlToggle->setToolTip(QStringLiteral(
+        "RX Leveler: evens out how loud each voice is on a net. Left-click turns it on or off. "
+        "Right-click opens mode, listening target and maximum boost. "
+        "Separate from the TX Leveler."));
+    m_rxlToggle->setContextMenuPolicy(Qt::CustomContextMenu);
+    connect(m_rxlToggle, &QWidget::customContextMenuRequested,
+            this, [this](const QPoint& pos) {
+                showRxlPopup(m_rxlToggle->mapToGlobal(pos));
+            });
+    dspGrid->addWidget(m_rxlToggle, 2, 2);
+
     // Uniform size for all 9 grid buttons: 64×26 px.
     // User directive: natural button size (not cramped), zero gaps between
     // buttons so their 1px borders abut forming a continuous "board" around
@@ -2452,7 +2370,7 @@ void VfoWidget::buildDspTab()
     // flag width.
     for (auto* btn : {m_nbButton, m_nr1Btn, m_nr2Btn, m_nr3Btn,
                       m_nr4Btn, m_dfnrBtn, m_mnrBtn, m_nnrBtn,
-                      m_anfToggle, m_snbToggle}) {
+                      m_anfToggle, m_snbToggle, m_rxlToggle}) {
         if (btn) {
             btn->setFixedHeight(26);
             btn->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
@@ -2570,6 +2488,16 @@ void VfoWidget::buildDspTab()
     connect(m_snbToggle, &QPushButton::toggled, this, [this](bool on) {
         if (!m_updatingFromModel) { emit snbChanged(on); }
     });
+    connect(m_rxlToggle, &QPushButton::toggled, this, [this](bool on) {
+        if (m_updatingFromModel || !m_slice) {
+            return;
+        }
+        // Left-click is off, or the last mode that was on. That is Auto
+        // until the setup page has been set to Custom.
+        const RxLevelerMode restored = m_rxlLatched == RxLevelerMode::Off
+            ? RxLevelerMode::Auto : m_rxlLatched;
+        m_slice->setRxLevelerMode(on ? restored : RxLevelerMode::Off);
+    });
     connect(m_apfToggle, &QPushButton::toggled, this, [this](bool on) {
         if (!m_updatingFromModel) { emit apfChanged(on); }
         // Re-evaluate APF slider visibility regardless of source (S1.9)
@@ -2642,6 +2570,7 @@ void VfoWidget::buildModeTab()
                 m_currentMode = mode;
                 applyModeVisibility(mode);    // S1.9 — user-driven mode change
                 rebuildFilterButtons(mode);
+                updateTopLine();
                 // Update mode tab label
                 if (m_tabButtons.size() > 2) {
                     m_tabButtons[2]->setText(text);
@@ -3167,6 +3096,8 @@ void VfoWidget::setMode(DSPMode mode)
     }
     rebuildFilterButtons(mode);
     applyModeVisibility(mode);    // S1.9 — model-driven mode change
+    updateRxlToolTip();
+    updateTopLine();
     updateSnrVisibility();        // Phase 3R L1 — show SNR row only in RADE
     updateModeTabAccent();        // Phase 3R L3 — purple accent in RADE
     m_updatingFromModel = false;
@@ -3404,12 +3335,22 @@ QImage VfoWidget::levelBarPicture(qreal dpr) const
                QImage::Format_ARGB32_Premultiplied);
     img.setDevicePixelRatio(dpr);
     img.fill(Qt::transparent);
-    QPainter p(&img);
-    // paintEvent's panel, which lies flat under the whole bar (the layout
-    // keeps the bar inside the rounded border and the slice-colour line).
-    p.fillRect(QRect(QPoint(0, 0), logical), panelFill());
-    p.setFont(m_levelBar->font());
-    m_levelBar->paintBar(p);
+    // On a painter Qt takes for a widget's, as the bar's own paintEvent
+    // (WidgetDevicePainter: text antialiased as the bar draws it).
+    if (!m_levelBarPainter) {
+        m_levelBarPainter = std::make_unique<WidgetDevicePainter>();
+    }
+    m_levelBarPainter->paint(img, logical, [this, logical](QPainter& p) {
+        // paintEvent's panel, which lies flat under the whole bar (the layout
+        // keeps the bar inside the rounded border and the slice-colour line).
+        p.fillRect(QRect(QPoint(0, 0), logical), panelFill());
+        // The bar's font with every property its own, as QPainter on the
+        // bar starts with.
+        QFont barFont = m_levelBar->font();
+        barFont.setResolveMask(QFont::AllPropertiesResolved);
+        p.setFont(barFont);
+        m_levelBar->paintBar(p);
+    });
     return img;
 }
 
@@ -3550,6 +3491,118 @@ void VfoWidget::onNrSelectionRefused(const QString& reason)
     }
 }
 
+void VfoWidget::setRxLevelerMode(RxLevelerMode mode)
+{
+    m_rxlMode = mode;
+    if (mode != RxLevelerMode::Off) {
+        m_rxlLatched = mode;
+    }
+    if (m_rxlToggle && m_rxlToggle->isChecked() != (mode != RxLevelerMode::Off)) {
+        m_updatingFromModel = true;
+        m_rxlToggle->setChecked(mode != RxLevelerMode::Off);
+        m_updatingFromModel = false;
+    }
+    updateRxlToolTip();
+    updateTopLine();
+}
+
+void VfoWidget::setRxLevelerGainDb(double dB)
+{
+    // The tag shows whole dB: a tenth-of-a-dB step that leaves the whole
+    // number where it was changes nothing on screen, so it costs nothing.
+    const double next = std::isfinite(dB) ? dB : 0.0;
+    const bool sameWhole = std::lround(next) == std::lround(m_rxlGainDb);
+    m_rxlGainDb = next;
+    if (sameWhole) {
+        return;
+    }
+    updateTopLine();
+}
+
+QString VfoWidget::rxlTagText(double dB)
+{
+    const long whole = std::isfinite(dB) ? std::lround(dB) : 0;
+    QString number = QString::number(std::labs(whole));
+    if (whole > 0) {
+        number.prepend(QLatin1Char('+'));
+    } else if (whole < 0) {
+        number.prepend(QChar(0x2212));  // a real minus sign
+    }
+    return QStringLiteral("RXL %1 dB").arg(number);
+}
+
+void VfoWidget::updateTopLine()
+{
+    if (!m_topLine || !m_accessLine || !m_rxlTag) {
+        return;
+    }
+    const QString access = accessLineText();
+    m_accessLine->setText(access);
+    m_accessLine->setVisible(!access.isEmpty());
+
+    // The tag: while RXL is on in a mode it levels. Folding the flag hides
+    // the whole line with the flag's other rows.
+    const bool tagShown = m_slice && m_rxlMode != RxLevelerMode::Off
+        && RxLeveler::modeAllows(m_currentMode);
+    if (tagShown) {
+        const long whole = std::lround(m_rxlGainDb);
+        // Green turning the station up, amber turning it down, dim at 0;
+        // the border is the text's colour, fainter.
+        QColor ink = whole > 0
+            ? WorkspacePreview::statusColour(QColor(NereusSDR::Style::kGreenText), "ok")
+            : whole < 0
+                ? WorkspacePreview::statusColour(QColor(NereusSDR::Style::kAmberText), "warn")
+                : QColor(NereusSDR::Style::kTextSecondary);
+        QColor edge = ink;
+        edge.setAlpha(whole == 0 ? 90 : 140);
+        const QString sheet = QStringLiteral(
+            "QLabel { color: %1; border: 1px solid %2; border-radius: 3px;"
+            " font-size: 10px; font-weight: bold; padding: 0px 4px; }")
+            .arg(ink.name(QColor::HexRgb), edge.name(QColor::HexArgb));
+        if (m_rxlTag->styleSheet() != sheet) {
+            m_rxlTag->setStyleSheet(sheet);
+        }
+        m_rxlTag->setText(rxlTagText(m_rxlGainDb));
+        m_rxlTag->setToolTip(whole > 0
+            ? tr("RXL is turning this signal up %1 dB.").arg(whole)
+            : whole < 0 ? tr("RXL is turning this signal down %1 dB.").arg(-whole)
+                        : tr("RXL is leaving this signal's level as it is."));
+        m_rxlTag->setAccessibleName(m_rxlTag->toolTip());
+    }
+    m_rxlTag->setVisible(tagShown);
+
+    const bool shown = !access.isEmpty() || tagShown;
+    if (m_collapsed) {
+        // Folded: the line stays hidden; unfolding shows it as recorded here.
+        if (shown) {
+            m_hiddenBeforeCollapse.remove(m_topLine);
+        } else {
+            m_hiddenBeforeCollapse.insert(m_topLine);
+        }
+        return;
+    }
+    if (m_topLine->isVisibleTo(this) != shown) {
+        m_topLine->setVisible(shown);
+        adjustSize();
+    }
+}
+
+void VfoWidget::updateRxlToolTip()
+{
+    if (!m_rxlToggle) {
+        return;
+    }
+    QString tip = QStringLiteral(
+        "RX Leveler: evens out how loud each voice is on a net. Left-click turns it on or off. "
+        "Right-click opens mode, listening target and maximum boost. "
+        "Separate from the TX Leveler.");
+    if (!RxLeveler::modeAllows(m_currentMode)) {
+        tip += QStringLiteral(
+            " Bypassed in this mode, so CW, FM, and digital audio stay unaltered.");
+    }
+    m_rxlToggle->setToolTip(tip);
+}
+
 void VfoWidget::setSnbEnabled(bool v)
 {
     if (m_snbToggle && m_snbToggle->isChecked() != v) {
@@ -3677,8 +3730,8 @@ void VfoWidget::setAgcThreshold(int dBu)
     }
 }
 
-void VfoWidget::updateAgcAutoVisuals(bool autoOn, float noiseFloorDbm, double floorCalDb,
-                                   double offset, bool noiseFloorValid)
+void VfoWidget::updateAgcAutoVisuals(bool autoOn, float noiseFloorDbm, double offset,
+                                   bool noiseFloorValid)
 {
     m_autoAgcActive = autoOn;
     m_noiseFloorDbm = noiseFloorDbm;
@@ -3696,22 +3749,14 @@ void VfoWidget::updateAgcAutoVisuals(bool autoOn, float noiseFloorDbm, double fl
                                 "QPushButton:hover { background: #2a3a2a; }");
             setStyleSheetIfChanged(m_agcAutoLabel, style);
         }
-        // AUTO drives the threshold; disable the slider so a brush cannot
-        // switch AUTO off. The value still follows the model.
-        if (m_agcTSlider) { m_agcTSlider->setEnabled(false); }
 
         // Show info sub-line
         if (m_agcInfoLabel) {
-            const int cal = static_cast<int>(floorCalDb);
-            const int off = static_cast<int>(offset);
             m_agcInfoLabel->setText(
                 noiseFloorValid
-                    ? QStringLiteral("NF %1 dB \u00b7 cal %2%3 \u00b7 offset %4%5")
+                    ? QStringLiteral("NF %1 dB \u00b7 offset +%2")
                           .arg(static_cast<int>(noiseFloorDbm))
-                          .arg(cal >= 0 ? QStringLiteral("+") : QString())
-                          .arg(cal)
-                          .arg(off >= 0 ? QStringLiteral("+") : QString())
-                          .arg(off)
+                          .arg(static_cast<int>(offset))
                     : QStringLiteral("NF awaiting measurement"));
             m_agcInfoLabel->show();
         }
@@ -3728,7 +3773,6 @@ void VfoWidget::updateAgcAutoVisuals(bool autoOn, float noiseFloorDbm, double fl
         if (m_agcInfoLabel) {
             m_agcInfoLabel->hide();
         }
-        if (m_agcTSlider) { m_agcTSlider->setEnabled(true); }
     }
 }
 
@@ -3833,6 +3877,10 @@ void VfoWidget::setSlice(SliceModel* slice)
         disconnect(m_slice, &SliceModel::nrSelectionRefused, this, nullptr);
         disconnect(m_slice, &SliceModel::radeReasonChanged,
                    this, &VfoWidget::setRadeReason);
+        disconnect(m_slice, &SliceModel::rxLevelerModeChanged,
+                   this, &VfoWidget::setRxLevelerMode);
+        disconnect(m_slice, &SliceModel::rxLevelerGainDbChanged,
+                   this, &VfoWidget::setRxLevelerGainDb);
     }
     m_slice = QPointer<SliceModel>(slice);
     if (m_fmContainer) {
@@ -3886,6 +3934,15 @@ void VfoWidget::setSlice(SliceModel* slice)
                 this, &VfoWidget::setRadeReason, Qt::UniqueConnection);
     }
     setRadeReason(slice ? slice->radeReason() : QString());
+
+    if (slice) {
+        connect(slice, &SliceModel::rxLevelerModeChanged,
+                this, &VfoWidget::setRxLevelerMode);
+        connect(slice, &SliceModel::rxLevelerGainDbChanged,
+                this, &VfoWidget::setRxLevelerGainDb);
+    }
+    m_rxlGainDb = slice ? slice->rxLevelerGainDb() : 0.0;
+    setRxLevelerMode(slice ? slice->rxLevelerMode() : RxLevelerMode::Off);
 
     // VAX selector — bidirectional wiring (Phase 3O Sub-Phase 8 Task 8.2)
     if (m_vaxSelector && slice) {
@@ -4183,6 +4240,8 @@ void VfoWidget::positionFloatingButtons()
     // is fine on Slice A too.
     const bool closeShown = (m_sliceIndex != 0) || isListening();
 
+    // Recording plan Task 6 (design section 3, flag order): x, lock,
+    // Record, Play, then the more button at the bottom.
     bool raisedAny = false;
     QPushButton* btns[] = {m_closeBtn, m_lockBtn, m_recBtn, m_playBtn, m_moreBtn};
     for (QPushButton* btn : btns) {
@@ -4222,7 +4281,7 @@ void VfoWidget::positionFloatingButtons()
 // body also ends up above its own buttons.
 void VfoWidget::raiseAboveSiblings()
 {
-    QPushButton* btns[] = {m_closeBtn, m_lockBtn, m_moreBtn, m_recBtn, m_playBtn};
+    QPushButton* btns[] = {m_closeBtn, m_lockBtn, m_recBtn, m_playBtn, m_moreBtn};
     for (QPushButton* btn : btns) {
         if (btn) {
             btn->raise();
@@ -4295,7 +4354,7 @@ void VfoWidget::hideEvent(QHideEvent* event)
     endFlagDrag();
     m_dragArmed = false;
     m_releaseAction = ReleaseAction::None;
-    for (QPushButton* button : {m_closeBtn, m_lockBtn, m_moreBtn, m_recBtn, m_playBtn}) {
+    for (QPushButton* button : {m_closeBtn, m_lockBtn, m_recBtn, m_playBtn, m_moreBtn}) {
         if (button) {
             button->hide();
         }
@@ -4462,56 +4521,6 @@ QRect VfoWidget::collapsedTxBadgeRect() const
 // kept hidden and what it should be is recorded for the expand.
 bool VfoWidget::eventFilter(QObject* watched, QEvent* event)
 {
-    if (watched == m_freqLabel) {
-        auto* digits = static_cast<FrequencyDigitsLabel*>(m_freqLabel);
-        if (event->type() == QEvent::MouseMove) {
-            auto* move = static_cast<QMouseEvent*>(event);
-            const QPoint pos = move->position().toPoint();
-            digits->noteHoverPosition(pos);
-            if (m_wheelFollowActive) {
-                const int index = digits->digitAt(pos);
-                const qint64 place = index >= 0
-                    ? FrequencyDigitsLabel::placeForDigit(digits->text(), index) : 0;
-                if (place != m_wheelFollowPlace) {
-                    m_wheelFollowActive = false;
-                    m_wheelFollowTimer.stop();
-                }
-            }
-            return false;   // the flag's own drag handling still sees it
-        }
-        if (event->type() == QEvent::Leave) {
-            digits->clearHover();
-            return false;
-        }
-        if (event->type() == QEvent::Wheel) {
-            auto* wheel = static_cast<QWheelEvent*>(event);
-            const int digit = digits->digitAt(wheel->position().toPoint());
-            if (digit < 0) {
-                // A separator or the padding: the normal step tuning below.
-                return false;
-            }
-            wheel->accept();
-            if (!m_locked && !isListening()) {
-                const int steps = m_wheelSteps.stepsFor(*wheel);
-                if (steps != 0) {
-                    const qint64 place =
-                        FrequencyDigitsLabel::placeForDigit(digits->text(), digit);
-                    double newFreq = std::round(m_frequency + double(steps) * double(place));
-                    newFreq = std::clamp(newFreq, 100000.0, 61440000.0);
-                    if (newFreq != m_frequency) {
-                        m_frequency = newFreq;
-                        updateFreqLabel();
-                        emit frequencyChanged(newFreq);
-                        m_wheelFollowActive = true;
-                        m_wheelFollowPlace = place;
-                        m_wheelFollowTimer.start();
-                        followWheelDigit();
-                    }
-                }
-            }
-            return true;   // the digit owns this wheel event
-        }
-    }
     if (m_collapsed && !m_applyingCollapse) {
         auto* child = qobject_cast<QWidget*>(watched);
         if (child && child->parentWidget() == this && !child->isWindow()) {
@@ -4577,8 +4586,8 @@ QRegion VfoWidget::occupiedRegion() const
     }
     region += geometry();
     for (QWidget* w : {static_cast<QWidget*>(m_closeBtn), static_cast<QWidget*>(m_lockBtn),
-                       static_cast<QWidget*>(m_moreBtn),
                        static_cast<QWidget*>(m_recBtn), static_cast<QWidget*>(m_playBtn),
+                       static_cast<QWidget*>(m_moreBtn),
                        static_cast<QWidget*>(m_collapsedFreqLabel.data())}) {
         if (w && w->isVisibleTo(parent)) {
             region += w->geometry();
@@ -4825,42 +4834,6 @@ void VfoWidget::wheelEvent(QWheelEvent* event)
         m_frequency = newFreq;
         updateFreqLabel();
         emit frequencyChanged(newFreq);
-    }
-}
-
-// Keep the pointer on the digit being wheel-tuned. Tuning moves the slice
-// marker, and the flag follows it; the operator's hand is not moving, so the
-// pointer is warped back to the same place value after the move.
-void VfoWidget::followWheelDigit()
-{
-    if (!m_wheelFollowActive || m_freqLabel == nullptr || !m_freqLabel->isVisible()) {
-        return;
-    }
-    auto* digits = static_cast<FrequencyDigitsLabel*>(m_freqLabel);
-    const QString value = digits->text();
-    int index = -1;
-    for (int i = value.size() - 1; i >= 0; --i) {
-        if (value.at(i).isDigit()
-            && FrequencyDigitsLabel::placeForDigit(value, i) == m_wheelFollowPlace) {
-            index = i;
-            break;
-        }
-    }
-    if (index < 0) { return; }
-    const QRect cell = digits->digitRect(index);
-    if (!cell.isValid()) { return; }
-    const QPoint target = digits->mapToGlobal(cell.center());
-    if (QCursor::pos() != target) {
-        QCursor::setPos(target);
-    }
-    digits->noteHoverPosition(digits->mapFromGlobal(target));
-}
-
-void VfoWidget::moveEvent(QMoveEvent* event)
-{
-    QWidget::moveEvent(event);
-    if (m_wheelFollowActive) {
-        followWheelDigit();
     }
 }
 
@@ -5175,10 +5148,6 @@ void VfoWidget::updateFreqLabel()
         .arg(intPart)
         .arg(khz, 3, 10, QLatin1Char('0'))
         .arg(hz, 3, 10, QLatin1Char('0')));
-
-    // The digit under the pointer may have moved after a carry changed the
-    // text width; keep the highlight on what is under the cursor.
-    static_cast<FrequencyDigitsLabel*>(m_freqLabel)->refreshHover();
 
     // Also update filter width display
     // (will be properly synced from setFilter)
@@ -5541,15 +5510,7 @@ void VfoWidget::applySliceAccess()
     updateTransmitControlAvailability();
     applyAudioBinding();
 
-    if (m_accessLine) {
-        const QString text = accessLineText();
-        m_accessLine->setText(text);
-        const bool shown = !text.isEmpty();
-        if (m_accessLine->isVisibleTo(this) != shown) {
-            m_accessLine->setVisible(shown);
-            adjustSize();
-        }
-    }
+    updateTopLine();
 
     if (m_closeBtn) {
         m_closeBtn->setToolTip(listening ? tr("Stop listening")
@@ -5858,6 +5819,151 @@ void VfoWidget::showNnrPopup(const QPoint& globalPos)
                 emit openNnrModelsRequested(sliceId);
                 popup->close();
             });
+    popup->showAt(globalPos);
+}
+
+void VfoWidget::showRxlPopup(const QPoint& globalPos)
+{
+    if (!m_slice) {
+        return;
+    }
+    auto* popup = new DspParamPopup(this);
+    const QPointer<SliceModel> slice = m_slice;
+
+    auto* modeLabel = new QLabel(QStringLiteral("Mode"), popup);
+    modeLabel->setStyleSheet(QStringLiteral(
+        "QLabel { color: #8090a0; font-size: 10px; font-weight: bold; }"));
+    popup->addWidget(modeLabel);
+
+    auto* modeRow = new QWidget(popup);
+    auto* modeLay = new QHBoxLayout(modeRow);
+    modeLay->setContentsMargins(0, 0, 0, 0);
+    auto* modes = new QButtonGroup(popup);
+    const QStringList names{QStringLiteral("Off"), QStringLiteral("Auto"),
+                            QStringLiteral("Custom")};
+    for (int i = 0; i < names.size(); ++i) {
+        auto* button = new QRadioButton(names.at(i), modeRow);
+        modes->addButton(button, i);
+        modeLay->addWidget(button);
+    }
+    if (QAbstractButton* current = modes->button(static_cast<int>(slice->rxLevelerMode()))) {
+        current->setChecked(true);
+    }
+    popup->addWidget(modeRow);
+    connect(modes, &QButtonGroup::idClicked, popup, [slice](int id) {
+        if (!slice) {
+            return;
+        }
+        if (id >= static_cast<int>(RxLevelerMode::Off)
+            && id <= static_cast<int>(RxLevelerMode::Custom)) {
+            slice->setRxLevelerMode(static_cast<RxLevelerMode>(id));
+        }
+    });
+
+    const QString sliderStyle = QStringLiteral(
+        "QSlider::groove:horizontal { height: 4px; background: #304050; border-radius: 2px; }"
+        "QSlider::handle:horizontal { width: 10px; height: 10px; margin: -3px 0;"
+        "  background: #c8d8e8; border-radius: 5px; }"
+        "QSlider::handle:horizontal:hover { background: #00b4d8; }");
+
+    struct Knob {
+        QLabel* label{nullptr};
+        QSlider* slider{nullptr};
+        QLabel* value{nullptr};
+    };
+    const auto addKnob = [&](const QString& name, const QString& tip,
+                             int min, int max, int now) {
+        Knob knob;
+        auto* row = new QWidget(popup);
+        auto* lay = new QHBoxLayout(row);
+        lay->setContentsMargins(0, 0, 0, 0);
+        knob.label = new QLabel(name, row);
+        knob.label->setMinimumWidth(112);
+        knob.label->setToolTip(tip);
+        knob.slider = new GuardedSlider(Qt::Horizontal, row);
+        knob.slider->setRange(min, max);
+        knob.slider->setValue(now);
+        knob.slider->setStyleSheet(sliderStyle);
+        knob.slider->setToolTip(tip);
+        knob.value = new QLabel(QString::number(now) + QStringLiteral(" dB"), row);
+        knob.value->setMinimumWidth(42);
+        knob.value->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
+        knob.value->setToolTip(tip);
+        lay->addWidget(knob.label);
+        lay->addWidget(knob.slider, 1);
+        lay->addWidget(knob.value);
+        popup->addWidget(row);
+        return knob;
+    };
+
+    const Knob target = addKnob(
+        QStringLiteral("Listening target"),
+        QStringLiteral("Speech level every voice is moved toward, in dBFS before the AF slider. Used when Mode is Custom."),
+        static_cast<int>(RxLeveler::kTargetDbMin),
+        static_cast<int>(RxLeveler::kTargetDbMax),
+        slice->rxLevelerTargetDb());
+    const Knob boost = addKnob(
+        QStringLiteral("Maximum boost"),
+        QStringLiteral("Most gain the leveler may add. Used when Mode is Custom."),
+        static_cast<int>(RxLeveler::kMaxBoostDbMin),
+        static_cast<int>(RxLeveler::kMaxBoostDbMax),
+        slice->rxLevelerMaxBoostDb());
+
+    const auto showDb = [](QLabel* label, int dB) {
+        label->setText(QString::number(dB) + QStringLiteral(" dB"));
+    };
+    connect(target.slider, &QSlider::valueChanged, popup, [slice, target, showDb](int dB) {
+        showDb(target.value, dB);
+        if (slice) {
+            slice->setRxLevelerTargetDb(dB);
+        }
+    });
+    connect(boost.slider, &QSlider::valueChanged, popup, [slice, boost, showDb](int dB) {
+        showDb(boost.value, dB);
+        if (slice) {
+            slice->setRxLevelerMaxBoostDb(dB);
+        }
+    });
+
+    const auto gate = [slice, target, boost]() {
+        const bool custom = slice && slice->rxLevelerMode() == RxLevelerMode::Custom;
+        target.slider->setEnabled(custom);
+        boost.slider->setEnabled(custom);
+    };
+    gate();
+
+    connect(slice.data(), &SliceModel::rxLevelerModeChanged, popup,
+            [modes, gate](RxLevelerMode mode) {
+        QSignalBlocker block(modes);
+        if (QAbstractButton* button = modes->button(static_cast<int>(mode))) {
+            button->setChecked(true);
+        }
+        gate();
+    });
+    connect(slice.data(), &SliceModel::rxLevelerTargetDbChanged, popup,
+            [target, showDb](int dB) {
+        QSignalBlocker block(target.slider);
+        target.slider->setValue(dB);
+        showDb(target.value, dB);
+    });
+    connect(slice.data(), &SliceModel::rxLevelerMaxBoostDbChanged, popup,
+            [boost, showDb](int dB) {
+        QSignalBlocker block(boost.slider);
+        boost.slider->setValue(dB);
+        showDb(boost.value, dB);
+    });
+
+    popup->finalize([this]() { emit openSetupRequested(); }, [slice]() {
+        if (!slice) {
+            return;
+        }
+        slice->setRxLevelerTargetDb(static_cast<int>(RxLeveler::kAutoTargetDb));
+        slice->setRxLevelerMaxBoostDb(static_cast<int>(RxLeveler::kAutoMaxBoostDb));
+        slice->setRxLevelerMaxCutDb(static_cast<int>(RxLeveler::kAutoMaxCutDb));
+        slice->setRxLevelerAttackMs(static_cast<int>(RxLeveler::kAutoAttackMs));
+        slice->setRxLevelerReleaseMs(static_cast<int>(RxLeveler::kAutoReleaseMs));
+        slice->setRxLevelerMode(RxLevelerMode::Off);
+    });
     popup->showAt(globalPos);
 }
 

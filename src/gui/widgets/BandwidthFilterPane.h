@@ -99,7 +99,6 @@
 #pragma once
 
 // NereusSDR: NEREUS_METER_GPU (and <QRhiWidget>, <rhi/qrhi.h> with it).
-#include "gui/NereusGuiExport.h"
 #include "gui/meters/MeterWidget.h"
 #include "gui/widgets/BandwidthTraceGeometry.h"
 
@@ -120,7 +119,7 @@
 namespace NereusSDR {
 
 // From Longpath src/gui/widgets/BandwidthFilterPane.h:61 [@551576e3]
-class NEREUS_GUI_EXPORT BandwidthFilterPane : public QWidget
+class BandwidthFilterPane : public QWidget
 {
     Q_OBJECT
 
@@ -384,14 +383,10 @@ private:
     protected:
         void initialize(QRhiCommandBuffer* cb) override;
         void render(QRhiCommandBuffer* cb) override;
-        void paintEvent(QPaintEvent* event) override;
         void releaseResources() override;
 
     private:
         BandwidthFilterPane* m_pane;
-        // AMD's D3D11 driver faults when the first GPU frame uploads the
-        // pane's layers; prime one frame, upload on the next.
-        bool m_primed{false};
     };
     GpuSurface* m_surface{nullptr};
     void gpuInitialize(QRhiCommandBuffer* cb);

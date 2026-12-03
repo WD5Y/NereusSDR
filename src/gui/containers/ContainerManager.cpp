@@ -7,6 +7,29 @@
 //
 // =================================================================
 // Modification history (NereusSDR):
+//   2026-12-02 - applyEdgeStripContentHints also reads each content's own
+//                 minimum, not only the container's cached size hint: a
+//                 window built before it shows had a side strip 14 px too
+//                 narrow that widened after the show. J.J. Boyd (KG4VCF),
+//                 AI-assisted via Anthropic Claude Code.
+//   2026-12-02 - reconcileWorkspace: a commit whose only change is which
+//                 applets are shown (Containers > Applets, an entry's hide
+//                 button) leaves every container's properties as they are
+//                 and reconciles only the containers holding those applets.
+//                 The property pass set each container's style sheet again
+//                 and re-polished every widget in the workspace: about
+//                 3,500 widgets and 280 ms a toggle offscreen, which put a
+//                 stall band in the waterfall (QA 2026-12-01). Every other
+//                 commit, a save with nothing changed among them, still
+//                 takes the full pass (7cd61fbb9). J.J. Boyd (KG4VCF),
+//                 AI-assisted via Anthropic Claude Code.
+//   2026-12-01 - Review fix (PR 824): the expanded width is kept by
+//                 trackQrzExpandedWidth before qrzPlaceToRemember reads it.
+//                 J.J. Boyd (KG4VCF), AI-assisted via Claude Code / Opus 5.5.
+//   2026-12-01 - A collapsed QRZ container stays at header height in Place
+//                 Free and in a popped-out window. The remembered place
+//                 keeps the expanded height. Brian Sutton (W4KZO),
+//                 AI-assisted via xAI Grok.
 //   2026-11-26 - createContainer, destroyContainer and reconcileWorkspace
 //                 log where their time goes under nereus.container.timing,
 //                 off by default. J.J. Boyd (KG4VCF), AI-assisted via
@@ -220,21 +243,21 @@
 //                 header's title, source chip and lock request, and the
 //                 auto-height header extent by J.J. Boyd (KG4VCF),
 //                 AI-assisted via Anthropic Claude Code.
-//   2026-10-04 â€” Follow responsive content height in auto-height containers by
+//   2026-10-04 — Follow responsive content height in auto-height containers by
 //                 J.J. Boyd (KG4VCF), AI-assisted via OpenAI Codex.
-//   2026-10-04 â€” Preserve pending container placement and initialize overlay
+//   2026-10-04 — Preserve pending container placement and initialize overlay
 //                 anchor baselines by J.J. Boyd (KG4VCF), AI-assisted via OpenAI Codex.
-//   2026-10-04 â€” Suppress shutdown presentation reconciliation while retaining
+//   2026-10-04 — Suppress shutdown presentation reconciliation while retaining
 //                 persistence by J.J. Boyd (KG4VCF), AI-assisted via OpenAI Codex.
-//   2026-10-02 â€” Effective contextual draft properties and portable settings by
+//   2026-10-02 — Effective contextual draft properties and portable settings by
 //                 J.J. Boyd (KG4VCF), AI-assisted via OpenAI Codex.
-//   2026-10-02 â€” Draft-only edits and inert cached previews by J.J. Boyd
+//   2026-10-02 — Draft-only edits and inert cached previews by J.J. Boyd
 //                 (KG4VCF), AI-assisted via OpenAI Codex.
-//   2026-10-02 â€” Atomic container arrangement and reserved chrome by J.J. Boyd
+//   2026-10-02 — Atomic container arrangement and reserved chrome by J.J. Boyd
 //                 (KG4VCF), AI-assisted via OpenAI Codex.
-//   2026-10-02 â€” Mixed container ownership, persistence and source routing by
+//   2026-10-02 — Mixed container ownership, persistence and source routing by
 //                 J.J. Boyd (KG4VCF), AI-assisted via OpenAI Codex.
-//   2026-04-17 â€” Reimplemented in C++20/Qt6 for NereusSDR by J.J. Boyd
+//   2026-04-17 — Reimplemented in C++20/Qt6 for NereusSDR by J.J. Boyd
 //                 (KG4VCF), with AI-assisted transformation via Anthropic
 //                 Claude Code.
 //   2026-10-11 - Both looks: a deleted container drops only its own
@@ -299,7 +322,6 @@ mw0lge@grange-lane.co.uk
 #include "gui/meters/MeterPoller.h"
 #include "ContainerArrangeController.h"
 #include <QGuiApplication>
-#include <QElapsedTimer>
 #include <QScreen>
 #include <QApplication>
 #include <QScrollArea>
@@ -322,9 +344,6 @@ mw0lge@grange-lane.co.uk
 #include <QScopedValueRollback>
 #include <QJsonArray>
 #include <QEvent>
-#include <QCoreApplication>
-#include <QFile>
-#include <QSet>
 #include <QUuid>
 #include <algorithm>
 #include "ContainerContentHost.h"
@@ -332,11 +351,7 @@ mw0lge@grange-lane.co.uk
 #include "ContainerWorkspaceStore.h"
 #include "gui/GuiApplication.h"
 #include "ContainerDocumentCodec.h"
-#include "ThetisContainerFile.h"
-#include "gui/HelperApps.h"
 #include "core/ControlRanges.h"
-#include "core/mmio/ExternalVariableEngine.h"
-#include "core/mmio/MmioEndpoint.h"
 #include "gui/styles/WorkspacePreview.h"
 #include "EdgeDockStrip.h"
 #include "WorkspaceHeader.h"
@@ -348,10 +363,24 @@ mw0lge@grange-lane.co.uk
 namespace NereusSDR {
 
 namespace {
+// The document with every applet entry hidden and no revision: two
+// documents equal this way differ in nothing but which applets show.
+WorkspaceDocument withAppletsHidden(WorkspaceDocument document)
+{
+    document.revision = 0;
+    for (auto& c : document.containers) {
+        for (auto& entry : c.contents) {
+            if (entry.typeId.startsWith(QLatin1String("applet:"))) {
+                entry.visible = false;
+            }
+        }
+    }
+    return document;
+}
 // Locate the MeterWidget hosted inside a container's content widget.
 // Container shape varies: user-created containers use a bare MeterWidget
 // as content; the panel container wraps a MeterWidget inside an
-// AppletPanelWidget. findChild<MeterWidget*>() handles both cases â€” and
+// AppletPanelWidget. findChild<MeterWidget*>() handles both cases — and
 // returns the same pointer for the bare case since the search is
 // inclusive of the receiver. Returns nullptr for placeholder content.
 MeterWidget* innerMeterWidget(QWidget* content)
@@ -363,127 +392,6 @@ MeterWidget* innerMeterWidget(QWidget* content)
         return m;
     }
     return content->findChild<MeterWidget*>();
-}
-
-// Both helper endpoints are removed when their helper is disabled and
-// recreated when it is enabled again, so their GUIDs can change. A saved
-// helper container keeps the old GUID and its meters go blank. These helpers
-// rebind only a dead GUID (an endpoint that no longer exists) to the endpoint
-// that currently answers for the helper's four-character ID. A live custom
-// binding is left alone. They run at startup and on a reset.
-bool isDeadEndpointGuid(const QString& guid)
-{
-    if (guid.isEmpty()) { return true; }
-    return ExternalVariableEngine::instance().endpoint(QUuid(guid)) == nullptr;
-}
-
-bool isWaveNodeVariable(const QString& variable)
-{
-    static const QSet<QString> names{
-        QStringLiteral("fwdpwr1"), QStringLiteral("fwdpwr2"),
-        QStringLiteral("swr1"), QStringLiteral("swr2"),
-        QStringLiteral("refpwr1"), QStringLiteral("refpwr2"),
-        QStringLiteral("temp1"), QStringLiteral("temp2"),
-        QStringLiteral("tempC1"), QStringLiteral("tempF1"),
-        QStringLiteral("tempC2"), QStringLiteral("tempF2"),
-        QStringLiteral("tempC"), QStringLiteral("tempF"),
-        QStringLiteral("dcvolts"), QStringLiteral("dcamps"),
-        QStringLiteral("aux1"), QStringLiteral("aux2"),
-        QStringLiteral("aux3"), QStringLiteral("aux4"),
-        QStringLiteral("band"), QStringLiteral("logicIn"), QStringLiteral("logicOut"),
-    };
-    return names.contains(variable);
-}
-
-bool rebindWaveNodeItems(ContainerDocument& container)
-{
-    if (!container.linkedWaveNode) { return false; }
-    MmioEndpoint* endpoint = ExternalVariableEngine::instance()
-                                 .endpointByFourChar(QStringLiteral("Zjjg"));
-    if (!endpoint) { return false; }
-    const QString guid = endpoint->guid().toString(QUuid::WithoutBraces);
-    bool changed = false;
-    for (ContentEntry& entry : container.contents) {
-        bool entryChanged = false;
-        if (entry.context.contains(QStringLiteral("mmioVariable"))) {
-            const QString variable = entry.context.value(QStringLiteral("mmioVariable")).toString();
-            const QString oldGuid = entry.context.value(QStringLiteral("mmioGuid")).toString();
-            if (isWaveNodeVariable(variable) && oldGuid != guid
-                && isDeadEndpointGuid(oldGuid)) {
-                entry.context.insert(QStringLiteral("mmioGuid"), guid);
-                entryChanged = true;
-            }
-        }
-        QJsonArray variables = entry.context.value(QStringLiteral("mmioVariables")).toArray();
-        for (int i = 0; i < variables.size(); ++i) {
-            QJsonObject variable = variables.at(i).toObject();
-            if (!isWaveNodeVariable(variable.value(QStringLiteral("variable")).toString())) {
-                continue;
-            }
-            const QString oldGuid = variable.value(QStringLiteral("guid")).toString();
-            if (oldGuid == guid || !isDeadEndpointGuid(oldGuid)) {
-                continue;
-            }
-            variable.insert(QStringLiteral("guid"), guid);
-            variables[i] = variable;
-            entryChanged = true;
-        }
-        if (entryChanged) {
-            if (!variables.isEmpty()) {
-                entry.context.insert(QStringLiteral("mmioVariables"), variables);
-            }
-            changed = true;
-        }
-    }
-    return changed;
-}
-
-bool rebindHfAutoItems(ContainerDocument& container)
-{
-    if (!container.linkedHfAuto) { return false; }
-    MmioEndpoint* endpoint = ExternalVariableEngine::instance()
-                                 .endpointByFourChar(QStringLiteral("QxG4"));
-    if (!endpoint) { return false; }
-    const QString guid = endpoint->guid().toString(QUuid::WithoutBraces);
-    bool changed = false;
-    for (ContentEntry& entry : container.contents) {
-        bool entryChanged = false;
-        if (entry.context.contains(QStringLiteral("mmioVariable"))) {
-            const QString oldGuid = entry.context.value(QStringLiteral("mmioGuid")).toString();
-            if (oldGuid != guid && isDeadEndpointGuid(oldGuid)) {
-                entry.context.insert(QStringLiteral("mmioGuid"), guid);
-                entryChanged = true;
-            }
-        }
-        QJsonArray variables = entry.context.value(QStringLiteral("mmioVariables")).toArray();
-        for (int i = 0; i < variables.size(); ++i) {
-            QJsonObject variable = variables.at(i).toObject();
-            const QString oldGuid = variable.value(QStringLiteral("guid")).toString();
-            if (oldGuid == guid || !isDeadEndpointGuid(oldGuid)) {
-                continue;
-            }
-            variable.insert(QStringLiteral("guid"), guid);
-            variables[i] = variable;
-            entryChanged = true;
-        }
-        if (entryChanged) {
-            if (!variables.isEmpty()) {
-                entry.context.insert(QStringLiteral("mmioVariables"), variables);
-            }
-            changed = true;
-        }
-    }
-    return changed;
-}
-
-bool repairHelperContainerBindings(WorkspaceDocument& document)
-{
-    bool changed = false;
-    for (ContainerDocument& container : document.containers) {
-        changed = rebindWaveNodeItems(container) || changed;
-        changed = rebindHfAutoItems(container) || changed;
-    }
-    return changed;
 }
 
 // Where a free container remembered at `at` shows once its pane has grown
@@ -554,8 +462,6 @@ ContainerManager::ContainerManager(QWidget* dockParent, QSplitter* splitter,
     , m_splitter(splitter)
 {
     m_screens = ScreenSource::system();
-    m_hfHelperEnabled = AppSettings::instance().value(QStringLiteral("Helpers/HfAutoEnabled"), false).toBool();
-    m_waveNodeHelperEnabled = AppSettings::instance().value(QStringLiteral("Helpers/WaveNodeEnabled"), false).toBool();
     // Every meter announced for polling (created, restored, rebuilt or
     // moved) starts in the current transmit state, so an item loaded or
     // added while transmitting does not wait for the next change.
@@ -611,7 +517,7 @@ ContainerManager::~ContainerManager()
     for (auto* c : m_containers) { if (auto* host = contentHost(c->id())) { host->releaseViews(); } }
     const auto forms=m_floatingForms.values();
     for (auto* form : forms) { delete form; }
-    qCDebug(lcContainer) << "ContainerManager destroyed â€”" << m_containers.size() << "containers";
+    qCDebug(lcContainer) << "ContainerManager destroyed —" << m_containers.size() << "containers";
 }
 
 // Nereus-origin structured route: commit first, project only committed snapshots.
@@ -689,31 +595,6 @@ CommitResult ContainerManager::commitWorkspace(const WorkspaceDocument& document
         }
     }
     WorkspaceDocument saved = document;
-    // A removed/re-imported container can leave the main panel's ID stale.
-    // Repair it here so every later edit (helper enable, new container,
-    // move) can still commit instead of failing validation forever.
-    if (!saved.mainContainerId.isEmpty()) {
-        bool mainPresent = false;
-        for (const auto& container : saved.containers) {
-            if (container.id == saved.mainContainerId) { mainPresent = true; break; }
-        }
-        if (!mainPresent) {
-            QString repaired;
-            for (const auto& container : saved.containers) {
-                if (!container.config.value(QStringLiteral("helperContainer")).toString().isEmpty()) {
-                    continue;
-                }
-                repaired = container.id;
-                if (container.dockMode == DockMode::PanelDocked) { break; }
-            }
-            if (repaired.isEmpty() && !saved.containers.isEmpty()) {
-                repaired = saved.containers.first().id;
-            }
-            qCWarning(lcContainer) << "Workspace mainContainerId" << saved.mainContainerId
-                                   << "was stale; repaired to" << repaired;
-            saved.mainContainerId = repaired;
-        }
-    }
     if (!lockApplies()) {
         clearLocks(saved);
     }
@@ -853,10 +734,7 @@ bool ContainerManager::returnHome(const QString& id)
 
 bool ContainerManager::lockApplies()
 {
-    // Locks are part of both looks. The workspace look used to clear them
-    // because it had no padlock; the container settings now offer Lock and
-    // Lock item positions in either look, so a saved lock is honoured.
-    return true;
+    return !WorkspacePreview::enabled();
 }
 bool ContainerManager::clearLocks(WorkspaceDocument& document)
 {
@@ -912,22 +790,7 @@ bool ContainerManager::hiddenByOwnFlags(const ContainerDocument &document) const
 {
     return !document.visible || !document.config.value("enabled").toBool(true) ||
            document.config.value("hiddenByMacro").toBool(false) ||
-           helperHidden(document) ||
            !document.config.value(m_transmitting ? "showOnTx" : "showOnRx").toBool(true);
-}
-bool ContainerManager::helperHidden(const ContainerDocument &document) const
-{
-    return (document.linkedHfAuto && !m_hfHelperEnabled)
-        || (document.linkedWaveNode && !m_waveNodeHelperEnabled);
-}
-void ContainerManager::setHelperEnabled(bool hfAuto, bool waveNode)
-{
-    if (m_hfHelperEnabled == hfAuto && m_waveNodeHelperEnabled == waveNode) { return; }
-    m_hfHelperEnabled = hfAuto;
-    m_waveNodeHelperEnabled = waveNode;
-    if (m_store && !m_reconciling) {
-        reconcileWorkspace(m_store->snapshot());
-    }
 }
 void ContainerManager::setTransmitting(bool transmitting)
 {
@@ -1112,7 +975,6 @@ bool ContainerManager::eventFilter(QObject* watched, QEvent* event)
 }
 void ContainerManager::reconcileWorkspace(const WorkspaceDocument& document)
 {
-    QElapsedTimer clock; clock.start();
     // Final geometry/config commits remain durable without showing closed
     // forms again. This also covers aboutToQuit saves after Qt 6.4's Quit scope.
     if (GuiApplication::applicationQuitInProgress()) { return; }
@@ -1133,6 +995,21 @@ void ContainerManager::reconcileWorkspace(const WorkspaceDocument& document)
         }
     }
     QScopedValueRollback<bool> guard(m_reconciling, true);
+    // 2026-12-02: a commit that only shows or hides applets. Their rows are
+    // shown or hidden by the content pass of the containers holding them;
+    // nothing a container's properties set changed. A commit that changed
+    // nothing at all is not one of these: it takes the full pass, whose
+    // re-polish brings a docked panel on screen on Windows (7cd61fbb9).
+    bool appletVisibilityOnly = false;
+    if (m_haveReconciledDocument && m_storageError.isEmpty()
+        && m_containers.size() == document.containers.size()) {
+        WorkspaceDocument previous = m_reconciledDocument;
+        WorkspaceDocument current = document;
+        previous.revision = 0;
+        current.revision = 0;
+        appletVisibilityOnly = current != previous
+            && withAppletsHidden(current) == withAppletsHidden(previous);
+    }
     // Where a reconcile's time goes (nereus.container.timing, off by default).
     QElapsedTimer timing;
     timing.start();
@@ -1387,28 +1264,28 @@ void ContainerManager::reconcileWorkspace(const WorkspaceDocument& document)
         }
         reparentNs += part.nsecsElapsed();
         part.start();
-        c->setDockMode(d.dockMode); c->setNotes(d.name); c->setRxSource(d.config.value("rxSource").toInt(1));
-        c->setAxisLock(d.anchor); c->setLocked(lockApplies() && d.locked); c->setLockItemPositions(lockApplies() && d.lockItemPositions); c->setAutoHeight(d.autoHeight);
-        c->setPopOutShell(d.popOutShell);
-        c->setHeaderMode(d.header);
-        if (WorkspacePreview::enabled()) {
-            applyWorkspaceHeader(c, d);
-            c->setDockEdge(d.edge);
-            // The one drop rule needs the edge area to judge a release.
-            c->setArrangeDropRule(edgeMode());
-            c->setGridAlignment(document.arrangement.gridAlignment ? kWorkspaceSnapGridPx : 0);
+        // An applets-only commit changes none of these (appletVisibilityOnly).
+        if (!appletVisibilityOnly) {
+            c->setDockMode(d.dockMode); c->setNotes(d.name); c->setRxSource(d.config.value("rxSource").toInt(1));
+            c->setAxisLock(d.anchor); c->setLocked(lockApplies() && d.locked); c->setAutoHeight(d.autoHeight);
+            c->setPopOutShell(d.popOutShell);
+            c->setHeaderMode(d.header);
+            if (WorkspacePreview::enabled()) {
+                applyWorkspaceHeader(c, d);
+                c->setDockEdge(d.edge);
+                // The one drop rule needs the edge area to judge a release.
+                c->setArrangeDropRule(edgeMode());
+                c->setGridAlignment(document.arrangement.gridAlignment ? kWorkspaceSnapGridPx : 0);
+            }
+            c->setContainerEnabled(d.config.value("enabled").toBool(true));
+            c->setShowOnRx(d.config.value("showOnRx").toBool(true)); c->setShowOnTx(d.config.value("showOnTx").toBool(true));
+            c->setContainerMinimises(d.config.value("containerMinimises").toBool(false));
+            c->setContainerHidesWhenRxNotUsed(d.config.value("hidesWhenRxNotUsed").toBool(false));
+            c->setBackgroundColor(QColor(d.config.value("backgroundColor").toString("#0f0f1a")));
+            c->setClearFloatingBackground(d.config.value("clearFloatingBackground").toBool(false));
+            c->setBorder(d.config.value("border").toBool(true)); c->setNoControls(d.config.value("noControls").toBool(false));
+            c->setPinOnTop(d.config.value("pinOnTop").toBool(false));
         }
-        c->setHelperKind(d.config.value("helperContainer").toString());
-        c->setContainerEnabled(d.config.value("enabled").toBool(true));
-        c->setShowOnRx(d.config.value("showOnRx").toBool(true)); c->setShowOnTx(d.config.value("showOnTx").toBool(true));
-        const bool helperWindow =
-            d.config.value(QStringLiteral("helperContainer")).toString().startsWith(QLatin1String("helper."));
-        c->setContainerMinimises(helperWindow ? false
-                                              : d.config.value(QStringLiteral("containerMinimises")).toBool(false));
-        c->setContainerHidesWhenRxNotUsed(d.config.value("hidesWhenRxNotUsed").toBool(false));
-        c->setBackgroundColor(QColor(d.config.value("backgroundColor").toString("#0f0f1a")));
-        c->setBorder(d.config.value("border").toBool(true)); c->setNoControls(d.config.value("noControls").toBool(false));
-        c->setPinOnTop(d.config.value("pinOnTop").toBool(false));
         propertiesNs += part.nsecsElapsed();
         part.start();
         if (fresh && d.dockMode==DockMode::Floating && !d.geometry.isValid()) {
@@ -1451,13 +1328,7 @@ void ContainerManager::reconcileWorkspace(const WorkspaceDocument& document)
                 emit meterContextReady(meter, context);
                 emit meterReadyForPolling(meter);
             });
-            // One sweep per workspace reconcile: each host reconciles inside
-            // reconcileWorkspace, which emits once at its end. Forwarding every
-            // host's signal ran MainWindow's whole-container sweep four times
-            // per commit (about 300 ms on a three-container workspace).
-            connect(host, &ContainerContentHost::reconciled, this, [this] {
-                if (!m_reconciling) { emit workspaceReconciled(); }
-            });
+            connect(host, &ContainerContentHost::reconciled, this, &ContainerManager::workspaceReconciled);
             // The container is never narrower than its content (JJ,
             // 2026-10-08). Queued: a split set while the window is built
             // (MainWindow's first-run setSizes({1024, 256}), a restored
@@ -1496,15 +1367,21 @@ void ContainerManager::reconcileWorkspace(const WorkspaceDocument& document)
         }
         buildNs += part.nsecsElapsed();
         part.start();
-        host->setArrangeController(m_arrange);
-        // Workspace preview: entry headers follow the container's header mode
-        // and the app-level Arrange (both inert with the switch off).
-        host->setContainerHeaderMode(d.header);
-        host->setArrangeActive(arranging());
-        host->reconcile(d);
+        // An applets-only commit leaves a container whose document did not
+        // change as it is: nothing in it is shown or hidden.
+        const bool contentUnchanged = appletVisibilityOnly
+            && m_documentSizing.contains(d.id) && m_documentSizing.value(d.id) == d;
+        if (!contentUnchanged) {
+            host->setArrangeController(m_arrange);
+            // Workspace preview: entry headers follow the container's header mode
+            // and the app-level Arrange (both inert with the switch off).
+            host->setContainerHeaderMode(d.header);
+            host->setArrangeActive(arranging());
+            host->reconcile(d);
+        }
         contentNs += part.nsecsElapsed();
         part.start();
-        if (d.autoHeight && d.dockMode != DockMode::PanelDocked) {
+        if (d.autoHeight && d.dockMode != DockMode::PanelDocked && !c->isMinimised()) {
             QWidget *target = d.dockMode == DockMode::Floating ? static_cast<QWidget *>(form) : c;
             int height=host->preferredContentHeight()+c->headerExtent();
             if (const int available = availableHeightFor(target); d.layout == ContentLayout::FreeCanvas && available > 0) {
@@ -1523,7 +1400,7 @@ void ContainerManager::reconcileWorkspace(const WorkspaceDocument& document)
             }
         }
         if (!d.autoHeight && d.dockMode == DockMode::Floating && c->operatorSizesHeight()
-            && form->height() < c->naturalHeight() && !c->dragActive()) {
+            && !c->isMinimised() && form->height() < c->naturalHeight() && !c->dragActive()) {
             // Workspace preview: the operator's height, but never less than
             // the content needs (nor more than all the screens have).
             form->resize(form->fittedSize(QSize(form->width(), c->naturalHeight())));
@@ -1536,22 +1413,10 @@ void ContainerManager::reconcileWorkspace(const WorkspaceDocument& document)
             const bool restoring = m_displaced.contains(d.id) || (windowPlaced && !atDocumentPlace);
             placeFloatingWindow(d.id, d.geometry, d.screen, form, windowPlaced, restoring);
         }
-        if (d.dockMode == DockMode::Floating
-            && c->helperKind() == QLatin1String("helper.wavenode")) {
-            // The three-column face starts clipping its captions below this
-            // size. A fixed floor is used so growing the window does not
-            // keep raising the floor.
-            form->setMinimumSize(qMax(form->minimumWidth(), 600),
-                                 qMax(form->minimumHeight(), 250));
-        }
-        if (d.dockMode == DockMode::Floating
-            && c->helperKind() == QLatin1String("helper.hfauto")) {
-            // A smaller floor still leaves each of the three rows taller
-            // than its width-scaled text; it just leaves less air below.
-            form->setMinimumSize(qMax(form->minimumWidth(), 320),
-                                 qMax(form->minimumHeight(), 160));
-        }
         placementNs += part.nsecsElapsed();
+        if (c->isMinimised()) {
+            c->applyQrzCollapsedFrame();
+        }
         // A free container is shown by placeFreeContainers() below, from its
         // remembered place; nothing is clamped into that place here.
         part.start();
@@ -1594,17 +1459,6 @@ void ContainerManager::reconcileWorkspace(const WorkspaceDocument& document)
     if (!m_pendingGeometry.isEmpty() && !interactionActive && m_storageError.isEmpty()) {
         m_geometryCommit.start();
     }
-    // A floating shell only shows while it hosts its container as a floating
-    // window. An empty shell (a docked or closed container) is hidden, so no
-    // blank window appears beside the console at startup.
-    for (auto it = m_floatingForms.constBegin(); it != m_floatingForms.constEnd(); ++it) {
-        FloatingContainer* shell = it.value();
-        ContainerWidget* hosted = m_containers.value(it.key());
-        if (!shell) { continue; }
-        if (!hosted || hosted->dockMode() != DockMode::Floating || !hosted->isVisible()) {
-            shell->hide();
-        }
-    }
     const auto ms = [](qint64 ns) { return QString::number(ns / 1.0e6, 'f', 2); };
     qCDebug(lcContainerTiming).noquote()
         << QStringLiteral("reconcile: %1 containers, walk %2 ms (remove %3, build %4 for %5 new, "
@@ -1614,9 +1468,9 @@ void ContainerManager::reconcileWorkspace(const WorkspaceDocument& document)
                .arg(built).arg(ms(reparentNs), ms(propertiesNs), ms(placementNs), ms(contentNs), ms(showNs))
                .arg(unchanged)
                .arg(ms(unchangedNs), ms(timing.nsecsElapsed() - walkNs), ms(timing.nsecsElapsed()));
+    m_reconciledDocument = document;
+    m_haveReconciledDocument = true;
     emit workspaceReconciled();
-    qCInfo(lcContainer) << "workspace reconcile:" << document.containers.size() << "containers,"
-                        << changed.size() << "rebuilt" << clock.elapsed() << "ms";
 }
 void ContainerManager::setArrangeMode(bool on)
 {
@@ -1734,6 +1588,18 @@ void ContainerManager::applyEdgeStripContentHints(bool sideStripsOnly)
                 if (auto* scroll = c->contentHolder()->findChild<QScrollArea*>();
                     scroll != nullptr && scroll->widget() != nullptr) {
                     widest = qMax(widest, scroll->widget()->minimumSizeHint().width());
+                }
+                // 2026-12-02: and the content's own minimum as it stands
+                // now. The container's minimum size hint is its layout's
+                // cached one, renewed only when that layout next runs (an
+                // event loop turn); a window built before it is shown has
+                // had none since its content grew. A reconcile that set
+                // each container's style sheet again used to renew it, and
+                // set only when it changes (44eec1cc3) it does not, so the
+                // side strip started narrow and widened after the window
+                // showed, moving the right-anchored free containers.
+                if (const auto* host = contentHost(c->id())) {
+                    widest = qMax(widest, host->contentMinimumWidth());
                 }
                 minimumCross = qMax(minimumCross, widest);
             } else if (auto* host = contentHost(c->id())) {
@@ -2364,7 +2230,8 @@ void ContainerManager::followContentHeight(const QString& id)
     ContainerWidget* view = container(id);
     ContainerContentHost* content = contentHost(id);
     FloatingContainer* shell = m_floatingForms.value(id);
-    if (!m_store || m_reconciling || GuiApplication::applicationQuitInProgress() || !view || !content) {
+    if (!m_store || m_reconciling || GuiApplication::applicationQuitInProgress() || !view || !content
+        || view->isMinimised()) {
         return;
     }
     const WorkspaceDocument latest = m_store->snapshot();
@@ -2462,40 +2329,6 @@ void ContainerManager::wireContainer(ContainerWidget* container)
     connect(container, &ContainerWidget::dockRequested, this, [this, container]() {
         dockContainer(container->id());
     });
-    connect(container, &ContainerWidget::waveNodeSpectrumRequested, this, [this](bool open) {
-        if (open) {
-            const QString id = ensureHelperContainer(QStringLiteral("helper.wavenode_spectrum"),
-                                                     tr("Output Spectrum"), false, true);
-            if (!id.isEmpty()) { m_waveNodeSpectrumId = id; }
-            const auto show = [this] {
-                if (ContainerWidget* c = waveNodeSpectrumWidget()) {
-                    c->setVisible(true);
-                    if (QWidget* shell = c->window(); shell && shell != c) {
-                        shell->show();
-                        shell->raise();
-                        shell->activateWindow();
-                    }
-                }
-                updateWaveNodeSpectrumButtons();
-            };
-            show();
-            QTimer::singleShot(0, this, show);
-            QTimer::singleShot(100, this, show);
-        } else {
-            const QString id = waveNodeSpectrumContainerId();
-            if (!id.isEmpty()) { setContainerVisible(id, false); }
-            const auto hide = [this] {
-                if (ContainerWidget* c = waveNodeSpectrumWidget()) {
-                    if (QWidget* shell = c->window(); shell && shell != c) { shell->hide(); }
-                    c->hide();
-                }
-                updateWaveNodeSpectrumButtons();
-            };
-            hide();
-            QTimer::singleShot(0, this, hide);
-            QTimer::singleShot(100, this, hide);
-        }
-    });
     connect(container, &ContainerWidget::settingsRequested, this,
             [this, container]() {
         // The dialog opens once the menu that asked for it has returned,
@@ -2534,7 +2367,7 @@ void ContainerManager::wireContainer(ContainerWidget* container)
     // (createContainer + caller setContent) and the restore path
     // (ContainerManager itself calls setContent after wireContainer).
     // During restoreState() m_suppressMeterAnnouncements is set so
-    // the placeholder â†’ setMeterFloating â†’ fresh-meter cascade
+    // the placeholder → setMeterFloating → fresh-meter cascade
     // doesn't emit twice; restoreState emits one manual announcement
     // after the final content is in place.
     connect(container, &ContainerWidget::contentChanged, this,
@@ -2544,7 +2377,6 @@ void ContainerManager::wireContainer(ContainerWidget* container)
             emit meterReadyForPolling(meter);
         }
     });
-    QTimer::singleShot(0, this, [this] { updateWaveNodeSpectrumButtons(); });
 }
 
 QString ContainerManager::extractMeterItems(ContainerWidget* container)
@@ -2557,11 +2389,11 @@ QString ContainerManager::extractMeterItems(ContainerWidget* container)
     const QString payload = meter->serializeItems();
 
     if (qobject_cast<MeterWidget*>(content) == meter) {
-        // Bare MeterWidget as content â€” clear via setContent(nullptr) so
+        // Bare MeterWidget as content — clear via setContent(nullptr) so
         // the content holder layout is empty during the upcoming reparent.
         container->setContent(nullptr);
     } else if (auto* panel = qobject_cast<AppletPanelWidget*>(content)) {
-        // AppletPanelWidget header â€” detach the MeterWidget so the panel
+        // AppletPanelWidget header — detach the MeterWidget so the panel
         // can reparent with no native-window child.
         panel->clearHeaderWidget();
     }
@@ -2585,13 +2417,13 @@ void ContainerManager::installFreshMeter(ContainerWidget* container, const QStri
     if (auto* panel = qobject_cast<AppletPanelWidget*>(content)) {
         panel->setHeaderWidget(fresh, QStringLiteral("Meters"), 1.3f);
         // Same gate as the wireContainer contentChanged listener below
-        // â€” restoreState emits one manual announcement per container
+        // — restoreState emits one manual announcement per container
         // once the final content is in place.
         if (!m_suppressMeterAnnouncements) {
             emit meterReadyForPolling(fresh);
         }
     } else {
-        // Bare content path (user-created containers) â€” setContent emits
+        // Bare content path (user-created containers) — setContent emits
         // contentChanged which routes into meterReadyForPolling.
         container->setContent(fresh);
     }
@@ -2636,13 +2468,13 @@ ContainerWidget* ContainerManager::duplicateContainer(const QString& sourceId)
     dup->setNotes(src->notes());
     dup->setBorder(src->hasBorder());
     dup->setLocked(src->isLocked());
-    dup->setLockItemPositions(src->lockItemPositions());
     dup->setContainerEnabled(src->isContainerEnabled());
     dup->setShowOnRx(src->showOnRx());
     dup->setShowOnTx(src->showOnTx());
     dup->setContainerMinimises(src->containerMinimises());
     dup->setContainerHidesWhenRxNotUsed(src->containerHidesWhenRxNotUsed());
     dup->setAutoHeight(src->autoHeight());
+    dup->setClearFloatingBackground(src->clearFloatingBackground());
     dup->setTitleBarVisible(src->isTitleBarVisible());
     dup->setPinOnTop(src->isPinOnTop());
     dup->setAxisLock(src->axisLock());
@@ -2694,237 +2526,6 @@ void ContainerManager::showDuplicate(ContainerDocument& copy, const ContainerDoc
     // (a second copy of the same original would land on the first).
     copy.geometry = defaultWindowRect(anchor.translated(kDuplicateOffsetPx, kDuplicateOffsetPx));
     copy.screen = screenForNewWindow(copy.geometry);
-}
-
-QString ContainerManager::ensureHelperContainer(const QString& typeId, const QString& title,
-                                                bool linkedHfAuto, bool linkedWaveNode,
-                                                const QString& thetisDatPath)
-{
-    if (!m_store || m_reconciling) { return {}; }
-    // A helper container imported by an older build is replaced, so its item
-    // positions follow the current .dat instead of the stale import. The
-    // version is shared with ContainerSettingsDialog, so a layout loaded into
-    // a helper container is not replaced at the next start.
-    static constexpr int kThetisLayoutVersion = kHelperThetisLayoutVersion;
-    WorkspaceDocument document = m_store->snapshot();
-    if (repairHelperContainerBindings(document)) {
-        if (commitWorkspace(document, document.revision).status == CommitStatus::Saved) {
-            document = m_store->snapshot();
-        }
-    }
-
-
-    // The old combined helper window (both panels in one container) is not
-    // part of the two-container layout. Remove it as the dedicated ones are
-    // made, so the operator does not have to delete it by hand.
-    bool removedLegacy = false;
-    for (int i = document.containers.size() - 1; i >= 0; --i) {
-        const ContainerDocument& candidate = document.containers.at(i);
-        if (!candidate.config.value(QStringLiteral("helperContainer")).toString().isEmpty()) {
-            continue;
-        }
-        int helperPanels = 0;
-        for (const auto& entry : candidate.contents) {
-            if (entry.typeId.startsWith(QLatin1String("helper."))) { ++helperPanels; }
-        }
-        if (helperPanels > 1) {
-            document.containers.removeAt(i);
-            removedLegacy = true;
-        }
-    }
-    if (removedLegacy) {
-        if (commitWorkspace(document, document.revision).status != CommitStatus::Saved) {
-            return {};
-        }
-        document = m_store->snapshot();
-    }
-
-    // A dedicated container already exists (marker, or only this helper's
-    // panel): reveal it. A container that holds both helper panels is not
-    // reused, so WaveNode and HF-Auto get separate containers.
-    int staleImport = -1;
-    for (int i = 0; i < document.containers.size(); ++i) {
-        ContainerDocument& c = document.containers[i];
-        const bool dedicated = c.config.value(QStringLiteral("helperContainer")).toString() == typeId;
-        bool hasPanel = false;
-        bool hasOtherHelper = false;
-        for (const auto& entry : c.contents) {
-            if (entry.typeId == typeId) { hasPanel = true; }
-            else if (entry.typeId.startsWith(QLatin1String("helper."))) { hasOtherHelper = true; }
-        }
-        if (!dedicated && (!hasPanel || hasOtherHelper)) { continue; }
-        if (dedicated && hasOtherHelper) { continue; }
-        if (dedicated && !thetisDatPath.isEmpty() && QFile::exists(thetisDatPath)
-            && c.config.value(QStringLiteral("thetisLayoutVersion")).toInt() != kThetisLayoutVersion) {
-            staleImport = i;
-            break;
-        }
-        bool renamed = false;
-        if (typeId == QLatin1String("helper.wavenode_spectrum")
-            && c.name == QLatin1String("Amp-Out Spectrum")) {
-            c.name = title;
-            renamed = true;
-        }
-        const bool changed = renamed || !c.visible
-            || c.config.value(QStringLiteral("hiddenByMacro")).toBool(false);
-        c.visible = true;
-        c.config[QStringLiteral("hiddenByMacro")] = false;
-        if (changed) { commitWorkspace(document, document.revision); }
-        if (typeId == QLatin1String("helper.wavenode_spectrum")) {
-            m_waveNodeSpectrumId = c.id;
-        }
-        showHelperContainer(c.id);
-        return c.id;
-    }
-    if (staleImport >= 0) {
-        document.containers.removeAt(staleImport);
-        if (commitWorkspace(document, document.revision).status != CommitStatus::Saved) {
-            return {};
-        }
-        document = m_store->snapshot();
-    }
-
-    // The helper's own Thetis layout, when it is shipped and decodes.
-    if (!thetisDatPath.isEmpty()) {
-        QFile file(thetisDatPath);
-        if (file.open(QIODevice::ReadOnly)) {
-            const DocumentResult decoded = ThetisContainerFile::decode(file.readAll());
-            if (decoded.ok && decoded.document.containers.size() == 1) {
-                ContainerDocument container = decoded.document.containers.first();
-                QSet<QString> ids;
-                for (const auto& existing : document.containers) { ids.insert(existing.id); }
-                if (container.id.isEmpty() || ids.contains(container.id)) {
-                    container.id = QUuid::createUuid().toString(QUuid::WithoutBraces);
-                }
-                container.name = title;
-                container.dockMode = DockMode::Floating;
-                // Thetis saves the HF-Auto container with auto-height on,
-                // which pins its height and hides the resize grip. A helper
-                // window is an ordinary meter window here.
-                container.autoHeight = false;
-                // The saved "minimises" flag also collapses the window to
-                // its minimum before it is shown.
-                container.config[QStringLiteral("containerMinimises")] = false;
-                if (!container.geometry.isValid() || container.geometry.width() <= 0
-                    || container.geometry.height() <= 0) {
-                    container.geometry = typeId.contains(QLatin1String("hfauto"))
-                        ? QRect(940, 180, 520, 320) : QRect(240, 180, 660, 480);
-                } else {
-                    // Fit the Thetis window to this monitor while keeping its
-                    // aspect ratio, so the item layout is not stretched.
-                    const ScreenInfo screen = m_screens
-                        ? m_screens->screenFor(container.geometry) : ScreenInfo{};
-                    const QRect available = screen.available.isValid()
-                        ? screen.available : screen.geometry;
-                    if (available.isValid()) {
-                        const double scale = qMin(1.0,
-                            qMin(qMin(720.0, available.width() * 0.9) / container.geometry.width(),
-                                 (available.height() * 0.85) / container.geometry.height()));
-                        container.geometry.setSize(QSize(
-                            qMax(320, qRound(container.geometry.width() * scale)),
-                            qMax(240, qRound(container.geometry.height() * scale))));
-                        // The two helpers sit beside each other, not on top
-                        // of one another: WaveNode at the left, HF-Auto to
-                        // its right.
-                        const int left = available.left() + 40;
-                        const int wantedX = typeId.contains(QLatin1String("hfauto"))
-                            ? left + 740 : left;
-                        container.geometry.moveTopLeft(QPoint(
-                            qBound(left, wantedX,
-                                   qMax(left, available.right()
-                                                 - container.geometry.width() - 40)),
-                            available.top() + 40));
-                    }
-                }
-                container.visible = true;
-                container.linkedHfAuto = linkedHfAuto;
-                container.linkedWaveNode = linkedWaveNode;
-                container.config[QStringLiteral("helperContainer")] = typeId;
-                container.config[QStringLiteral("thetisLayoutVersion")] = kThetisLayoutVersion;
-                document.containers.append(container);
-                if (commitWorkspace(document, document.revision).status == CommitStatus::Saved) {
-                    keepNewWindowPlace(container.id);
-                    showHelperContainer(container.id);
-                    return container.id;
-                }
-            }
-        }
-    }
-
-    // Fallback: a dedicated panel container (the .dat was not available).
-    ContainerDocument container;
-    container.id = QUuid::createUuid().toString(QUuid::WithoutBraces);
-    container.name = title;
-    container.layout = ContentLayout::VerticalStack;
-    container.dockMode = DockMode::Floating;
-    container.geometry = typeId.contains(QLatin1String("spectrum"))
-        ? QRect(260, 180, 760, 460) : QRect(240, 180, 420, 300);
-    container.visible = true;
-    container.linkedHfAuto = linkedHfAuto;
-    container.linkedWaveNode = linkedWaveNode;
-    container.config[QStringLiteral("rxSource")] = 1;
-    container.config[QStringLiteral("helperContainer")] = typeId;
-    ContentEntry entry;
-    entry.id = QUuid::createUuid().toString(QUuid::WithoutBraces);
-    entry.typeId = typeId;
-    entry.name = title;
-    entry.visible = true;
-    container.contents.append(entry);
-    document.containers.append(container);
-    if (commitWorkspace(document, document.revision).status != CommitStatus::Saved) {
-        return {};
-    }
-    keepNewWindowPlace(container.id);
-    showHelperContainer(container.id);
-    return container.id;
-}
-
-void ContainerManager::showHelperContainer(const QString& id)
-{
-    auto* widget = container(id);
-    if (widget) { widget->setVisible(true); }
-    // Only a floating helper has a window of its own. A docked helper's shell
-    // is empty, and showing it put a blank frame on the desktop.
-    if (widget && widget->dockMode() == DockMode::Floating) {
-        if (auto* form = m_floatingForms.value(id)) {
-            form->show();
-            form->raise();
-            form->activateWindow();
-            // The main window can re-raise itself after a button press; one
-            // more raise after the event loop puts the new panel in front.
-            QTimer::singleShot(0, form, [form] { form->raise(); });
-        }
-    }
-}
-
-void ContainerManager::resetHelperContainers()
-{
-    if (!m_store || m_reconciling) { return; }
-    WorkspaceDocument document = m_store->snapshot();
-    QVector<ContainerDocument> kept;
-    for (const auto& container : document.containers) {
-        bool helper = !container.config.value(QStringLiteral("helperContainer")).toString().isEmpty();
-        if (!helper) {
-            for (const auto& entry : container.contents) {
-                if (entry.typeId.startsWith(QLatin1String("helper."))) { helper = true; break; }
-            }
-        }
-        if (!helper) { kept.append(container); }
-    }
-    document.containers = kept;
-    commitWorkspace(document, document.revision);
-
-    HelperApps& helpers = HelperApps::instance();
-    const QString files = QCoreApplication::applicationDirPath()
-        + QStringLiteral("/Container Files/");
-    if (helpers.enabled(HelperApps::Helper::WaveNode)) {
-        ensureHelperContainer(QStringLiteral("helper.wavenode"), tr("WaveNode"), false, true,
-                              files + QStringLiteral("WaveNode-good.dat"));
-    }
-    if (helpers.enabled(HelperApps::Helper::HfAuto)) {
-        ensureHelperContainer(QStringLiteral("helper.hfauto"), tr("HF-Auto"), true, false,
-                              files + QStringLiteral("Palstar_HF-Auto.dat"));
-    }
 }
 
 ContainerWidget* ContainerManager::createContainer(int rxSource, DockMode mode)
@@ -3531,7 +3132,9 @@ void ContainerManager::rememberOperatorGeometry(const QString& id)
     if (!m_store || !c || m_geometryCaptureSuppressed) {
         return;
     }
-    const QRect place = liveGeometry(id);
+    const QRect live = liveGeometry(id);
+    c->trackQrzExpandedWidth(live.width());
+    const QRect place = c->qrzPlaceToRemember(live);
     m_rememberedGeometry[id] = place;
     if (c->isOverlayDocked()) {
         if (dockParentLaidOut()) {
@@ -3601,7 +3204,10 @@ void ContainerManager::placeFreeContainersIn(const QSize& pane)
         c->setDockedSize(place.size());
         c->setDelta(QPoint(base.width(), base.height()));
         QRect shown(anchoredTopLeft(place.topLeft(), c->axisLock(), pane - base), place.size());
-        if (c->autoHeight()) {
+        if (c->isMinimised()) {
+            // The saved place stays the expanded card. The bar is the header.
+            shown.setHeight(ContainerWidget::qrzCollapsedHeight());
+        } else if (c->autoHeight()) {
             // Derived from the content on reconcile, not remembered.
             shown.setHeight(c->height());
         }
@@ -3619,7 +3225,7 @@ void ContainerManager::updateDockedPositions(int hDelta, int vDelta)
         placeFreeContainersIn(QSize(hDelta, vDelta));
         return;
     }
-    // From Thetis MeterManager.cs:5812-5865 â€” overlay-docked only
+    // From Thetis MeterManager.cs:5812-5865 — overlay-docked only
     for (auto it = m_containers.constBegin(); it != m_containers.constEnd(); ++it) {
         ContainerWidget* c = it.value();
         if (!c->isOverlayDocked()) {
@@ -3811,109 +3417,24 @@ bool ContainerManager::showHiddenEntry(const QString& entryId)
 
 void ContainerManager::setContainerVisible(const QString& id, bool visible)
 {
-    const auto applyLive = [this, id, visible] {
-        if (!m_containers.contains(id)) { return; }
-        ContainerWidget* c = m_containers[id];
-        if (c->isFloating()) {
-            QWidget* shell = m_floatingForms.value(id, nullptr);
-            if (!shell) { shell = c->window(); }
-            if (shell && shell != c) {
-                shell->setVisible(visible);
-                if (visible) { shell->raise(); }
-            }
-        }
-        c->setVisible(visible);
-    };
     if (m_store && !m_reconciling) {
         WorkspaceDocument document = m_store->snapshot();
         for (auto& d : document.containers) { if (d.id == id) { d.visible = visible; } }
-        commitWorkspace(document, document.revision);
-        applyLive();
-        QTimer::singleShot(0, this, [applyLive] { applyLive(); });
-        updateWaveNodeSpectrumButtons();
-        return;
+        commitWorkspace(document, document.revision); return;
     }
     if (!m_containers.contains(id)) {
         return;
     }
-    applyLive();
-    updateWaveNodeSpectrumButtons();
-}
-
-QString ContainerManager::waveNodeSpectrumContainerId() const
-{
-    if (m_store) {
-        const WorkspaceDocument document = m_store->snapshot();
-        for (const auto& c : document.containers) {
-            if (c.config.value(QStringLiteral("helperContainer")).toString()
-                == QLatin1String("helper.wavenode_spectrum")) {
-                return c.id;
-            }
-        }
-    }
-    return m_waveNodeSpectrumId;
-}
-
-ContainerWidget* ContainerManager::waveNodeSpectrumWidget() const
-{
-    const QString panelName = QStringLiteral("WaveNodeOutputSpectrumPanel");
-    for (ContainerWidget* c : m_containers) {
-        if (c && c->findChild<QWidget*>(panelName)) { return c; }
-    }
-    // The restored helper can live under a floating shell that is not in the
-    // map yet; find it by its content instead of by id or helper kind.
-    for (QWidget* top : QApplication::topLevelWidgets()) {
-        for (ContainerWidget* c : top->findChildren<ContainerWidget*>()) {
-            if (c && c->findChild<QWidget*>(panelName)) { return c; }
-        }
-    }
-    return nullptr;
-}
-
-void ContainerManager::updateWaveNodeSpectrumButtons()
-{
-    bool open = false;
-    const QString id = waveNodeSpectrumContainerId();
-    if (m_store) {
-        WorkspaceDocument document = m_store->snapshot();
-        bool renamed = false;
-        for (auto& c : document.containers) {
-            if (c.config.value(QStringLiteral("helperContainer")).toString()
-                != QLatin1String("helper.wavenode_spectrum")) {
-                continue;
-            }
-            if (c.name == QLatin1String("Amp-Out Spectrum")) {
-                c.name = tr("Output Spectrum");
-                renamed = true;
-            }
-            for (auto& entry : c.contents) {
-                if (entry.typeId == QLatin1String("helper.wavenode_spectrum")
-                    && entry.name == QLatin1String("Amp-Out Spectrum")) {
-                    entry.name = tr("Output Spectrum");
-                    renamed = true;
-                }
-            }
-        }
-        if (renamed) { commitWorkspace(document, document.revision); }
-        if (!id.isEmpty()) {
-            for (const auto& c : document.containers) {
-                if (c.id == id) {
-                    open = c.visible
-                        && !c.config.value(QStringLiteral("hiddenByMacro")).toBool(false);
-                    break;
-                }
-            }
-        }
-    }
-    for (ContainerWidget* container : m_containers) {
-        if (container && container->helperKind() == QLatin1String("helper.wavenode")) {
-            container->setWaveNodeSpectrumOpen(open);
-        }
+    ContainerWidget* c = m_containers[id];
+    if (c->isFloating() && m_floatingForms.contains(id)) {
+        m_floatingForms[id]->setVisible(visible);
+    } else {
+        c->setVisible(visible);
     }
 }
 
 // ---------------------------------------------------------------------------
-// forEachMeterItem â€” Task 3.2 unit-mode fan-out helper
+// forEachMeterItem — Task 3.2 unit-mode fan-out helper
 //
 // Walks every container, extracts its MeterWidget via innerMeterWidget(),
 // and invokes fn on each MeterItem in that widget.  Used by MultimeterPage
@@ -3965,7 +3486,7 @@ void ContainerManager::saveState()
             auto* c = container(d.id); if (!c) { continue; }
             // Geometry commits retain the committed content verbatim; live readings
             // and stack projection are presentation state, not document edits.
-            d.name = c->notes(); d.dockMode = c->dockMode(); d.locked = c->isLocked(); d.lockItemPositions = c->lockItemPositions(); d.autoHeight = c->autoHeight(); d.anchor = c->axisLock();
+            d.name = c->notes(); d.dockMode = c->dockMode(); d.locked = c->isLocked(); d.autoHeight = c->autoHeight(); d.anchor = c->axisLock();
             // The remembered place, never the widget's rect: what is shown
             // may differ for a while (a small pane, a missing screen).
             d.geometry = m_rememberedGeometry.value(d.id, d.geometry);
@@ -4020,7 +3541,7 @@ void ContainerManager::saveState()
         // Bare-MeterWidget and AppletPanelWidget content shapes both
         // resolve via innerMeterWidget(); placeholder content (the
         // QLabel installed by the constructor) returns nullptr and is
-        // skipped. Stored in a parallel key â€” items payload contains
+        // skipped. Stored in a parallel key — items payload contains
         // both '|' and '\n' separators that would corrupt the
         // field-tolerant container metadata format if appended.
         if (auto* meter = innerMeterWidget(c->content())) {
@@ -4094,7 +3615,7 @@ void ContainerManager::restoreState()
         }
 
         // Restore meter items into whichever MeterWidget the content
-        // shape exposes (bare or wrapped). Empty payload â†’ leave the
+        // shape exposes (bare or wrapped). Empty payload → leave the
         // fresh meter empty so caller-side seeding can decide what to
         // do (Container #0's default presets, etc.).
         if (auto* meter = innerMeterWidget(content)) {

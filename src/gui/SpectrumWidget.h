@@ -1,4 +1,30 @@
 // Modification history (NereusSDR):
+//   2026-12-02 - overlayDynamicUploadsForTest() and
+//                overlayDynamicUploadCopiesForTest(): the dynamic overlay's
+//                uploads, and those that copied the image. J.J. Boyd
+//                (KG4VCF), AI-assisted via Anthropic Claude Code.
+//   2026-12-02 - A waterfall tick that lands while frames that arrived
+//                before it are still being reduced waits for them
+//                (m_wfDeferredTicks), so the rows of a screen-thread stall
+//                are the stall's own frames, not the last one repeated.
+//                J.J. Boyd (KG4VCF), AI-assisted via Anthropic Claude Code.
+//   2026-11-30: Lookup on QRZ asks the window's QRZ container
+//               (setQrzLookup). Brian Sutton (W4KZO), AI-assisted via xAI Grok.
+//   2026-11-30 - Rewound, the past spectrum is averaged as the live trace
+//                is (m_dsrPastAvenger, spectrumReductionPlane), starting
+//                fresh on entering, leaving or jumping (resetDsrPastAverage),
+//                and dented by the visual notch; an answer is drawn on the
+//                next display tick, not at once. J.J. Boyd (KG4VCF),
+//                AI-assisted via Anthropic Claude Code.
+//   2026-11-30 - The waterfall ring holds kWaterfallRingMarginRows rows
+//                below the rows shown (m_wfVisibleRows), so the bottom
+//                edge of a picture held back after a stall shows real
+//                older rows; waterfallHeightForTest() split into
+//                waterfallRingRowsForTest() and
+//                waterfallVisibleRowsForTest(), and
+//                setWaterfallCatchUpRowsForTest() and
+//                drawWaterfallForTest() added. J.J. Boyd (KG4VCF),
+//                AI-assisted via Anthropic Claude Code.
 //   2026-11-27 - Frames waiting for the reduction thread go to it as one
 //                job and are drawn in order when it returns; a backlog
 //                over 8 frames is logged once. J.J. Boyd (KG4VCF),
@@ -32,6 +58,13 @@
 //               layer), so a level step repaints no raster widget
 //               (screen-thread plan, D6). J.J. Boyd (KG4VCF), AI-assisted
 //               via Anthropic Claude Code.
+//   2026-11-17: kFreqScaleH 16 (was 28) and the row's tick constants; the
+//               grid text colour defaults to white-grey. J.J. Boyd
+//               (KG4VCF), AI-assisted via Anthropic Claude Code.
+//   2026-11-18: Your line holds its side (m_roundtableStripLineHeldSide) and
+//               is placed outside paint (roundtableStripLineNow), so the open
+//               details move with it in the same pass. J.J. Boyd (KG4VCF),
+//               AI-assisted via Anthropic Claude Code.
 //   2026-11-16: dsrPlayFromTop is public: any tune of the slice in the past
 //               plays from the top row (DsrRewindLink::sliceTuned). J.J.
 //               Boyd (KG4VCF), AI-assisted via Anthropic Claude Code.
@@ -1671,6 +1704,7 @@ public:
     qint64 waterfallTickerPeriodNsForTest() const;
     double waterfallRowPeriodMsForTest() const { return waterfallRowPeriodMs(); }
     void tickWaterfallForTest() { onWaterfallTick(); }
+    std::size_t deferredWaterfallTicksForTest() const { return m_wfDeferredTicks.size(); }
     // The remote row clock run by hand, at a time of the test's choosing.
     void setRemoteRowNowNsForTest(qint64 ns) { m_remoteRowNowNsForTest = ns; }
     // A drawn frame's pump (paintEvent), and the ticker's.
@@ -1706,10 +1740,17 @@ public:
     int  effectiveDssRowDividerForTest() const { return effectiveDssRowDivider(); }
     int  dssFoldCountForTest() const { return m_dssFoldCount; }
     float dssScrollIncrementForTest(int deltaMs) const { return dssScrollIncrement(deltaMs); }
-    // The waterfall image height in pixels, what effectiveDssRowDivider()'s
-    // automatic branch actually divides by kDssVisibleRows. Did not exist
-    // before Task 24; there was no prior reason for a test to read it.
-    int  waterfallHeightForTest() const { return m_waterfall.height(); }
+    // The rows the waterfall shows, what effectiveDssRowDivider()'s
+    // automatic branch divides by kDssVisibleRows, and the rows its ring
+    // holds: kWaterfallRingMarginRows more (WaterfallCatchUp.h).
+    int  waterfallVisibleRowsForTest() const { return m_wfVisibleRows; }
+    int  waterfallRingRowsForTest() const { return m_waterfall.height(); }
+    // Holds the waterfall back by `rows` catch-up rows in place of
+    // WaterfallCatchUp while it is live; a negative value hands it back.
+    void setWaterfallCatchUpRowsForTest(int rows) { m_wfCatchUpRowsForTest = rows; }
+    // The QPainter waterfall (drawWaterfall), which a GPU build does not
+    // paint, drawn into `p` at `wfRect`.
+    void drawWaterfallForTest(QPainter& p, const QRect& wfRect) { drawWaterfall(p, wfRect); }
     // Forwards DssRenderer's own existing rowDataRing()/headRing() row
     // accessors (both already public and used by tst_dss_renderer_ring.cpp
     // against a standalone DssRenderer) so a test can read one column of
@@ -1818,7 +1859,7 @@ public:
     int  wfUpdatePeriodMs() const { return m_wfUpdatePeriodMs; }
 
     /// Existing visible and retained row state; no allocation or refresh.
-    int visibleWaterfallRows() const { return m_waterfall.height(); }
+    int visibleWaterfallRows() const { return m_wfVisibleRows; }
     int waterfallHistoryRows() const { return m_wfHistoryRowCount; }
     int waterfallHistoryCapacityRows() const;
     int maxWaterfallHistoryOffsetRows() const;
@@ -2802,6 +2843,10 @@ public slots:
     }
     // Test seam: the jobs posted to the reduction thread so far.
     int localReductionRoundTripsForTest() const { return m_localReductionRoundTrips; }
+    // The dynamic overlay's texture uploads (renderGpuFrame), and those whose
+    // description holds a copy of the image rather than sharing it.
+    int overlayDynamicUploadsForTest() const { return m_overlayDynamicUploads; }
+    int overlayDynamicUploadCopiesForTest() const { return m_overlayDynamicUploadCopies; }
     // Test seam: the pan's reduction thread, once a frame has gone to it.
     QThread* reductionThreadForTest()
     {
@@ -3147,6 +3192,8 @@ public:
     int roundtableCardPlacementsForTest() const { return m_roundtableCardPlacements; }
     /// Where the last tag pass drew your frequency's line; null when it drew none.
     RoundtableStripLinePlacement roundtableStripLineForTest() const { return m_roundtableStripLineDrawn; }
+    /// Where the next paint draws your line, as the details' spot reads it.
+    RoundtableStripLinePlacement roundtableStripLineNowForTest() const { return roundtableStripLineNow(); }
     /// What the last tag pass drew (it is redrawn with the overlay).
     const QList<RoundtableTagHit>& roundtableTagHitsForTest() const { return m_roundtableTagHits; }
     void drawRoundtableTagsForTest(QPainter& p, const QRect& specRect) { drawRoundtableTags(p, specRect); }
@@ -3372,6 +3419,8 @@ public:
     // to CALL (330°)" (shown greyed with the reason without one, or with no
     // rotor or bearing). Not owned.
     void setSpotBeamTurner(SpotBeamTurner* turner) { m_spotBeamTurner = turner; }
+    // Lookup on QRZ. Without one, the menu opens the call's QRZ page.
+    void setQrzLookup(std::function<void(const QString&)> lookup) { m_qrzLookup = std::move(lookup); }
 
     // Overlay-cache seam.  Returns false on a CPU-only build, where there
     // is no cached texture to invalidate.
@@ -3975,6 +4024,12 @@ private:
     void  drawDsrOverlay(QPainter& p, const QRect& specRect, const QRect& wfRect);
     void  layoutDsrChildren();
     void  substituteDsrPastTrace();
+    // Steps the rewound average (m_dsrPastAvenger) with the newest past
+    // frame, as the live pipeline steps its average with a live frame.
+    void  averageDsrPastFrame();
+    // The rewound average starts again from the next past frame: on
+    // entering or leaving rewind, a jump in time, an averaging mode change.
+    void  resetDsrPastAverage();
     void  askDsrPastSpectrum();
     qint64 dsrPlayingUtcMs();
     void  dsrGotoSubmit();
@@ -4031,11 +4086,19 @@ private:
     // Roundtable plan Task 14: the room tags, after the spots in both
     // paint paths, and a click on one (true when it took the click).
     void drawRoundtableTags(QPainter& p, const QRect& specRect);
-    // The strip's fill and its two edge lines (strip design).
-    void drawRoundtableStrip(QPainter& p, const QRect& strip);
     // Lays the tags out in `device`'s fonts and records the hits; paints them
     // too when `painter` is set (refreshRoundtableTagLayer passes none).
     void layoutAndDrawRoundtableTags(QPainter* painter, const QPaintDevice* device, const QRect& specRect);
+    // Your frequency's line as it stands now, placed when its inputs changed:
+    // what the next paint draws and what the details line up with. Null when no
+    // line shows. Placed in roundtableTagDevice()'s fonts.
+    RoundtableStripLinePlacement roundtableStripLineNow() const;
+    // The device the tags and your line are measured and drawn in: the tag
+    // child when there is one, else this widget.
+    const QPaintDevice* roundtableTagDevice() const;
+    // Says roundtableInspectorSpotChanged when the line now differs from the
+    // one last said, so open details move in the same pass as the line.
+    void announceRoundtableStripLine();
     bool roundtableTagClick(const QPoint& pos, const QPoint& globalPos);
 
     // ---- TNF / notch overlay (design section 8.2) ----
@@ -4274,6 +4337,8 @@ private:
         bool imdSourceEligible{false};
         // m_localReductionEpoch when the frame arrived.
         quint64 epoch{0};
+        // m_localFramesSubmitted after this frame was counted.
+        quint64 sequence{0};
     };
     // Frames that arrived while another was being reduced, in order. All of
     // them go to the thread in the next job (reduceNextQueuedFrame).
@@ -4285,6 +4350,9 @@ private:
     quint64 m_localReductionGeneration{0};
     // Jobs posted to the reduction thread (a test seam counts them).
     int m_localReductionRoundTrips{0};
+    // overlayDynamicUploadsForTest() / overlayDynamicUploadCopiesForTest().
+    int m_overlayDynamicUploads{0};
+    int m_overlayDynamicUploadCopies{0};
     // A backlog above this many frames is logged, once until it drains.
     static constexpr std::size_t kLocalReductionBacklogWarnFrames = 8;
     bool m_localReductionBacklogWarned{false};
@@ -4292,6 +4360,28 @@ private:
     // and is drawn after it does not end the waterfall's hold, as it would
     // not have when it was drawn before the edge.
     quint64 m_localReductionEpoch{0};
+    // Local frames handed to the reduction (counted in arrival order) and
+    // the newest of them drawn (finishLocalReduction). A waterfall tick
+    // that lands while frames that arrived before it are still being
+    // reduced waits in m_wfDeferredTicks, holding the count it needs, and
+    // writes its row once that frame is drawn. After a screen-thread stall
+    // the ticks and frames queued meanwhile drain in their arrival order,
+    // but the frames go to the reduction thread and come back after every
+    // tick: without the wait each tick wrote the last row from before the
+    // stall again, and the stall's frames were reduced to one row (the
+    // vertical streaks of the stall band, QA 2026-12-01).
+    quint64 m_localFramesSubmitted{0};
+    quint64 m_localFramesDrawn{0};
+    std::deque<quint64> m_wfDeferredTicks;
+    // Ticks held at once, at most. They wait one or two reduction round
+    // trips, not the stall: 256 ticks is 2.56 s at the shortest row period
+    // (10 ms), longer than any stall the waterfall keeps rows for. Past it
+    // the oldest tick writes the row there is, as every tick did before.
+    static constexpr std::size_t kMaxDeferredWaterfallTicks = 256;
+    // Writes the deferred ticks whose frames are drawn now.
+    void flushDeferredWaterfallTicks();
+    // The ticker's row for a local pan: onWaterfallTick's last step.
+    void writeLocalTickerRow();
     // Pipeline state changes waiting for the next frame (an averaging
     // reset, an FFT replan): the pipeline applies them before reducing it.
     bool m_pendingSpectrumAveragingClear{false};
@@ -4299,6 +4389,10 @@ private:
     bool m_pendingReplan{false};
     void requestSpectrumAveragingClear() { m_pendingSpectrumAveragingClear = true; }
     void requestWaterfallAveragingClear() { m_pendingWaterfallAveragingClear = true; }
+    // The spectrum plane's detector and averaging as a live frame is
+    // reduced with them now; the rewound average takes the same.
+    NereusSDR::PanReductionPlane spectrumReductionPlane() const;
+    NereusSDR::PanReductionPlane waterfallReductionPlane() const;
     // Takes the frame's settings, as updateSpectrumLinear did before it
     // reduced; empty when the frame draws nothing.
     std::optional<LocalReductionJob> prepareLocalReduction(
@@ -4363,6 +4457,11 @@ private:
         return m_resizeSettleTimer && m_resizeSettleTimer->isActive();
     }
     int    m_wfWriteRow{0};
+    // The rows the waterfall shows: the layout's waterfall height when
+    // m_waterfall was last sized. m_waterfall holds kWaterfallRingMarginRows
+    // more (WaterfallCatchUp.h), real older rows a picture held back by the
+    // catch-up shows at its bottom edge.
+    int    m_wfVisibleRows{0};
 
     // ── Waterfall scrollback (sub-epic E) ─────────────────────────────────
     // From AetherSDR SpectrumWidget.h:493-502 [@0cd4559]
@@ -4424,6 +4523,14 @@ private:
     double          m_dsrCacheSpanHz{0.0};
     int             m_dsrCacheWidth{0};
     NereusSDR::DsrPastFrames m_dsrPastTrace;
+    // The past frames averaged with the pan's own spectrum averaging (mode,
+    // time and frame rate, spectrumReductionPlane) in the answer's points,
+    // in an average of their own so nothing of the live trace smears into
+    // the past or back. It starts from its first frame
+    // (SpectrumAvenger::startFrom), as a warm live trace looks, not from
+    // WDSP's starting value. Empty until the first frame after a reset.
+    NereusSDR::SpectrumAvenger m_dsrPastAvenger;
+    QVector<float>  m_dsrPastAveraged;
     bool            m_dsrSpectrumInFlight{false};
     qint64          m_dsrSpectrumAskedMs{0};
     // The picture's top moment, and when it got there: the moment playing
@@ -4500,7 +4607,17 @@ private:
     // Height of the frequency scale bar at the default 8 pt label size.
     // Use freqScaleH() in layout code — it grows with the user's label
     // font so larger text never clips (#3501).
-    static constexpr int kFreqScaleH = 28;  // Taller for easier grab target
+    // NereusSDR differs here by the maintainer's design choice (2026-11-17):
+    // a slim 16 px row (was 28, "taller for easier grab target") with short
+    // ticks along its top edge; freqScaleHeight() still grows it for larger
+    // text and never lets it clip the numbers.
+    static constexpr int kFreqScaleH = 16;
+    // The row's ticks: 1 px wide, kFreqScaleTickH tall, at every label
+    // position and evenly between (kFreqScaleTicksPerLabel per label step),
+    // in the label colour at kFreqScaleTickAlpha.
+    static constexpr int kFreqScaleTickH = 2;
+    static constexpr int kFreqScaleTicksPerLabel = 5;
+    static constexpr int kFreqScaleTickAlpha = 128;
     static constexpr int kDividerH = 4;
     static constexpr int kDbmStripW = 36;
     // Height of each arrow button at the top of the dBm strip.
@@ -4798,6 +4915,9 @@ private:
     // paused or rewound, and on a remote pan (RemoteWaterfallRowClock).
     double waterfallCatchUpRows(qint64 nowMs);
     WaterfallCatchUp m_wfCatchUp;
+    // setWaterfallCatchUpRowsForTest(): the catch-up rows a test holds, or
+    // negative for WaterfallCatchUp's own.
+    int m_wfCatchUpRowsForTest{-1};
     // Set while onWaterfallTick() writes its row: only the ticker's rows
     // feed m_wfCatchUp; any other row clears it.
     bool m_wfWritingTickerRow{false};
@@ -5082,7 +5202,9 @@ private:
     static constexpr int kMinDbGridStep = 1;
     static constexpr int kMaxDbGridStep = 40;
     int    m_dbGridStep{kDefaultDbGridStep};     // dB between horizontal grid lines
-    QColor m_gridTextColor{255, 255, 0};         // yellow text default
+    // Workspace::kTextPrimary (#dcdce1); yellow (Thetis display.cs:2003)
+    // until 2026-11-17, see kPanDefaultGridTextColor.
+    QColor m_gridTextColor{0xdc, 0xdc, 0xe1};
     // Plan 4 D9c-1: split zero-line color into RX + TX.
     QColor m_rxZeroLineColor{255, 0, 0};         // red default (Thetis convention)
     QColor m_txZeroLineColor{255, 184, 0};       // amber default (NereusSDR-original)
@@ -5188,6 +5310,7 @@ private:
     // match AetherSDR src/gui/SpectrumWidget.h:634-651 [@0cd4559].
     QVector<SpotMarker>  m_spotMarkers;
     QPointer<SpotBeamTurner> m_spotBeamTurner;  // rotor control plan Task 8
+    std::function<void(const QString&)> m_qrzLookup;
     QVector<SpotHitRect> m_spotClickRects;
     QVector<SpotCluster> m_spotClusters;
     // Roundtable plan Task 14: the room tags and what the last pass drew.
@@ -5203,17 +5326,24 @@ private:
     RoundtableCardModel m_roundtableCard;
     QString m_roundtableCardRoom;
     QString m_roundtableCardFormat;
-    // Your frequency's line in the strip: the inputs that placed it and the
-    // line the last tag pass actually drew (strip design 5; plan D6).
-    QFont m_roundtableStripLinePlacedFont;
-    RoundtableStripLinePlacement m_roundtableStripLinePlaced;
-    QRect m_roundtableStripLinePlacedStrip;
-    int m_roundtableStripLinePlacedDialX = 0;
-    bool m_roundtableStripLinePlacedFlipped = false;
-    RoundtableStripLineSide m_roundtableStripLinePlacedSide = RoundtableStripLineSide::Either;
+    // Your frequency's line as last placed, and what it was placed for: the
+    // strip, the dial, the flag's side and the line's font (with the format and
+    // structure, which setRoundtableCard checks).
+    // Mutable: roundtableStripLineNow places on demand for the details' spot.
+    mutable RoundtableStripLinePlacement m_roundtableStripLinePlaced;
+    mutable QRect m_roundtableStripLinePlacedStrip;
+    mutable QFont m_roundtableStripLinePlacedFont;
+    mutable int m_roundtableStripLinePlacedDialX = 0;
+    mutable bool m_roundtableStripLinePlacedFlipped = false;
+    mutable RoundtableStripLineSide m_roundtableStripLinePlacedSide = RoundtableStripLineSide::Either;
+    mutable qsizetype m_roundtableStripLinePlacedPlaces = -1;
+    mutable bool m_roundtableStripLinePlacedValid = false;
+    // The side the line sits on. Kept while only data changes; on a tune, zoom,
+    // resize, flag or station change it is kept when the whole line still fits.
+    mutable RoundtableStripLineSide m_roundtableStripLineHeldSide = RoundtableStripLineSide::Either;
     RoundtableStripLinePlacement m_roundtableStripLineDrawn;
-    bool m_roundtableStripLinePlacedValid = false;
-    int m_roundtableCardPlacements = 0;
+    QRect m_roundtableStripLineAnnounced;
+    mutable int m_roundtableCardPlacements = 0;
     QString m_roundtableViewedRoom;
     bool m_roundtableViewedIsFold{false};
     QString m_roundtableSliceName{QStringLiteral("A")};
