@@ -48,10 +48,12 @@ the 2026.12.0 section below.
 
 - The Windows build now generates both FFTW import libraries (double and
   float) from their `.def` files, so the display FFT links on a fresh clone.
-- GPU meters remain on the CPU path on Windows in this build
+- GPU meters remain on the CPU path in the default Windows package
   (`NEREUS_METER_GPU` off), as in 2026.11.29, because several QRhiWidgets in
   one window can crash current AMD drivers. The spectrum and waterfall still
-  use the GPU. An opt-in GPU-meter build is a follow-up.
+  use the GPU. A new `-DNEREUS_GPU_METERS=ON` opt-in build is available; on
+  the RX 9060 XT it reproduces the known AMD multi-QRhiWidget crash, so it
+  stays experimental until the shared-surface work.
 
 ## [2026.12.0] - 2026-12-03
 

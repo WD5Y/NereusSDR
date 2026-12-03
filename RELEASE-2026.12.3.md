@@ -98,6 +98,23 @@ The complete upstream list is in `CHANGELOG.md` under **2026.12.0**.
 - Visual check after install: HF-Auto and WaveNode helper faces render
   correctly.
 
+## Optional GPU-meter package (experimental)
+
+- `NereusSDR-2026.12.3-GPU-Meters-Windows-x64.msi`
+- Size: 227,696,640 bytes
+- SHA-256: `C65DEC4885EE68AD6A4B9CF4870BC5B3F70F4376D042C5217CBB1589E76F5C9A`
+- Built with `-DNEREUS_GPU_METERS=ON`: the filter strip, bar meters,
+  modulation meters, SSB scope, S-meter dial and flag S-meter bars draw
+  through QRhi.
+- **Test result on 2026-12-03 (AMD Radeon RX 9060 XT, driver
+  32.0.32029.2010): the app crashes in `amdxx64.dll` immediately after the
+  D3D11 QRhi backend starts.** This is the multi-`QRhiWidget` AMD fault the
+  default build guards against. The GPU package is kept for Phase 2
+  development only; the default package remains the CPU-meter build.
+- Phase 2 prerequisite: render the instrument faces into **one shared QRhi
+  surface per top-level window** (or a texture atlas) and add a QRhi-init
+  failure fallback before this can become a default.
+
 ## Installer
 
 - `NereusSDR-2026.12.3-Windows-x64.msi`

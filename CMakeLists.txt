@@ -1004,6 +1004,19 @@ endif()
 # --------------------------------------------------------------------------
 option(NEREUS_GPU_SPECTRUM "Enable GPU-accelerated spectrum/waterfall via QRhi (requires Qt 6.7+ with ShaderTools and Gui private headers)" ON)
 
+# Experimental: draw the filter strip, bar meters, modulation meters, SSB
+# scope, S-meter dial and flag S-meter bars through QRhi.  Off by default on
+# Windows because several QRhiWidgets in one window can crash current AMD
+# drivers; the CPU QPainter path stays compiled in either way.  This is a
+# build-time choice because MeterWidget derives from QRhiWidget when it is on
+# and from QWidget when it is off.
+option(NEREUS_GPU_METERS "Draw the meter/scope/dial/filter-strip surfaces through QRhi (experimental; AMD driver risk)" OFF)
+if(NEREUS_GPU_METERS AND NOT NEREUS_GPU_SPECTRUM)
+    message(WARNING
+        "NEREUS_GPU_METERS requires NEREUS_GPU_SPECTRUM; the GPU meter path "
+        "will stay off.")
+endif()
+
 # Remember whether the caller requested it before any auto-disable, so
 # we can produce a hard failure if we can't honor the request.
 set(_nereus_gpu_spectrum_requested ${NEREUS_GPU_SPECTRUM})
@@ -3144,6 +3157,13 @@ function(nereus_apply_core_deps target)
 endfunction()
 
 function(nereus_apply_gui_deps target)
+    # The GPU meter surfaces (filter strip, bar meters, modulation meters, SSB
+    # scope, S-meter dial, flag S-meter bars) are a build-time choice: the
+    # MeterWidget base class changes with it. PUBLIC so every GUI consumer and
+    # the GUI tests see the same base class.
+    if(NEREUS_GPU_METERS)
+        target_compile_definitions(${target} PUBLIC NEREUS_GPU_METERS)
+    endif()
     if(APPLE)
         # QuartzCore commits the launch splash's layer without the Qt event loop.
         target_link_libraries(${target} PUBLIC "-framework Cocoa" "-framework QuartzCore")
