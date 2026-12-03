@@ -11,14 +11,17 @@
 #include <QDebug>
 #include <QFile>
 #include <QImage>
+#include <QLabel>
 #include <QPainter>
 #include <QPainterPath>
 #include <QTimer>
+#include <QWidget>
 
 #include <QRhiWidget>
 #include <rhi/qrhi.h>
 #include <rhi/qshader.h>
 
+#include <cstdio>
 #include <memory>
 
 namespace {
@@ -54,6 +57,10 @@ public:
 #ifdef Q_OS_WIN
         setApi(QRhiWidget::Api::Direct3D11);
 #endif
+        // A transparent overlay: the instrument layers blend over the
+        // ordinary widgets underneath, and the canvas never takes the mouse.
+        setAttribute(Qt::WA_TranslucentBackground);
+        setAttribute(Qt::WA_TransparentForMouseEvents);
         setMinimumSize(640, 480);
         m_timer.setInterval(33);
         connect(&m_timer, &QTimer::timeout, this, [this] {
@@ -109,6 +116,10 @@ protected:
         pipeline->setTopology(QRhiGraphicsPipeline::TriangleStrip);
         pipeline->setShaderResourceBindings(m_srb.get());
         pipeline->setRenderPassDescriptor(renderTarget()->renderPassDescriptor());
+        // Premultiplied-alpha layers over the ordinary widgets.
+        QRhiGraphicsPipeline::TargetBlend blend;
+        blend.enable = true;  // defaults: One / OneMinusSrcAlpha (premultiplied)
+        pipeline->setTargetBlends({blend});
         if (!pipeline->create()) {
             qWarning() << "probe: pipeline creation failed";
             dropGpu();
@@ -147,7 +158,7 @@ protected:
                                  m_atlas.convertToFormat(QImage::Format_RGBA8888_Premultiplied));
         }
 
-        cb->beginPass(renderTarget(), QColor(8, 8, 16), {1.0f, 0}, batch);
+        cb->beginPass(renderTarget(), Qt::transparent, {1.0f, 0}, batch);
         cb->setGraphicsPipeline(m_pipeline.get());
         cb->setShaderResources(m_srb.get());
         cb->setViewport(QRhiViewport(0, 0, static_cast<float>(px.width()),
@@ -181,7 +192,7 @@ private:
     void paintAtlas(const QSize& px)
     {
         m_atlas = QImage(px, QImage::Format_RGBA8888_Premultiplied);
-        m_atlas.fill(QColor(8, 8, 16));
+        m_atlas.fill(Qt::transparent);
         QPainter p(&m_atlas);
         p.setRenderHint(QPainter::Antialiasing, true);
         const double w = px.width();
@@ -190,7 +201,7 @@ private:
 
         // ---- "spectrum" region ----
         const QRectF spec(20 * s, 20 * s, w - 40 * s, h * 0.44);
-        p.fillRect(spec, QColor(12, 18, 30));
+        p.fillRect(spec, QColor(12, 18, 30, 220));
         p.setPen(QColor(40, 60, 80));
         for (int i = 1; i < 10; ++i) {
             const double x = spec.left() + spec.width() * i / 10.0;
@@ -218,7 +229,7 @@ private:
 
         // ---- "meter" region ----
         const QRectF meter(20 * s, h * 0.50, w - 40 * s, h * 0.46);
-        p.fillRect(meter, QColor(14, 16, 24));
+        p.fillRect(meter, QColor(14, 16, 24, 220));
         const QPointF c(meter.center().x(), meter.bottom() - 20 * s);
         const double rad = qMin(meter.width() * 0.30, meter.height() * 0.72);
         p.setPen(QPen(QColor(70, 90, 110), 3 * s));
@@ -263,10 +274,38 @@ private:
 int main(int argc, char** argv)
 {
     QApplication app(argc, argv);
-    ProbeCanvas canvas;
-    canvas.setWindowTitle(QStringLiteral("NereusSDR GPU single-surface probe"));
-    canvas.resize(1200, 760);
-    canvas.show();
+
+    QWidget window;
+    window.setWindowTitle(QStringLiteral("NereusSDR GPU single-surface overlay probe"));
+    window.resize(1200, 760);
+    window.setObjectName(QStringLiteral("probeRoot"));
+    window.setStyleSheet(QStringLiteral("QWidget#probeRoot { background: #203040; }"));
+
+    auto* left = new QLabel(QStringLiteral("ordinary widget A\n(canvas is transparent here)"), &window);
+    left->setGeometry(40, 40, 500, 320);
+    left->setAlignment(Qt::AlignCenter);
+    left->setStyleSheet(QStringLiteral(
+        "background:#3a2020; color:#ffd0d0; font-size:22px; border:2px solid #a04040;"));
+
+    auto* right = new QLabel(QStringLiteral("ordinary widget B\n(input still reaches me)"), &window);
+    right->setGeometry(640, 400, 500, 300);
+    right->setAlignment(Qt::AlignCenter);
+    right->setStyleSheet(QStringLiteral(
+        "background:#202a3a; color:#d0e0ff; font-size:22px; border:2px solid #4060a0;"));
+
+    auto* canvas = new ProbeCanvas(&window);
+    canvas->setGeometry(window.rect());
+    canvas->raise();
+
+    // Decisive test for the offscreen fallback: a second QRhi *device* with no
+    // swapchain, while the QRhiWidget surface is alive. If this survives, a
+    // transparent QWidget overlay can show offscreen-rendered instruments
+    // without adding a second swapchain.
+    QRhiD3D11InitParams offscreenParams;
+    std::unique_ptr<QRhi> offscreen(QRhi::create(QRhi::D3D11, &offscreenParams));
+    std::fprintf(stderr, "PROBE_OFFSCREEN_RHI=%s\n", offscreen ? "created" : "failed");
+
+    window.show();
     QTimer::singleShot(7000, &app, &QCoreApplication::quit);
     const int rc = app.exec();
     qInfo() << "PROBE_OK" << "rc" << rc;

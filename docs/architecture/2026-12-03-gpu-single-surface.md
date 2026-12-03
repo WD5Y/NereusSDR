@@ -18,7 +18,35 @@ The safe build (spectrum GPU only) runs. The driver is failing on the
 **second RHI surface/device**, not on the native-window style or adapter
 choice. The fix must reduce a window to **one RHI surface**.
 
-## Design
+## Probe results (2026-12-03)
+
+1. **Single-surface present:** one `QRhiWidget` compositing a dynamic atlas
+   (spectrum-like + meter-like) ran 7 s on the RX 9060 XT and exited 0. The
+   present path is viable.
+2. **QRhiWidget overlay:** a `QRhiWidget` marked translucent and
+   mouse-transparent, placed over ordinary widgets, rendered **opaque** on
+   Windows; the widgets behind it were not visible. A QRhiWidget cannot be a
+   translucent overlay.
+3. **Offscreen device:** a second `QRhi` device with **no swapchain** was
+   created alongside the QRhiWidget surface and the process survived. An
+   offscreen instrument renderer is therefore viable without adding a second
+   RHI surface.
+
+## Design (revised)
+
+The canvas cannot be a translucent `QRhiWidget`. The workable shape is:
+
+- **One RHI surface** remains: the spectrum's `QRhiWidget`.
+- A **single offscreen `QRhi` device** (no swapchain) renders the instrument
+  layers into an image/texture.
+- A **normal transparent `QWidget` overlay** (`WA_TranslucentBackground`,
+  `WA_TransparentForMouseEvents`) paints the offscreen result and passes input
+  through.
+- The existing instrument widgets become ordinary QWidgets that provide their
+  content image, rect, z-order and input; they no longer own a `QRhiWidget`.
+
+An alternative is to make the canvas the sole full-window surface and draw the
+entire UI into it, but that is a much larger change.
 
 - `GpuInstrumentCanvas : QRhiWidget`, one per top-level window.
 - The canvas owns the window's only RHI swapchain.
@@ -43,16 +71,20 @@ choice. The fix must reduce a window to **one RHI surface**.
 
 ## Milestones
 
-1. **Probe (done 2026-12-03).** One `QRhiWidget`, one dynamic atlas with a
-   spectrum-like region and a meter-like region, 7 s run on the RX 9060 XT:
-   exited 0, no `amdxx64.dll` fault. Source:
+1. **Single-surface present (done 2026-12-03).** One `QRhiWidget`, one dynamic
+   atlas, 7 s on the RX 9060 XT, exited 0. Source:
    `tools/gpu-single-surface-probe/`.
-2. **Instrument layers.** Convert the meter/scope/dial/filter widgets to layer
-   sources and draw them with the canvas. Test a main window without the
-   spectrum.
-3. **Spectrum layer.** Render the spectrum into the canvas (or its device) and
-   remove the last separate RHI surface. Test the full main window.
-4. **Hardening.** Floating/detached containers, DPI, input, z-order, remote
+2. **Overlay shape (done 2026-12-03, negative on QRhiWidget).** A translucent
+   QRhiWidget overlay is opaque on Windows.
+3. **Offscreen device (done 2026-12-03).** A second offscreen `QRhi` device
+   coexists with the QRhiWidget surface; the process survives.
+4. **Offscreen overlay.** Implement the offscreen instrument renderer + a
+   normal transparent `QWidget` overlay; render the meter/scope/dial/filter
+   layers, test on the RX 9060 XT, and measure CPU cost.
+5. **App integration.** Convert `PaintedTextureWidget`, `MeterWidget` and
+   `BandwidthFilterPane` to layer sources; keep the spectrum's `QRhiWidget` as
+   the one surface; test the full main window.
+6. **Hardening.** Floating/detached containers, DPI, input, z-order, remote
    desktop/VM fallback, CPU/GPU measurement with a live radio, and the
    existing test suite.
 
