@@ -92,18 +92,26 @@ The complete upstream list is in `CHANGELOG.md` under **2026.12.0**.
 - WD5Y audit: 64/64 WD5Y-only files present; WaveNode/HF-Auto, Anvelina,
   Audio Chain, StageGuard, PowerServo, TX display and TX/N markers match
   2026.11.29.
+- `scripts/windows/verify-wd5y.ps1`: 17/17 checks passed (WD5Y-only files,
+  helper kind on restore, legacy-canvas header/stretch rules, HF-Auto and
+  WaveNode controls, and the WD5Y feature markers).
+- Visual check after install: HF-Auto and WaveNode helper faces render
+  correctly.
 
 ## Installer
 
 - `NereusSDR-2026.12.3-Windows-x64.msi`
 - Size: 227,688,448 bytes
-- SHA-256: `FAFE733B81F3B7C6C134B647895CBE09ABC9DDFB3FC5739B65FEDAB9637DAE5D`
+- SHA-256: `D08206DFB6E1DCD4EAD53C8F43AB40085D4E0A9B164BB85D64F6DEDD29E33CFA`
 - Installed on 2026-12-03, `NereusSDR --version` reports
   `NereusSDR 2026.12.3`.
 - Installed hashes:
-  - `NereusSDR.exe`: `3EE910D4C0EF79250A7DF4E15525C7B466530386E8415D050C34DDA477A7DBE3`
-  - `NereusSDRLib.dll`: `9D430A54F8FD47E2863003C9201122C846828794D64962B8D242C19263F1173A`
+  - `NereusSDR.exe`: `D8E47D55D602E6CD2F8C95347A3BF63251BDABE8D636985B679D4A6CD4C2111E`
+  - `NereusSDRLib.dll`: `723CBE8E9A53F987F60FDE72F5D050CED21F97D077275DED140F7FEEED8DE7E1`
   - `NereusCore.dll`: `77725A0AEBF05271AE74904C6F3C14F66A623D34DAD8317C06719D837B9EED86`
+- Visual check after install: the **PALSTAR HF-AUTO** and **WaveNode**
+  helper containers render their proper faces (no placeholder headers) and the
+  WD5Y helper strips are present.
 - The installer carries the WD5Y helper set (WaveNode USB, HF-Auto Controller,
   HF-Auto MMIO, SDR Scripts), the Thetis container files, the dat bridge and
   the DFNR runtime.
