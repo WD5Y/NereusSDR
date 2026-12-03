@@ -37,6 +37,20 @@ choice. The fix must reduce a window to **one RHI surface**.
    visible through the transparent areas; the offscreen spectrum/meter atlas
    rendered over them. Source: `tools/gpu-single-surface-probe/`.
 
+## App-level result (2026-12-03)
+
+- **Offscreen overlay + CPU spectrum:** the real app runs. The painted
+  instruments render through the overlay, the HF-Auto/WaveNode helper faces
+  and the rest of the workspace are correct, and there is no `amdxx64.dll`
+  fault.
+- **Offscreen overlay + GPU spectrum (`QRhiWidget` surface):** still crashes
+  in `amdxx64.dll` at the spectrum's D3D11 init, even with one shared
+  offscreen device and a non-native spectrum.
+- Conclusion: this AMD driver tolerates **zero RHI surfaces + one offscreen
+  device**, but not the spectrum's RHI surface alongside it. The single-surface
+  architecture must make the spectrum an offscreen layer too, or accept the
+  CPU spectrum as a stable compromise.
+
 ## Design (revised)
 
 The canvas cannot be a translucent `QRhiWidget`. The workable shape is:

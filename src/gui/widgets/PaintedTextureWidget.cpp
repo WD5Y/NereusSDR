@@ -26,7 +26,11 @@
 #include <QPainter>
 #include <QPalette>
 
-#ifdef NEREUS_METER_GPU
+#ifdef NEREUS_GPU_SINGLE_SURFACE
+#include "gui/widgets/GpuInstrumentOverlay.h"
+#endif
+
+#ifdef NEREUS_PAINTED_RHI
 #include "core/LogCategories.h"
 #include "gui/styles/WorkspacePreview.h"
 
@@ -42,7 +46,7 @@ namespace NereusSDR {
 
 PaintedTextureWidget::PaintedTextureWidget(QWidget* parent) : PaintedTextureBaseClass(parent)
 {
-#ifdef NEREUS_METER_GPU
+#ifdef NEREUS_PAINTED_RHI
     // The API MeterWidget and the spectrum use, so every GPU widget of a
     // window agrees on one. Not a native window (WA_NativeWindow): the
     // widget is composited by Qt, and its cursor, mouse and tooltips work
@@ -57,7 +61,7 @@ PaintedTextureWidget::PaintedTextureWidget(QWidget* parent) : PaintedTextureBase
 
 PaintedTextureWidget::~PaintedTextureWidget()
 {
-#ifdef NEREUS_METER_GPU
+#ifdef NEREUS_PAINTED_RHI
     unwatchOutgoingRhi();
 #endif
 }
@@ -105,7 +109,14 @@ QImage PaintedTextureWidget::renderContentForTest(qreal dpr) const
 
 void PaintedTextureWidget::paintEvent(QPaintEvent* event)
 {
-#ifdef NEREUS_METER_GPU
+#if defined(NEREUS_GPU_SINGLE_SURFACE)
+    // The window overlay draws this widget's kept image; it is above the
+    // widget, so painting here would only duplicate the work.  When the
+    // overlay is unavailable (no QRhi device), fall through to QPainter.
+    if (updateOverlayLayer()) {
+        return;
+    }
+#elif defined(NEREUS_PAINTED_RHI)
     if (platformRendersRhi()) {
         PaintedTextureBaseClass::paintEvent(event);
         return;
@@ -123,7 +134,29 @@ void PaintedTextureWidget::paintEvent(QPaintEvent* event)
 
 bool PaintedTextureWidget::event(QEvent* event)
 {
-#ifdef NEREUS_METER_GPU
+#if defined(NEREUS_GPU_SINGLE_SURFACE)
+    switch (event->type()) {
+    case QEvent::Resize:
+    case QEvent::Move:
+    case QEvent::Show:
+    case QEvent::Hide:
+        // The layer rect is the widget's rect in the window.
+        m_backdropStale = true;
+        updateOverlayLayer();
+        break;
+    case QEvent::StyleChange:
+    case QEvent::PaletteChange:
+    case QEvent::ParentChange:
+    case QEvent::FontChange:
+    case QEvent::LayoutDirectionChange:
+    case QEvent::EnabledChange:
+        m_backdropStale = true;
+        requestRepaint();
+        break;
+    default:
+        break;
+    }
+#elif defined(NEREUS_PAINTED_RHI)
     switch (event->type()) {
     case QEvent::StyleChange:
     case QEvent::PaletteChange:
@@ -154,7 +187,7 @@ bool PaintedTextureWidget::event(QEvent* event)
     return PaintedTextureBaseClass::event(event);
 }
 
-#ifdef NEREUS_METER_GPU
+#ifdef NEREUS_PAINTED_RHI
 
 namespace {
 
@@ -361,6 +394,10 @@ void PaintedTextureWidget::dropGpuResources()
     m_stale = true;
 }
 
+#endif // NEREUS_PAINTED_RHI
+
+#if defined(NEREUS_PAINTED_RHI) || defined(NEREUS_GPU_SINGLE_SURFACE)
+
 void PaintedTextureWidget::rebuildImage(const QSize& px, qreal dpr)
 {
     const QWidget* top = window();
@@ -406,6 +443,27 @@ void PaintedTextureWidget::paintBackdrop(QImage& img) const
     }
 }
 
-#endif // NEREUS_METER_GPU
+#endif // NEREUS_PAINTED_RHI || NEREUS_GPU_SINGLE_SURFACE
+
+#ifdef NEREUS_GPU_SINGLE_SURFACE
+bool PaintedTextureWidget::updateOverlayLayer()
+{
+    GpuInstrumentOverlay* overlay = GpuInstrumentOverlay::forWidget(this);
+    if (overlay == nullptr || !overlay->isReady()) {
+        if (overlay) {
+            overlay->removeLayer(this);
+        }
+        return false;
+    }
+    if (!isVisible() || window() == nullptr) {
+        overlay->removeLayer(this);
+        return true;
+    }
+    const qreal dpr = devicePixelRatioF();
+    rebuildImage(size() * dpr, dpr);
+    overlay->setLayer(this, m_image, 0);
+    return true;
+}
+#endif
 
 } // namespace NereusSDR

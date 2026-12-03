@@ -1001,7 +1001,14 @@ SpectrumWidget::SpectrumWidget(QWidget* parent)
     setAttribute(Qt::WA_Hover);  // Ensure HoverMove events are delivered
 #elif defined(Q_OS_WIN)
     setApi(QRhiWidget::Api::Direct3D11);
+#ifdef NEREUS_GPU_SINGLE_SURFACE
+    // Non-native in the single-surface build: one composited QRhiWidget plus
+    // the offscreen instrument device is the pair the AMD probe validated.
+    // A dedicated HWND/swapchain is the second native surface the driver
+    // faults on.
+#else
     setAttribute(Qt::WA_NativeWindow);
+#endif
 #endif
     // 2026-05-26 KG4VCF perf polish: SpectrumWidget paints every pixel
     // of its rect every frame (GPU clears + draws spectrum + waterfall

@@ -1017,6 +1017,17 @@ if(NEREUS_GPU_METERS AND NOT NEREUS_GPU_SPECTRUM)
         "will stay off.")
 endif()
 
+# Phase 2: the painted instruments render into one offscreen QRhi device and
+# are shown by a transparent QWidget overlay. The spectrum keeps the window's
+# only RHI surface, which avoids the AMD multi-QRhiWidget crash. Experimental
+# and Windows-only for now.
+option(NEREUS_GPU_SINGLE_SURFACE "Render painted instruments through one offscreen surface and a transparent overlay (experimental)" OFF)
+if(NEREUS_GPU_SINGLE_SURFACE AND NOT WIN32)
+    message(WARNING
+        "NEREUS_GPU_SINGLE_SURFACE is Windows-only for now; the painted "
+        "widgets will use the ordinary QPainter path.")
+endif()
+
 # Remember whether the caller requested it before any auto-disable, so
 # we can produce a hard failure if we can't honor the request.
 set(_nereus_gpu_spectrum_requested ${NEREUS_GPU_SPECTRUM})
@@ -2055,6 +2066,8 @@ set(GUI_SOURCES
     src/gui/widgets/BandwidthFilterPane.h
     src/gui/widgets/PaintedTextureWidget.cpp
     src/gui/widgets/PaintedTextureWidget.h
+    src/gui/widgets/GpuInstrumentOverlay.cpp
+    src/gui/widgets/GpuInstrumentOverlay.h
     src/gui/widgets/WidgetDevicePainter.h
     src/gui/widgets/BandwidthTraceGeometry.cpp
     src/gui/widgets/BandwidthTraceGeometry.h
@@ -3163,6 +3176,18 @@ function(nereus_apply_gui_deps target)
     # the GUI tests see the same base class.
     if(NEREUS_GPU_METERS)
         target_compile_definitions(${target} PUBLIC NEREUS_GPU_METERS)
+    endif()
+    if(NEREUS_GPU_SINGLE_SURFACE)
+        target_compile_definitions(${target} PUBLIC NEREUS_GPU_SINGLE_SURFACE)
+        # The offscreen renderer uses QRhi/QShader, whose headers live in the
+        # Gui private include path. GPU_SPECTRUM normally brings it in; the
+        # single-surface build must not depend on that.
+        if(NOT TARGET Qt6::GuiPrivate)
+            find_package(Qt6 QUIET COMPONENTS GuiPrivate)
+        endif()
+        if(TARGET Qt6::GuiPrivate)
+            target_link_libraries(${target} PRIVATE Qt6::GuiPrivate)
+        endif()
     endif()
     if(APPLE)
         # QuartzCore commits the launch splash's layer without the Qt event loop.

@@ -9,23 +9,16 @@
 //
 // A subclass draws in paintContent() (logical coordinates, rect()) exactly
 // as it drew in paintEvent(), and asks for a redraw with requestRepaint()
-// where its content changes. On GPU builds (NEREUS_METER_GPU) the widget
-// is itself a QRhiWidget, not a native window: the drawing lands in a kept
-// QImage (device pixels), painted again only when the widget asked for it
-// or its size, pixel ratio, font, style or palette changed, and is shown
-// as one textured quad with the meter_textured pipeline. Qt then redraws
-// it as a texture-only pass, which shares no repaint pass with spectrum
-// frames (D6 of docs/architecture/2026-11-26-screen-thread-performance-plan.md).
+// where its content changes.
 //
-// QRhiWidget composites its texture without blending (Qt 6.11, Windows:
-// a transparent pixel shows black, not what is under it). So the kept
-// image starts from what lies under the widget: each ancestor's own
-// background and drawing, from the window down to the parent, without
-// children. Corners the subclass leaves transparent look as before.
-//
-// Without NEREUS_METER_GPU (NEREUS_GPU_SPECTRUM=OFF builds and Intel
-// macOS, D3) and where Qt's platform cannot render QRhi (the offscreen
-// platform), paintEvent runs paintContent on the widget directly.
+// Three presentation modes:
+//   * NEREUS_PAINTED_RHI: the widget is a QRhiWidget and shows one textured
+//     quad (the original 2026.11 GPU path).
+//   * NEREUS_GPU_SINGLE_SURFACE: the widget is an ordinary QWidget; it
+//     renders its content into an image and hands it to the window's
+//     GpuInstrumentOverlay.  The spectrum keeps the window's only RHI
+//     surface, which is what the AMD driver requires.
+//   * otherwise: paintEvent runs paintContent on the widget directly.
 //
 // Modification history (NereusSDR):
 //   2026-11-26 - Created for the modulation meters and the SSB scope.
@@ -37,6 +30,9 @@
 //                 QRhi when the QRhi goes before the widget draws again
 //                 (watchOutgoingRhi). J.J. Boyd (KG4VCF), AI-assisted via
 //                 Anthropic Claude Code.
+//   2026-12-03 - Single-surface mode: the painted widgets become layer
+//                 sources for GpuInstrumentOverlay. J.J. Boyd (KG4VCF),
+//                 AI-assisted via Anthropic Claude Code.
 // =================================================================
 #pragma once
 
@@ -56,7 +52,12 @@ namespace NereusSDR {
 
 class WidgetDevicePainter;
 
-#ifdef NEREUS_METER_GPU
+// The original per-widget RHI path, unless the single-surface build replaces it.
+#if defined(NEREUS_METER_GPU) && !defined(NEREUS_GPU_SINGLE_SURFACE)
+#define NEREUS_PAINTED_RHI 1
+#endif
+
+#if defined(NEREUS_PAINTED_RHI)
 using PaintedTextureBaseClass = QRhiWidget;
 #else
 using PaintedTextureBaseClass = QWidget;
@@ -86,7 +87,7 @@ protected:
     void paintEvent(QPaintEvent* event) override;
     bool event(QEvent* event) override;
 
-#ifdef NEREUS_METER_GPU
+#if defined(NEREUS_PAINTED_RHI)
     void initialize(QRhiCommandBuffer* cb) override;
     void render(QRhiCommandBuffer* cb) override;
     void releaseResources() override;
@@ -104,16 +105,9 @@ private:
     bool   m_stale{true};
     quint64 m_contentPaints{0};
 
-#ifdef NEREUS_METER_GPU
-    static bool platformRendersRhi();
+#if defined(NEREUS_PAINTED_RHI) || defined(NEREUS_GPU_SINGLE_SURFACE)
     void paintBackdrop(QImage& img) const;
     void rebuildImage(const QSize& px, qreal dpr);
-    void bindTexture();
-    void dropGpuResources();
-    // QRhiWidget keeps the outgoing window's QRhi after a window change
-    // until it next draws; this clears it if that QRhi is destroyed first.
-    void watchOutgoingRhi(QRhi* outgoing);
-    void unwatchOutgoingRhi();
 
     // What the kept backdrop was painted for.
     struct BackdropKey {
@@ -124,6 +118,28 @@ private:
         bool operator==(const BackdropKey& other) const = default;
     };
 
+    QImage m_image;
+    QImage m_backdrop;
+    BackdropKey m_backdropKey;
+    bool m_backdropStale{true};
+    bool m_readableText{false};
+#endif
+
+#if defined(NEREUS_GPU_SINGLE_SURFACE)
+    // Hand the current content image to the window's overlay. False when the
+    // overlay is unavailable, so the caller falls back to direct painting.
+    bool updateOverlayLayer();
+#endif
+
+#if defined(NEREUS_PAINTED_RHI)
+    static bool platformRendersRhi();
+    void bindTexture();
+    void dropGpuResources();
+    // QRhiWidget keeps the outgoing window's QRhi after a window change
+    // until it next draws; this clears it if that QRhi is destroyed first.
+    void watchOutgoingRhi(QRhi* outgoing);
+    void unwatchOutgoingRhi();
+
     std::unique_ptr<QRhiBuffer> m_quadVbo;
     std::unique_ptr<QRhiTexture> m_texture;
     std::unique_ptr<QRhiSampler> m_sampler;
@@ -132,11 +148,6 @@ private:
     QRhi* m_rhiUsed{nullptr};
     // The outgoing window's QRhi this widget watches (watchOutgoingRhi).
     QRhi* m_outgoingRhi{nullptr};
-    QImage m_image;
-    QImage m_backdrop;
-    BackdropKey m_backdropKey;
-    bool m_backdropStale{true};
-    bool m_readableText{false};
 #endif
 };
 
