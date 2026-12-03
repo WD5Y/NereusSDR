@@ -31,6 +31,11 @@ choice. The fix must reduce a window to **one RHI surface**.
    created alongside the QRhiWidget surface and the process survived. An
    offscreen instrument renderer is therefore viable without adding a second
    RHI surface.
+4. **Offscreen overlay:** one QRhiWidget surface + one offscreen QRhi render
+   target + readback + a normal transparent `QWidget` overlay ran 7 s on the
+   RX 9060 XT and exited 0. The ordinary widgets behind the overlay were
+   visible through the transparent areas; the offscreen spectrum/meter atlas
+   rendered over them. Source: `tools/gpu-single-surface-probe/`.
 
 ## Design (revised)
 
@@ -78,13 +83,16 @@ entire UI into it, but that is a much larger change.
    QRhiWidget overlay is opaque on Windows.
 3. **Offscreen device (done 2026-12-03).** A second offscreen `QRhi` device
    coexists with the QRhiWidget surface; the process survives.
-4. **Offscreen overlay.** Implement the offscreen instrument renderer + a
-   normal transparent `QWidget` overlay; render the meter/scope/dial/filter
-   layers, test on the RX 9060 XT, and measure CPU cost.
+4. **Offscreen overlay (done 2026-12-03).** Offscreen renderer + readback +
+   transparent `QWidget` overlay, with the one `QRhiWidget` surface alive:
+   7 s on the RX 9060 XT, exited 0, content visible over ordinary widgets.
 5. **App integration.** Convert `PaintedTextureWidget`, `MeterWidget` and
    `BandwidthFilterPane` to layer sources; keep the spectrum's `QRhiWidget` as
    the one surface; test the full main window.
-6. **Hardening.** Floating/detached containers, DPI, input, z-order, remote
+6. **Performance.** Measure the readback + overlay blit with a live radio.
+   Start with dirty-rectangle layers and per-instrument readback; a full-window
+   readback at 20 Hz is the upper bound to avoid.
+7. **Hardening.** Floating/detached containers, DPI, input, z-order, remote
    desktop/VM fallback, CPU/GPU measurement with a live radio, and the
    existing test suite.
 
