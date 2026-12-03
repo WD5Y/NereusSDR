@@ -177,10 +177,6 @@
 //   2026-10-26 - Task 36: the VFO display's frequency requests name their
 //                 slice and go to MainWindow directly (no relay here).
 //                 J.J. Boyd (KG4VCF), AI-assisted via Anthropic Claude Code.
-//   2026-11-16 - A drag claims Escape (ShortcutOverride), so the hot keys
-//                 leave it to cancel the drag. Recording plan Task 13 fix
-//                 round. J.J. Boyd (KG4VCF), AI-assisted via Anthropic
-//                 Claude Code.
 // =================================================================
 
 /*  ucMeter.cs
@@ -225,6 +221,7 @@ mw0lge@grange-lane.co.uk
 
 #include "ContainerWidget.h"
 #include "ContainerContentHost.h"
+#include "HfAutoControls.h"
 #include "gui/widgets/AppIcon.h"
 #include "gui/widgets/DimCover.h"
 #include <QMenu>
@@ -233,6 +230,7 @@ mw0lge@grange-lane.co.uk
 #include <QTimer>
 #include <QKeyEvent>
 #include "FloatingContainer.h"
+#include "core/AppSettings.h"
 #include "core/BoardCapabilities.h"
 #include "core/LogCategories.h"
 #include "gui/meters/MeterWidget.h"
@@ -245,9 +243,11 @@ mw0lge@grange-lane.co.uk
 #include "gui/meters/OtherButtonItem.h"
 #include "gui/meters/VoiceRecordPlayItem.h"
 #include "gui/meters/VfoDisplayItem.h"
+#include "gui/styles/RequestedStyleSheet.h"
 #include "gui/styles/WorkspacePalette.h"
 #include "gui/styles/WorkspacePreview.h"
 #include "gui/styles/WorkspaceStyle.h"
+#include "gui/StyleConstants.h"
 #include "WorkspaceHeader.h"
 #include "EdgeDockStrip.h"
 
@@ -264,6 +264,7 @@ mw0lge@grange-lane.co.uk
 #include <QPainter>
 #include <QResizeEvent>
 #include <QScopedValueRollback>
+#include <QSignalBlocker>
 #include <QScreen>
 #include <algorithm>
 
@@ -512,6 +513,36 @@ void ContainerWidget::buildUI()
     }
     new QVBoxLayout(m_contentHolder);
     m_contentHolder->layout()->setContentsMargins(0, 0, 0, 0);
+    // HF-Auto's MMIO control strip sits above the imported meter face; it is
+    // hidden for every other container and for non-HF-Auto helper kinds.
+    m_hfAutoControls = new HfAutoControls(m_contentHolder);
+    m_hfAutoControls->hide();
+    m_contentHolder->layout()->addWidget(m_hfAutoControls);
+    // WaveNode's own control strip: one button into the centred amp-out
+    // spectrum. Hidden for every other container and helper kind.
+    m_waveNodeControls = new QWidget(m_contentHolder);
+    auto* waveRow = new QHBoxLayout(m_waveNodeControls);
+    waveRow->setContentsMargins(4, 2, 4, 2);
+    waveRow->setSpacing(4);
+    m_waveNodeSpecButton = new QPushButton(tr("Output-Spectrum"), m_waveNodeControls);
+    m_waveNodeSpecButton->setCheckable(true);
+    m_waveNodeSpecButton->setMinimumHeight(20);
+    m_waveNodeSpecButton->setToolTip(
+        tr("Open or hide the centred output spectrum (WaveNode high-speed input)."));
+    {
+        QString style = QString::fromLatin1(Style::kButtonStyle);
+        style += QStringLiteral(
+            "QPushButton:checked { background: %1; border-color: %1; color: #0f0f1a; }")
+            .arg(Workspace::role("accent", Style::kAccent));
+        m_waveNodeSpecButton->setStyleSheet(style);
+    }
+    waveRow->addStretch(1);
+    waveRow->addWidget(m_waveNodeSpecButton);
+    waveRow->addStretch(1);
+    m_waveNodeControls->hide();
+    m_contentHolder->layout()->addWidget(m_waveNodeControls);
+    connect(m_waveNodeSpecButton, &QPushButton::toggled, this,
+            [this](bool checked) { emit waveNodeSpectrumRequested(checked); });
     mainLayout->addWidget(m_contentHolder, 1);
 
     // Resize grip (bottom-right, hidden until hover)
@@ -862,10 +893,6 @@ void ContainerWidget::setPopOutShell(bool shell)
     updateTitleBar();
     // Workspace preview: a popped-out object's window has its own resize rule.
     updateChrome();
-    // Only a container that asked for a clear background pays for the restyle.
-    if (m_clearFloatingBackground) {
-        applyFloatingClear();
-    }
 }
 void ContainerWidget::setHeaderMode(HeaderMode mode)
 {
@@ -1130,6 +1157,24 @@ void ContainerWidget::applyStyleSheet()
     if (sheet != styleSheet()) {
         setStyleSheet(sheet);
     }
+    applyStyleSheet();
+}
+
+void ContainerWidget::applyStyleSheet()
+{
+    // One sheet at the frame, not one per child, and set only when it
+    // changes (screen thread, 2026-11-27): every commit reconciles every
+    // container, and setting its border sheet again re-polished every
+    // meter in it, about 2 ms a container.
+    QString sheet = m_frameRule;
+    if (!sheet.isEmpty()) {
+        sheet += QLatin1Char('\n');
+    }
+    sheet += m_chromeRules + m_holderRule;
+    // Compared with the sheet asked for last time, not styleSheet(): with
+    // the workspace look on, the live theming pass swaps in its translated
+    // sheet, which never equals this one.
+    setStyleSheetIfChanged(this, sheet);
 }
 
 // --- Property setters ---
@@ -1163,7 +1208,7 @@ void ContainerWidget::setDockMode(DockMode mode)
     // Never below what the content needs either (JJ, 2026-10-08).
     setMinimumWidth(qMax(kMinContainerWidth, m_contentMinimumWidth));
 
-    if (m_groupHeader && !m_clearFloatingBackground) {
+    if (m_groupHeader) {
         // Workspace preview: a free or floating container covers whatever
         // lies beneath it (VFO flags, the spectrum) with the opaque panel
         // surface over its whole rect, the plate's rounded corners included.
@@ -1173,8 +1218,6 @@ void ContainerWidget::setDockMode(DockMode mode)
         surface.setColor(QPalette::Window, contentBackground(QColor::fromRgba(kLegacyContentBackground)));
         setPalette(surface);
         setAutoFillBackground(covers);
-    } else if (m_clearFloatingBackground) {
-        applyFloatingClear();
     }
 
     if (changed) {
@@ -1283,6 +1326,36 @@ void ContainerWidget::setNotes(const QString& notes)
     m_notes = scrubbed;
     updateTitle();
     emit notesChanged(m_notes);
+}
+
+// The HF-Auto container no longer carries a TF switch in its header. The
+// main console TF button and the Options checkbox own that setting. Clear
+// any button a previously loaded workspace may have created.
+void ContainerWidget::setHelperKind(const QString& kind)
+{    m_helperKind = kind;
+    if (m_hfAutoControls) {
+        m_hfAutoControls->setVisible(kind == QLatin1String("helper.hfauto"));
+        updateGeometry();
+    }
+    if (m_waveNodeControls) {
+        m_waveNodeControls->setVisible(kind == QLatin1String("helper.wavenode"));
+        updateGeometry();
+    }
+    if (m_btnFollow) {
+        m_btnFollow->deleteLater();
+        m_btnFollow = nullptr;
+    }
+    if (m_groupHeader) { m_groupHeader->setTunerFollowVisible(false); }
+}
+
+void ContainerWidget::setWaveNodeSpectrumOpen(bool open)
+{
+    if (!m_waveNodeSpecButton) { return; }
+    const QSignalBlocker blocker(m_waveNodeSpecButton);
+    m_waveNodeSpecButton->setChecked(open);
+    m_waveNodeSpecButton->setToolTip(open
+        ? tr("Hide the centred output spectrum.")
+        : tr("Open the centred output spectrum (WaveNode high-speed input)."));
 }
 
 void ContainerWidget::setBackgroundColor(const QColor& color)
@@ -1407,7 +1480,9 @@ bool ContainerWidget::sizingHeightNow() const
 int ContainerWidget::naturalHeight() const
 {
     const auto* host = qobject_cast<const ContainerContentHost*>(m_content);
-    return (host ? host->preferredContentHeight() : 0) + headerExtent();
+    const int controlsHeight = (m_hfAutoControls && !m_hfAutoControls->isHidden())
+        ? m_hfAutoControls->sizeHint().height() : 0;
+    return (host ? host->preferredContentHeight() : 0) + headerExtent() + controlsHeight;
 }
 
 void ContainerWidget::setTitleBarVisible(bool visible)
@@ -1657,13 +1732,7 @@ void ContainerWidget::leaveEvent(QEvent* event)
 bool ContainerWidget::eventFilter(QObject* watched, QEvent* event)
 {
     // Workspace preview: Escape cancels a drag or an edge drag; nothing of
-    // it is kept. While one runs Escape is claimed, so no window-wide key
-    // takes it first (KeyboardRouter asks with ShortcutOverride).
-    if (m_groupHeader && (m_edgePressed || m_dragging) && event->type() == QEvent::ShortcutOverride
-        && static_cast<QKeyEvent*>(event)->key() == Qt::Key_Escape) {
-        event->accept();
-        return true;
-    }
+    // it is kept.
     if (m_groupHeader && (m_edgePressed || m_dragging) && event->type() == QEvent::KeyPress
         && static_cast<QKeyEvent*>(event)->key() == Qt::Key_Escape) {
         if (m_edgePressed) {
@@ -2331,6 +2400,7 @@ QString ContainerWidget::serialize() const
     p << (m_hiddenByMacro ? QStringLiteral("true") : QStringLiteral("false")); // 22
     p << dockModeToString(m_dockMode);                                      // 23 (NereusSDR extension)
     p << (m_titleBarVisible ? QStringLiteral("true") : QStringLiteral("false")); // 24 (Phase 3G-6)
+    p << (m_lockItemPositions ? QStringLiteral("true") : QStringLiteral("false")); // 25 (Thetis LockItemPositions)
     return p.join(QLatin1Char('|'));
 }
 
@@ -2412,6 +2482,11 @@ bool ContainerWidget::deserialize(const QString& data)
     // Field 24: Phase 3G-6 title-bar visibility toggle
     if (p.size() > 24) {
         setTitleBarVisible(p[24].toLower() == QStringLiteral("true"));
+    }
+
+    // Field 25: Thetis ucMeter.LockItemPositions
+    if (p.size() > 25) {
+        setLockItemPositions(p[25].toLower() == QStringLiteral("true"));
     }
 
     qCDebug(lcContainer) << "Deserialized:" << m_id << "rx:" << m_rxSource

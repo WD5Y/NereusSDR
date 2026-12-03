@@ -237,6 +237,7 @@ class MeterItem;
 
 class FloatingContainer;
 class WorkspaceGroupHeader;
+class HfAutoControls;
 
 class NEREUS_GUI_EXPORT ContainerWidget : public QWidget {
     Q_OBJECT
@@ -305,6 +306,8 @@ public:
     void setBorder(bool border);
     bool isLocked() const { return m_locked; }
     void setLocked(bool locked);
+    bool lockItemPositions() const { return m_lockItemPositions; }
+    void setLockItemPositions(bool locked) { m_lockItemPositions = locked; }
     bool isContainerEnabled() const { return m_enabled; }
     void setContainerEnabled(bool enabled);
     bool showOnRx() const { return m_showOnRx; }
@@ -319,6 +322,12 @@ public:
     void setContainerHidesWhenRxNotUsed(bool hides);
     QString notes() const { return m_notes; }
     void setNotes(const QString& notes);
+    // A helper's own container: "helper.hfauto" adds the TF (Tuner Follow)
+    // button to the title bar. Anything else removes it.
+    void setHelperKind(const QString& kind);
+    QString helperKind() const { return m_helperKind; }
+    // WaveNode's Output-Spectrum button: checked while the panel is shown.
+    void setWaveNodeSpectrumOpen(bool open);
     bool noControls() const { return m_noControls; }
     void setNoControls(bool noControls);
     bool autoHeight() const { return m_autoHeight; }
@@ -499,6 +508,8 @@ signals:
     void floatRequested();
     void dockRequested();
     void settingsRequested();
+    // WaveNode container: open or reveal the centred output spectrum panel.
+    void waveNodeSpectrumRequested(bool open);
     void dockedMoved();
     void dockModeChanged(DockMode mode);
     void titleBarVisibilityChanged(bool visible);
@@ -612,6 +623,7 @@ private:
     bool m_border{true};
     bool m_noControls{false};
     bool m_locked{false};
+    bool m_lockItemPositions{false};
     bool m_enabled{true};
     bool m_showOnRx{true};
     bool m_showOnTx{true};
@@ -672,12 +684,17 @@ private:
     QString m_chromeRules;
     QString m_holderRule;
     QWidget* m_content{nullptr};
+    HfAutoControls* m_hfAutoControls{nullptr};
+    QWidget* m_waveNodeControls{nullptr};
+    QPushButton* m_waveNodeSpecButton{nullptr};
     QWidget* m_resizeGrip{nullptr};
     QLabel* m_titleLabel{nullptr};
     QPushButton* m_btnFloat{nullptr};
     QPushButton* m_btnAxis{nullptr};
     QPushButton* m_btnPin{nullptr};
+    QPushButton* m_btnFollow{nullptr};
     QPushButton* m_btnSettings{nullptr};
+    QString m_helperKind;
 
     // --- Workspace preview header ---
     WorkspaceGroupHeader* m_groupHeader{nullptr};

@@ -87,12 +87,6 @@
 //   2026-10-25 - makeEntry applies MeterItem::applyNewItemDefaults() to new
 //                 items. J.J. Boyd (KG4VCF), AI-assisted via Anthropic
 //                 Claude Code.
-//   2026-11-15 - The Recordings applet (applet:recordings), placed hidden,
-//                 recording plan Task 7. J.J. Boyd (KG4VCF), AI-assisted via
-//                 Anthropic Claude Code.
-//   2026-11-16 - The Voice keyer applet (applet:voice_keyer), placed hidden,
-//                 recording plan Task 12. J.J. Boyd (KG4VCF), AI-assisted via
-//                 Anthropic Claude Code.
 //   2026-10-24 - The Roundtable applet (applet:roundtable), Roundtable plan
 //                 Task 13, by J.J. Boyd (KG4VCF), AI-assisted via Anthropic
 //                 Claude Code.
@@ -114,11 +108,11 @@
 //                 J.J. Boyd (KG4VCF), AI-assisted via Anthropic Claude Code.
 //   2026-10-07 - Per-instance QWidget factories for the workspace preview
 //                 by J.J. Boyd (KG4VCF), AI-assisted via Anthropic Claude Code.
-//   2026-10-03 — Canonical independent control creation shortcuts by
+//   2026-10-03 â€” Canonical independent control creation shortcuts by
 //                 J.J. Boyd (KG4VCF), AI-assisted via OpenAI Codex.
-//   2026-10-03 — Plain preview and unavailable explanations by J.J. Boyd (KG4VCF),
+//   2026-10-03 â€” Plain preview and unavailable explanations by J.J. Boyd (KG4VCF),
 //                 AI-assisted via OpenAI Codex.
-//   2026-10-02 — Mixed container ownership, persistence and source routing by
+//   2026-10-02 â€” Mixed container ownership, persistence and source routing by
 //                 J.J. Boyd (KG4VCF), AI-assisted via OpenAI Codex.
 //   2026-11-04 - SSB Mod Monitor added. Brian Sutton (W4KZO),
 //                 AI-assisted via xAI Grok.
@@ -171,6 +165,7 @@
 #include "gui/meters/AntennaButtonItem.h"
 #include "gui/meters/TuneStepButtonItem.h"
 #include "gui/meters/OtherButtonItem.h"
+#include "gui/meters/ButtonBoxItem.h"
 #include "gui/meters/VoiceRecordPlayItem.h"
 #include "gui/meters/VfoDisplayItem.h"
 #include "gui/meters/ClockItem.h"
@@ -401,6 +396,16 @@ void ContainerContentRegistry::setAvailable(const QString& typeId, bool availabl
     if (available) { m_unavailable.remove(typeId); } else { m_unavailable[typeId] = value; }
     ++m_generation; notifyRuntimeChanged();
 }
+
+void ContainerContentRegistry::notifyRuntimeChanged()
+{
+    if (m_batchDepth > 0) {
+        m_batchPending = true;
+        return;
+    }
+    emit runtimeChanged();
+}
+
 bool ContainerContentRegistry::isAvailable(const QString& typeId) const
 {
     for (const auto& d : descriptors()) { if (d.typeId == catalogType(typeId)) { return d.available; } }
@@ -681,6 +686,12 @@ MeterItem* ContainerContentRegistry::createMeterItem(const ContentEntry& entry, 
     if (entry.context.contains(QLatin1String(ContentFade::kFadeOnRxKey))) { item->setFadeOnRx(entry.context.value(QLatin1String(ContentFade::kFadeOnRxKey)).toBool()); }
     if (entry.context.contains(QLatin1String(ContentFade::kFadeOnTxKey))) { item->setFadeOnTx(entry.context.value(QLatin1String(ContentFade::kFadeOnTxKey)).toBool()); }
     if (entry.context.contains(QStringLiteral("displayGroup"))) { item->setDisplayGroup(entry.context.value(QStringLiteral("displayGroup")).toInt()); }
+    // Button grids: caption height as a fraction of the cell (default 40 %).
+    if (entry.context.contains(QStringLiteral("buttonTextScale"))) {
+        if (auto* box = qobject_cast<ButtonBoxItem*>(item.get())) {
+            box->setTextScale(static_cast<float>(entry.context.value(QStringLiteral("buttonTextScale")).toDouble(0.40)));
+        }
+    }
     // Colours the user picked (ItemColourLook::kUserColoursKey): no key (an
     // item with no picks, or saved before picks were recorded) leaves none.
     if (entry.context.contains(QLatin1String(ItemColourLook::kUserColoursKey))) {
@@ -898,6 +909,11 @@ ContentEntry ContainerContentRegistry::captureMeterItem(const MeterItem& item, c
         entry.context.insert(QLatin1String(ContentFade::kFadeOnTxKey),item.fadeOnTx());
     }
     entry.context.insert(QStringLiteral("displayGroup"),item.displayGroup());
+    // Written only once the caption size was set in the editor, so an
+    // untouched grid saves exactly as before.
+    if (auto* box = qobject_cast<const ButtonBoxItem*>(&item); box && box->hasExplicitTextScale()) {
+        entry.context.insert(QStringLiteral("buttonTextScale"), box->textScale());
+    }
     // Written only while the item holds a picked colour, so an item with
     // none saves exactly as before.
     const QStringList picked=item.userColourFields();
