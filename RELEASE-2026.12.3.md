@@ -109,11 +109,17 @@ The complete upstream list is in `CHANGELOG.md` under **2026.12.0**.
 - **Test result on 2026-12-03 (AMD Radeon RX 9060 XT, driver
   32.0.32029.2010): the app crashes in `amdxx64.dll` immediately after the
   D3D11 QRhi backend starts.** This is the multi-`QRhiWidget` AMD fault the
-  default build guards against. The GPU package is kept for Phase 2
-  development only; the default package remains the CPU-meter build.
-- Phase 2 prerequisite: render the instrument faces into **one shared QRhi
-  surface per top-level window** (or a texture atlas) and add a QRhi-init
-  failure fallback before this can become a default.
+  default build guards against.
+- Further tests: making the meter and spectrum QRhiWidgets **non-native**,
+  and pinning the app to the RX 9060 XT, still crash at the same
+  `amdxx64.dll` offset. The driver fails on the **second RHI surface/device**,
+  not on the native-window style or adapter choice.
+- Phase 2 prerequisite: render the spectrum and the instrument faces into
+  **one shared RHI surface per top-level window**, or render the instruments
+  offscreen into the spectrum's existing RHI device, and add a QRhi-init
+  failure fallback. That is a larger refactor and is not part of 12.3. The
+  GPU package is kept for that work only; the default package remains the
+  CPU-meter build.
 
 ## Installer
 
