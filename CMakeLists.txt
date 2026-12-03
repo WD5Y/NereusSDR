@@ -921,20 +921,53 @@ if(ENABLE_WDSP)
     endif()
 endif()
 
-# On Windows, generate FFTW3 import library from .def if .lib is missing
-if(WIN32 AND FFTW3_FOUND AND NOT EXISTS "${FFTW3_ROOT}/lib/fftw3.lib")
+# On Windows, generate FFTW3 import libraries from the .def files if missing.
+# Both precisions are needed: libfftw3 (double) for WDSP/libspecbleach and
+# libfftw3f (single) for FFTEngine. Append to FFTW3_LIBRARIES rather than
+# replacing it, so the float library chosen above is not dropped when the
+# double import library is generated on a fresh configure.
+if(WIN32 AND FFTW3_FOUND)
     find_program(MSVC_LIB lib.exe)
     if(MSVC_LIB)
-        execute_process(
-            COMMAND ${MSVC_LIB} /def:${FFTW3_ROOT}/lib/libfftw3-3.def
-                    /machine:x64 /out:${FFTW3_ROOT}/lib/fftw3.lib
-            WORKING_DIRECTORY ${FFTW3_ROOT}/lib
-            RESULT_VARIABLE LIB_RESULT
-        )
-        if(LIB_RESULT EQUAL 0)
-            set(FFTW3_LIBRARIES "${FFTW3_ROOT}/lib/fftw3.lib")
-            message(STATUS "Generated FFTW3 import library")
-        endif()
+        foreach(_fftw_pair IN ITEMS "fftw3|libfftw3-3" "fftw3f|libfftw3f-3")
+            string(REPLACE "|" ";" _fftw_pair_list "${_fftw_pair}")
+            list(GET _fftw_pair_list 0 _fftw_out_name)
+            list(GET _fftw_pair_list 1 _fftw_def_name)
+            set(_fftw_out "${FFTW3_ROOT}/lib/${_fftw_out_name}.lib")
+            set(_fftw_def "${FFTW3_ROOT}/lib/${_fftw_def_name}.def")
+            if(EXISTS "${_fftw_def}" AND NOT EXISTS "${_fftw_out}")
+                execute_process(
+                    COMMAND ${MSVC_LIB} /def:${_fftw_def}
+                            /machine:x64 /out:${_fftw_out}
+                    WORKING_DIRECTORY ${FFTW3_ROOT}/lib
+                    RESULT_VARIABLE _fftw_lib_result
+                )
+                if(_fftw_lib_result EQUAL 0)
+                    message(STATUS "Generated FFTW3 import library ${_fftw_out}")
+                endif()
+            endif()
+            if(EXISTS "${_fftw_out}")
+                # Replace a DLL reference or a MinGW .a for this precision.
+                if(_fftw_out_name STREQUAL "fftw3")
+                    list(REMOVE_ITEM FFTW3_LIBRARIES "${FFTW3_ROOT}/bin/libfftw3-3.dll")
+                else()
+                    list(REMOVE_ITEM FFTW3_LIBRARIES "${FFTW3_ROOT}/lib/libfftw3f-3.a")
+                    list(REMOVE_ITEM FFTW3_LIBRARIES "${FFTW3_ROOT}/bin/libfftw3f-3.dll")
+                endif()
+                list(FIND FFTW3_LIBRARIES "${_fftw_out}" _fftw_pos)
+                if(_fftw_pos EQUAL -1)
+                    list(APPEND FFTW3_LIBRARIES "${_fftw_out}")
+                endif()
+            endif()
+        endforeach()
+        unset(_fftw_pair)
+        unset(_fftw_pair_list)
+        unset(_fftw_out_name)
+        unset(_fftw_def_name)
+        unset(_fftw_out)
+        unset(_fftw_def)
+        unset(_fftw_lib_result)
+        unset(_fftw_pos)
     else()
         # Fallback: link directly against DLL (MinGW compatible)
         set(FFTW3_LIBRARIES "${FFTW3_ROOT}/bin/libfftw3-3.dll")

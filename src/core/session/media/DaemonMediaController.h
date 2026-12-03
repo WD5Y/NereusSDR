@@ -1161,6 +1161,8 @@ private:
     DaemonSpectrumSource& m_source;
     QMap<MediaSourceKey, SourceRuntime>& m_sources;
     int m_ownerMix{-1};
+    // Recording player: the device whose playback the owner mix carries.
+    QString m_playbackListener;
     // Slice control plan Task 6: follows this device's listen levels while
     // it holds an owner mix.
     QMetaObject::Connection m_listenLevelConnection;

@@ -4136,6 +4136,7 @@ int AudioEngine::acquireOwnerMix()
         if (!slot.taken.load(std::memory_order_acquire)) {
             slot.sliceMask.store(0, std::memory_order_release);
             slot.monitor.store(0, std::memory_order_release);
+            slot.playback.store(false, std::memory_order_release);
             slot.listenMask.store(0, std::memory_order_release);
             slot.taken.store(true, std::memory_order_release);
             return k;
@@ -4159,6 +4160,7 @@ void AudioEngine::releaseOwnerMix(int slot)
     owner.headphones.admissionClosed.store(false, std::memory_order_seq_cst);
     owner.sliceMask.store(0, std::memory_order_release);
     owner.monitor.store(0, std::memory_order_release);
+    owner.playback.store(false, std::memory_order_release);
     owner.listenMask.store(0, std::memory_order_release);
     owner.taken.store(false, std::memory_order_release);
 }
@@ -4235,6 +4237,20 @@ MasterMixer::OwnerMonitor AudioEngine::ownerMixMonitor(int slot) const
         ? static_cast<MasterMixer::OwnerMonitor>(
               m_ownerMixes[static_cast<size_t>(slot)].monitor.load(std::memory_order_acquire))
         : MasterMixer::OwnerMonitor::None;
+}
+
+void AudioEngine::setOwnerMixPlayback(int slot, bool on)
+{
+    if (!validOwnerMixSlot(slot)) {
+        return;
+    }
+    m_ownerMixes[static_cast<size_t>(slot)].playback.store(on, std::memory_order_release);
+}
+
+bool AudioEngine::ownerMixPlayback(int slot) const
+{
+    return validOwnerMixSlot(slot)
+        && m_ownerMixes[static_cast<size_t>(slot)].playback.load(std::memory_order_acquire);
 }
 
 void AudioEngine::setOwnerMixSliceMask(int slot, quint32 mask)
@@ -4903,6 +4919,10 @@ void AudioEngine::drainMixes(int frames, bool monitorOnly)
             owner.listenLevels = levels.data();
         }
         owner.listenSlot = k;
+        // Recording player: this owner's own playback, in its speakers.
+        if (slot.playback.load(std::memory_order_acquire)) {
+            owner.playbackSlot = ownerPlaybackSlotId(k);
+        }
         ++ownerCount;
     }
     const quint32 localListen = m_localListenMask.load(std::memory_order_acquire);

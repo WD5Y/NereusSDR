@@ -53,6 +53,7 @@ public:
     explicit SsbModScopeWidget(QWidget* parent = nullptr);
     void setTrace(std::vector<float> pct);
     void setOverThresholdPct(double pct);
+    double overThresholdPct() const { return m_overPct; }
     /// The AM monitor's green screen: 10 columns by 6 rows, with the
     /// envelope drawn across it.
     void setVintage(bool on);
@@ -83,6 +84,8 @@ public:
 
     Source source() const noexcept { return m_source; }
     double overThresholdDbfs() const;
+    void setOverThresholdDbForTest(int db);
+    double scopeOverPercentForTest() const;
 
     void applySnapshotForTest(const SsbModulationAnalyzer::Snapshot& s) { applySnapshot(s); }
     void tickForTest() { tick(); }

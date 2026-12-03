@@ -1124,10 +1124,13 @@ public:
     int ownerMixCount() const;
 
     // Recording playback (imported feature). The local output's speakers sum
-    // carries kLocalPlaybackSlotId; each owner mix carries its own slot.
-    // setPlaybackFeed is how each drain tops those slots up.
+    // carries kLocalPlaybackSlotId; each owner mix carries its own slot while
+    // setOwnerMixPlayback(slot, true). setPlaybackFeed is how each drain tops
+    // those slots up.
     static constexpr int kLocalPlaybackSlotId = -3;
     static constexpr int ownerPlaybackSlotId(int ownerMixSlot) { return -4 - ownerMixSlot; }
+    void setOwnerMixPlayback(int slot, bool on);
+    bool ownerMixPlayback(int slot) const;
     void setPlaybackFeed(class RecordingPlaybackFeed* feed);
     // Imported feature: the local playback slot's gain (voice-keyer Listen).
     // Clips are levelled when recorded, so this is normally 1.0 (unity).
@@ -2257,6 +2260,8 @@ private:
         MixTapGate headphones;
         // Task 32: MasterMixer::OwnerMonitor, as an int for the atomic.
         std::atomic<int> monitor{0};
+        // Recording player: this owner's playback slot reaches its speakers.
+        std::atomic<bool> playback{false};
         // Slice control plan Task 6: the slices this owner listens to, and
         // its level for each (0 when muted).
         std::atomic<quint32> listenMask{0};

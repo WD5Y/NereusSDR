@@ -8698,19 +8698,6 @@ private:
 
     // I/Q DSP worker (owned, lives on m_dspThread). Fed by a queued
     // connection from ReceiverManager::iqDataForReceiverStamped (R-R3-40).
-    // Recordings (imported feature).
-    std::unique_ptr<RecordingService> m_recordingService;
-    RecordingsFacade* m_recordingsFacade{nullptr};
-    RecordingsAccess* m_recordingsAccess{nullptr};
-    // Recording plan Task 22: the replays the DSP worker may read, by slice
-    // id. Let go when replaced on a running worker, or once teardown has
-    // joined the DSP thread.
-    // Recording plan Task 21: the Digital Spectrum Recorder's I/Q tap: what
-    // forkIqToTaps copies into (connection thread). Cleared, and any copy in
-    // progress waited for, before the service goes.
-    std::atomic<DsrRecorder*> m_dsrTap{nullptr};
-    std::atomic<int> m_dsrTapInFlight{0};
-    std::array<std::shared_ptr<DsrReplay>, 32> m_sliceReplays{};
     RxDspWorker*     m_dspWorker{nullptr};
 
     // R-R3-39: the receive lane (local role only), and what its barriers
