@@ -34,6 +34,16 @@ the 2026.12.0 section below.
 - **Thetis container model.** The container/workspace helpers, imported
   Thetis OC matrix and per-radio persistence.
 
+### Fixes in this WD5Y build
+
+- **HF-Auto and WaveNode containers show their proper faces again.** The
+  upstream merge had dropped the helper-kind call and had enabled per-entry
+  header rows on Thetis legacy canvases, so the placeholder items were drawn
+  over the helper faces. The helper kind is applied on restore again, legacy
+  canvases keep their absolute layout and fill their container, and
+  `scripts/windows/verify-wd5y.ps1` now fails the release if any of those
+  invariants go missing.
+
 ### Build
 
 - The Windows build now generates both FFTW import libraries (double and

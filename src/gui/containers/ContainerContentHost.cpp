@@ -667,7 +667,10 @@ void ContainerContentHost::reconcile(const ContainerDocument& document)
         runHeight += headerGap + height; runRows.append(m_rows.size()); m_rows.append(row);
         run->addItem(item);
     }
-    finalRun = true; finishRun(); m_layout->addStretch();
+    finalRun = true; finishRun();
+    // A fixed Thetis canvas fills its container; only a stack leaves the
+    // spare height to a stretch below its rows.
+    if (document.layout != ContentLayout::LegacyCanvas) { m_layout->addStretch(); }
     m_generation = m_registry.generation(); m_materialized = true;
     int minimumWidth=0; for (auto* meter : meterSurfaces()) { minimumWidth=qMax(minimumWidth,meter->minimumWidth()); }
     // Workspace preview: no left gutter, so Arrange adds no width.
@@ -1367,8 +1370,10 @@ void ContainerContentHost::updateEntryHeaders()
         return;
     }
     // A single entry's title is the container's header, so it never gets a
-    // second bar. Free canvas leaves carry their own headers.
-    const bool shown = m_materialized && m_document.layout != ContentLayout::FreeCanvas
+    // second bar. Free canvas leaves carry their own headers. A legacy
+    // canvas (a Thetis layout) places its items absolutely, so a header
+    // row above each one would push the fixed layout out of place.
+    const bool shown = m_materialized && m_document.layout == ContentLayout::VerticalStack
         && m_document.contents.size() > 1
         && (m_containerHeaderMode == HeaderMode::Shown || m_arrangeActive);
     const bool reserve = shown && entryHeaderReserve() > 0;

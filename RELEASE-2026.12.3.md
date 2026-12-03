@@ -43,6 +43,20 @@ The complete upstream list is in `CHANGELOG.md` under **2026.12.0**.
 - **Thetis container model.** The container/workspace helpers, imported
   Thetis OC matrix and per-radio persistence.
 
+## WD5Y fixes in this build
+
+- **HF-Auto and WaveNode helper containers.** The upstream merge had dropped
+  the helper-kind call on restore and had enabled per-entry header rows on
+  Thetis legacy canvases, so the placeholder items were drawn over the helper
+  faces. The helper kind is applied again, legacy canvases keep their absolute
+  layout and fill their container, and the faces render as in 2026.11.29.
+- **WD5Y verifier.** `scripts/windows/verify-wd5y.ps1` checks the 64 WD5Y-only
+  files and the shared-file invariants (helper kind, legacy-canvas headers and
+  stretch, HF-Auto/WaveNode controls, stage guards, Power hold, Anvelina,
+  Audio Chain, helper apps). Run it after every upstream sync and before
+  packaging; it exits non-zero instead of letting a silent merge regression
+  reach an installer.
+
 ## Deliberate defaults in this build
 
 - **Audio stays on the CPU** for the lowest practical latency. The 2026.12.0

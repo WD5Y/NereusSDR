@@ -1452,9 +1452,14 @@ void ContainerManager::reconcileWorkspace(const WorkspaceDocument& document)
                 c->setArrangeDropRule(edgeMode());
                 c->setGridAlignment(document.arrangement.gridAlignment ? kWorkspaceSnapGridPx : 0);
             }
+            c->setHelperKind(d.config.value("helperContainer").toString());
             c->setContainerEnabled(d.config.value("enabled").toBool(true));
             c->setShowOnRx(d.config.value("showOnRx").toBool(true)); c->setShowOnTx(d.config.value("showOnTx").toBool(true));
-            c->setContainerMinimises(d.config.value("containerMinimises").toBool(false));
+            // A helper container is a fixed helper face; it never minimises.
+            const bool helperWindow =
+                d.config.value(QStringLiteral("helperContainer")).toString().startsWith(QLatin1String("helper."));
+            c->setContainerMinimises(helperWindow ? false
+                                                  : d.config.value(QStringLiteral("containerMinimises")).toBool(false));
             c->setContainerHidesWhenRxNotUsed(d.config.value("hidesWhenRxNotUsed").toBool(false));
             c->setBackgroundColor(QColor(d.config.value("backgroundColor").toString("#0f0f1a")));
             c->setClearFloatingBackground(d.config.value("clearFloatingBackground").toBool(false));
