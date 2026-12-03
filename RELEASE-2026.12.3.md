@@ -58,9 +58,23 @@ The complete upstream list is in `CHANGELOG.md` under **2026.12.0**.
 
 ## Verification
 
-- Clean Release build: `NereusCore`, `NereusSDRLib` and `NereusSDR` built with
-  0 errors.
-- Tests: _to be filled after the test run._
+- Release build: `NereusCore`, `NereusSDRLib` and `NereusSDR` built and linked
+  with 0 errors. `NereusSDR --version` reports `NereusSDR 2026.12.3`.
+- Tests (10/10 passed):
+  - `tst_stage_guard` 7/7
+  - `tst_power_servo` 11/11
+  - `tst_audio_engine_multi_slice_mix` 17/17
+  - `tst_audio_engine_antivox_mix` 9/9
+  - `tst_audio_engine_rx_leak_during_mox` 9/9
+  - `tst_tx_channel_eq_setters` 17/17
+  - `tst_tx_channel_leveler_alc_setters` 22/22
+  - `tst_tx_channel_cfc_cpdr_cessb_setters` 50/50
+  - `tst_remote_keying`
+  - `tst_remote_transmit_client`
+- `tst_container_content_host` and `tst_mirror_schema` cannot link in this
+  shared-library build because some GUI/session classes' `staticMetaObject`
+  symbols are not exported; this is the same pre-existing test-link
+  limitation noted for 2026.11.29, not a runtime failure.
 - WD5Y audit: 64/64 WD5Y-only files present; WaveNode/HF-Auto, Anvelina,
   Audio Chain, StageGuard, PowerServo, TX display and TX/N markers match
   2026.11.29.
@@ -68,8 +82,19 @@ The complete upstream list is in `CHANGELOG.md` under **2026.12.0**.
 ## Installer
 
 - `NereusSDR-2026.12.3-Windows-x64.msi`
-- Size: _to be filled._
-- SHA-256: _to be filled._
+- Size: 227,688,448 bytes
+- SHA-256: `FAFE733B81F3B7C6C134B647895CBE09ABC9DDFB3FC5739B65FEDAB9637DAE5D`
 - Installed on 2026-12-03, `NereusSDR --version` reports
   `NereusSDR 2026.12.3`.
-- Installed hashes: _to be filled._
+- Installed hashes:
+  - `NereusSDR.exe`: `3EE910D4C0EF79250A7DF4E15525C7B466530386E8415D050C34DDA477A7DBE3`
+  - `NereusSDRLib.dll`: `9D430A54F8FD47E2863003C9201122C846828794D64962B8D242C19263F1173A`
+  - `NereusCore.dll`: `77725A0AEBF05271AE74904C6F3C14F66A623D34DAD8317C06719D837B9EED86`
+- The installer carries the WD5Y helper set (WaveNode USB, HF-Auto Controller,
+  HF-Auto MMIO, SDR Scripts), the Thetis container files, the dat bridge and
+  the DFNR runtime.
+- Desktop shortcut: `NereusSDR 2026.12.3`.
+- Source-bin shortcut: `NereusSDR 2026.12.3 (src bin)` →
+  `C:\NereusSDR_2026-12-03\src\bin`.
+- Classic solution: `NereusSDR-2026-12-03.sln` in
+  `C:\NereusSDR_2026-12-03`.
