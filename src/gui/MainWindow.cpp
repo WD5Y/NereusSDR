@@ -21100,6 +21100,31 @@ QrzBeam::Lookup MainWindow::qrzPositionLookup()
     };
 }
 
+// Recording plan Task 12: VOICE's "Voice keyer panel >" (n 0) or an empty
+// message (n 1 to 8, Record lit for it).
+void MainWindow::showVoiceKeyerPanel(int n)
+{
+    if (m_appletVis == nullptr || m_voiceKeyerApplet == nullptr) { return; }
+    m_appletVis->setVisible(QStringLiteral("VoiceKeyer"), true);
+    if (m_containerManager) {
+        m_containerManager->bringAppletOnScreen(
+            ContainerContentRegistry::appletTypeForVisibilityId(QStringLiteral("VoiceKeyer")));
+    }
+    if (n > 0) {
+        m_voiceKeyerApplet->armRecord(n);
+    }
+    QPointer<QWidget> applet(m_voiceKeyerApplet);
+    QTimer::singleShot(0, this, [applet]() {
+        if (applet.isNull()) { return; }
+        for (QWidget* w = applet->parentWidget(); w != nullptr; w = w->parentWidget()) {
+            if (auto* area = qobject_cast<QScrollArea*>(w)) {
+                area->ensureWidgetVisible(applet, 0, 0);
+                return;
+            }
+        }
+    });
+}
+
 // CW transmit (R-CW-44): shows or hides the CWX applet, where the operator
 // can reach its header when shown.
 void MainWindow::showCwxApplet(bool shown)

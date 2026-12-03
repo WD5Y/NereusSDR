@@ -2725,9 +2725,6 @@ private:
     class RoundtableApplet* m_roundtableApplet{nullptr};  // Roundtable plan Task 13
     class RoundtableControlsApplet* m_roundtableControlsApplet{nullptr};
     class RecordingsPanel*  m_recordingsApplet{nullptr};  // Recording plan Task 7
-    // Recording plan Task 7: All recordings... on a flag or in the panel,
-    // with the recording to select (empty for none).
-    void openRecordingsWindow(const QString& recordingId);
     class VoiceKeyerApplet* m_voiceKeyerApplet{nullptr};  // Recording plan Task 12
     class QrzApplet*        m_qrzApplet{nullptr};
     void showQrzLookup(const QString& call);
@@ -2756,10 +2753,6 @@ private:
 
     // Phase 3P-III Task 14: RF-Kit RF2K-S applet.
     class Rf2ksApplet*      m_rfKitApplet{nullptr};
-
-    // Recordings applet (imported feature): the latest recordings, quick to
-    // listen to; its All recordings... opens the Recordings window.
-    class RecordingsPanel*  m_recordingsApplet{nullptr};
 
     // Phase 23: TCI server + applets.
     // m_tciServer is nullptr in non-WebSocket builds (HAVE_WEBSOCKETS not defined).

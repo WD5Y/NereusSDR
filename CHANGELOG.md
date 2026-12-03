@@ -1,5 +1,48 @@
 # Changelog
 
+## [2026.12.3] - 2026-12-03
+
+WD5Y build: upstream 2026.12.0 merged into the WD5Y tree, with the WD5Y
+additions from 2026.11.21 and 2026.11.29 kept. The full upstream list is in
+the 2026.12.0 section below.
+
+### Upstream 2026.12.0
+
+- **Recordings, voice keyer and Digital Spectrum Recorder.** Record a slice,
+  play it back through the device that pressed Play, send a recording on the
+  air, keep eight voice messages on the Core, and drag the waterfall back in
+  time.
+- **Receive leveler (RXL).** Evens out how loud each voice station sounds,
+  per receiver, off until you turn it on.
+- **Faster launch and a smoother waterfall.** The saved workspace is rebuilt
+  once, a splash shows the launch steps, and the Windows display work is
+  lighter. Sound from a Core keeps playing while windows move.
+- **Remote windows, Roundtable, hot keys and band stacks** receive the
+  2026.12.0 fixes and additions.
+
+### WD5Y additions kept
+
+- **WaveNode and HF-Auto.** The helper safety work, the Output Spectrum panel,
+  Celsius/Fahrenheit meter bindings and persisted helper endpoints.
+- **Anvelina Pro 3.** PureSignal BYPS feedback and Rx Bypass on Tx Auto.
+- **Audio Chain, TX/RX EQ and CFC.** The stage badges, Follow filter edges,
+  live floor and TX waveform.
+- **Stage guards.** TX EQ/CFC/COMP, RX EQ, the RX panel/output guard and the
+  input drive guard, with the uniform attack/release policy.
+- **Power hold.** The WaveNode/PA forward-power servo, its target rules and
+  the opt-in bench trace.
+- **Thetis container model.** The container/workspace helpers, imported
+  Thetis OC matrix and per-radio persistence.
+
+### Build
+
+- The Windows build now generates both FFTW import libraries (double and
+  float) from their `.def` files, so the display FFT links on a fresh clone.
+- GPU meters remain on the CPU path on Windows in this build
+  (`NEREUS_METER_GPU` off), as in 2026.11.29, because several QRhiWidgets in
+  one window can crash current AMD drivers. The spectrum and waterfall still
+  use the GPU. An opt-in GPU-meter build is a follow-up.
+
 ## [2026.12.0] - 2026-12-03
 
 Changes since desktop/Core 2026.11.1. Update the Core and desktop together.

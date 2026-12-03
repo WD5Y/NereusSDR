@@ -1154,23 +1154,6 @@ void ContainerWidget::applyStyleSheet()
         sheet += QLatin1Char('\n');
     }
     sheet += m_chromeRules + m_holderRule;
-    if (sheet != styleSheet()) {
-        setStyleSheet(sheet);
-    }
-    applyStyleSheet();
-}
-
-void ContainerWidget::applyStyleSheet()
-{
-    // One sheet at the frame, not one per child, and set only when it
-    // changes (screen thread, 2026-11-27): every commit reconciles every
-    // container, and setting its border sheet again re-polished every
-    // meter in it, about 2 ms a container.
-    QString sheet = m_frameRule;
-    if (!sheet.isEmpty()) {
-        sheet += QLatin1Char('\n');
-    }
-    sheet += m_chromeRules + m_holderRule;
     // Compared with the sheet asked for last time, not styleSheet(): with
     // the workspace look on, the live theming pass swaps in its translated
     // sheet, which never equals this one.

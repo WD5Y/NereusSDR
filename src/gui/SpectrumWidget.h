@@ -3029,9 +3029,23 @@ public slots:
     /// non-GPU builds.
     void applyNativeWindowIsolationPolicy();
 
+    /// Intel macOS detached-spectrum present format: the swap interval stays
+    /// at the display default (an unsynced present landed between panel
+    /// refreshes). A no-op elsewhere.
+    void applyIntelDetachedPresentFormat();
+
+    /// Set by PanadapterApplet when it detaches this spectrum into its own
+    /// window (the Intel macOS present path). Only then does a right-click
+    /// elsewhere on the spectrum go to the pan through
+    /// panContextMenuRequested. A spectrum that is merely parentless, as in
+    /// a test, still ignores it.
+    void setDetachedIntoOwnWindow(bool detached) { m_detachedIntoOwnWindow = detached; }
+    bool isDetachedIntoOwnWindow() const { return m_detachedIntoOwnWindow; }
+
 private:
     friend class RemoteMediaController; // Private opt-in display provenance only.
     bool m_shutdownPrepared {false};
+    bool m_detachedIntoOwnWindow {false};
 
 public:
     /// Fraction of the DDC's spectrum discarded at EACH edge when drawing
@@ -3663,6 +3677,9 @@ signals:
     void filterEdgeDragged(int lowHz, int highHz);
     // Emitted when pan center changes (drag, auto-scroll)
     void centerChanged(double centerHz);
+    /// A detached spectrum is its own window, so a right-click cannot reach
+    /// the pan applet through the parent chain; the applet opens its menu.
+    void panContextMenuRequested(const QPoint& globalPos);
     // Emitted when user scrolls to change bandwidth
     void bandwidthChangeRequested(double newBandwidthHz);
     /// The span shown changed, however it changed: zoom, a clamp, a transmit
@@ -4003,6 +4020,9 @@ private:
     void  rebuildWaterfallImage();
     void  rebuildWaterfallViewport();
     void  rebuildWaterfallViewport(double centerHz, double bandwidthHz);
+    // The Roundtable strip's background: a dark fill with a line on its top
+    // and bottom rows.
+    void  drawRoundtableStrip(QPainter& p, const QRect& strip);
     void  setWaterfallLive(bool live);
     void  appendHistoryRow(const QRgb* rowData, qint64 timestampMs,
                            bool imdEligible = false, quint64 acceptedOrdinal = 0);

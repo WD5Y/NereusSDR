@@ -397,15 +397,6 @@ void ContainerContentRegistry::setAvailable(const QString& typeId, bool availabl
     ++m_generation; notifyRuntimeChanged();
 }
 
-void ContainerContentRegistry::notifyRuntimeChanged()
-{
-    if (m_batchDepth > 0) {
-        m_batchPending = true;
-        return;
-    }
-    emit runtimeChanged();
-}
-
 bool ContainerContentRegistry::isAvailable(const QString& typeId) const
 {
     for (const auto& d : descriptors()) { if (d.typeId == catalogType(typeId)) { return d.available; } }
@@ -747,6 +738,18 @@ void ContainerContentRegistry::endRuntimeChanges()
         emit runtimeChanged();
     }
 }
+// The older Batch scoped helper (beginBatch/endBatch) and the newer
+// RuntimeChangeBatch share one deferral counter, so either pair nests.
+void ContainerContentRegistry::beginBatch()
+{
+    beginRuntimeChanges();
+}
+
+void ContainerContentRegistry::endBatch()
+{
+    endRuntimeChanges();
+}
+
 void ContainerContentRegistry::notifyRuntimeChanged()
 {
     if (m_runtimeDeferral > 0) {

@@ -20,6 +20,27 @@ The Thetis work is older still, starting 2023-01-14.
 
 ---
 
+## 2026.12.3 (upstream 2026.12.0 merge)
+
+- Merged upstream **2026.12.0** into the WD5Y tree: recordings, the voice
+  keyer, the Digital Spectrum Recorder, the receive leveler (RXL), the faster
+  launch/splash, the lighter Windows display work and the remote-window,
+  Roundtable, hot-key and band-stack changes.
+- Kept the WD5Y additions: WaveNode and HF-Auto (helper safety, Output
+  Spectrum, Celsius/Fahrenheit, persisted endpoints), Anvelina Pro 3
+  PureSignal/Rx Bypass, Audio Chain, TX/RX EQ and CFC, the stage guards, Power
+  hold and the Thetis container model.
+- Restored upstream session/media/roundtable/hot-key pieces that the 11.29
+  commit had reverted, and the recording-player owner-mix API in
+  `AudioEngine`.
+- Windows build: both FFTW import libraries (double and float) are generated
+  from their `.def` files. GPU meters stay on the CPU path on Windows
+  (`NEREUS_METER_GPU` off) for AMD stability; the spectrum and waterfall stay
+  on the GPU. An opt-in GPU-meter build is a follow-up.
+- The WD5Y-only file audit remains 64/64.
+
+---
+
 ## Pull request summary (copy/paste)
 
 **Suggested title:** WD5Y 2026.11.21: WDSP 2.11, TX/RX EQ and CFC display,

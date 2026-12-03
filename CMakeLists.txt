@@ -3195,6 +3195,12 @@ function(nereus_apply_gui_deps target)
         endif()
     endif()
 
+    if(WIN32)
+        # The GPU load readout (SystemUsageDialog and MainWindow's
+        # readGpuPercent) uses the Performance Data Helper.
+        target_link_libraries(${target} PUBLIC pdh)
+    endif()
+
     nereus_apply_warnings(${target})
 endfunction()
 

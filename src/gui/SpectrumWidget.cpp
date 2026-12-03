@@ -7739,12 +7739,6 @@ std::optional<SpectrumWidget::LocalReductionJob> SpectrumWidget::prepareLocalRed
     in.windowEnb = windowEnb;
     in.dbmOffset = dbmOffset;
 
-    LocalReductionJob job;
-    NereusSDR::PanReductionInput& in = job.input;
-    in.binsLinear = binsLinear;
-    in.windowEnb = windowEnb;
-    in.dbmOffset = dbmOffset;
-
     // Crop window + stream geometry, identical for both planes.  These are
     // the four members the reducer used to read directly off the widget.
     NereusSDR::ReducerConfig& cfg = in.geometry;
@@ -17701,6 +17695,14 @@ void SpectrumWidget::contextMenuEvent(QContextMenuEvent* event)
             }
         }
     }
+    // A detached spectrum is its own window, so ignoring this event walks to
+    // the host window and never reaches the pan applet. Keyed on the pan's
+    // detach, not isWindow(): a parentless spectrum is not detached.
+    if (m_detachedIntoOwnWindow && isWindow()) {
+        event->accept();
+        emit panContextMenuRequested(event->globalPos());
+        return;
+    }
     // Anywhere else, let it reach the pan applet as before.
     event->ignore();
     // SpectrumBaseClass, not QRhiWidget: the CPU-only build
@@ -20289,6 +20291,16 @@ void SpectrumWidget::applyNativeWindowIsolationPolicy()
     // native (redundant window-sized Core Animation backing stores).
     setAttribute(Qt::WA_DontCreateNativeAncestors);
     setAttribute(Qt::WA_NativeWindow);
+#endif
+}
+
+void SpectrumWidget::applyIntelDetachedPresentFormat()
+{
+#if defined(Q_OS_MACOS) && defined(Q_PROCESSOR_X86_64)
+    // The swap interval stays at the display default. An unsynced present
+    // landed between panel refreshes, so the same row sat for two refreshes
+    // and the next one jumped.
+    Q_UNUSED(this);
 #endif
 }
 
