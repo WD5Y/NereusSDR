@@ -448,6 +448,17 @@ void PaintedTextureWidget::paintBackdrop(QImage& img) const
 #ifdef NEREUS_GPU_SINGLE_SURFACE
 bool PaintedTextureWidget::updateOverlayLayer()
 {
+    // First integration: only main-window/applet instruments use the overlay.
+    // A widget inside a container keeps the normal painting path, so the
+    // container's layout, title bar, controls and backdrop snapshots are
+    // never covered by the overlay.
+    for (QWidget* w = parentWidget(); w != nullptr; w = w->parentWidget()) {
+        if (w->inherits("ContainerWidget") || w->inherits("FloatingContainer")
+            || w->inherits("ContainerContentHost")) {
+            return false;
+        }
+    }
+
     GpuInstrumentOverlay* overlay = GpuInstrumentOverlay::forWidget(this);
     if (overlay == nullptr || !overlay->isReady()) {
         if (overlay) {
