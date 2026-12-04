@@ -84,9 +84,10 @@ feature description is in `RELEASE-2026.12.3.md`.
 - Live check: the installed build connected to the Anvelina Pro 3
   (`First I/Q packet`, `Connected to "Anvelina Pro 3"`), and the HF-Auto and
   WaveNode containers rendered their proper values.
-- Classic solution: `NereusSDR-2026-12-03.sln` in the release tree. It is the
-  full 1,576-project CMake solution, including the test projects. Open it from
-  the `build` directory, where the `.vcxproj` files live.
+- Classic solution: `NereusSDR-2026.12.4.sln` in the release tree
+  (`C:\NereusSDR-wd5y-2026.12.4`). It is the full 1,576-project CMake
+  solution, including the test projects. Open it from the `build` directory,
+  where the `.vcxproj` files live.
 
 ## Not included
 
