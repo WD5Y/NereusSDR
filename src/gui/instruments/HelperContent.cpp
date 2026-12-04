@@ -1179,20 +1179,21 @@ private:
         // disagree with the waveform on screen. During the key-up settling
         // there are no valid tones yet, so show nothing rather than a stale or
         // mushroom-derived value; the first post-settle frame fills it in.
-        const bool twoTone = m_demo->isChecked()
-            || (m_radio && m_radio->transmitModel().isTwoToneActive());
         const QString qualityMode = m_qualityMode->currentData().toString();
-        const bool wantImd = qualityMode == QStringLiteral("imd3")
-            || (qualityMode == QStringLiteral("auto") && twoTone);
-        const bool wantShoulder = qualityMode == QStringLiteral("shoulder")
-            || (qualityMode == QStringLiteral("auto") && !twoTone);
         const bool settlingImd = m_txSeqActive && settling;
-        m_imd3 = (!wantImd || waitingOnTx || settlingImd)
-            ? Imd3Readout{}
-            : analyzeImd3(trace);
-        m_quality = (!wantShoulder || waitingOnTx || settlingImd)
-            ? OutputQuality{}
-            : analyzeQuality(trace);
+        const bool imdEligible = !waitingOnTx && !settlingImd;
+        // Auto tries the two-tone measurement first (configured test or a
+        // strict signal-detected pair) and falls back to Shoulder when the
+        // trace is not a two-tone signal.
+        m_imd3 = ((qualityMode == QStringLiteral("imd3")
+                   || qualityMode == QStringLiteral("auto")) && imdEligible)
+            ? analyzeImd3(trace)
+            : Imd3Readout{};
+        const bool wantShoulder = qualityMode == QStringLiteral("shoulder")
+            || (qualityMode == QStringLiteral("auto") && !m_imd3.valid);
+        m_quality = (wantShoulder && imdEligible)
+            ? analyzeQuality(trace)
+            : OutputQuality{};
         m_plot->setData(waitingOnTx ? blank : trace,
                         (waitingOnTx || !peakShown) ? blank : m_peakDb,
                         m_spanHz, m_sampleRate, m_viewMode, m_demo->isChecked(), m_floorDb,
@@ -1274,41 +1275,37 @@ private:
         double reference = 0.0;
         bool haveTones = false;
 
-        // IMD3 is a two-tone measurement. With SSB/CW/voice the two strongest
-        // components are arbitrary audio, so the result is meaningless; only
-        // measure while the two-tone test is actually running. Demo is the
-        // synthetic exception.
+        // Prefer the two-tone test's configured pair when it is actually
+        // present and near the frame peak. This works even if the controller's
+        // active flag has not reached this panel. Otherwise fall back to the
+        // strict signal detector below.
         const bool demo = m_demo->isChecked();
-        if (!demo) {
-            if (!m_radio) { return out; }
+        if (!demo && m_radio) {
             const TransmitModel& tm = m_radio->transmitModel();
-            if (!tm.isTwoToneActive()) { return out; }
             double a = std::abs(double(tm.twoToneFreq1()));
             double b = std::abs(double(tm.twoToneFreq2()));
             if (a > b) { std::swap(a, b); }
             if (a >= 50.0 && b - a >= 80.0 && b < rate * 0.5) {
                 const double levelA = levelAt(a);
                 const double levelB = levelAt(b);
-                // Both tones must be present. If they are not, report
-                // nothing rather than guessing another pair.
-                if (levelA <= double(m_floorDb) + 3.0
-                    || levelB <= double(m_floorDb) + 3.0) {
-                    return out;
+                const double peak = double(*std::max_element(db.begin(), db.end()));
+                if (levelA > double(m_floorDb) + 10.0
+                    && levelB > double(m_floorDb) + 10.0
+                    && std::abs(levelA - levelB) <= 8.0
+                    && std::max(levelA, levelB) >= peak - 6.0) {
+                    f1 = a;
+                    f2 = b;
+                    reference = std::max(levelA, levelB);
+                    haveTones = true;
                 }
-                f1 = a;
-                f2 = b;
-                reference = std::max(levelA, levelB);
-                haveTones = true;
             }
         }
 
         if (!haveTones) {
-            if (!demo) { return out; }
             struct Peak { int bin; float db; };
             std::vector<Peak> peaks;
-            // Skip the DC bin and the first few: the key-up baseline step and
-            // the sampler's settling energy live there, not an RF product.
-            const int firstBin = std::clamp(int(std::lround(60.0 / binHz)), 2, bins - 1);
+            // Skip DC and its skirt: the two-tone pair sits above 150 Hz.
+            const int firstBin = std::clamp(int(std::lround(150.0 / binHz)), 3, bins - 1);
             for (int i = firstBin; i < bins - 1; ++i) {
                 const float value = db[std::size_t(i)];
                 if (value >= db[std::size_t(i - 1)] && value > db[std::size_t(i + 1)]
@@ -1321,7 +1318,8 @@ private:
                       [](const Peak& a, const Peak& b) { return a.db > b.db; });
 
             const Peak& strongest = peaks.front();
-            const int minSepBins = std::max(3, int(std::lround(120.0 / binHz)));
+            const int minSepBins = std::max(
+                3, int(std::lround((demo ? 120.0 : 200.0) / binHz)));
             const Peak* second = nullptr;
             for (const Peak& candidate : peaks) {
                 if (std::abs(candidate.bin - strongest.bin) >= minSepBins) {
@@ -1330,9 +1328,18 @@ private:
                 }
             }
             if (!second) { return out; }
-            // A second component far below the strongest is noise or a
-            // spurious blip, not the other tone of a two-tone test.
-            if (second->db < strongest.db - 25.0f) { return out; }
+            if (!demo) {
+                // A real two-tone pair is two comparable peaks and nothing
+                // else within 10 dB. Voice has several comparable formants.
+                const int loud = int(std::count_if(
+                    peaks.begin(), peaks.end(),
+                    [&](const Peak& p) { return p.db >= strongest.db - 10.0f; }));
+                if (loud > 4) { return out; }
+                if (second->db < strongest.db - 6.0f) { return out; }
+                if (second->db < float(m_floorDb) + 10.0f) { return out; }
+            } else if (second->db < strongest.db - 25.0f) {
+                return out;
+            }
 
             double a = double(strongest.bin) * binHz;
             double b = double(second->bin) * binHz;
@@ -1463,12 +1470,10 @@ private:
             text += tr(" - centred");
         }
         const QString qualityMode = m_qualityMode->currentData().toString();
-        const bool twoTone = m_demo->isChecked()
-            || (m_radio && m_radio->transmitModel().isTwoToneActive());
         if (qualityMode != QStringLiteral("off") && m_txSeqActive
             && !m_demo->isChecked() && !m_imd3.valid && !m_quality.valid) {
-            if (qualityMode == QStringLiteral("imd3") && !twoTone) {
-                text += tr(" - IMD3 needs the two-tone test");
+            if (qualityMode == QStringLiteral("imd3")) {
+                text += tr(" - IMD3 needs a two-tone signal");
             } else {
                 text += tr(" - Quality: waiting for a valid reading");
             }
