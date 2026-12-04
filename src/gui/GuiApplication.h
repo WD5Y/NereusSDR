@@ -54,6 +54,13 @@ public:
     // its rectangle in window coordinates, to find which one redraws.
     static constexpr int kPaintRateTopWidgets = 25;
 
+    // With NEREUS_TRACE_EVENT_RATES=1, times every outermost GUI-thread
+    // event delivery by type and receiver class and logs an EVENT_RATE
+    // summary every window. Paint is one type among them, so this shows
+    // where the GUI thread's time goes when it is not painting.
+    static constexpr int kEventRateWindowMs = 10'000;
+    static constexpr int kEventRateTopEntries = 20;
+
     struct PaintRateTally {
         QString className;
         qint64 paints = 0;
@@ -79,11 +86,17 @@ private:
     void rollStallTraceWindow();
     void logStallTraceLine(const QString& line);
     void logPaintRateSummary();
+    void logEventRateSummary();
 
     // Either trace on: notify takes the traced path.
     bool m_traceNotify = false;
     bool m_traceMainStalls = false;
     bool m_tracePaintRates = false;
+    bool m_traceEventRates = false;
+    // Keyed by "type|receiver class"; counts and total delivery time.
+    QHash<QString, PaintRateTally> m_eventTallies;
+    QTimer* m_eventRateTimer = nullptr;
+    QElapsedTimer m_eventRateWindow;
     // Keyed by the metaobject's static class name.
     QHash<const char*, PaintRateTally> m_paintTallies;
     bool m_tracePaintWidgets = false;

@@ -98,7 +98,20 @@ GuiApplication::GuiApplication(int& argc, char** argv)
         m_paintRateWindow.start();
         m_paintRateTimer->start();
     }
-    m_traceNotify = m_traceMainStalls || m_tracePaintRates;
+
+    // Read once: the event-rate trace (diagnostics only).  Every outermost
+    // delivery on the GUI thread is timed by type and receiver class, so a
+    // cost that is not painting (timers, queued calls, socket events) shows
+    // up instead of hiding behind the paint trace.
+    m_traceEventRates = qEnvironmentVariableIntValue("NEREUS_TRACE_EVENT_RATES") == 1;
+    if (m_traceEventRates) {
+        m_eventRateTimer = new QTimer(this);
+        m_eventRateTimer->setInterval(kEventRateWindowMs);
+        connect(m_eventRateTimer, &QTimer::timeout, this, [this] { logEventRateSummary(); });
+        m_eventRateWindow.start();
+        m_eventRateTimer->start();
+    }
+    m_traceNotify = m_traceMainStalls || m_tracePaintRates || m_traceEventRates;
 }
 
 bool GuiApplication::notify(QObject* receiver, QEvent* event)
@@ -122,7 +135,10 @@ bool GuiApplication::notifyTraced(QObject* receiver, QEvent* event)
     const QEvent::Type type = event->type();
     const bool timePaint = m_tracePaintRates && type == QEvent::Paint
         && receiver->isWidgetType();
-    if (!m_traceMainStalls && !timePaint) {
+    // Only the outermost delivery is tallied, so a paint or timer nested in
+    // another delivery is not counted twice in the event totals.
+    const bool timeEvent = m_traceEventRates && m_stallDepth == 0;
+    if (!m_traceMainStalls && !timePaint && !timeEvent) {
         return QApplication::notify(receiver, event);
     }
     const char* className = receiver->metaObject()->className();
@@ -187,6 +203,14 @@ bool GuiApplication::notifyTraced(QObject* receiver, QEvent* event)
             }
             ++widgetTally.paints;
         }
+    }
+
+    if (timeEvent) {
+        const QString key = QStringLiteral("%1|%2")
+            .arg(eventTypeName(type), QString::fromLatin1(className));
+        PaintRateTally& tally = m_eventTallies[key];
+        ++tally.paints;
+        tally.paintNs += std::max<qint64>(0, elapsedNs);
     }
 
     if (!m_traceMainStalls || elapsedNs < kMainStallLogNs) {
@@ -319,6 +343,40 @@ void GuiApplication::logPaintRateSummary()
         qCInfo(lcApp).noquote() << QStringLiteral("PAINT_WIDGET paints_per_s=%1 %2")
             .arg(double(tally.paints) / windowS, 0, 'f', 1)
             .arg(tally.className);
+    }
+}
+
+void GuiApplication::logEventRateSummary()
+{
+    const qint64 windowNs = m_eventRateWindow.nsecsElapsed();
+    m_eventRateWindow.restart();
+    if (windowNs <= 0) {
+        m_eventTallies.clear();
+        return;
+    }
+    QList<PaintRateTally> tallies;
+    tallies.reserve(m_eventTallies.size());
+    for (auto it = m_eventTallies.cbegin(); it != m_eventTallies.cend(); ++it) {
+        PaintRateTally tally = it.value();
+        tally.className = it.key();
+        tallies.append(tally);
+    }
+    m_eventTallies.clear();
+    std::sort(tallies.begin(), tallies.end(),
+              [](const PaintRateTally& a, const PaintRateTally& b) {
+                  if (a.paintNs != b.paintNs) {
+                      return a.paintNs > b.paintNs;
+                  }
+                  return a.className < b.className;
+              });
+    const double windowS = double(windowNs) / 1e9;
+    const qsizetype count = std::min<qsizetype>(tallies.size(), kEventRateTopEntries);
+    for (qsizetype index = 0; index < count; ++index) {
+        const PaintRateTally& tally = tallies.at(index);
+        qCInfo(lcApp).noquote() << QStringLiteral("EVENT_RATE %1 count_per_s=%2 ms_per_s=%3")
+            .arg(tally.className)
+            .arg(double(tally.paints) / windowS, 0, 'f', 1)
+            .arg(double(tally.paintNs) / 1e6 / windowS, 0, 'f', 2);
     }
 }
 
