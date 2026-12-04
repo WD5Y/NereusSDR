@@ -23,3 +23,10 @@ third_party/deepfilter/models/*.tar.gz
 # Build-generated artifacts that are not part of the source tree.
 third_party/fftw3/lib/*.exp
 tools/thetis-dat-bridge/*.exe
+
+# WD5Y local release payloads (helper apps, Thetis container files) and the
+# generated deploy tree/installers. They are staged locally for the MSI build
+# and are not source.
+/bin/
+/container-files/
+/third_party/helpers/
