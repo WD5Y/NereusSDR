@@ -78,6 +78,10 @@ public:
     void reconcile(const ContainerDocument& document);
     bool needsReconcile(const ContainerDocument& document) const;
     QVector<MeterWidget*> meterSurfaces() const;
+    // Enables/disables the meter items' own drag (OpenHand cursor). The
+    // container's Lock items checkbox drives this, including a live toggle
+    // before the workspace document is reconciled.
+    void setItemEditEnabled(bool enabled);
     const QVector<EntryRow>& entryRows() const { return m_rows; }
     // True when the reconciled document has an entry of this typeId.
     bool containsTypeId(const QString& typeId) const;
