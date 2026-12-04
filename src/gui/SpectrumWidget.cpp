@@ -11935,6 +11935,9 @@ void SpectrumWidget::pushWaterfallRow(const QVector<float>& wfPixelsDbm,
     composeWaterfallActiveThresholds(calibratedPixelsDbm);
     if (!effectiveGuard) { return; }
 
+    // Resolve the row's levels, palette stops and custom LUT once; the pixel
+    // loop below only does the per-pixel colour math.
+    const WfRowColorMap rowColorMap = wfRowColorMap();
     const int n = calibratedPixelsDbm.size();
     int h = m_waterfall.height();
     // Decrement write pointer so newest row is always at m_wfWriteRow.
@@ -11950,7 +11953,7 @@ void SpectrumWidget::pushWaterfallRow(const QVector<float>& wfPixelsDbm,
     for (int x = 0; x < w; ++x) {
         int srcPx = static_cast<int>(static_cast<float>(x) * pxScale);
         srcPx = qBound(0, srcPx, n - 1);
-        scanline[x] = dbmToRgb(calibratedPixelsDbm[srcPx]);
+        scanline[x] = dbmToRgbWithMap(calibratedPixelsDbm[srcPx], rowColorMap);
     }
 
 #ifdef NEREUS_GPU_SPECTRUM
@@ -12525,74 +12528,67 @@ void SpectrumWidget::slewClarityFloor()
                       + (m_clarityFloorTargetDbm * WaterfallLevelFollower::kNoiseFloorAgcTargetWeight);
 }
 
-QRgb SpectrumWidget::dbmToRgb(float dbm) const
+SpectrumWidget::WfRowColorMap SpectrumWidget::wfRowColorMap() const
 {
-    // From Thetis display.cs:6506-6595 [v2.10.3.13+501e3f51] -- per-frame
-    // MW0LGE [2.9.0.7]  [original inline comment from display.cs:6588]
-    // MOX-conditional render path.  No state machine; branch is inline
-    // per pixel.  When MOX is active, TX-specific thresholds + palette are
-    // used instead of RX values.  Black-level / color-gain sliders are NOT
-    // applied for TX (Thetis does not expose them per-direction).
-    const bool isTx = m_moxOverlay;
-    const WfColorScheme scheme = isTx ? m_txWfPalette : m_wfColorScheme;
+    // The per-pixel colour path used to call effectiveWaterfallLevels() and
+    // wfSchemeStops() for every display pixel. A waterfall row is hundreds to
+    // thousands of pixels at the row rate, so resolve them once here and let
+    // dbmToRgbWithMap() do only the pixel math. Output is unchanged.
+    WfRowColorMap map;
+    map.isTx = m_moxOverlay;
+    map.scheme = map.isTx ? m_txWfPalette : m_wfColorScheme;
 
     // The low and high the palette spans: one function, shared with
     // traceWaterfallState() (Display pill plan Task 3).
     const std::pair<float, float> levels = effectiveWaterfallLevels();
-    const float effectiveLow  = levels.first;
-    const float effectiveHigh = levels.second;
+    map.low = levels.first;
+    map.high = levels.second;
 
-    // Everything at or under the floor is the low colour, which on the TX
-    // path is a control the operator actually set.
-    //
-    // From Thetis display.cs:6424-6427 [v2.10.3.15], the TX branch that pairs
-    // the threshold with the colour:
-    //     low_threshold  = (float)TXWFAmpMin;
-    //     high_threshold = (float)TXWFAmpMax;
-    //     cScheme        = _tx_color_scheme;
-    //     low_color      = waterfall_low_color_tx;
-    // consumed at :6766-6768 under `if (waterfall_data[i] <= low_threshold)`
-    // (:6764).
-    //
-    // NereusSDR ported the threshold half and not the colour half. TX Low
-    // Color was settable, persisted and read back, and dbmToRgb never looked
-    // at it: a bin at or below m_txWfLowLevel produced adjusted == 0 and fell
-    // into the palette's first gradient stop. Found by Codex on PR #317.
-    //
-    // TX only. The RX floor colour is the RX palette's own first stop and
-    // has no separate control, so reading one here would invent behaviour
-    // rather than restore it.
-    if (isTx && dbm <= effectiveLow) {
-        return m_txWfLowColor.rgb();
+    if (map.isTx) {
+        // TX only: the operator-set low colour, not the RX palette's first
+        // stop. From Thetis display.cs:6424-6427, :6766-6768 [v2.10.3.15].
+        map.txLowColor = m_txWfLowColor.rgb();
     }
 
-    // From Thetis display.cs:6889-6891
-    float range = effectiveHigh - effectiveLow;
-    float adjusted = (dbm - effectiveLow) / range;
+    // 3M-5c: Custom palette with a populated 101-entry LUT indexes it
+    // directly. Without one, fall through to kCustomFallbackStops, exactly
+    // as dbmToRgb() always has.
+    if (map.scheme == WfColorScheme::Custom) {
+        if (map.isTx && m_txCustomLutValid) {
+            map.customLut = m_txCustomLut.data();
+        } else if (!map.isTx && m_rxCustomLutValid) {
+            map.customLut = m_rxCustomLut.data();
+        }
+    }
+    if (map.customLut == nullptr) {
+        map.stops = wfSchemeStops(map.scheme, map.stopCount);
+    }
+    return map;
+}
+
+QRgb SpectrumWidget::dbmToRgbWithMap(float dbm, const WfRowColorMap& map) const
+{
+    // Everything at or under the TX floor is the low colour the operator set
+    // (the RX floor colour is the RX palette's own first stop).
+    if (map.isTx && dbm <= map.low) {
+        return map.txLowColor;
+    }
+
+    float range = map.high - map.low;
+    float adjusted = (dbm - map.low) / range;
     adjusted = qBound(0.0f, adjusted, 1.0f);
 
-    // 3M-5c: TX + Custom palette + populated 101-LUT -> direct index into
-    // the GradientPickerWidget-built LUT. Mirrors the WaterfallTXGradient
-    // consumer at Thetis setup.cs:33314-33322 [v2.10.3.13+501e3f51] which
-    // builds Color[101] from GetColourAtPercent(p / 100f) and indexes by
-    // percent-of-range. When the LUT hasn't been populated yet (fresh
-    // install, user has not opened Setup -> Display -> TX -> Custom) the
-    // code falls through to the existing kCustomFallbackStops path so the
-    // Custom palette stays usable as a default colour scheme.
-    if (isTx && scheme == WfColorScheme::Custom && m_txCustomLutValid) {
+    if (map.customLut != nullptr) {
         const int idx = qBound(0, static_cast<int>(adjusted * 100.0f + 0.5f), 100);
-        return m_txCustomLut[idx];
+        return map.customLut[idx];
     }
 
-    if (!isTx && scheme == WfColorScheme::Custom && m_rxCustomLutValid) {
-        const int idx = qBound(0, static_cast<int>(adjusted * 100.0f + 0.5f), 100);
-        return m_rxCustomLut[idx];
-    }
+    return interpolateWfGradient(adjusted, map.stops, map.stopCount);
+}
 
-    // Look up in gradient stops for current color scheme (TX or RX).
-    int stopCount = 0;
-    const WfGradientStop* stops = wfSchemeStops(scheme, stopCount);
-    return interpolateWfGradient(adjusted, stops, stopCount);
+QRgb SpectrumWidget::dbmToRgb(float dbm) const
+{
+    return dbmToRgbWithMap(dbm, wfRowColorMap());
 }
 
 // ---- 3DSS surface colour (deliberately NOT dbmToRgb) ----
