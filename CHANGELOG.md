@@ -1,5 +1,17 @@
 # Changelog
 
+## [2026.12.4] - 2026-12-03
+
+WD5Y maintenance build on 2026.12.3.
+
+- **Waterfall colour map.** `pushWaterfallRow()` now resolves the row's
+  effective levels, palette stops and custom LUT once per row instead of once
+  per display pixel. Output is identical; the GUI thread's paint work is
+  lower. Measured on the live build: GUI-thread CPU fell from about 47.9% to
+  44.5% of one core; total process CPU stayed within measurement noise.
+- No feature, settings, DSP, radio or container changes. The WD5Y feature set
+  is the same as 2026.12.3.
+
 ## [2026.12.3] - 2026-12-03
 
 WD5Y build: upstream 2026.12.0 merged into the WD5Y tree, with the WD5Y

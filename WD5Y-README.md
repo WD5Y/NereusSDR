@@ -20,6 +20,18 @@ The Thetis work is older still, starting 2023-01-14.
 
 ---
 
+## 2026.12.4 (maintenance on 2026.12.3)
+
+- **Waterfall colour-map row cache.** `pushWaterfallRow()` resolves the row's
+  effective levels, palette stops and custom LUT once per row instead of once
+  per display pixel. The waterfall and trace are visually unchanged. The
+  GUI-thread CPU cost of the live display fell; total process CPU stayed
+  within measurement noise.
+- No feature, settings, DSP, radio or container changes. The WD5Y additions
+  from 2026.12.3 are unchanged.
+
+---
+
 ## 2026.12.3 (upstream 2026.12.0 merge)
 
 - Merged upstream **2026.12.0** into the WD5Y tree: recordings, the voice
