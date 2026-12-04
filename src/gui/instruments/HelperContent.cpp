@@ -213,6 +213,18 @@ struct Imd3Readout {
     double worstDb() const { return std::max(lowDb, highDb); }
 };
 
+// Voice/CW/AM cleanliness readout. IMD3 is only meaningful with two tones;
+// for every other mode the useful number is how far the worst out-of-band
+// shoulder sits below the strongest in-band component. Levels are dBc
+// relative to that in-band peak.
+struct OutputQuality {
+    bool valid = false;
+    double shoulderDb = 0.0;     // worst out-of-band product, dBc
+    double worstHz = 0.0;        // where that product sits
+    double inBandLowHz = 0.0;
+    double inBandHighHz = 0.0;
+};
+
 void fftInPlace(std::vector<std::complex<float>>& a)
 {
     const std::size_t n = a.size();
@@ -256,7 +268,7 @@ public:
     void setData(const std::vector<float>& db, const std::vector<float>& peak,
                  double spanHz, double sampleRateHz, int view, bool demo,
                  double floorDb, const QString& caption, const QString& status,
-                 const Imd3Readout& imd3)
+                 const Imd3Readout& imd3, const OutputQuality& quality)
     {
         m_db = db;
         m_peak = peak;
@@ -268,6 +280,7 @@ public:
         m_caption = caption;
         m_status = status;
         m_imd3 = imd3;
+        m_quality = quality;
         update();
     }
 
@@ -394,8 +407,10 @@ protected:
             }
 
             // IMD3 overlay: markers only, drawn after (on top of) the trace.
-            // The trace itself is never modified.
+            // The trace itself is never modified. On voice/CW/AM the corner
+            // shows the out-of-band Shoulder instead.
             if (m_imd3.valid) { drawImd3(p, plot); }
+            else if (m_quality.valid) { drawQuality(p, plot); }
         }
 
         p.setPen(QPen(captionColour, 1.0));
@@ -504,6 +519,30 @@ private:
         }
     }
 
+    // Voice/CW/AM cleanliness: the worst out-of-band component relative to
+    // the strongest in-band one. Read-only, in the same corner as IMD3.
+    void drawQuality(QPainter& p, const QRectF& plot) const
+    {
+        const QColor colour(126, 231, 135);
+        const QString summary = tr("Shoulder %1 dB")
+                                    .arg(m_quality.shoulderDb, 0, 'f', 1);
+        QFont f = font();
+        f.setBold(true);
+        p.setFont(f);
+        QFontMetrics fm(f);
+        const double sw = double(fm.horizontalAdvance(summary)) + 12.0;
+        const double sh = double(fm.height()) + 4.0;
+        const double x = (m_view == 2) ? plot.left() + 4.0
+                                        : plot.right() - sw - 4.0;
+        const QRectF box(x, plot.top() + 4.0, sw, sh);
+        p.setPen(Qt::NoPen);
+        p.setBrush(QColor(8, 12, 18, 215));
+        p.drawRect(box);
+        p.setBrush(Qt::NoBrush);
+        p.setPen(QPen(colour, 1.0));
+        p.drawText(box, Qt::AlignCenter, summary);
+    }
+
     std::vector<float> m_db;
     std::vector<float> m_peak;
     double m_spanHz = 20000.0;
@@ -513,6 +552,7 @@ private:
     bool m_demo = false;
     bool m_waitingOnTx = false;
     Imd3Readout m_imd3;
+    OutputQuality m_quality;
     QString m_caption;
     QString m_status;
 };
@@ -674,15 +714,20 @@ private:
         controlRow->addWidget(m_avg);
         m_peakHold = new QCheckBox(tr("Peak hold"), this);
         controlRow->addWidget(m_peakHold);
-        m_imdCheck = new QCheckBox(tr("IMD3"), this);
-        m_imdCheck->setToolTip(tr(
-            "Overlay the third-order intermodulation of the two strongest "
-            "tones.\nThe corner shows the worse product in dBc (relative to "
-            "the stronger tone); the markers label each product (2f1 - f2 and "
-            "2f2 - f1).\nIt is measured from the displayed trace, so it "
-            "follows Live, Hold, Peak hold, Average and Demo. The waveform "
-            "itself is not changed."));
-        controlRow->addWidget(m_imdCheck);
+        m_qualityMode = new QComboBox(this);
+        m_qualityMode->setObjectName(QStringLiteral("OutputSpectrumQuality"));
+        m_qualityMode->addItem(tr("Auto"), QStringLiteral("auto"));
+        m_qualityMode->addItem(tr("IMD3"), QStringLiteral("imd3"));
+        m_qualityMode->addItem(tr("Shoulder"), QStringLiteral("shoulder"));
+        m_qualityMode->addItem(tr("Off"), QStringLiteral("off"));
+        m_qualityMode->setToolTip(tr(
+            "Audio quality overlay.\n"
+            "Auto: IMD3 with the two-tone test, Shoulder on SSB/CW/AM.\n"
+            "IMD3: only the two-tone products.\n"
+            "Shoulder: worst out-of-band product against the in-band peak.\n"
+            "Off: no overlay."));
+        m_qualityMode->setMinimumWidth(86);
+        controlRow->addWidget(m_qualityMode);
         m_hold = new QCheckBox(tr("Hold"), this);
         m_hold->setToolTip(tr(
             "Capture the transmitted waveform and hold it. The capture "
@@ -778,8 +823,8 @@ private:
                 [this](double) { applyControls(); saveSettings(); });
         connect(m_peakHold, &QCheckBox::toggled, this,
                 [this](bool) { applyControls(); saveSettings(); });
-        connect(m_imdCheck, &QCheckBox::toggled, this,
-                [this](bool) { applyControls(); saveSettings(); });
+        connect(m_qualityMode, qOverload<int>(&QComboBox::currentIndexChanged),
+                this, [this](int) { applyControls(); saveSettings(); });
         connect(m_hold, &QCheckBox::toggled, this,
                 [this](bool) {
             m_holdDb.clear();
@@ -812,7 +857,8 @@ private:
                 m_lastDb.clear();
                 if (m_plot) {
                     m_plot->setData({}, {}, m_spanHz, m_sampleRate, m_viewMode, false, m_floorDb,
-                                    m_caption->text(), statusText(), Imd3Readout{});
+                                    m_caption->text(), statusText(), Imd3Readout{},
+                                    OutputQuality{});
                 }
                 if (m_statusLabel) { m_statusLabel->setText(statusText()); }
             }
@@ -829,7 +875,9 @@ private:
         const bool peak = s.value(QStringLiteral("wavenode/spectrum/peakHold"), false).toBool();
         const bool hold = s.value(QStringLiteral("wavenode/spectrum/hold"), false).toBool();
         const bool demo = s.value(QStringLiteral("wavenode/spectrum/demo"), false).toBool();
-        const bool imd3 = s.value(QStringLiteral("wavenode/spectrum/imd3"), true).toBool();
+        const bool legacyImd = s.value(QStringLiteral("wavenode/spectrum/imd3"), true).toBool();
+        const QString quality = s.value(QStringLiteral("wavenode/spectrum/quality"),
+                                        QString()).toString();
         const int floorDb = s.value(QStringLiteral("wavenode/spectrum/floorDb"), -100).toInt();
         const double rateKsps = s.value(QStringLiteral("wavenode/spectrum/sampleRateKsps"), 40.0).toDouble();
         const int port = s.value(QStringLiteral("wavenode/spectrum/port"), 9390).toInt();
@@ -854,7 +902,11 @@ private:
         m_peakHold->setChecked(peak);
         m_hold->setChecked(hold);
         m_demo->setChecked(demo);
-        m_imdCheck->setChecked(imd3);
+        const QString mode = quality.isEmpty()
+            ? (legacyImd ? QStringLiteral("auto") : QStringLiteral("off"))
+            : quality;
+        const int qualityIndex = m_qualityMode->findData(mode);
+        m_qualityMode->setCurrentIndex(qualityIndex >= 0 ? qualityIndex : 0);
     }
 
     void saveSettings()
@@ -867,7 +919,10 @@ private:
         s.setValue(QStringLiteral("wavenode/spectrum/peakHold"), m_peakHold->isChecked());
         s.setValue(QStringLiteral("wavenode/spectrum/hold"), m_hold->isChecked());
         s.setValue(QStringLiteral("wavenode/spectrum/demo"), m_demo->isChecked());
-        s.setValue(QStringLiteral("wavenode/spectrum/imd3"), m_imdCheck->isChecked());
+        s.setValue(QStringLiteral("wavenode/spectrum/quality"),
+                   m_qualityMode->currentData().toString());
+        s.setValue(QStringLiteral("wavenode/spectrum/imd3"),
+                   m_qualityMode->currentData().toString() != QStringLiteral("off"));
         s.setValue(QStringLiteral("wavenode/spectrum/floorDb"), m_floor->currentData().toInt());
         s.setValue(QStringLiteral("wavenode/spectrum/view"), m_view->currentData().toInt());
         s.setValue(QStringLiteral("wavenode/spectrum/sampleRateKsps"), m_rate->value());
@@ -882,8 +937,9 @@ private:
         while (int(m_averageHistory.size()) > m_average) { m_averageHistory.pop_front(); }
         if (!m_peakHold->isChecked()) { m_peakDb.clear(); }
         if (!m_hold->isChecked()) { m_holdDb.clear(); }
-        if (!m_imdCheck->isChecked()) {
+        if (m_qualityMode->currentData().toString() == QStringLiteral("off")) {
             m_imd3 = Imd3Readout{};
+            m_quality = OutputQuality{};
         }
         rebuild();
     }
@@ -1123,20 +1179,30 @@ private:
         // disagree with the waveform on screen. During the key-up settling
         // there are no valid tones yet, so show nothing rather than a stale or
         // mushroom-derived value; the first post-settle frame fills it in.
+        const bool twoTone = m_demo->isChecked()
+            || (m_radio && m_radio->transmitModel().isTwoToneActive());
+        const QString qualityMode = m_qualityMode->currentData().toString();
+        const bool wantImd = qualityMode == QStringLiteral("imd3")
+            || (qualityMode == QStringLiteral("auto") && twoTone);
+        const bool wantShoulder = qualityMode == QStringLiteral("shoulder")
+            || (qualityMode == QStringLiteral("auto") && !twoTone);
         const bool settlingImd = m_txSeqActive && settling;
-        m_imd3 = (waitingOnTx || !m_imdCheck->isChecked() || settlingImd)
+        m_imd3 = (!wantImd || waitingOnTx || settlingImd)
             ? Imd3Readout{}
             : analyzeImd3(trace);
+        m_quality = (!wantShoulder || waitingOnTx || settlingImd)
+            ? OutputQuality{}
+            : analyzeQuality(trace);
         m_plot->setData(waitingOnTx ? blank : trace,
                         (waitingOnTx || !peakShown) ? blank : m_peakDb,
                         m_spanHz, m_sampleRate, m_viewMode, m_demo->isChecked(), m_floorDb,
-                        m_caption->text(), statusText(), m_imd3);
+                        m_caption->text(), statusText(), m_imd3, m_quality);
         if (m_statusLabel) { m_statusLabel->setText(statusText()); }
     }
 
-    DSPMode currentTxMode() const
+    SliceModel* currentTxSlice() const
     {
-        if (!m_radio) { return DSPMode::USB; }
+        if (!m_radio) { return nullptr; }
         SliceModel* slice = nullptr;
         if (TxSliceArbiter* arbiter = m_radio->txSliceArbiter()) {
             slice = arbiter->txBoundSlice();
@@ -1147,6 +1213,12 @@ private:
             }
         }
         if (!slice) { slice = m_radio->activeSlice(); }
+        return slice;
+    }
+
+    DSPMode currentTxMode() const
+    {
+        SliceModel* slice = currentTxSlice();
         return slice ? slice->dspMode() : DSPMode::USB;
     }
 
@@ -1302,6 +1374,70 @@ private:
         return out;
     }
 
+    // Voice/CW/AM cleanliness. IMD3 needs two tones; for every other mode the
+    // useful number is how far the worst component outside the transmit
+    // passband sits below the strongest in-band component.
+    OutputQuality analyzeQuality(const std::vector<float>& db) const
+    {
+        OutputQuality out;
+        if (db.size() < 16) { return out; }
+        const double rate = m_sampleRate > 0.0 ? m_sampleRate : kWnDefaultRate;
+        const double binHz = rate / double(kWnFftSize);
+        if (!(binHz > 0.0)) { return out; }
+        const int bins = int(db.size());
+
+        double low = 150.0;
+        double high = 2850.0;
+        if (SliceModel* slice = currentTxSlice()) {
+            double a = std::abs(double(slice->filterLow()));
+            double b = std::abs(double(slice->filterHigh()));
+            if (a > b) { std::swap(a, b); }
+            if (b - a >= 50.0 && a >= 40.0) { low = a; high = b; }
+        }
+        const double edge = m_viewMode == 0 ? m_spanHz * 0.5 : m_spanHz;
+        if (!(edge > 200.0)) { return out; }
+        low = std::max(60.0, std::min(low, edge));
+        high = std::min(std::max(high, low + 50.0), edge);
+        if (high >= edge - 150.0) { return out; }
+
+        const int first = std::clamp(int(std::ceil(low / binHz)), 1, bins - 1);
+        const int last = std::clamp(int(std::floor(high / binHz)), first, bins - 1);
+        float reference = db[std::size_t(first)];
+        for (int i = first + 1; i <= last; ++i) {
+            reference = std::max(reference, db[std::size_t(i)]);
+        }
+        if (reference <= float(m_floorDb) + 3.0f) { return out; }
+
+        const double guard = 200.0;
+        float worst = float(m_floorDb);
+        int worstBin = -1;
+        const auto scan = [&](int a, int b) {
+            a = std::clamp(a, 1, bins - 1);
+            b = std::clamp(b, 1, bins - 1);
+            for (int i = a; i <= b; ++i) {
+                if (db[std::size_t(i)] > worst) {
+                    worst = db[std::size_t(i)];
+                    worstBin = i;
+                }
+            }
+        };
+        if (low - guard > 60.0) {
+            const int start = std::max(1, int(std::ceil(60.0 / binHz)));
+            scan(start, int(std::floor((low - guard) / binHz)));
+        }
+        const int edgeBin = std::clamp(int(std::floor(edge / binHz)), 1, bins - 1);
+        const int highGuard = int(std::ceil((high + guard) / binHz));
+        if (highGuard <= edgeBin) { scan(highGuard, edgeBin); }
+        if (worstBin < 0) { return out; }
+
+        out.valid = true;
+        out.shoulderDb = double(worst) - double(reference);
+        out.worstHz = double(worstBin) * binHz;
+        out.inBandLowHz = low;
+        out.inBandHighHz = high;
+        return out;
+    }
+
     QString statusText() const
     {
         if (m_demo->isChecked()) {
@@ -1326,9 +1462,16 @@ private:
         } else {
             text += tr(" - centred");
         }
-        if (m_imdCheck->isChecked() && m_txSeqActive && !m_demo->isChecked()
-            && m_radio && !m_radio->transmitModel().isTwoToneActive()) {
-            text += tr(" - IMD3 needs the two-tone test");
+        const QString qualityMode = m_qualityMode->currentData().toString();
+        const bool twoTone = m_demo->isChecked()
+            || (m_radio && m_radio->transmitModel().isTwoToneActive());
+        if (qualityMode != QStringLiteral("off") && m_txSeqActive
+            && !m_demo->isChecked() && !m_imd3.valid && !m_quality.valid) {
+            if (qualityMode == QStringLiteral("imd3") && !twoTone) {
+                text += tr(" - IMD3 needs the two-tone test");
+            } else {
+                text += tr(" - Quality: waiting for a valid reading");
+            }
         }
         return text;
     }
@@ -1410,7 +1553,7 @@ private:
                             (m_peakHold->isChecked() && m_peakFrames > 0)
                                 ? m_peakDb : std::vector<float>(),
                             m_spanHz, m_sampleRate, m_viewMode, m_demo->isChecked(), m_floorDb,
-                            caption, statusText(), m_imd3);
+                            caption, statusText(), m_imd3, m_quality);
         }
     }
 
@@ -1426,7 +1569,7 @@ private:
     QComboBox* m_view = nullptr;
     QDoubleSpinBox* m_rate = nullptr;
     QCheckBox* m_peakHold = nullptr;
-    QCheckBox* m_imdCheck = nullptr;
+    QComboBox* m_qualityMode = nullptr;
     QCheckBox* m_hold = nullptr;
     QCheckBox* m_demo = nullptr;
     QPushButton* m_reset = nullptr;
@@ -1462,6 +1605,7 @@ private:
     double m_floorDb = -100.0;
     int m_average = 1;
     Imd3Readout m_imd3;
+    OutputQuality m_quality;
 };
 
 } // namespace

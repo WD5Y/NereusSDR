@@ -158,12 +158,19 @@ Added to the installed 2026.12.4 app; no version bump.
   two-tone test's own frequencies (700/1900 by default) instead of guessing
   the two strongest peaks, so SSB voice cannot produce a false reading. It
   clears at key-down and during the settling window, and it shows no value
-  for SSB/CW/voice; the status line says "IMD3 needs the two-tone test".
-  This corrects the false -8 dBc readings seen with voice.
+  for SSB/CW/voice.
+- **Quality selector.** The IMD3 checkbox is now a **Quality** dropdown:
+  **Auto / IMD3 / Shoulder / Off**. Auto shows IMD3 when the two-tone test is
+  running and **Shoulder** otherwise. Shoulder is the worst out-of-band
+  product just outside the TX filter passband, relative to the strongest
+  in-band component; more negative is cleaner. It is the voice/CW/AM
+  cleanliness number, and PS on/off at proper drive should lower it. The old
+  setting migrates: `imd3=true` becomes Auto, `imd3=false` becomes Off.
 - PureSignal needs enough drive to converge; at very low power it may not
   correct the amplifier. Measure the amplifier first with PS off, then enable
   PS at normal drive to see what it is correcting.
-- Settings key: `wavenode/spectrum/imd3`.
+- Settings key: `wavenode/spectrum/quality`
+  (legacy fallback: `wavenode/spectrum/imd3`).
 - Verified live with Demo: summary -28.8 dBc; markers `2f1-f2 -28.8` at
   0.7 kHz and `2f2-f1 -35.5` at 1.6 kHz (LSB view).
 - Tests on this final build: **10/10 passed**, including `tst_remote_keying`
