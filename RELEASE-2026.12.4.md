@@ -167,6 +167,14 @@ Installed hashes after the IMD3 addition:
 - `NereusSDRLib.dll`: `7C8B2B68C93B571C609B05A42D257FEAD6C22333BA891518ACA402149D84FBC7`
 - `NereusCore.dll`: `B95F97F1AD76116441A2242BD6F7179ED01D7DF4E88C0F4E4293DF606F76097A`
 
+## Pending upstream PRs
+
+WD5Y work that is not in J.J. Boyd's `boydsoftprez/NereusSDR` yet is tracked in
+[`docs/development/upstream-pr-backlog.md`](docs/development/upstream-pr-backlog.md).
+In particular, **RX EQ is WD5Y-only** (`RxEqModel`, `RxEqDialog`,
+`AudioEngine::sliceRxPeak` are absent upstream); the Audio Chain inspector
+shows that row without a reading until an RX EQ PR lands.
+
 ## Not included
 
 - The GPU single-surface/offscreen research (`wd5y/gpu-single-surface`) is
