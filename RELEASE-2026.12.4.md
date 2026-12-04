@@ -118,14 +118,15 @@ build below):
 - `NereusCore.dll`: `E0C667E056C2D36F3BC05556AE034007FFAADB2CF3A2A1E41D84916872557F98`
 
 The original 2026.12.4 MSI does not contain these fixes. The current hotfix
-package includes both the container-editing fixes and the IMD3 overlay:
+package includes the container-editing fixes, the IMD3 overlay and the
+Quality/Shoulder selector:
 
 - `NereusSDR-2026.12.4-Hotfix-Windows-x64.msi`
-- Size: 227,651,584 bytes
-- SHA-256: `3615B2B33B311FBCE37F020E2EFD433DF141D65A93775995612C68FCBB0E5DC8`
+- Size: 227,655,680 bytes
+- SHA-256: `2D9B09518A5DCE825EA46E4C59596ABE9F699962E2658884E552E06CF930C0E7`
 - Installed over 2026.12.4; `NereusSDR --version` reports
-  `NereusSDR 2026.12.4`. The MSI product version is 1.12.4.2 so it upgrades
-  the original 1.12.4 and the 1.12.4.1 package. Shortcuts remain
+  `NereusSDR 2026.12.4`. The MSI product version is 1.12.4.3 so it upgrades
+  the original 1.12.4, 1.12.4.1 and 1.12.4.2 packages. Shortcuts remain
   `NereusSDR 2026.12.4`.
 - The installed app connects to the Anvelina Pro 3 with this package.
 
@@ -177,10 +178,10 @@ Added to the installed 2026.12.4 app; no version bump.
   (16.25 s), with the test suite enabled and the release build restored to
   tests-off afterwards.
 
-Installed hashes after the IMD3 addition:
+Installed hashes after the IMD3 and Quality/Shoulder additions:
 
 - `NereusSDR.exe`: `BD3F24B0C0FD459A9978E56F8508BEB21571B4087374F4EC098D7AFDE77B1EE1`
-- `NereusSDRLib.dll`: `7C8B2B68C93B571C609B05A42D257FEAD6C22333BA891518ACA402149D84FBC7`
+- `NereusSDRLib.dll`: `6AE48D4B27FC2EEB3114759AE55ACDFCC6AD08DE3169515D89342FA0C273E343`
 - `NereusCore.dll`: `B95F97F1AD76116441A2242BD6F7179ED01D7DF4E88C0F4E4293DF606F76097A`
 
 ## Pending upstream PRs
