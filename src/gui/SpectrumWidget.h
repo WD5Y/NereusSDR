@@ -693,7 +693,13 @@ QT_END_NAMESPACE
 #include <QRhiWidget>
 #include <rhi/qrhi.h>
 #include "gui/DssMeshGeometry.h"  // DssOutlinePipelineMode (Task 7 Step 6b)
+#ifdef NEREUS_GPU_SINGLE_SURFACE
+// The spectrum draws into the shared offscreen device; an ordinary QWidget
+// avoids the second RHI surface the AMD driver faults on.
+using SpectrumBaseClass = QWidget;
+#else
 using SpectrumBaseClass = QRhiWidget;
+#endif
 #else
 using SpectrumBaseClass = QWidget;
 #endif
@@ -3780,9 +3786,26 @@ signals:
 
 protected:
 #ifdef NEREUS_GPU_SPECTRUM
+#if defined(NEREUS_GPU_SINGLE_SURFACE)
+public:
+    // Driven by the offscreen spectrum renderer: the methods are the same
+    // GPU path, but the target and device belong to the shared offscreen
+    // renderer instead of a QRhiWidget surface.
+    void initialize(QRhiCommandBuffer* cb);
+    void render(QRhiCommandBuffer* cb);
+    void releaseResources();
+    void beginOffscreen(QRhi* rhi, QRhiRenderTarget* target);
+    void endOffscreen();
+    // Drop every GPU resource so the next initialize() rebuilds it against a
+    // newly created offscreen target (the render pass descriptor changed).
+    // Distinct from resetGpuResources(), which the reparent path already uses.
+    void resetOffscreenGpuResources();
+protected:
+#else
     void initialize(QRhiCommandBuffer* cb) override;
     void render(QRhiCommandBuffer* cb) override;
     void releaseResources() override;
+#endif
 #endif
     void paintEvent(QPaintEvent* event) override;
     void resizeEvent(QResizeEvent* event) override;
@@ -5943,6 +5966,19 @@ private:
 
 #ifdef NEREUS_GPU_SPECTRUM
     bool m_rhiInitialized{false};
+
+#ifdef NEREUS_GPU_SINGLE_SURFACE
+    // The shared offscreen device and target the offscreen spectrum renderer
+    // hands in through beginOffscreen().  They are the same GPU path a
+    // QRhiWidget surface would drive, only the device and target differ.
+    QRhi* m_offscreenRhi{nullptr};
+    QRhiRenderTarget* m_offscreenTarget{nullptr};
+    QRhi* activeRhi() const { return m_offscreenRhi; }
+    QRhiRenderTarget* activeRenderTarget() const { return m_offscreenTarget; }
+#else
+    QRhi* activeRhi() const { return rhi(); }
+    QRhiRenderTarget* activeRenderTarget() const { return renderTarget(); }
+#endif
 
     // GPU pipeline init helpers
     void initWaterfallPipeline();

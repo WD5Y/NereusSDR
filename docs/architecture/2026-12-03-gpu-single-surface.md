@@ -103,10 +103,30 @@ entire UI into it, but that is a much larger change.
 5. **App integration.** Convert `PaintedTextureWidget`, `MeterWidget` and
    `BandwidthFilterPane` to layer sources; keep the spectrum's `QRhiWidget` as
    the one surface; test the full main window.
-6. **Performance.** Measure the readback + overlay blit with a live radio.
+6. **Spectrum offscreen (implemented 2026-12-03).** `SpectrumWidget` derives
+   from `QWidget` under `NEREUS_GPU_SINGLE_SURFACE`; `GpuInstrumentOverlay`
+   owns one spectrum render target on the shared device and drives the existing
+   GPU path (`beginOffscreen` / `initialize` / `render` / `endOffscreen`), then
+   composites the readback below the instrument layers. The app now has **zero
+   RHI surfaces** and one offscreen device. The spectrum is the base layer, so
+   the waterfall, trace, grid and spectrum chrome all arrive through it.
+   Tested 2026-12-03 on the RX 9060 XT (D3D11, AMD driver 32.0.32029.2010):
+   the app stayed alive, the spectrum initialized once (`QRhi backend: D3D11`),
+   and the HF-Auto/WaveNode containers resolved their values from the helpers.
+   Live measurement with the radio connected: **2.5% CPU / 1.1% GPU**, versus
+   **2.7% CPU / 1.1% GPU** for safe 2026.12.3. The display path is at its
+   ceiling; the remaining CPU is FFT/waterfall and DSP, not instrument raster.
+
+   Testing note: Windows Firewall rules are per executable path. A build run
+   from an unlisted path (for example the deploy tree's `bin\Release`) receives
+   the radio's control packets but **not** the inbound I/Q UDP, so the 2 s
+   connect watchdog fires even though the code is correct. The installed
+   `C:\Program Files\NereusSDR\NereusSDR.exe` path has an allow rule; run test
+   builds from an allowed path or add an inbound rule for the test binary.
+7. **Performance.** Measure the readback + overlay blit with a live radio.
    Start with dirty-rectangle layers and per-instrument readback; a full-window
    readback at 20 Hz is the upper bound to avoid.
-7. **Hardening.** Floating/detached containers, DPI, input, z-order, remote
+8. **Hardening.** Floating/detached containers, DPI, input, z-order, remote
    desktop/VM fallback, CPU/GPU measurement with a live radio, and the
    existing test suite.
 

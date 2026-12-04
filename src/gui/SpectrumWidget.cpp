@@ -804,6 +804,9 @@
 #include "gui/styles/WorkspacePreview.h"
 #include "gui/PanadapterStack.h"
 #include "gui/RemoteDisplayPresenter.h"
+#ifdef NEREUS_GPU_SINGLE_SURFACE
+#include "gui/widgets/GpuInstrumentOverlay.h"
+#endif
 
 #include <tuple>
 #include "core/session/media/SpectrumEndpoint.h"
@@ -987,6 +990,12 @@ SpectrumWidget::SpectrumWidget(QWidget* parent)
     setAutoFillBackground(false);
 
 #ifdef NEREUS_GPU_SPECTRUM
+#ifdef NEREUS_GPU_SINGLE_SURFACE
+    // Single-surface build: the spectrum is a plain QWidget. It renders into
+    // the shared offscreen device and is composited by the window overlay, so
+    // there is no setApi(), no native surface and no swapchain. A dedicated
+    // HWND/swapchain is the second native surface the AMD driver faults on.
+#else
     // Platform-specific QRhi backend selection.
     // Order matters: setApi() first, then WA_NativeWindow, then setMouseTracking().
     // WA_NativeWindow creates a dedicated native surface (NSView on macOS, HWND on
@@ -1001,12 +1010,6 @@ SpectrumWidget::SpectrumWidget(QWidget* parent)
     setAttribute(Qt::WA_Hover);  // Ensure HoverMove events are delivered
 #elif defined(Q_OS_WIN)
     setApi(QRhiWidget::Api::Direct3D11);
-#ifdef NEREUS_GPU_SINGLE_SURFACE
-    // Non-native in the single-surface build: one composited QRhiWidget plus
-    // the offscreen instrument device is the pair the AMD probe validated.
-    // A dedicated HWND/swapchain is the second native surface the driver
-    // faults on.
-#else
     setAttribute(Qt::WA_NativeWindow);
 #endif
 #endif
@@ -8296,10 +8299,21 @@ void SpectrumWidget::paintEvent(QPaintEvent* event)
         if (!guard) { return; }
     }
 #ifdef NEREUS_GPU_SPECTRUM
+#ifdef NEREUS_GPU_SINGLE_SURFACE
+    // No QRhiWidget surface exists in this build.  The window overlay owns
+    // the shared offscreen device, renders this widget's GPU frame into it
+    // and composites the result; this paint is only the frame trigger.
+    if (GpuInstrumentOverlay* overlay = GpuInstrumentOverlay::forWidget(this)) {
+        overlay->setSpectrumSource(this);
+        overlay->requestRefresh();
+    }
+    return;
+#else
     // GPU mode: render() handles everything via QRhi.
     // Do NOT use QPainter on QRhiWidget — it doesn't support paintEngine.
     SpectrumBaseClass::paintEvent(event);
     return;
+#endif
 #endif
     Q_UNUSED(event);
     QPainter p(this);
@@ -18084,7 +18098,7 @@ static QShader loadShader(const QString& path)
 
 void SpectrumWidget::initWaterfallPipeline()
 {
-    QRhi* r = rhi();
+    QRhi* r = activeRhi();
 
     m_wfVbo = r->newBuffer(QRhiBuffer::Immutable, QRhiBuffer::VertexBuffer, sizeof(kQuadData));
     m_wfVbo->create();
@@ -18129,7 +18143,7 @@ void SpectrumWidget::initWaterfallPipeline()
     m_wfPipeline->setVertexInputLayout(layout);
     m_wfPipeline->setTopology(QRhiGraphicsPipeline::TriangleStrip);
     m_wfPipeline->setShaderResourceBindings(m_wfSrb);
-    m_wfPipeline->setRenderPassDescriptor(renderTarget()->renderPassDescriptor());
+    m_wfPipeline->setRenderPassDescriptor(activeRenderTarget()->renderPassDescriptor());
     m_wfPipeline->create();
 }
 
@@ -18166,7 +18180,7 @@ QRhiGraphicsPipeline::TargetBlend SpectrumWidget::overlayTargetBlend()
 
 void SpectrumWidget::initOverlayPipeline()
 {
-    QRhi* r = rhi();
+    QRhi* r = activeRhi();
 
     m_ovVbo = r->newBuffer(QRhiBuffer::Immutable, QRhiBuffer::VertexBuffer, sizeof(kQuadData));
     m_ovVbo->create();
@@ -18209,7 +18223,7 @@ void SpectrumWidget::initOverlayPipeline()
     m_ovPipeline->setVertexInputLayout(layout);
     m_ovPipeline->setTopology(QRhiGraphicsPipeline::TriangleStrip);
     m_ovPipeline->setShaderResourceBindings(m_ovSrb);
-    m_ovPipeline->setRenderPassDescriptor(renderTarget()->renderPassDescriptor());
+    m_ovPipeline->setRenderPassDescriptor(activeRenderTarget()->renderPassDescriptor());
 
     m_ovPipeline->setTargetBlends({overlayTargetBlend()});
     m_ovPipeline->create();
@@ -18278,7 +18292,7 @@ void SpectrumWidget::initOverlayPipeline()
 
 void SpectrumWidget::initSpectrumPipeline()
 {
-    QRhi* r = rhi();
+    QRhi* r = activeRhi();
 
     // The live trace's geometry (SpectrumTraceRibbon.h): four vertices per
     // segment when it is wider than a device pixel, one per display pixel
@@ -18325,7 +18339,7 @@ void SpectrumWidget::initSpectrumPipeline()
     m_fftFillPipeline->setVertexInputLayout(layout);
     m_fftFillPipeline->setTopology(QRhiGraphicsPipeline::TriangleStrip);
     m_fftFillPipeline->setShaderResourceBindings(m_fftSrb);
-    m_fftFillPipeline->setRenderPassDescriptor(renderTarget()->renderPassDescriptor());
+    m_fftFillPipeline->setRenderPassDescriptor(activeRenderTarget()->renderPassDescriptor());
     m_fftFillPipeline->setTargetBlends({blend});
     m_fftFillPipeline->create();
 
@@ -18335,7 +18349,7 @@ void SpectrumWidget::initSpectrumPipeline()
     m_fftLinePipeline->setVertexInputLayout(layout);
     m_fftLinePipeline->setTopology(QRhiGraphicsPipeline::LineStrip);
     m_fftLinePipeline->setShaderResourceBindings(m_fftSrb);
-    m_fftLinePipeline->setRenderPassDescriptor(renderTarget()->renderPassDescriptor());
+    m_fftLinePipeline->setRenderPassDescriptor(activeRenderTarget()->renderPassDescriptor());
     m_fftLinePipeline->setTargetBlends({blend});
     m_fftLinePipeline->create();
 }
@@ -18350,7 +18364,7 @@ void SpectrumWidget::initSpectrumPipeline()
 
 bool SpectrumWidget::initDssMeshPipeline()
 {
-    QRhi* r = rhi();
+    QRhi* r = activeRhi();
     setDssMeshReady(false);
     if (!r) { return false; }
 
@@ -18460,7 +18474,7 @@ bool SpectrumWidget::initDssMeshPipeline()
         p->setVertexInputLayout(layout);
         p->setTopology(QRhiGraphicsPipeline::Triangles);
         p->setShaderResourceBindings(m_dssSrb);
-        p->setRenderPassDescriptor(renderTarget()->renderPassDescriptor());
+        p->setRenderPassDescriptor(activeRenderTarget()->renderPassDescriptor());
         p->setTargetBlends({blend});
         return p;
     };
@@ -18774,7 +18788,7 @@ void SpectrumWidget::writeDssMeshUbo(QRhiResourceUpdateBatch* batch,
 //
 // From AetherSDR SpectrumWidget.cpp:14409-14447 [@1872028c]. Two exclusions:
 // dpr is a parameter here rather than recomputed from
-// renderTarget()->pixelSize() locally -- the caller already has it (see
+// activeRenderTarget()->pixelSize() locally -- the caller already has it (see
 // writeDssMeshUbo()'s own dpr parameter, same existing convention); and the
 // perfEnabled PerfTelemetry::recordGpuUpload() call is dropped, no
 // NereusSDR PerfMonitor equivalent exists for this specific texture-upload
@@ -18823,11 +18837,34 @@ void SpectrumWidget::uploadDssFallbackImage(QRhiResourceUpdateBatch* batch,
     }
 }
 
+#ifdef NEREUS_GPU_SINGLE_SURFACE
+// The shared offscreen renderer owns the device and target.  It brackets a
+// spectrum frame with these two calls so the existing GPU path (initialize,
+// renderGpuFrame) draws into that target instead of a QRhiWidget surface.
+void SpectrumWidget::beginOffscreen(QRhi* rhi, QRhiRenderTarget* target)
+{
+    m_offscreenRhi = rhi;
+    m_offscreenTarget = target;
+}
+
+void SpectrumWidget::endOffscreen()
+{
+    m_offscreenRhi = nullptr;
+    m_offscreenTarget = nullptr;
+}
+
+void SpectrumWidget::resetOffscreenGpuResources()
+{
+    releaseResources();
+    m_rhiInitialized = false;
+}
+#endif
+
 void SpectrumWidget::initialize(QRhiCommandBuffer* cb)
 {
     if (m_rhiInitialized) { return; }
 
-    QRhi* r = rhi();
+    QRhi* r = activeRhi();
     if (!r) {
         qWarning() << "SpectrumWidget: QRhi init failed — no GPU backend";
         return;
@@ -19055,14 +19092,14 @@ bool SpectrumWidget::prepareBackgroundLayer(QRhiResourceUpdateBatch* batch,
     // Background-image layer — parallel texture + SRB so the same overlay
     // pipeline can paint a separate quad BEFORE the FFT pass.
     if (!m_bgGpuTex) {
-        m_bgGpuTex = rhi()->newTexture(QRhiTexture::RGBA8, px);
+        m_bgGpuTex = activeRhi()->newTexture(QRhiTexture::RGBA8, px);
         if (!m_bgGpuTex->create()) {
             qCWarning(lcSpectrum) << "SpectrumWidget: background texture create failed";
             delete m_bgGpuTex;
             m_bgGpuTex = nullptr;
             return false;
         }
-        m_bgSrb = rhi()->newShaderResourceBindings();
+        m_bgSrb = activeRhi()->newShaderResourceBindings();
         m_bgSrb->setBindings({
             QRhiShaderResourceBinding::sampledTexture(1, QRhiShaderResourceBinding::FragmentStage, m_bgGpuTex, m_ovSampler),
         });
@@ -19134,7 +19171,7 @@ void SpectrumWidget::renderGpuFrame(QRhiCommandBuffer* cb)
         m_lastPaintWallMs = nowMs;
     }
 
-    QRhi* r = rhi();
+    QRhi* r = activeRhi();
     const int w = width();
     const int h = height();
     if (w <= 0 || h <= freqScaleHeight() + kDividerH + 2) { return; }
@@ -19729,14 +19766,14 @@ void SpectrumWidget::renderGpuFrame(QRhiCommandBuffer* cb)
     // Queued alongside the FFT vertex updates below so a single
     // cb->resourceUpdate(batch) submits everything for this frame. dpr is
     // computed locally here (rather than reusing the post-beginPass
-    // declaration below) because renderTarget()->pixelSize() does not
+    // declaration below) because activeRenderTarget()->pixelSize() does not
     // require an active pass, and these batch writes must be recorded
     // before cb->resourceUpdate(batch) consumes the batch.
     if (m_spectrumRenderMode == SpectrumRenderMode::Mode3D) {
         rebuildDssMeshIfNeeded(batch);
         uploadDssPaletteLut(batch);
         uploadDssHeightRows(batch);
-        const QSize dssOutputSize = renderTarget()->pixelSize();
+        const QSize dssOutputSize = activeRenderTarget()->pixelSize();
         const float dssDpr =
             dssOutputSize.width() / static_cast<float>(qMax(1, w));
         // The mesh uniforms are written below, from the frame plan, only
@@ -19783,7 +19820,7 @@ void SpectrumWidget::renderGpuFrame(QRhiCommandBuffer* cb)
     // pending in Metal's list (see SpectrumTraceFramePlan.h). Each is
     // written only in a frame that draws with it.
     if (trace.writeDssMeshUbo) {
-        const QSize dssOutputSize = renderTarget()->pixelSize();
+        const QSize dssOutputSize = activeRenderTarget()->pixelSize();
         const float dssDpr =
             dssOutputSize.width() / static_cast<float>(qMax(1, w));
         writeDssMeshUbo(batch, specRect, dssDpr);
@@ -19830,7 +19867,7 @@ void SpectrumWidget::renderGpuFrame(QRhiCommandBuffer* cb)
         // pixels of the spectrum viewport the line pass below draws in.
         // The width it was built for is kept: it decides the pipeline and
         // the vertex count of that pass.
-        const float traceDpr = renderTarget()->pixelSize().width()
+        const float traceDpr = activeRenderTarget()->pixelSize().width()
                              / static_cast<float>(qMax(1, w));
         m_traceRibbonWidthPx = m_lineWidth * traceDpr;
         QVector<float> ribbonVerts;
@@ -19872,15 +19909,15 @@ void SpectrumWidget::renderGpuFrame(QRhiCommandBuffer* cb)
 
     // Screen-thread plan (D6): the flags' S-meter bars, at the pass's ratio.
     prepareLevelBarLayers(batch,
-        renderTarget()->pixelSize().width() / static_cast<qreal>(qMax(1, w)));
+        activeRenderTarget()->pixelSize().width() / static_cast<qreal>(qMax(1, w)));
 
     cb->resourceUpdate(batch);
 
     // ---- Begin render pass ----
     const QColor clearColor = WorkspacePreview::dataBackground(QColor(0x0a, 0x0a, 0x14), "app-bg");
-    cb->beginPass(renderTarget(), clearColor, {1.0f, 0});
+    cb->beginPass(activeRenderTarget(), clearColor, {1.0f, 0});
 
-    const QSize outputSize = renderTarget()->pixelSize();
+    const QSize outputSize = activeRenderTarget()->pixelSize();
     const float dpr = outputSize.width() / static_cast<float>(qMax(1, w));
 
     // Draw waterfall
@@ -20067,7 +20104,7 @@ void SpectrumWidget::prepareLevelBarLayers(QRhiResourceUpdateBatch* batch, qreal
     if (!m_ovPipeline || !m_ovSampler) {
         return;
     }
-    QRhi* r = rhi();
+    QRhi* r = activeRhi();
     const bool readable = WorkspacePreview::enabled();
     const QRgb panel = VfoWidget::panelFill().rgba();
     // children() is the stacking order, bottom first: a higher flag's bar

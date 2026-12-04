@@ -5,12 +5,14 @@
 // no-port-check: NereusSDR-original.
 //
 // One offscreen QRhi device and one transparent QWidget overlay per
-// top-level window.  See the header for why.  The spectrum keeps the
-// window's only RHI surface.
+// top-level window.  See the header for why.  The spectrum renders into the
+// same offscreen device, so the build has zero RHI surfaces.
 // =================================================================
 #ifdef NEREUS_GPU_SINGLE_SURFACE
 
 #include "GpuInstrumentOverlay.h"
+
+#include "gui/SpectrumWidget.h"
 
 #include <QEvent>
 #include <QFile>
@@ -182,6 +184,42 @@ public:
         return image->copy();
     }
 
+    // Render the spectrum widget's GPU frame into the shared offscreen
+    // device and read it back as an image the overlay can composite.  This
+    // is the spectrum-offscreen milestone: the spectrum has no swapchain of
+    // its own, only the one shared device.
+    QImage renderSpectrum(SpectrumWidget* spectrum)
+    {
+        if (!m_rhi || spectrum == nullptr) {
+            return {};
+        }
+        const qreal dpr = spectrum->devicePixelRatioF();
+        const QSize px = (spectrum->size() * dpr).expandedTo(QSize(1, 1));
+        const bool newTarget = (!m_specRt || m_specSize != px);
+        if (!ensureSpectrumTarget(px)) {
+            return {};
+        }
+        if (newTarget) {
+            // The pipelines capture the target's render pass descriptor, so
+            // a new target means the spectrum rebuilds its GPU resources.
+            spectrum->resetOffscreenGpuResources();
+        }
+
+        QRhiCommandBuffer* cb = nullptr;
+        m_rhi->beginOffscreenFrame(&cb);
+        spectrum->beginOffscreen(m_rhi, m_specRt.get());
+        spectrum->initialize(cb);
+        spectrum->render(cb);
+        spectrum->endOffscreen();
+        m_rhi->endOffscreenFrame();
+
+        QImage image = readBackTexture(m_specDst.get());
+        if (!image.isNull()) {
+            image.setDevicePixelRatio(dpr);
+        }
+        return image;
+    }
+
 private:
     bool createTarget(const QSize& size)
     {
@@ -245,9 +283,60 @@ private:
         m_src.reset();
     }
 
+    bool ensureSpectrumTarget(const QSize& size)
+    {
+        if (!m_rhi) {
+            return false;
+        }
+        if (m_specRt && m_specSize == size) {
+            return true;
+        }
+        releaseSpectrumTarget();
+        m_specDst.reset(m_rhi->newTexture(QRhiTexture::RGBA8, size, 1,
+            QRhiTexture::RenderTarget | QRhiTexture::UsedAsTransferSource));
+        m_specDst->create();
+        m_specRt.reset(m_rhi->newTextureRenderTarget({QRhiColorAttachment(m_specDst.get())}));
+        m_specRp.reset(m_specRt->newCompatibleRenderPassDescriptor());
+        m_specRt->setRenderPassDescriptor(m_specRp.get());
+        m_specRt->create();
+        m_specSize = size;
+        return true;
+    }
+
+    void releaseSpectrumTarget()
+    {
+        m_specRt.reset();
+        m_specRp.reset();
+        m_specDst.reset();
+        m_specSize = QSize();
+    }
+
+    QImage readBackTexture(QRhiTexture* tex)
+    {
+        if (!tex) {
+            return {};
+        }
+        auto result = std::make_shared<QRhiReadbackResult>();
+        auto image = std::make_shared<QImage>();
+        result->completed = [result, image] {
+            *image = QImage(reinterpret_cast<const uchar*>(result->data.constData()),
+                            result->pixelSize.width(), result->pixelSize.height(),
+                            QImage::Format_RGBA8888_Premultiplied).copy();
+        };
+        QRhiResourceUpdateBatch* rb = m_rhi->nextResourceUpdateBatch();
+        rb->readBackTexture(QRhiReadbackDescription(tex), result.get());
+        QRhiCommandBuffer* cb = nullptr;
+        m_rhi->beginOffscreenFrame(&cb);
+        cb->resourceUpdate(rb);
+        m_rhi->endOffscreenFrame();
+        m_rhi->finish();
+        return image->copy();
+    }
+
     void release()
     {
         releaseTarget();
+        releaseSpectrumTarget();
         m_sampler.reset();
         m_vbo.reset();
         m_rhi = nullptr;  // the shared device is process-lifetime
@@ -264,6 +353,12 @@ private:
     std::unique_ptr<QRhiGraphicsPipeline> m_pipeline;
     QShader m_vs;
     QShader m_fs;
+
+    // Spectrum layer: its own render target on the same shared device.
+    std::unique_ptr<QRhiTexture> m_specDst;
+    std::unique_ptr<QRhiTextureRenderTarget> m_specRt;
+    std::unique_ptr<QRhiRenderPassDescriptor> m_specRp;
+    QSize m_specSize;
 };
 
 // ---------------------------------------------------------------------------
@@ -313,6 +408,15 @@ GpuInstrumentOverlay* GpuInstrumentOverlay::forWidget(QWidget* widget)
         Q_UNUSED(window);
     });
     return overlay;
+}
+
+void GpuInstrumentOverlay::setSpectrumSource(QWidget* spectrum)
+{
+    if (m_spectrum == spectrum) {
+        return;
+    }
+    m_spectrum = spectrum;
+    scheduleRefresh();
 }
 
 void GpuInstrumentOverlay::setLayer(QWidget* source, const QImage& image, int z)
@@ -385,6 +489,19 @@ void GpuInstrumentOverlay::refresh()
                      [](const Layer& a, const Layer& b) { return a.z < b.z; });
     {
         QPainter p(&atlas);
+        // Spectrum first: in the single-surface build the overlay replaces
+        // the spectrum's own surface, so its offscreen frame is the base
+        // layer under every instrument.
+        if (m_spectrum && m_spectrum->isVisible()) {
+            if (auto* spectrum = qobject_cast<SpectrumWidget*>(m_spectrum.data())) {
+                const QImage spectrumImage =
+                    m_renderer ? m_renderer->renderSpectrum(spectrum) : QImage();
+                if (!spectrumImage.isNull()) {
+                    const QPoint at = m_spectrum->mapTo(m_window, QPoint(0, 0));
+                    p.drawImage(at, spectrumImage);
+                }
+            }
+        }
         for (const Layer& layer : ordered) {
             const QPoint at = layer.source->mapTo(m_window, QPoint(0, 0));
             p.drawImage(at, layer.image);
