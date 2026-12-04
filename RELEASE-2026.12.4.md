@@ -118,70 +118,49 @@ build below):
 - `NereusCore.dll`: `E0C667E056C2D36F3BC05556AE034007FFAADB2CF3A2A1E41D84916872557F98`
 
 The original 2026.12.4 MSI does not contain these fixes. The current hotfix
-package includes the container-editing fixes, the IMD3 overlay and the
-Quality/Shoulder selector:
+package includes the container-editing fixes, the RF-spectrum IMD3 overlay
+and the WaveNode Shoulder selector:
 
 - `NereusSDR-2026.12.4-Hotfix-Windows-x64.msi`
 - Size: 227,655,680 bytes
-- SHA-256: `2D9B09518A5DCE825EA46E4C59596ABE9F699962E2658884E552E06CF930C0E7`
+- SHA-256: `A759F4FD5B5EDB257A74426F7BA7774D0FC053F4E6F916A0C13824F64F7C863F`
 - Installed over 2026.12.4; `NereusSDR --version` reports
-  `NereusSDR 2026.12.4`. The MSI product version is 1.12.4.3 so it upgrades
-  the original 1.12.4, 1.12.4.1 and 1.12.4.2 packages. Shortcuts remain
-  `NereusSDR 2026.12.4`.
+  `NereusSDR 2026.12.4`. The MSI product version is 1.12.4.4 so it upgrades
+  the original 1.12.4 and the 1.12.4.1, 1.12.4.2 and 1.12.4.3 packages.
+  Shortcuts remain `NereusSDR 2026.12.4`.
 - The installed app connects to the Anvelina Pro 3 with this package.
 
-## 2026-12-04 Output Spectrum IMD3 overlay
+## 2026-12-04 RF-spectrum IMD3 and WaveNode Shoulder
 
-Added to the installed 2026.12.4 app; no version bump.
+Added to the installed 2026.12.4 app.
 
-- **IMD3 monitor on the WaveNode Output Spectrum.** A new **IMD3** checkbox
-  (on by default) draws a magenta `IMD3 -xx.x dBc` summary in the corner of
-  the plot and a labelled marker at each third-order product, `2f1 - f2` and
-  `2f2 - f1`. The summary is the worse of the two products, relative to the
-  stronger tone.
-- **Overlay only.** The spectrum trace, its data path and the dBc scale are
-  not modified; the markers and summary are painted on top. The summary sits
-  on the side away from the carrier (LSB: left, USB/centred: right) so it
-  does not cover the strongest part of the trace.
-- **Follows the display.** The reading is measured from the trace that is
-  actually drawn, so it follows **Live**, **Hold**, **Peak hold**,
-  **Average**, **Floor** and the current **View** mapping. With Hold frozen,
-  the reading and markers freeze with it.
-- **Mode positions.** Markers use the same mapping as the trace. Auto places
-  AM/CW at the centre and USB/LSB with 0 Hz at the left/right edge. For AM,
-  choose **Centered** or **One-sided** in View as usual; the markers land at
-  the corresponding positions.
-- **Two-tone source.** The analyser finds the two strongest comparable tones
-  in the display (the two-tone test or Demo). **Demo** now generates real
-  IMD3 products at 0.7 and 1.6 kHz (about -29 / -36 dBc) so the overlay can
-  be checked without transmitting.
-- **Two-tone only.** IMD3 is a two-tone measurement. The overlay now uses the
-  two-tone test's own frequencies (700/1900 by default) instead of guessing
-  the two strongest peaks, so SSB voice cannot produce a false reading. It
-  clears at key-down and during the settling window, and it shows no value
-  for SSB/CW/voice.
-- **Quality selector.** The IMD3 checkbox is now a **Quality** dropdown:
-  **Auto / IMD3 / Shoulder / Off**. Auto shows IMD3 when the two-tone test is
-  running and **Shoulder** otherwise. Shoulder is the worst out-of-band
-  product just outside the TX filter passband, relative to the strongest
-  in-band component; more negative is cleaner. It is the voice/CW/AM
-  cleanliness number, and PS on/off at proper drive should lower it. The old
-  setting migrates: `imd3=true` becomes Auto, `imd3=false` becomes Off.
+- **IMD3 is on the RF spectrum.** The WaveNode fast sampler is the
+  transmitter envelope: a 700/1900 two-tone arrives as a 1200 Hz beat, not
+  the RF tones or their 2f1-f2 / 2f2-f1 products. The Output Spectrum panel
+  therefore reports envelope quality, and IMD3 is measured on the RF
+  spectrum, where those products exist.
+- **IMD3 controls.** A new **IMD3** button sits between **2-Tone** and
+  **PS-A** in the TX processing row, and beside **2-Tone** in the PureSignal
+  applet. It enables the two-tone IMD3/IMD5 overlay and forces **DUP** on,
+  including when the two-tone test is started after DUP was turned off.
+- **WaveNode-style RF overlay.** Magenta `IMD3 -xx dBc` corner value with a
+  larger font, magenta product rings and `2f1-f2` / `2f2-f1` labels. The
+  existing measurement rail remains.
+- **WaveNode Output Spectrum = Shoulder / Off.** Shoulder is the worst
+  component outside the TX filter passband, relative to the strongest
+  in-band component; it follows the TX filter edges and is envelope
+  cleanliness, not RF IMD3.
+- Settings: `puresignal/showTwoToneMeasurements`; WaveNode
+  `wavenode/spectrum/quality` (`off` / `shoulder`).
 - PureSignal needs enough drive to converge; at very low power it may not
-  correct the amplifier. Measure the amplifier first with PS off, then enable
-  PS at normal drive to see what it is correcting.
-- Settings key: `wavenode/spectrum/quality`
-  (legacy fallback: `wavenode/spectrum/imd3`).
-- Verified live with Demo: summary -28.8 dBc; markers `2f1-f2 -28.8` at
-  0.7 kHz and `2f2-f1 -35.5` at 1.6 kHz (LSB view).
-- Tests on this final build: **10/10 passed**, including `tst_remote_keying`
-  (16.25 s), with the test suite enabled and the release build restored to
-  tests-off afterwards.
+  correct the amplifier. Measure the amplifier first with PS off, then
+  enable PS at normal drive.
+- The 2026.12.4 test suite remains 10/10; these later changes are UI-only.
 
-Installed hashes after the IMD3 and Quality/Shoulder additions:
+Installed hashes after the RF IMD3 additions:
 
-- `NereusSDR.exe`: `BD3F24B0C0FD459A9978E56F8508BEB21571B4087374F4EC098D7AFDE77B1EE1`
-- `NereusSDRLib.dll`: `6AE48D4B27FC2EEB3114759AE55ACDFCC6AD08DE3169515D89342FA0C273E343`
+- `NereusSDR.exe`: `594D8FA1CDF5285BDFF756230625D13C80BAF9C0203A81F21EEFA380F4DDC389`
+- `NereusSDRLib.dll`: `E57FEAAF7A93AE6069E09D45D458F186BA69C5BB04BD0B4A2D8446FF777819E3`
 - `NereusCore.dll`: `B95F97F1AD76116441A2242BD6F7179ED01D7DF4E88C0F4E4293DF606F76097A`
 
 ## Pending upstream PRs

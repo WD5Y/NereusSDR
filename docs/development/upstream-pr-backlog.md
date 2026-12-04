@@ -11,7 +11,7 @@ separate, based on current `main`; do not send the WD5Y release branch. See
 | **Audio Chain badges + guard controls** | Not started | #826 (merged or stacked) | Stage pills (LEV/EQ/CFC/ALC) and the per-stage guard on/off/trim UI. |
 | **Power hold UI** | Not started | #826 | Sensor, limits, step and trace controls in the Audio Chain dialog. |
 | **Container item editing + Lock items** | Branch `wd5y/pr-container-edit` ready (2 signed commits) | — | Menu-hang fix and text/spacer body drag. The meter item drag and Lock items feature are the larger follow-up. |
-| **IMD3 / WaveNode Output Spectrum** | Not started | — | WD5Y-only Output Spectrum panel; separate feature PR. |
+| **IMD3 / WaveNode Output Spectrum** | WD5Y-only; **not planned upstream** | — | The WaveNode fast feed is the transmitter envelope, so RF IMD3 now lives on the RF spectrum. The WaveNode panel offers Shoulder/Off; the console and PureSignal applets carry an IMD3 button for the RF overlay. |
 
 ## Notes
 
