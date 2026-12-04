@@ -116,8 +116,16 @@ Installed hashes after the hotfix:
 - `NereusSDRLib.dll`: `74071323E1CA4838BB7892BA8A03E46DA315B010526CCF3697B2684CFC279C2E`
 - `NereusCore.dll`: `E0C667E056C2D36F3BC05556AE034007FFAADB2CF3A2A1E41D84916872557F98`
 
-The original 2026.12.4 MSI does not contain this hotfix; the installed app does.
-A hotfix installer is generated separately when needed.
+The original 2026.12.4 MSI does not contain this hotfix. The clean hotfix
+package is:
+
+- `NereusSDR-2026.12.4-Hotfix-Windows-x64.msi`
+- Size: 227,647,488 bytes
+- SHA-256: `AA78B8270EE3946A3E2032F92E20C9EC3F20D73C0A9E3FD99C0939BC59932B99`
+- Installed over 2026.12.4; `NereusSDR --version` reports
+  `NereusSDR 2026.12.4`. The MSI product version is 1.12.4.1 so it upgrades
+  the original 1.12.4 package. Shortcuts remain `NereusSDR 2026.12.4`.
+- The installed app connects to the Anvelina Pro 3 with this package.
 
 ## Not included
 
