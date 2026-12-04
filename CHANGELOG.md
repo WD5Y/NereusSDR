@@ -9,8 +9,19 @@ WD5Y maintenance build on 2026.12.3.
   per display pixel. Output is identical; the GUI thread's paint work is
   lower. Measured on the live build: GUI-thread CPU fell from about 47.9% to
   44.5% of one core; total process CPU stayed within measurement noise.
-- No feature, settings, DSP, radio or container changes. The WD5Y feature set
-  is the same as 2026.12.3.
+- No DSP, radio or settings changes in the initial release; the WD5Y feature
+  set is the same as 2026.12.3.
+
+### 2026-12-04 hotfix additions
+
+- **Container editing restored.** Meter items drag with the hand again, and
+  **Lock items** stops the hand and drag immediately, including the
+  free-canvas body drag. Container popup menus no longer hang; text overlays
+  and spacers are body-draggable.
+- **IMD3 on the WaveNode Output Spectrum.** A new **IMD3** option overlays the
+  two third-order products (`2f1 - f2` and `2f2 - f1`) with a corner summary
+  in dBc. It follows the displayed trace (Live, Hold, Peak hold, Average) and
+  the current View mapping; the waveform itself is unchanged.
 
 ## [2026.12.3] - 2026-12-03
 

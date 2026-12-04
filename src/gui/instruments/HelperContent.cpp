@@ -17,6 +17,7 @@
 #include <QDoubleSpinBox>
 #include <QSpinBox>
 #include <QFont>
+#include <QFontMetrics>
 #include <QHBoxLayout>
 #include <QHostAddress>
 #include <QLabel>
@@ -194,6 +195,24 @@ constexpr double kWnMinDb = -100.0;
 // capture starts only after this much of the transmission has gone by.
 constexpr qint64 kWnTxSettleMs = 500;
 
+// Third-order intermodulation readout for the output spectrum.  The panel
+// plots its trace folded around 0 Hz (|offset from carrier|), so the two
+// tones and their products are located by absolute offset.  Levels are dBc
+// relative to the stronger of the two tones.  The overlay only draws on top
+// of the trace; it never changes the waveform or its data path.
+struct Imd3Readout {
+    bool valid = false;
+    double tone1Hz = 0.0;
+    double tone2Hz = 0.0;
+    double lowHz = 0.0;          // |2*f1 - f2|
+    double highHz = 0.0;         // |2*f2 - f1|
+    double lowDb = 0.0;
+    double highDb = 0.0;
+    bool lowVisible = false;     // product falls inside the current view
+    bool highVisible = false;
+    double worstDb() const { return std::max(lowDb, highDb); }
+};
+
 void fftInPlace(std::vector<std::complex<float>>& a)
 {
     const std::size_t n = a.size();
@@ -236,7 +255,8 @@ public:
 
     void setData(const std::vector<float>& db, const std::vector<float>& peak,
                  double spanHz, double sampleRateHz, int view, bool demo,
-                 double floorDb, const QString& caption, const QString& status)
+                 double floorDb, const QString& caption, const QString& status,
+                 const Imd3Readout& imd3)
     {
         m_db = db;
         m_peak = peak;
@@ -247,6 +267,7 @@ public:
         m_demo = demo;
         m_caption = caption;
         m_status = status;
+        m_imd3 = imd3;
         update();
     }
 
@@ -371,6 +392,10 @@ protected:
                 p.setPen(QPen(peakLine, 1.0, Qt::DashLine));
                 p.drawPolyline(peakCurve);
             }
+
+            // IMD3 overlay: markers only, drawn after (on top of) the trace.
+            // The trace itself is never modified.
+            if (m_imd3.valid) { drawImd3(p, plot); }
         }
 
         p.setPen(QPen(captionColour, 1.0));
@@ -387,6 +412,98 @@ protected:
     }
 
 private:
+    // Draws the two IMD3 products at their display positions.  Centred view
+    // mirrors the folded trace, so a product appears on both sides; USB/LSB
+    // show one side only.  A ring sits on the trace point with a short stem
+    // and a tag next to it; nothing is drawn across the waveform.
+    void drawImd3(QPainter& p, const QRectF& plot) const
+    {
+        const QColor imd(255, 94, 203);
+        // Corner summary: the worse of the two products, the usual single
+        // IMD3 figure to quote.  Kept inside the plot so the crowded control
+        // row cannot squeeze it against the Peak label.
+        const QString summary = tr("IMD3 %1 dBc")
+                                    .arg(m_imd3.worstDb(), 0, 'f', 1);
+        {
+            QFont summaryFont = font();
+            summaryFont.setBold(true);
+            p.setFont(summaryFont);
+            QFontMetrics sfm(summaryFont);
+            const double sw = double(sfm.horizontalAdvance(summary)) + 12.0;
+            const double sh = double(sfm.height()) + 4.0;
+            // Keep the summary on the side away from the carrier, where the
+            // tones and their skirts are tallest: LSB has 0 Hz at the right,
+            // USB at the left, centred is symmetric.
+            const double x = (m_view == 2) ? plot.left() + 4.0
+                                            : plot.right() - sw - 4.0;
+            const QRectF box(x, plot.top() + 4.0, sw, sh);
+            p.setPen(Qt::NoPen);
+            p.setBrush(QColor(8, 12, 18, 215));
+            p.drawRect(box);
+            p.setBrush(Qt::NoBrush);
+            p.setPen(QPen(imd, 1.0));
+            p.drawText(box, Qt::AlignCenter, summary);
+        }
+        QFont f = font();
+        f.setPointSizeF(std::max(7.0, f.pointSizeF() - 1.5));
+        p.setFont(f);
+        const auto yFor = [&](double db) {
+            const double d = std::clamp(db, m_floorDb, 0.0);
+            return plot.top() + (0.0 - d) / (0.0 - m_floorDb) * plot.height();
+        };
+        const auto columns = [&](double hz, double xs[2], int& count) {
+            count = 0;
+            const double a = std::abs(hz);
+            if (m_view == 1) {
+                if (a > m_spanHz) { return; }
+                xs[count++] = plot.left() + a / m_spanHz * plot.width();
+            } else if (m_view == 2) {
+                if (a > m_spanHz) { return; }
+                xs[count++] = plot.right() - a / m_spanHz * plot.width();
+            } else {
+                if (a > m_spanHz * 0.5) { return; }
+                xs[count++] = plot.left() + (0.5 + a / m_spanHz) * plot.width();
+                xs[count++] = plot.left() + (0.5 - a / m_spanHz) * plot.width();
+            }
+        };
+        const auto marker = [&](double hz, double db, const QString& tag) {
+            double xs[2] = {0.0, 0.0};
+            int count = 0;
+            columns(hz, xs, count);
+            if (count == 0) { return; }
+            const double y = yFor(db);
+            for (int i = 0; i < count; ++i) {
+                p.setPen(QPen(imd, 1.4));
+                p.setBrush(QColor(8, 12, 18));
+                p.drawEllipse(QPointF(xs[i], y), 3.5, 3.5);
+                p.drawLine(QPointF(xs[i], std::min(y + 5.0, plot.bottom())),
+                           QPointF(xs[i], std::min(y + 11.0, plot.bottom())));
+            }
+            QFontMetrics fm(f);
+            const double w = double(fm.horizontalAdvance(tag)) + 8.0;
+            const double h = double(fm.height()) + 2.0;
+            QRectF box(xs[0] + 6.0, y - h - 4.0, w, h);
+            if (box.right() > plot.right()) { box.moveRight(plot.right() - 2.0); }
+            if (box.left() < plot.left()) { box.moveLeft(plot.left() + 2.0); }
+            if (box.top() < plot.top()) { box.moveTop(y + 6.0); }
+            if (box.bottom() > plot.bottom()) { box.moveTop(y - h - 4.0); }
+            p.setPen(Qt::NoPen);
+            p.setBrush(QColor(8, 12, 18, 210));
+            p.drawRect(box);
+            p.setBrush(Qt::NoBrush);
+            p.setPen(QPen(imd, 1.0));
+            p.drawText(box, Qt::AlignCenter, tag);
+        };
+        if (m_imd3.lowVisible) {
+            marker(m_imd3.lowHz, m_imd3.lowDb,
+                   tr("2f1-f2 %1").arg(m_imd3.lowDb, 0, 'f', 1));
+        }
+        if (m_imd3.highVisible) {
+            marker(m_imd3.highHz, m_imd3.highDb,
+                   tr("2f2-f1 %1").arg(m_imd3.highDb, 0, 'f', 1));
+        }
+    }
+
     std::vector<float> m_db;
     std::vector<float> m_peak;
     double m_spanHz = 20000.0;
@@ -395,6 +512,7 @@ private:
     double m_floorDb = -100.0;
     bool m_demo = false;
     bool m_waitingOnTx = false;
+    Imd3Readout m_imd3;
     QString m_caption;
     QString m_status;
 };
@@ -554,6 +672,15 @@ private:
         controlRow->addWidget(m_avg);
         m_peakHold = new QCheckBox(tr("Peak hold"), this);
         controlRow->addWidget(m_peakHold);
+        m_imdCheck = new QCheckBox(tr("IMD3"), this);
+        m_imdCheck->setToolTip(tr(
+            "Overlay the third-order intermodulation of the two strongest "
+            "tones.\nThe corner shows the worse product in dBc (relative to "
+            "the stronger tone); the markers label each product (2f1 - f2 and "
+            "2f2 - f1).\nIt is measured from the displayed trace, so it "
+            "follows Live, Hold, Peak hold, Average and Demo. The waveform "
+            "itself is not changed."));
+        controlRow->addWidget(m_imdCheck);
         m_hold = new QCheckBox(tr("Hold"), this);
         m_hold->setToolTip(tr(
             "Capture the transmitted waveform and hold it. The capture "
@@ -649,6 +776,8 @@ private:
                 [this](double) { applyControls(); saveSettings(); });
         connect(m_peakHold, &QCheckBox::toggled, this,
                 [this](bool) { applyControls(); saveSettings(); });
+        connect(m_imdCheck, &QCheckBox::toggled, this,
+                [this](bool) { applyControls(); saveSettings(); });
         connect(m_hold, &QCheckBox::toggled, this,
                 [this](bool) {
             m_holdDb.clear();
@@ -681,7 +810,7 @@ private:
                 m_lastDb.clear();
                 if (m_plot) {
                     m_plot->setData({}, {}, m_spanHz, m_sampleRate, m_viewMode, false, m_floorDb,
-                                    m_caption->text(), statusText());
+                                    m_caption->text(), statusText(), Imd3Readout{});
                 }
                 if (m_statusLabel) { m_statusLabel->setText(statusText()); }
             }
@@ -698,6 +827,7 @@ private:
         const bool peak = s.value(QStringLiteral("wavenode/spectrum/peakHold"), false).toBool();
         const bool hold = s.value(QStringLiteral("wavenode/spectrum/hold"), false).toBool();
         const bool demo = s.value(QStringLiteral("wavenode/spectrum/demo"), false).toBool();
+        const bool imd3 = s.value(QStringLiteral("wavenode/spectrum/imd3"), true).toBool();
         const int floorDb = s.value(QStringLiteral("wavenode/spectrum/floorDb"), -100).toInt();
         const double rateKsps = s.value(QStringLiteral("wavenode/spectrum/sampleRateKsps"), 40.0).toDouble();
         const int port = s.value(QStringLiteral("wavenode/spectrum/port"), 9390).toInt();
@@ -722,6 +852,7 @@ private:
         m_peakHold->setChecked(peak);
         m_hold->setChecked(hold);
         m_demo->setChecked(demo);
+        m_imdCheck->setChecked(imd3);
     }
 
     void saveSettings()
@@ -734,6 +865,7 @@ private:
         s.setValue(QStringLiteral("wavenode/spectrum/peakHold"), m_peakHold->isChecked());
         s.setValue(QStringLiteral("wavenode/spectrum/hold"), m_hold->isChecked());
         s.setValue(QStringLiteral("wavenode/spectrum/demo"), m_demo->isChecked());
+        s.setValue(QStringLiteral("wavenode/spectrum/imd3"), m_imdCheck->isChecked());
         s.setValue(QStringLiteral("wavenode/spectrum/floorDb"), m_floor->currentData().toInt());
         s.setValue(QStringLiteral("wavenode/spectrum/view"), m_view->currentData().toInt());
         s.setValue(QStringLiteral("wavenode/spectrum/sampleRateKsps"), m_rate->value());
@@ -748,6 +880,9 @@ private:
         while (int(m_averageHistory.size()) > m_average) { m_averageHistory.pop_front(); }
         if (!m_peakHold->isChecked()) { m_peakDb.clear(); }
         if (!m_hold->isChecked()) { m_holdDb.clear(); }
+        if (!m_imdCheck->isChecked()) {
+            m_imd3 = Imd3Readout{};
+        }
         rebuild();
     }
 
@@ -812,8 +947,8 @@ private:
             const double t = double(i) / rate;
             const double v = 0.42 * std::sin(2.0 * 3.141592653589793 * 1000.0 * t)
                            + 0.42 * std::sin(2.0 * 3.141592653589793 * 1300.0 * t)
-                           + 0.020 * std::sin(2.0 * 3.141592653589793 * 2300.0 * t)
-                           + 0.010 * std::sin(2.0 * 3.141592653589793 * 3000.0 * t)
+                           + 0.0149 * std::sin(2.0 * 3.141592653589793 * 700.0 * t)
+                           + 0.0066 * std::sin(2.0 * 3.141592653589793 * 1600.0 * t)
                            + 0.003 * std::sin(2.0 * 3.141592653589793 * (100.0 + 37.0 * i) * t);
             m_samples[std::size_t(i)] = quint8(std::clamp(127.5 + v * 100.0, 0.0, 255.0));
         }
@@ -981,10 +1116,16 @@ private:
             if (m_viewMode == 2) { peakHz = -peakHz; }
             m_peakLabel->setText(tr("Peak %1 kHz").arg(peakHz / 1000.0, 0, 'f', 2));
         }
+        // Measure the IMD3 of the trace that is actually drawn, so the readout
+        // and its markers follow Live / Hold / Peak hold / Demo and cannot
+        // disagree with the waveform on screen.
+        m_imd3 = (waitingOnTx || !m_imdCheck->isChecked())
+            ? Imd3Readout{}
+            : analyzeImd3(trace);
         m_plot->setData(waitingOnTx ? blank : trace,
                         (waitingOnTx || !peakShown) ? blank : m_peakDb,
                         m_spanHz, m_sampleRate, m_viewMode, m_demo->isChecked(), m_floorDb,
-                        m_caption->text(), statusText());
+                        m_caption->text(), statusText(), m_imd3);
         if (m_statusLabel) { m_statusLabel->setText(statusText()); }
     }
 
@@ -1021,10 +1162,100 @@ private:
         return 0;
     }
 
+    // Locate the two strongest tones in the displayed (folded) trace and
+    // measure the third-order products at |2f1 - f2| and |2f2 - f1|.  The
+    // trace is dBc-normalised to its own peak, so the result is already a
+    // ratio to the stronger tone.  Working from the same vector the plot
+    // draws makes the readout follow Live, Hold, Peak hold, Average and the
+    // current view without a second measurement path.
+    Imd3Readout analyzeImd3(const std::vector<float>& db) const
+    {
+        Imd3Readout out;
+        if (db.size() < 16) { return out; }
+        const double rate = m_sampleRate > 0.0 ? m_sampleRate : kWnDefaultRate;
+        const double binHz = rate / double(kWnFftSize);
+        if (!(binHz > 0.0)) { return out; }
+        const int bins = int(db.size());
+
+        struct Peak { int bin; float db; };
+        std::vector<Peak> peaks;
+        // Skip the DC bin and the first few: the key-up baseline step and the
+        // sampler's settling energy live there, not an RF product.
+        const int firstBin = std::clamp(int(std::lround(60.0 / binHz)), 2, bins - 1);
+        for (int i = firstBin; i < bins - 1; ++i) {
+            const float value = db[std::size_t(i)];
+            if (value >= db[std::size_t(i - 1)] && value > db[std::size_t(i + 1)]
+                && value > float(m_floorDb) + 3.0f) {
+                peaks.push_back({i, value});
+            }
+        }
+        if (peaks.size() < 2) { return out; }
+        std::sort(peaks.begin(), peaks.end(),
+                  [](const Peak& a, const Peak& b) { return a.db > b.db; });
+
+        const Peak& strongest = peaks.front();
+        const int minSepBins = std::max(3, int(std::lround(120.0 / binHz)));
+        const Peak* second = nullptr;
+        for (const Peak& candidate : peaks) {
+            if (std::abs(candidate.bin - strongest.bin) >= minSepBins) {
+                second = &candidate;
+                break;
+            }
+        }
+        if (!second) { return out; }
+        // A second component far below the strongest is noise or a spurious
+        // blip, not the other tone of a two-tone test.
+        if (second->db < strongest.db - 20.0f) { return out; }
+
+        double f1 = double(strongest.bin) * binHz;
+        double f2 = double(second->bin) * binHz;
+        double levelA = double(strongest.db);
+        double levelB = double(second->db);
+        if (f1 > f2) { std::swap(f1, f2); std::swap(levelA, levelB); }
+        if (f2 - f1 < 80.0) { return out; }
+        // A single tone and its own harmonic are not an IMD test.
+        if (std::abs(f2 - 2.0 * f1) < 2.0 * binHz) { return out; }
+
+        const double reference = std::max(levelA, levelB);
+        const auto product = [&](double hz, bool& visible) {
+            const double a = std::abs(hz);
+            visible = m_viewMode == 0 ? (a <= m_spanHz * 0.5 + binHz)
+                                      : (a <= m_spanHz + binHz);
+            int bin = int(std::lround(a / binHz));
+            bin = std::clamp(bin, 1, bins - 1);
+            float best = db[std::size_t(bin)];
+            // The window spreads each product over a few bins; take the local
+            // peak so the reading is not scalloped.
+            for (int k = -2; k <= 2; ++k) {
+                const int j = bin + k;
+                if (j >= 1 && j < bins) {
+                    best = std::max(best, db[std::size_t(j)]);
+                }
+            }
+            return double(best) - reference;
+        };
+
+        out.tone1Hz = f1;
+        out.tone2Hz = f2;
+        out.lowHz = std::abs(2.0 * f1 - f2);
+        out.highHz = std::abs(2.0 * f2 - f1);
+        out.lowDb = product(out.lowHz, out.lowVisible);
+        out.highDb = product(out.highHz, out.highVisible);
+        // The product bins must not coincide with either tone (that would
+        // happen with a degenerate spacing and produce a false 0 dBc).
+        const double guard = binHz;
+        out.valid = std::abs(out.lowHz - f1) > guard
+                 && std::abs(out.lowHz - f2) > guard
+                 && std::abs(out.highHz - f1) > guard
+                 && std::abs(out.highHz - f2) > guard
+                 && out.worstDb() < 0.0;
+        return out;
+    }
+
     QString statusText() const
     {
         if (m_demo->isChecked()) {
-            return tr("Demo two-tone: 1.0 / 1.3 kHz with IMD products (%1 bins)")
+            return tr("Demo two-tone: 1.0 / 1.3 kHz with IMD3 at 0.7 / 1.6 kHz (%1 bins)")
                 .arg(m_lastDb.size());
         }
         if (!m_gotData) {
@@ -1125,7 +1356,7 @@ private:
                             (m_peakHold->isChecked() && m_peakFrames > 0)
                                 ? m_peakDb : std::vector<float>(),
                             m_spanHz, m_sampleRate, m_viewMode, m_demo->isChecked(), m_floorDb,
-                            caption, statusText());
+                            caption, statusText(), m_imd3);
         }
     }
 
@@ -1141,6 +1372,7 @@ private:
     QComboBox* m_view = nullptr;
     QDoubleSpinBox* m_rate = nullptr;
     QCheckBox* m_peakHold = nullptr;
+    QCheckBox* m_imdCheck = nullptr;
     QCheckBox* m_hold = nullptr;
     QCheckBox* m_demo = nullptr;
     QPushButton* m_reset = nullptr;
@@ -1175,6 +1407,7 @@ private:
     double m_sampleRate = kWnDefaultRate;
     double m_floorDb = -100.0;
     int m_average = 1;
+    Imd3Readout m_imd3;
 };
 
 } // namespace

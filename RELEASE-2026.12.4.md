@@ -82,10 +82,12 @@ feature description is in `RELEASE-2026.12.3.md`.
 - Live check: the installed build connected to the Anvelina Pro 3
   (`First I/Q packet`, `Connected to "Anvelina Pro 3"`), and the HF-Auto and
   WaveNode containers rendered their proper values.
-- Classic solution: `NereusSDR-2026.12.4.sln` in the release tree
-  (`C:\NereusSDR-wd5y-2026.12.4`). It is the full 1,576-project CMake
-  solution, including the test projects. Open it from the `build` directory,
-  where the `.vcxproj` files live.
+- Classic solution: `build\NereusSDR-2026.12.4.sln` (and
+  `build\NereusSDR-2026.12.4.slnx` for Visual Studio 2026) is the full
+  1,576-project CMake solution, including the test projects. The project
+  files live in `build\`; the copy at the release root is an archival copy.
+  The regenerated `build\NereusSDR.sln` follows the cache and drops the test
+  projects when the release cache is tests-off.
 
 ## 2026-12-04 container-editing hotfix
 
@@ -108,22 +110,62 @@ Applied to the installed 2026.12.4 app after the initial release:
   still allows object adjustment, as its tooltip says.
 - The Container Settings dialog now carries these instructions.
 
-Installed hashes after the hotfix:
+Installed hashes after the container-editing hotfix (superseded by the IMD3
+build below):
 
 - `NereusSDR.exe`: `4B1C34927D276B4014CA690DEA9E947D299FDEF4AA6E0083024DA5CAB6687444`
 - `NereusSDRLib.dll`: `74071323E1CA4838BB7892BA8A03E46DA315B010526CCF3697B2684CFC279C2E`
 - `NereusCore.dll`: `E0C667E056C2D36F3BC05556AE034007FFAADB2CF3A2A1E41D84916872557F98`
 
-The original 2026.12.4 MSI does not contain this hotfix. The clean hotfix
-package is:
+The original 2026.12.4 MSI does not contain these fixes. The current hotfix
+package includes both the container-editing fixes and the IMD3 overlay:
 
 - `NereusSDR-2026.12.4-Hotfix-Windows-x64.msi`
-- Size: 227,647,488 bytes
-- SHA-256: `AA78B8270EE3946A3E2032F92E20C9EC3F20D73C0A9E3FD99C0939BC59932B99`
+- Size: 227,651,584 bytes
+- SHA-256: `3615B2B33B311FBCE37F020E2EFD433DF141D65A93775995612C68FCBB0E5DC8`
 - Installed over 2026.12.4; `NereusSDR --version` reports
-  `NereusSDR 2026.12.4`. The MSI product version is 1.12.4.1 so it upgrades
-  the original 1.12.4 package. Shortcuts remain `NereusSDR 2026.12.4`.
+  `NereusSDR 2026.12.4`. The MSI product version is 1.12.4.2 so it upgrades
+  the original 1.12.4 and the 1.12.4.1 package. Shortcuts remain
+  `NereusSDR 2026.12.4`.
 - The installed app connects to the Anvelina Pro 3 with this package.
+
+## 2026-12-04 Output Spectrum IMD3 overlay
+
+Added to the installed 2026.12.4 app; no version bump.
+
+- **IMD3 monitor on the WaveNode Output Spectrum.** A new **IMD3** checkbox
+  (on by default) draws a magenta `IMD3 -xx.x dBc` summary in the corner of
+  the plot and a labelled marker at each third-order product, `2f1 - f2` and
+  `2f2 - f1`. The summary is the worse of the two products, relative to the
+  stronger tone.
+- **Overlay only.** The spectrum trace, its data path and the dBc scale are
+  not modified; the markers and summary are painted on top. The summary sits
+  on the side away from the carrier (LSB: left, USB/centred: right) so it
+  does not cover the strongest part of the trace.
+- **Follows the display.** The reading is measured from the trace that is
+  actually drawn, so it follows **Live**, **Hold**, **Peak hold**,
+  **Average**, **Floor** and the current **View** mapping. With Hold frozen,
+  the reading and markers freeze with it.
+- **Mode positions.** Markers use the same mapping as the trace. Auto places
+  AM/CW at the centre and USB/LSB with 0 Hz at the left/right edge. For AM,
+  choose **Centered** or **One-sided** in View as usual; the markers land at
+  the corresponding positions.
+- **Two-tone source.** The analyser finds the two strongest comparable tones
+  in the display (the two-tone test or Demo). **Demo** now generates real
+  IMD3 products at 0.7 and 1.6 kHz (about -29 / -36 dBc) so the overlay can
+  be checked without transmitting.
+- Settings key: `wavenode/spectrum/imd3`.
+- Verified live with Demo: summary -28.8 dBc; markers `2f1-f2 -28.8` at
+  0.7 kHz and `2f2-f1 -35.5` at 1.6 kHz (LSB view).
+- Tests on this final build: **10/10 passed**, including `tst_remote_keying`
+  (16.25 s), with the test suite enabled and the release build restored to
+  tests-off afterwards.
+
+Installed hashes after the IMD3 addition:
+
+- `NereusSDR.exe`: `BD3F24B0C0FD459A9978E56F8508BEB21571B4087374F4EC098D7AFDE77B1EE1`
+- `NereusSDRLib.dll`: `7C8B2B68C93B571C609B05A42D257FEAD6C22333BA891518ACA402149D84FBC7`
+- `NereusCore.dll`: `B95F97F1AD76116441A2242BD6F7179ED01D7DF4E88C0F4E4293DF606F76097A`
 
 ## Not included
 
