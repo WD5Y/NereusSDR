@@ -704,7 +704,8 @@ private:
         outer->addLayout(titleRow);
 
         auto* controlRow = new QHBoxLayout;
-        controlRow->addWidget(new QLabel(tr("Average"), this));
+        controlRow->setSpacing(4);
+        controlRow->addWidget(new QLabel(tr("Avg"), this));
         m_avg = new QComboBox(this);
         m_avg->addItem(tr("Off"), 1);
         m_avg->addItem(tr("2"), 2);
@@ -714,20 +715,22 @@ private:
         controlRow->addWidget(m_avg);
         m_peakHold = new QCheckBox(tr("Peak hold"), this);
         controlRow->addWidget(m_peakHold);
+        controlRow->addSpacing(6);
         m_qualityMode = new QComboBox(this);
         m_qualityMode->setObjectName(QStringLiteral("OutputSpectrumQuality"));
-        m_qualityMode->addItem(tr("Auto"), QStringLiteral("auto"));
-        m_qualityMode->addItem(tr("IMD3"), QStringLiteral("imd3"));
         m_qualityMode->addItem(tr("Shoulder"), QStringLiteral("shoulder"));
         m_qualityMode->addItem(tr("Off"), QStringLiteral("off"));
         m_qualityMode->setToolTip(tr(
-            "Audio quality overlay.\n"
-            "Auto: IMD3 with the two-tone test, Shoulder on SSB/CW/AM.\n"
-            "IMD3: only the two-tone products.\n"
-            "Shoulder: worst out-of-band product against the in-band peak.\n"
-            "Off: no overlay."));
-        m_qualityMode->setMinimumWidth(86);
+            "Out-of-band envelope cleanliness.\n"
+            "Shoulder: the worst component outside the TX filter passband, "
+            "relative to the strongest in-band component (SSB/CW/AM and the "
+            "two-tone envelope).\n"
+            "This is not RF IMD3; use the IMD3 button by 2-Tone for the RF "
+            "spectrum measurement."));
+        m_qualityMode->setFixedWidth(76);
         controlRow->addWidget(m_qualityMode);
+        controlRow->setAlignment(m_qualityMode, Qt::AlignVCenter);
+        controlRow->addSpacing(6);
         m_hold = new QCheckBox(tr("Hold"), this);
         m_hold->setToolTip(tr(
             "Capture the transmitted waveform and hold it. The capture "
@@ -903,8 +906,9 @@ private:
         m_hold->setChecked(hold);
         m_demo->setChecked(demo);
         const QString mode = quality.isEmpty()
-            ? (legacyImd ? QStringLiteral("auto") : QStringLiteral("off"))
-            : quality;
+            ? (legacyImd ? QStringLiteral("shoulder") : QStringLiteral("off"))
+            : (quality == QStringLiteral("off") ? QStringLiteral("off")
+                                                : QStringLiteral("shoulder"));
         const int qualityIndex = m_qualityMode->findData(mode);
         m_qualityMode->setCurrentIndex(qualityIndex >= 0 ? qualityIndex : 0);
     }
@@ -1180,18 +1184,13 @@ private:
         // there are no valid tones yet, so show nothing rather than a stale or
         // mushroom-derived value; the first post-settle frame fills it in.
         const QString qualityMode = m_qualityMode->currentData().toString();
-        const bool settlingImd = m_txSeqActive && settling;
-        const bool imdEligible = !waitingOnTx && !settlingImd;
-        // Auto tries the two-tone measurement first (configured test or a
-        // strict signal-detected pair) and falls back to Shoulder when the
-        // trace is not a two-tone signal.
-        m_imd3 = ((qualityMode == QStringLiteral("imd3")
-                   || qualityMode == QStringLiteral("auto")) && imdEligible)
-            ? analyzeImd3(trace)
-            : Imd3Readout{};
-        const bool wantShoulder = qualityMode == QStringLiteral("shoulder")
-            || (qualityMode == QStringLiteral("auto") && !m_imd3.valid);
-        m_quality = (wantShoulder && imdEligible)
+        const bool settlingQuality = m_txSeqActive && settling;
+        // The WaveNode fast feed is the transmitter envelope. RF IMD3 lives on
+        // the spectrum display; this panel reports out-of-band envelope
+        // quality only.
+        m_imd3 = Imd3Readout{};
+        m_quality = (qualityMode != QStringLiteral("off") && !waitingOnTx
+                     && !settlingQuality)
             ? analyzeQuality(trace)
             : OutputQuality{};
         m_plot->setData(waitingOnTx ? blank : trace,
@@ -1448,7 +1447,7 @@ private:
     QString statusText() const
     {
         if (m_demo->isChecked()) {
-            return tr("Demo two-tone: 1.0 / 1.3 kHz with IMD3 at 0.7 / 1.6 kHz (%1 bins)")
+            return tr("Demo two-tone: 1.0 / 1.3 kHz (envelope test signal, %1 bins)")
                 .arg(m_lastDb.size());
         }
         if (!m_gotData) {
@@ -1471,12 +1470,8 @@ private:
         }
         const QString qualityMode = m_qualityMode->currentData().toString();
         if (qualityMode != QStringLiteral("off") && m_txSeqActive
-            && !m_demo->isChecked() && !m_imd3.valid && !m_quality.valid) {
-            if (qualityMode == QStringLiteral("imd3")) {
-                text += tr(" - IMD3 needs a two-tone signal");
-            } else {
-                text += tr(" - Quality: waiting for a valid reading");
-            }
+            && !m_demo->isChecked() && !m_quality.valid) {
+            text += tr(" - Quality: waiting for a valid reading");
         }
         return text;
     }

@@ -816,6 +816,7 @@
 #include "core/session/media/DssWideRow.h"
 #include "core/spectrum/SpectrumDetector.h"
 #include "ImdOverlay.h"
+#include <QFontMetrics>
 #include "gui/DssMeshGeometry.h"
 #include "gui/SpectrumTraceFramePlan.h"
 #include "gui/SpectrumTraceRibbon.h"
@@ -15619,6 +15620,8 @@ void SpectrumWidget::drawImdOverlay(QPainter& p, const QRect& specRect)
     if (!m_showIMDMeasurements || !m_testingIMD || !m_moxOverlay || !m_displayDuplex
         || !frame.context.sourceEligible || m_imdPixelCount < 2) { return; }
     // Consume accepted positions only. No matching, smoothing, or fabricated peaks in paint.
+    const ImdReadout& readout = m_imdOverlay->readout();
+    const QColor imdInk(255, 94, 203);   // same magenta as the WaveNode overlay
     p.save();
     p.setClipRect(specRect);
     p.setRenderHint(QPainter::Antialiasing);
@@ -15630,7 +15633,8 @@ void SpectrumWidget::drawImdOverlay(QPainter& p, const QRect& specRect)
         const double sample = (hz - frame.context.firstSampleHz) / frame.context.sampleStepHz;
         const double x = specRect.left() + sample * specRect.width() / (m_imdPixelCount - 1);
         if (x < specRect.left() || x > specRect.right()) { continue; }
-        QColor ink = PureSignalViewStyle::product(index);
+        QColor ink = (index == 2 || index == 3)
+            ? imdInk : PureSignalViewStyle::product(index);
         const bool selected = index == static_cast<int>(m_imdSelectedProduct);
         const double radius = selected ? 7.0 : 5.0;
         if (m_imdGuidesVisible) {
@@ -15647,6 +15651,50 @@ void SpectrumWidget::drawImdOverlay(QPainter& p, const QRect& specRect)
         } else if (index < 4) {
             p.drawPolygon(QPolygonF{QPointF(x, y - radius), QPointF(x + radius, y), QPointF(x, y + radius), QPointF(x - radius, y)});
         } else { p.drawRect(QRectF(x - radius, y - radius, radius * 2, radius * 2)); }
+
+        // The WaveNode-style product label, only for the two IMD3 products.
+        if (peak && (index == 2 || index == 3) && readout.valid) {
+            const double dbc = double(index == 2 ? readout.imd3L : readout.imd3U)
+                               - double(readout.dbc);
+            const QString tag = index == 2
+                ? tr("2f1-f2 %1").arg(dbc, 0, 'f', 1)
+                : tr("2f2-f1 %1").arg(dbc, 0, 'f', 1);
+            QFont lf = p.font();
+            lf.setPointSizeF(std::max(9.0, lf.pointSizeF() + 0.5));
+            p.setFont(lf);
+            QFontMetrics fm(lf);
+            const double w = double(fm.horizontalAdvance(tag)) + 8.0;
+            const double h = double(fm.height()) + 2.0;
+            QRectF box(x + 8.0, y - h - 6.0, w, h);
+            if (box.right() > specRect.right()) { box.moveRight(specRect.right() - 4.0); }
+            if (box.top() < specRect.top()) { box.moveTop(y + 8.0); }
+            p.setPen(Qt::NoPen);
+            p.setBrush(QColor(8, 12, 18, 210));
+            p.drawRect(box);
+            p.setBrush(Qt::NoBrush);
+            p.setPen(QPen(ink, 1.0));
+            p.drawText(box, Qt::AlignCenter, tag);
+        }
+    }
+
+    // Corner summary, in the WaveNode style: the worse IMD3 product in dBc.
+    if (readout.valid) {
+        QFont sf = p.font();
+        sf.setPointSizeF(std::max(11.0, sf.pointSizeF() + 2.0));
+        sf.setBold(true);
+        p.setFont(sf);
+        const QString summary = tr("IMD3 %1 dBc")
+                                    .arg(-double(readout.worstImd3DBc), 0, 'f', 1);
+        QFontMetrics fm(sf);
+        const double w = double(fm.horizontalAdvance(summary)) + 14.0;
+        const double h = double(fm.height()) + 6.0;
+        const QRectF box(specRect.right() - w - 8.0, specRect.top() + 8.0, w, h);
+        p.setPen(Qt::NoPen);
+        p.setBrush(QColor(8, 12, 18, 215));
+        p.drawRect(box);
+        p.setBrush(Qt::NoBrush);
+        p.setPen(QPen(imdInk, 1.0));
+        p.drawText(box, Qt::AlignCenter, summary);
     }
     p.restore();
 }

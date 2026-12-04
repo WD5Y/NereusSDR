@@ -14455,6 +14455,11 @@ void MainWindow::populateDefaultMeter()
     connect(m_pureSignalApplet,
             &PureSignalApplet::openPureSignalDialogRequested,
             this, &MainWindow::openPureSignalDialog);
+    connect(m_pureSignalApplet, &PureSignalApplet::imdMeasurementsRequested,
+            this, [this](bool on) {
+        setImdMeasurementsShown(on);
+        if (on) { enableImdDisplayDuplex(); }
+    });
     // Initial visibility from current board caps; tracked thereafter via
     // onConnectionStateChanged (where hasPureSignal is also gated on the
     // PSA bottom-banner indicator).

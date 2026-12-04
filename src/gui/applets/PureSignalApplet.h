@@ -126,6 +126,8 @@ signals:
     // PureSignal…); the same singleton dialog instance services every right-
     // click on every PureSignalApplet control.
     void openPureSignalDialogRequested();
+    // The IMD3 measurement overlay was toggled in the applet.
+    void imdMeasurementsRequested(bool on);
 
 private:
     void buildUI();
@@ -155,6 +157,10 @@ private:
 
     // Control 7 — two-tone test (green toggle)
     QPushButton* m_twoToneBtn    = nullptr;
+    // Control 7b — two-tone IMD3/IMD5 measurement overlay
+    QPushButton* m_imd3Btn       = nullptr;
+    // Local coordinator, when RadioModel has created it.
+    QPointer<PureSignal> m_coordinator;
 
     QLabel* m_status             = nullptr;
 };

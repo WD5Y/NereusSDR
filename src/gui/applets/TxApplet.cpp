@@ -1145,6 +1145,20 @@ void TxApplet::syncRemoteIndicators()
             s->twoToneButton()->setChecked(twoTone);
         }
     }
+    {
+        // The IMD3 measurement overlay's state, on every copy.
+        PureSignal* ps = m_model ? m_model->pureSignal() : nullptr;
+        for (TxProcessingSection* s : allProcessingSections()) {
+            if (!s->imd3Button()) { continue; }
+            QSignalBlocker b(s->imd3Button());
+            s->imd3Button()->setEnabled(m_model != nullptr);
+            s->imd3Button()->setChecked(ps && ps->show2ToneMeasurements());
+            if (ps && ps->show2ToneMeasurements() && s->dupButton()
+                && s->dupButton()->isEnabled() && !s->dupButton()->isChecked()) {
+                s->dupButton()->click();
+            }
+        }
+    }
     m_updatingFromModel = wasUpdating;
 }
 
@@ -2569,6 +2583,14 @@ void TxApplet::setTwoToneController(TwoToneController* controller)
                 m_updatingFromModel = true;
                 s->twoToneButton()->setChecked(active);
                 m_updatingFromModel = false;
+                // IMD3 is useless without the transmit view: force DUP when
+                // the two-tone test actually starts, even if it was turned
+                // off after IMD3 was enabled.
+                if (active && s->imd3Button() && s->imd3Button()->isChecked()
+                    && s->dupButton() && s->dupButton()->isEnabled()
+                    && !s->dupButton()->isChecked()) {
+                    s->dupButton()->click();
+                }
             }
         });
 
@@ -4387,6 +4409,12 @@ void TxApplet::wireProcessingSection(TxProcessingSection* s)
     // toggled → TwoToneController::setActive.  Echo-guarded.
     connectRow(s, s->twoToneButton(), &QPushButton::toggled, [this, s](bool on) {
         if (m_updatingFromModel) { return; }
+        // IMD3 needs the transmit view; force DUP as soon as the test starts.
+        if (on && s->imd3Button() && s->imd3Button()->isChecked()
+            && s->dupButton() && s->dupButton()->isEnabled()
+            && !s->dupButton()->isChecked()) {
+            s->dupButton()->click();
+        }
         // Desktop remote transmit: a remote window asks the Core.
         if (m_model && m_model->remoteTransmitRouted()) {
             m_model->setTwoTone(on);
@@ -4406,6 +4434,47 @@ void TxApplet::wireProcessingSection(TxProcessingSection* s)
         if (!m_twoToneCtrl) { return; }
         m_twoToneCtrl->setActive(on);
     });
+
+    // IMD3: show the two-tone IMD3/IMD5 measurements on the RF spectrum.
+    // Turning it on also enables DUP so the transmit view is shown.
+    if (s->imd3Button()) {
+        connectRow(s, s->imd3Button(), &QPushButton::clicked, [this, s](bool on) {
+            PureSignal* ps = m_model ? m_model->pureSignal() : nullptr;
+            if (!ps) {
+                const QSignalBlocker block(s->imd3Button());
+                s->imd3Button()->setChecked(false);
+                return;
+            }
+            ps->setShow2ToneMeasurements(on);
+            AppSettings::instance().setValue(
+                QStringLiteral("puresignal/showTwoToneMeasurements"),
+                on ? QStringLiteral("True") : QStringLiteral("False"));
+            if (on && s->dupButton() && !s->dupButton()->isChecked()) {
+                s->dupButton()->click();
+            }
+        });
+        PureSignal* localPs = m_model ? m_model->pureSignal() : nullptr;
+        s->imd3Button()->setEnabled(m_model != nullptr);
+        if (localPs) {
+            connectRow(s, localPs, &PureSignal::show2ToneMeasurementsChanged,
+                    [s](bool on) {
+                const QSignalBlocker block(s->imd3Button());
+                s->imd3Button()->setChecked(on);
+            });
+            const bool saved = AppSettings::instance()
+                .value(QStringLiteral("puresignal/showTwoToneMeasurements"))
+                .toString().compare(QStringLiteral("True"), Qt::CaseInsensitive) == 0;
+            if (saved && !localPs->show2ToneMeasurements()) {
+                localPs->setShow2ToneMeasurements(true);
+            }
+            const QSignalBlocker block(s->imd3Button());
+            s->imd3Button()->setChecked(localPs->show2ToneMeasurements());
+            if (s->imd3Button()->isChecked() && s->dupButton()
+                && !s->dupButton()->isChecked()) {
+                s->dupButton()->click();
+            }
+        }
+    }
 
 
     // ── Phase 3M-4 / WDSP 2.10: PS-A button wiring ──────────────────────────
