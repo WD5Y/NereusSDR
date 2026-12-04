@@ -558,6 +558,8 @@ public:
                                 m_holdDb.clear();
                                 m_holdCaptured = false;
                                 m_peakDb.clear();
+                                m_lastTxDb.clear();
+                                m_imd3 = Imd3Readout{};
                                 // The first frames after a key carry the radio
                                 // and the fast sampler settling (a DC step the
                                 // Hann window smears into a broad "mushroom"
@@ -1118,8 +1120,11 @@ private:
         }
         // Measure the IMD3 of the trace that is actually drawn, so the readout
         // and its markers follow Live / Hold / Peak hold / Demo and cannot
-        // disagree with the waveform on screen.
-        m_imd3 = (waitingOnTx || !m_imdCheck->isChecked())
+        // disagree with the waveform on screen. During the key-up settling
+        // there are no valid tones yet, so show nothing rather than a stale or
+        // mushroom-derived value; the first post-settle frame fills it in.
+        const bool settlingImd = m_txSeqActive && settling;
+        m_imd3 = (waitingOnTx || !m_imdCheck->isChecked() || settlingImd)
             ? Imd3Readout{}
             : analyzeImd3(trace);
         m_plot->setData(waitingOnTx ? blank : trace,
@@ -1177,62 +1182,104 @@ private:
         if (!(binHz > 0.0)) { return out; }
         const int bins = int(db.size());
 
-        struct Peak { int bin; float db; };
-        std::vector<Peak> peaks;
-        // Skip the DC bin and the first few: the key-up baseline step and the
-        // sampler's settling energy live there, not an RF product.
-        const int firstBin = std::clamp(int(std::lround(60.0 / binHz)), 2, bins - 1);
-        for (int i = firstBin; i < bins - 1; ++i) {
-            const float value = db[std::size_t(i)];
-            if (value >= db[std::size_t(i - 1)] && value > db[std::size_t(i + 1)]
-                && value > float(m_floorDb) + 3.0f) {
-                peaks.push_back({i, value});
-            }
-        }
-        if (peaks.size() < 2) { return out; }
-        std::sort(peaks.begin(), peaks.end(),
-                  [](const Peak& a, const Peak& b) { return a.db > b.db; });
-
-        const Peak& strongest = peaks.front();
-        const int minSepBins = std::max(3, int(std::lround(120.0 / binHz)));
-        const Peak* second = nullptr;
-        for (const Peak& candidate : peaks) {
-            if (std::abs(candidate.bin - strongest.bin) >= minSepBins) {
-                second = &candidate;
-                break;
-            }
-        }
-        if (!second) { return out; }
-        // A second component far below the strongest is noise or a spurious
-        // blip, not the other tone of a two-tone test.
-        if (second->db < strongest.db - 20.0f) { return out; }
-
-        double f1 = double(strongest.bin) * binHz;
-        double f2 = double(second->bin) * binHz;
-        double levelA = double(strongest.db);
-        double levelB = double(second->db);
-        if (f1 > f2) { std::swap(f1, f2); std::swap(levelA, levelB); }
-        if (f2 - f1 < 80.0) { return out; }
-        // A single tone and its own harmonic are not an IMD test.
-        if (std::abs(f2 - 2.0 * f1) < 2.0 * binHz) { return out; }
-
-        const double reference = std::max(levelA, levelB);
-        const auto product = [&](double hz, bool& visible) {
-            const double a = std::abs(hz);
-            visible = m_viewMode == 0 ? (a <= m_spanHz * 0.5 + binHz)
-                                      : (a <= m_spanHz + binHz);
-            int bin = int(std::lround(a / binHz));
+        const auto levelAt = [&](double hz) {
+            int bin = int(std::lround(std::abs(hz) / binHz));
             bin = std::clamp(bin, 1, bins - 1);
             float best = db[std::size_t(bin)];
-            // The window spreads each product over a few bins; take the local
-            // peak so the reading is not scalloped.
+            // The window spreads each tone/product over a few bins; take the
+            // local peak so the reading is not scalloped.
             for (int k = -2; k <= 2; ++k) {
                 const int j = bin + k;
                 if (j >= 1 && j < bins) {
                     best = std::max(best, db[std::size_t(j)]);
                 }
             }
-            return double(best) - reference;
+            return double(best);
+        };
+
+        double f1 = 0.0;
+        double f2 = 0.0;
+        double reference = 0.0;
+        bool haveTones = false;
+
+        // IMD3 is a two-tone measurement. With SSB/CW/voice the two strongest
+        // components are arbitrary audio, so the result is meaningless; only
+        // measure while the two-tone test is actually running. Demo is the
+        // synthetic exception.
+        const bool demo = m_demo->isChecked();
+        if (!demo) {
+            if (!m_radio) { return out; }
+            const TransmitModel& tm = m_radio->transmitModel();
+            if (!tm.isTwoToneActive()) { return out; }
+            double a = std::abs(double(tm.twoToneFreq1()));
+            double b = std::abs(double(tm.twoToneFreq2()));
+            if (a > b) { std::swap(a, b); }
+            if (a >= 50.0 && b - a >= 80.0 && b < rate * 0.5) {
+                const double levelA = levelAt(a);
+                const double levelB = levelAt(b);
+                // Both tones must be present. If they are not, report
+                // nothing rather than guessing another pair.
+                if (levelA <= double(m_floorDb) + 3.0
+                    || levelB <= double(m_floorDb) + 3.0) {
+                    return out;
+                }
+                f1 = a;
+                f2 = b;
+                reference = std::max(levelA, levelB);
+                haveTones = true;
+            }
+        }
+
+        if (!haveTones) {
+            if (!demo) { return out; }
+            struct Peak { int bin; float db; };
+            std::vector<Peak> peaks;
+            // Skip the DC bin and the first few: the key-up baseline step and
+            // the sampler's settling energy live there, not an RF product.
+            const int firstBin = std::clamp(int(std::lround(60.0 / binHz)), 2, bins - 1);
+            for (int i = firstBin; i < bins - 1; ++i) {
+                const float value = db[std::size_t(i)];
+                if (value >= db[std::size_t(i - 1)] && value > db[std::size_t(i + 1)]
+                    && value > float(m_floorDb) + 3.0f) {
+                    peaks.push_back({i, value});
+                }
+            }
+            if (peaks.size() < 2) { return out; }
+            std::sort(peaks.begin(), peaks.end(),
+                      [](const Peak& a, const Peak& b) { return a.db > b.db; });
+
+            const Peak& strongest = peaks.front();
+            const int minSepBins = std::max(3, int(std::lround(120.0 / binHz)));
+            const Peak* second = nullptr;
+            for (const Peak& candidate : peaks) {
+                if (std::abs(candidate.bin - strongest.bin) >= minSepBins) {
+                    second = &candidate;
+                    break;
+                }
+            }
+            if (!second) { return out; }
+            // A second component far below the strongest is noise or a
+            // spurious blip, not the other tone of a two-tone test.
+            if (second->db < strongest.db - 25.0f) { return out; }
+
+            double a = double(strongest.bin) * binHz;
+            double b = double(second->bin) * binHz;
+            double levelA = double(strongest.db);
+            double levelB = double(second->db);
+            if (a > b) { std::swap(a, b); std::swap(levelA, levelB); }
+            if (b - a < 80.0) { return out; }
+            // A single tone and its own harmonic are not an IMD test.
+            if (std::abs(b - 2.0 * a) < 2.0 * binHz) { return out; }
+            f1 = a;
+            f2 = b;
+            reference = std::max(levelA, levelB);
+        }
+
+        const auto product = [&](double hz, bool& visible) {
+            const double a = std::abs(hz);
+            visible = m_viewMode == 0 ? (a <= m_spanHz * 0.5 + binHz)
+                                      : (a <= m_spanHz + binHz);
+            return levelAt(a) - reference;
         };
 
         out.tone1Hz = f1;
@@ -1242,13 +1289,16 @@ private:
         out.lowDb = product(out.lowHz, out.lowVisible);
         out.highDb = product(out.highHz, out.highVisible);
         // The product bins must not coincide with either tone (that would
-        // happen with a degenerate spacing and produce a false 0 dBc).
+        // happen with a degenerate spacing and produce a false 0 dBc), and a
+        // product at DC is not a usable reading on this display.
         const double guard = binHz;
-        out.valid = std::abs(out.lowHz - f1) > guard
+        out.valid = out.lowHz > 60.0
+                 && out.highHz > 60.0
+                 && std::abs(out.lowHz - f1) > guard
                  && std::abs(out.lowHz - f2) > guard
                  && std::abs(out.highHz - f1) > guard
                  && std::abs(out.highHz - f2) > guard
-                 && out.worstDb() < 0.0;
+                 && out.worstDb() < -6.0;
         return out;
     }
 
@@ -1275,6 +1325,10 @@ private:
             text += tr(" - LSB");
         } else {
             text += tr(" - centred");
+        }
+        if (m_imdCheck->isChecked() && m_txSeqActive && !m_demo->isChecked()
+            && m_radio && !m_radio->transmitModel().isTwoToneActive()) {
+            text += tr(" - IMD3 needs the two-tone test");
         }
         return text;
     }

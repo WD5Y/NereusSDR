@@ -154,6 +154,15 @@ Added to the installed 2026.12.4 app; no version bump.
   in the display (the two-tone test or Demo). **Demo** now generates real
   IMD3 products at 0.7 and 1.6 kHz (about -29 / -36 dBc) so the overlay can
   be checked without transmitting.
+- **Two-tone only.** IMD3 is a two-tone measurement. The overlay now uses the
+  two-tone test's own frequencies (700/1900 by default) instead of guessing
+  the two strongest peaks, so SSB voice cannot produce a false reading. It
+  clears at key-down and during the settling window, and it shows no value
+  for SSB/CW/voice; the status line says "IMD3 needs the two-tone test".
+  This corrects the false -8 dBc readings seen with voice.
+- PureSignal needs enough drive to converge; at very low power it may not
+  correct the amplifier. Measure the amplifier first with PS off, then enable
+  PS at normal drive to see what it is correcting.
 - Settings key: `wavenode/spectrum/imd3`.
 - Verified live with Demo: summary -28.8 dBc; markers `2f1-f2 -28.8` at
   0.7 kHz and `2f2-f1 -35.5` at 1.6 kHz (LSB view).
