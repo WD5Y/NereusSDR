@@ -44,7 +44,13 @@ class OwnedMenu
 {
 public:
     explicit OwnedMenu(QWidget* owner)
-        : m_menu(new QMenu(owner))
+        // Parent to the owner's top-level window, not to the owner itself.
+        // A container can be a native child window; a QMenu parented to it
+        // makes Qt treat the container's QWidgetWindow as a popup parent
+        // ("must be a top level window") and can hang the menu's nested
+        // event loop. The top-level parent keeps the menu alive if the
+        // container is deleted by an action while the menu is open.
+        : m_menu(new QMenu(owner ? owner->window() : nullptr))
     {
     }
     ~OwnedMenu()

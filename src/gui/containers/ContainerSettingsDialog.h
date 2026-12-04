@@ -234,6 +234,9 @@ private:
     ContainerPreviewWidget* m_preview=nullptr;
     QLabel* m_transactionStatus=nullptr;
     QLabel* m_draftStatus=nullptr;
+    // Persistent move instructions for the WaveNode/HF-Auto helper containers;
+    // shown when the selected container is helper-linked or free-canvas.
+    QLabel* m_moveNote=nullptr;
     void updateDraftStatus();
     QString m_selectedId;
     ContentPropertyEditor* m_contentEditor=nullptr;

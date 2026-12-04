@@ -139,6 +139,12 @@ private:
     // A meter item with a ContentConfigNotifier child: the keys it emits
     // replace those of its entry's config, committed like a widget's.
     void connectItemConfigNotifier(MeterItem* item, const QString& entryId);
+    // A legacy-canvas meter: while Lock items is off, its items are the
+    // move handles (OpenHand cursor). The released geometry is committed
+    // through the arrange controller, queued so the meter survives the
+    // signal that reports it.
+    void connectLegacyMeter(MeterWidget* meter);
+    void updateLegacyEdit();
     // Gives a widget row its fade overlay (ContentFade::attach) in the
     // row's transmit state.
     void attachFade(QWidget* widget, const ContentEntry& entry, const QJsonObject& context);

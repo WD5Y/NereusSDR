@@ -504,6 +504,7 @@ void ContainerContentHost::reconcile(const ContainerDocument& document)
         updateContentMinimumWidth();
         scheduleStackProjection();
         updateGrips();
+        updateLegacyEdit();
         emit reconciled();
         return;
     }
@@ -614,6 +615,7 @@ void ContainerContentHost::reconcile(const ContainerDocument& document)
             // leaf fully, then attach it to its final host before any paint.
             run = new MeterWidget(); run->setParent(m_body); runContext = row.context;
             m_meters.append(run);
+            connectLegacyMeter(run);
         }
         MeterItem* item = m_registry.createMeterItem(entry, run);
         if (!item) {
@@ -681,6 +683,7 @@ void ContainerContentHost::reconcile(const ContainerDocument& document)
     updateContentMinimumWidth();
     scheduleStackProjection();
     updateGrips();
+    updateLegacyEdit();
     emit reconciled();
 }
 void ContainerContentHost::reconcileFreeCanvas(const ContainerDocument& document)
@@ -759,6 +762,7 @@ void ContainerContentHost::reconcileFreeCanvas(const ContainerDocument& document
                     meter->setMinimumSize(0,0);meter->setMaximumSize(QWIDGETSIZE_MAX,QWIDGETSIZE_MAX);
                     meter->setProperty("freeCanvasMinimum",QSizeF(minimum));meter->setProperty("containerSourceContext",row.context);
                     meter->addItem(item);meter->setParent(m_canvas);row.widget=meter.get();row.item=item;
+                    connectLegacyMeter(meter.get());
                     emit meterSurfaceReady(meter.release(),row.context);
                 }
             }
@@ -787,6 +791,7 @@ void ContainerContentHost::reconcileFreeCanvas(const ContainerDocument& document
     auto sceneDocument=document;sceneDocument.locked=document.locked || !m_arrange;
     m_canvas->project(sceneDocument,views);m_generation=m_registry.generation();m_materialized=true;
     updateContentMinimumWidth();
+    updateLegacyEdit();
     emit reconciled();
 }
 void ContainerContentHost::connectConfigNotifier(QWidget* widget, const QString& entryId)
@@ -828,6 +833,37 @@ void ContainerContentHost::connectItemConfigNotifier(MeterItem* item, const QStr
             return;
         }
     }, Qt::QueuedConnection);
+}
+void ContainerContentHost::connectLegacyMeter(MeterWidget* meter)
+{
+    if (!meter) { return; }
+    // Queued: the commit reconciles this host and may rebuild the meter while
+    // its mouseReleaseEvent is still on the stack.
+    connect(meter, &MeterWidget::legacyGeometryEdited, this,
+            [this](const QString& entryId, const QRectF& rect, const QString& record) {
+        if (!m_arrange) { return; }
+        const ArrangeResult result = m_arrange->setLegacyItem(entryId, rect, record);
+        if (!result.ok) {
+            qCWarning(lcContainer) << "entry" << entryId << "position not saved:" << result.error;
+        }
+    }, Qt::QueuedConnection);
+    connect(meter, &MeterWidget::legacyContextMenuRequested, this,
+            [this](const QString& entryId, const QPoint& globalPosition) {
+        OwnedMenu owned(this);
+        QMenu& menu = owned.menu();
+        addEntryActions(menu, entryId);
+        if (!menu.isEmpty()) { menu.exec(globalPosition); }
+    });
+}
+void ContainerContentHost::updateLegacyEdit()
+{
+    // Lock items is the item-edit switch: off means the meter's own items
+    // show the hand cursor and can be dragged. The container Lock does not
+    // affect this, matching its tooltip ("Objects can still be adjusted").
+    const bool edit = !m_document.lockItemPositions;
+    for (MeterWidget* meter : meterSurfaces()) {
+        meter->setLegacyEditEnabled(edit);
+    }
 }
 void ContainerContentHost::attachFade(QWidget* widget, const ContentEntry& entry, const QJsonObject& context)
 {

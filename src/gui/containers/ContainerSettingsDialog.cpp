@@ -536,6 +536,32 @@ void ContainerSettingsDialog::buildLayout()
     // --- Container-level properties bar (top) ---
     buildContainerPropertiesSection(root);
 
+    // Persistent instructions for moving items inside the WaveNode and
+    // HF-Auto helper containers. The note is shown by loadCurrentDraft()
+    // only for a helper-linked or free-canvas container, because the move
+    // grip is a property of that canvas, not of the ordinary stacked view.
+    m_moveNote = new QLabel(this);
+    m_moveNote->setObjectName(QStringLiteral("containerMoveNote"));
+    m_moveNote->setTextFormat(Qt::RichText);
+    m_moveNote->setWordWrap(true);
+    m_moveNote->setText(tr(
+        "<b>Moving items in a WaveNode or HF-Auto container</b><br>"
+        "1. Turn off <b>Lock items</b> (the object lock). The container's <b>Lock</b> can stay on; "
+        "it only protects the frame. Click <b>Apply</b>, then <b>OK</b>.<br>"
+        "2. In the live container, hover an item: the hand cursor appears over the meter items. "
+        "Drag the item directly to its new place. For the <b>Amp-Out</b> text the stored item is "
+        "<b>Overlay 68,60</b>. The helper reading stays with the item.<br>"
+        "3. Right-click the item for <b>Move Up</b>, <b>Move Down</b>, <b>Move to Container</b>, "
+        "<b>Pop Out</b>, <b>Return to remembered container</b>, or <b>Duplicate meter</b>.<br>"
+        "4. If the hand does not appear, use <b>Canvas position and size (% of container)</b>: "
+        "select the item in In-use, change <b>X</b>/<b>Y</b> (and Width/Height), then <b>Apply</b>.<br>"
+        "5. Turn <b>Lock items</b> back on when the layout is right."));
+    m_moveNote->setStyleSheet(QStringLiteral(
+        "QLabel#containerMoveNote { background: #16212e; border: 1px solid #2c4056; "
+        "border-radius: 4px; padding: 6px; color: #c8d8e8; }"));
+    m_moveNote->hide();
+    root->addWidget(m_moveNote);
+
     // --- Three-panel splitter ---
     m_splitter = new QSplitter(Qt::Horizontal, this);
     m_splitter->setChildrenCollapsible(false);
@@ -2859,6 +2885,10 @@ void ContainerSettingsDialog::loadCurrentDraft()
         m_showOnTxCheck->setChecked(c.config.value("showOnTx").toBool(true));
         if(m_lockCheck) { m_lockCheck->setChecked(c.locked); }
         if(m_lockItemsCheck) { m_lockItemsCheck->setChecked(c.lockItemPositions); }
+        if(m_moveNote) {
+            m_moveNote->setVisible(c.linkedWaveNode || c.linkedHfAuto
+                                    || c.layout == ContentLayout::FreeCanvas);
+        }
 
         for(const QString& action:{QString("seedFreeCanvas"),QString("convertLegacyCanvas")}) {if(auto* button=findChild<QPushButton*>(action)) {button->setEnabled(!c.locked);}}
         if(m_layoutCombo) {m_layoutCombo->setEnabled(!c.locked);}

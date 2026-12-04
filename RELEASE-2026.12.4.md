@@ -89,6 +89,32 @@ feature description is in `RELEASE-2026.12.3.md`.
   solution, including the test projects. Open it from the `build` directory,
   where the `.vcxproj` files live.
 
+## 2026-12-04 container-editing hotfix
+
+Applied to the installed 2026.12.4 app after the initial release:
+
+- **Item drag restored.** `MeterWidget`'s built-in legacy item edit was present
+  in the source but never enabled and its signals were never connected. It now
+  follows **Lock items**: turn it off, Apply, OK, and the hand cursor appears
+  over the meter items. Drag the text or needle to its new place. The released
+  geometry is committed through the arrange controller. The "Amp-Out" text is
+  the stored item `Overlay 68,60`.
+- **Container menu hang fixed.** Container popup menus are parented to the
+  top-level window instead of the native child container, removing the
+  `QWidgetWindow ... must be a top level window` warning and the menu hang.
+- **Text overlays and spacers** are also body-draggable in a free-canvas
+  container.
+- The Container Settings dialog now carries these instructions.
+
+Installed hashes after the hotfix:
+
+- `NereusSDR.exe`: `468739E6D1A98CBACA0C7B8FEB54BCB29668AFBA5DB6B0ECD8CE6EFD48055CF2`
+- `NereusSDRLib.dll`: `907420B9828C604A0A46F08DF6CAEBA6557F3B205278CAE0F9A949FA83D0E3CF`
+- `NereusCore.dll`: `E0C667E056C2D36F3BC05556AE034007FFAADB2CF3A2A1E41D84916872557F98`
+
+The original 2026.12.4 MSI does not contain this hotfix; the installed app does.
+A hotfix installer is generated separately when needed.
+
 ## Not included
 
 - The GPU single-surface/offscreen research (`wd5y/gpu-single-surface`) is
