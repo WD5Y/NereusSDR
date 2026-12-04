@@ -307,7 +307,7 @@ public:
     bool isLocked() const { return m_locked; }
     void setLocked(bool locked);
     bool lockItemPositions() const { return m_lockItemPositions; }
-    void setLockItemPositions(bool locked) { m_lockItemPositions = locked; }
+    void setLockItemPositions(bool locked);
     bool isContainerEnabled() const { return m_enabled; }
     void setContainerEnabled(bool enabled);
     bool showOnRx() const { return m_showOnRx; }

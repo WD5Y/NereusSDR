@@ -27,6 +27,9 @@ public:
     explicit FreeCanvasSurface(QWidget* parent=nullptr);
     void project(const ContainerDocument&, const QHash<QString,QPointer<QWidget>>& views);
     void clearViews();
+    // Live Lock items change: stops body/handle drags and restores the
+    // cursors before the workspace document is reconciled.
+    void setItemPositionsLocked(bool locked);
     QRectF logicalRect(const QString&) const;
     QRect entryBoundary(const QString&) const;
     int contentHeight() const;

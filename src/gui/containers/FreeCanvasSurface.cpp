@@ -85,6 +85,13 @@ void FreeCanvasSurface::clearViews() {
     }
     m_leaves.clear();
 }
+void FreeCanvasSurface::setItemPositionsLocked(bool locked)
+{
+    if (m_document.lockItemPositions == locked) { return; }
+    m_document.lockItemPositions = locked;
+    if (locked && !m_active.isEmpty()) { finishGesture(true); }
+    syncPresentation();
+}
 void FreeCanvasSurface::project(const ContainerDocument& document,const QHash<QString,QPointer<QWidget>>& views) {
     if(document.lockItemPositions && !m_active.isEmpty()) {finishGesture(true);}
     m_document=document;

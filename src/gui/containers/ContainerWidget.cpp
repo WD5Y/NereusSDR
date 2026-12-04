@@ -1294,6 +1294,16 @@ void ContainerWidget::setLocked(bool locked)
     m_locked = locked;
     updateChrome();
 }
+void ContainerWidget::setLockItemPositions(bool locked)
+{
+    if (m_lockItemPositions == locked) { return; }
+    m_lockItemPositions = locked;
+    // Live change: stop the meter items' hand/drag immediately, before the
+    // workspace document is reconciled.
+    if (auto* host = qobject_cast<ContainerContentHost*>(m_content)) {
+        host->setItemEditEnabled(!locked);
+    }
+}
 void ContainerWidget::setContainerEnabled(bool enabled) { m_enabled = enabled; }
 void ContainerWidget::setShowOnRx(bool show) { m_showOnRx = show; }
 void ContainerWidget::setShowOnTx(bool show) { m_showOnTx = show; }

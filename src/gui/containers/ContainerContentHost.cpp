@@ -855,15 +855,23 @@ void ContainerContentHost::connectLegacyMeter(MeterWidget* meter)
         if (!menu.isEmpty()) { menu.exec(globalPosition); }
     });
 }
+void ContainerContentHost::setItemEditEnabled(bool enabled)
+{
+    // Free-canvas body/handle drags and the meter items' own hand drags are
+    // two separate paths; the Lock items switch owns both.
+    if (m_canvas) {
+        m_canvas->setItemPositionsLocked(!enabled);
+    }
+    for (MeterWidget* meter : meterSurfaces()) {
+        meter->setLegacyEditEnabled(enabled);
+    }
+}
 void ContainerContentHost::updateLegacyEdit()
 {
     // Lock items is the item-edit switch: off means the meter's own items
     // show the hand cursor and can be dragged. The container Lock does not
     // affect this, matching its tooltip ("Objects can still be adjusted").
-    const bool edit = !m_document.lockItemPositions;
-    for (MeterWidget* meter : meterSurfaces()) {
-        meter->setLegacyEditEnabled(edit);
-    }
+    setItemEditEnabled(!m_document.lockItemPositions);
 }
 void ContainerContentHost::attachFade(QWidget* widget, const ContentEntry& entry, const QJsonObject& context)
 {

@@ -1288,6 +1288,14 @@ void ContainerSettingsDialog::buildContainerPropertiesSection(QVBoxLayout* paren
                                          m_container && m_container->lockItemPositions());
     m_lockCheck->setToolTip(tr("Prevent moving or resizing this container and adding, removing or reordering its objects. Objects can still be adjusted."));
     m_lockItemsCheck->setToolTip(tr("Prevent the objects in this container from being moved, nudged or resized. Untick to move them again."));
+    // Lock items is a safety switch; apply it to the live container at once,
+    // not only when the draft is applied, so a checked box cannot leave the
+    // meter's hand/drag active.
+    connect(m_lockItemsCheck, &QCheckBox::toggled, this, [this](bool on) {
+        if (!m_loadingDraft && m_container) {
+            m_container->setLockItemPositions(on);
+        }
+    });
     m_hideTitleCheck         = makeCheck(QStringLiteral("Hide title"),
                                          m_container && !m_container->isTitleBarVisible());
     m_minimisesCheck         = makeCheck(QStringLiteral("Minimizes"),

@@ -927,7 +927,12 @@ void MeterWidget::contextMenuEvent(QContextMenuEvent* event)
 
 void MeterWidget::setLegacyEditEnabled(bool on)
 {
-    if (on == m_legacyEdit) { return; }
+    if (on == m_legacyEdit) {
+        // Keep the cursor truthful even when the state did not change (a
+        // stale hand from an earlier unlock must not survive a lock).
+        setCursor(on ? Qt::OpenHandCursor : Qt::ArrowCursor);
+        return;
+    }
     m_legacyEdit = on;
     if (!on) {
         m_legacyDragging = false;
