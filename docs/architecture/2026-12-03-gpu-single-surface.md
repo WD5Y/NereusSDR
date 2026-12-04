@@ -107,15 +107,22 @@ entire UI into it, but that is a much larger change.
    from `QWidget` under `NEREUS_GPU_SINGLE_SURFACE`; `GpuInstrumentOverlay`
    owns one spectrum render target on the shared device and drives the existing
    GPU path (`beginOffscreen` / `initialize` / `render` / `endOffscreen`), then
-   composites the readback below the instrument layers. The app now has **zero
-   RHI surfaces** and one offscreen device. The spectrum is the base layer, so
-   the waterfall, trace, grid and spectrum chrome all arrive through it.
+   composites the readback below the instrument layers. The **spectrum no
+   longer owns a surface**; it shares the overlay's offscreen device. This is
+   not literally a zero-surface build yet: `MeterWidget` still selects
+   `QRhiWidget` whenever `NEREUS_GPU_SPECTRUM` is on, and
+   `NEREUS_GPU_SINGLE_SURFACE` does not convert it, so its meter surfaces
+   remain until that class gets the same treatment as `PaintedTextureWidget`.
    Tested 2026-12-03 on the RX 9060 XT (D3D11, AMD driver 32.0.32029.2010):
    the app stayed alive, the spectrum initialized once (`QRhi backend: D3D11`),
    and the HF-Auto/WaveNode containers resolved their values from the helpers.
    Live measurement with the radio connected: **2.5% CPU / 1.1% GPU**, versus
-   **2.7% CPU / 1.1% GPU** for safe 2026.12.3. The display path is at its
-   ceiling; the remaining CPU is FFT/waterfall and DSP, not instrument raster.
+   **2.7% CPU / 1.1% GPU** for safe 2026.12.3, so the display-path change did
+   not move total CPU. A later trace showed the GUI thread is the largest
+   consumer (about 45% of one core) and painting is only part of it:
+   `UpdateRequest` on the main window and floating containers dominates, with
+   the spectrum and meter paints next. The remaining CPU is not only
+   FFT/waterfall and DSP.
 
    Testing note: Windows Firewall rules are per executable path. A build run
    from an unlisted path (for example the deploy tree's `bin\Release`) receives
