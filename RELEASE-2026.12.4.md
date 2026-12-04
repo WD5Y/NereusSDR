@@ -41,7 +41,8 @@ feature description is in `RELEASE-2026.12.3.md`.
 
 - Release build: `NereusCore`, `NereusSDRLib` and `NereusSDR` built and linked
   with 0 errors. `NereusSDR --version` reports `NereusSDR 2026.12.4`.
-- Tests: 9/10 passed with the rebuilt 2026.12.4 library:
+- Tests: **10/10 passed** with the rebuilt 2026.12.4 library, with the test
+  suite enabled (`-DNEREUS_BUILD_TESTS=ON`):
   - `tst_stage_guard` 7/7
   - `tst_power_servo` 11/11
   - `tst_audio_engine_multi_slice_mix` 17/17
@@ -50,15 +51,12 @@ feature description is in `RELEASE-2026.12.3.md`.
   - `tst_tx_channel_eq_setters` 17/17
   - `tst_tx_channel_leveler_alc_setters` 22/22
   - `tst_tx_channel_cfc_cpdr_cessb_setters` 50/50
-  - `tst_remote_transmit_client`
-  - `tst_remote_keying` could not run in this build environment: its remote
-    fixture (`nereus_dtls_startup_fixture` and the pairing/rendezvous peers)
-    does not build here because the libdatachannel FetchContent tree is missing
-    the `plog/Log.h` and `srtp.h` headers. This is a test-fixture environment
-    issue, not a 2026.12.4 change; the test passed in the 2026.12.3
-    environment where the fixture was available. The nine tests above cover
-    every changed code path, and the waterfall change does not touch the
-    remote-keying path.
+  - `tst_remote_transmit_client` passed (0.60 s)
+  - `tst_remote_keying` passed (16.16 s) with its DTLS/Juice fixtures
+  - The earlier remote-keying limitation was the opt-in test suite not being
+    configured (`NEREUS_BUILD_TESTS=OFF`) plus a stale dependency state. With
+    tests enabled and the libdatachannel/plog/libsrtp headers present, the
+    fixture builds and the test runs green.
 - `scripts/windows/verify-wd5y.ps1`: 17/17 checks passed.
 - Visual check after install: HF-Auto and WaveNode helper faces render, and
   the waterfall/trace are visually identical to 2026.12.3.
