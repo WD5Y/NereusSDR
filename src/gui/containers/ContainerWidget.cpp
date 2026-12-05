@@ -990,6 +990,7 @@ void ContainerWidget::contextMenuEvent(QContextMenuEvent *event)
         menu.addAction(isFloating() ? tr("Return") : tr("Pop Out"), this, [this] { m_btnFloat->click(); });
     }
     menu.addAction(tr("Container Settings…"), this, [this] { emit settingsRequested(); });
+    addGroupMenu(menu);
     menu.addAction(tr("Hide container (retain placement)"), this,
                    [this] { emit hideContainerRequested(); });
     if (m_popOutShell) {
