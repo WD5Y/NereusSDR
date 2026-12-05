@@ -222,6 +222,8 @@ mw0lge@grange-lane.co.uk
 #include <QPoint>
 #include <QSize>
 #include <QColor>
+#include <QList>
+#include <QPair>
 #include <QString>
 #include <cstdint>
 #include <functional>
@@ -336,6 +338,9 @@ public:
     void setFillHeight(bool fillHeight);
     bool allowAmpView() const { return m_allowAmpView; }
     void setAllowAmpView(bool allow);
+    // The group pallets this container can be moved into (id, name), set by
+    // the manager; shown as "Move into Group" in both menus.
+    void setGroupTargets(const QList<QPair<QString, QString>>& targets);
     // Workspace preview only: the window of one popped-out object. Its
     // height follows its content until the operator resizes it in height
     // (corner, or the bottom edge while arranging); that resize turns auto
@@ -505,6 +510,8 @@ signals:
     // a valid destination commits; Escape or a lost mouse grab cancels.
     void moveToEdgeRequested(DockEdge edge);
     void placeFreeRequested();
+    // Move this container into a group pallet (the right-click action).
+    void moveToGroupRequested(const QString& groupId);
     void edgeDragStarted();
     void edgeDragMoved(const QPoint& globalPos);
     void edgeDragFinished(const QPoint& globalPos);
@@ -575,6 +582,7 @@ private:
     void resizeQrzFrame(const QSize& frame);
     void requestPinOnTop(bool pin);
     void populateWorkspaceMenu(QMenu& menu);
+    void addGroupMenu(QMenu& menu);
     void buildUI();
     void updateTitleBar();
     void updateTitle();
@@ -692,6 +700,7 @@ private:
     QString m_frameRule;
     QString m_chromeRules;
     QString m_holderRule;
+    QList<QPair<QString, QString>> m_groupTargets;
     QWidget* m_content{nullptr};
     HfAutoControls* m_hfAutoControls{nullptr};
     QWidget* m_waveNodeControls{nullptr};

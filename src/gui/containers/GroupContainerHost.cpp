@@ -24,6 +24,9 @@ GroupContainerHost::GroupContainerHost(QWidget* parent)
     setObjectName(QStringLiteral("groupContainerHost"));
     setAutoFillBackground(false);
     setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
+    // The host scrolls its body; it must never force its tier larger than the
+    // space the console gives it, or the bottom scrollbar is clipped away.
+    setMinimumSize(0, 0);
     auto* outer = new QVBoxLayout(this);
     outer->setContentsMargins(0, 0, 0, 0);
     outer->setSpacing(0);
@@ -32,10 +35,12 @@ GroupContainerHost::GroupContainerHost(QWidget* parent)
     m_scroll->setFrameShape(QFrame::NoFrame);
     m_scroll->setWidgetResizable(false);
     m_scroll->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
+    m_scroll->setMinimumSize(0, 0);
     m_scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAsNeeded);
     m_scroll->setVerticalScrollBarPolicy(Qt::ScrollBarAsNeeded);
     m_body = new QWidget(m_scroll);
     m_body->setObjectName(QStringLiteral("groupContainerBody"));
+    m_body->setMinimumSize(0, 0);
     auto* bodyLayout = new QVBoxLayout(m_body);
     bodyLayout->setContentsMargins(0, 0, 0, 0);
     bodyLayout->setSpacing(0);
@@ -97,6 +102,10 @@ void GroupContainerHost::setContainers(const QList<QWidget*>& widgets)
     for (int i = m_splitter->count() - 1; i >= 0; --i) {
         QWidget* w = m_splitter->widget(i);
         if (!widgets.contains(w)) {
+            if (w->property("groupBaseMinW").isValid()) {
+                w->setMinimumWidth(w->property("groupBaseMinW").toInt());
+                w->setMinimumHeight(w->property("groupBaseMinH").toInt());
+            }
             w->hide();
             w->setParent(nullptr);
         }
@@ -112,6 +121,44 @@ void GroupContainerHost::setContainers(const QList<QWidget*>& widgets)
     }
     const bool membershipChanged = (m_splitter->count() != previousCount) || (m_lastOrder != widgets);
     m_lastOrder = widgets;
+    for (QWidget* w : widgets) {
+        if (w == nullptr) {
+            continue;
+        }
+        if (!w->property("groupBaseMinW").isValid()) {
+            w->setProperty("groupBaseMinW", w->minimumWidth());
+            w->setProperty("groupBaseMinH", w->minimumHeight());
+        }
+        const int baseW = w->property("groupBaseMinW").toInt();
+        const int baseH = w->property("groupBaseMinH").toInt();
+        if (widgets.size() > 1) {
+            // Keep each panel at its natural face along the group; the
+            // splitter then gives the remaining room to the others instead
+            // of crushing this one's items.
+            const int naturalW = w->property("groupNaturalWidth").toInt();
+            const int naturalH = w->property("groupNaturalHeight").toInt();
+            if (m_splitter->orientation() == Qt::Vertical) {
+                w->setMinimumWidth(baseW);
+                w->setMinimumHeight(qMax(baseH, naturalH));
+            } else {
+                w->setMinimumWidth(qMax(baseW, naturalW));
+                w->setMinimumHeight(baseH);
+            }
+        } else {
+            w->setMinimumWidth(baseW);
+            w->setMinimumHeight(baseH);
+        }
+        if (widgets.size() == 1) {
+            // A lone panel is the pallet: it fills along the group axis and
+            // scrolls its own contents, so the host itself must be free to
+            // shrink to the tier (otherwise its scrollbar is clipped).
+            if (m_splitter->orientation() == Qt::Vertical) {
+                w->setMinimumHeight(0);
+            } else {
+                w->setMinimumWidth(0);
+            }
+        }
+    }
     QList<int> naturalW;
     QList<int> naturalH;
     for (QWidget* w : widgets) {
@@ -160,20 +207,10 @@ void GroupContainerHost::setExtents(const QList<int>& extents)
 
 int GroupContainerHost::contentMinimumWidth() const
 {
-    const bool vertical = m_splitter->orientation() == Qt::Vertical;
-    int minimum = 0;
-    for (int i = 0; i < m_splitter->count(); ++i) {
-        QWidget* w = m_splitter->widget(i);
-        if (w == nullptr || w->isHidden()) {
-            continue;
-        }
-        const int child = qMax(w->minimumWidth(), w->minimumSizeHint().width());
-        minimum = vertical ? qMax(minimum, child) : minimum + child;
-    }
-    if (!vertical) {
-        minimum += m_splitter->handleWidth() * qMax(0, m_splitter->count() - 1);
-    }
-    return minimum;
+    // The host scrolls its children instead of squeezing them, so it does not
+    // impose their combined width on the pallet. A group can be narrowed to
+    // the tier and shows its horizontal bar; the amber flag says why.
+    return 0;
 }
 
 int GroupContainerHost::preferredContentHeight() const
@@ -314,26 +351,65 @@ void GroupContainerHost::refit()
     const int viewportW = m_scroll->viewport()->width();
     const int viewportH = m_scroll->viewport()->height();
     const int crossViewport = vertical ? viewportW : viewportH;
-    updateOverflowFlag((total + handles > viewport) || (crossMin > crossViewport));
-    const int bodyW = vertical ? qMax(viewportW, crossMin) : qMax(viewportW, total + handles);
-    const int bodyH = vertical ? qMax(viewportH, total + handles) : qMax(viewportH, crossMin);
+    const bool single = m_splitter->count() == 1;
+    QList<bool> stretch;
+    int stretchTotal = 0;
+    for (int i = 0; i < m_splitter->count(); ++i) {
+        QWidget* w = m_splitter->widget(i);
+        const bool canStretch = w != nullptr && w->property("groupStretch").toBool();
+        stretch.append(canStretch);
+        if (canStretch) {
+            stretchTotal += base.at(i);
+        }
+    }
+    const int extra = viewport - (total + handles);
+    const bool alongOverflow = !single && (total + handles > viewport);
+    updateOverflowFlag(alongOverflow || (crossMin > crossViewport));
+    int bodyW = vertical ? qMax(viewportW, crossMin) : (total + handles);
+    int bodyH = vertical ? (total + handles) : qMax(viewportH, crossMin);
+    QList<int> targets;
+    if (single) {
+        // One panel is the pallet: it fills, and its own Fill handles its
+        // content (as Main Panel 1 did before it became a group).
+        bodyW = vertical ? qMax(viewportW, crossMin) : viewportW;
+        bodyH = vertical ? viewportH : qMax(viewportH, crossMin);
+        targets.append(vertical ? bodyH : bodyW);
+    } else if (extra > 0 && stretchTotal > 0) {
+        // Fill the pallet by growing only the panels that can stretch
+        // without distorting (single-face meters, applet stacks). A
+        // multi-item legacy face such as WaveNode keeps its natural width.
+        bodyW = vertical ? qMax(viewportW, crossMin) : viewportW;
+        bodyH = vertical ? viewportH : qMax(viewportH, crossMin);
+        const double ratio = double(stretchTotal + extra) / stretchTotal;
+        for (int i = 0; i < base.size(); ++i) {
+            targets.append(stretch.at(i) ? qRound(base.at(i) * ratio) : base.at(i));
+        }
+    } else {
+        // No stretchable panel, or the panels do not fit: keep their sizes
+        // and let the pallet show the remaining space or scroll.
+        targets = base;
+    }
     m_body->setMinimumSize(0, 0);
     m_body->resize(bodyW, bodyH);
     m_splitter->setMinimumSize(0, 0);
-    const int available = vertical ? bodyH : bodyW;
-    const double ratio = double(available) / total;
-    QList<int> targets;
-    targets.reserve(base.size());
-    double running = 0;
-    int assigned = 0;
-    for (int i = 0; i < base.size(); ++i) {
-        running += base.at(i) * ratio;
-        int target = qRound(running) - assigned;
-        target = qMax(1, target);
-        targets.append(target);
-        assigned += target;
-    }
     m_splitter->setSizes(targets);
+    if (single) {
+        // A lone panel keeps its natural cross size (so its face is not
+        // distorted) and the host scrolls. Start that scroll centred, so the
+        // panel reads as centred in the pallet rather than pushed to one side.
+        const int crossBody = vertical ? bodyW : bodyH;
+        const int crossView = vertical ? viewportW : viewportH;
+        if (crossBody > crossView) {
+            const int centre = (crossBody - crossView) / 2;
+            QTimer::singleShot(0, this, [this, vertical, centre] {
+                QScrollBar* bar = vertical ? m_scroll->horizontalScrollBar()
+                                           : m_scroll->verticalScrollBar();
+                if (bar->maximum() >= centre) {
+                    bar->setValue(centre);
+                }
+            });
+        }
+    }
     m_fitting = false;
 }
 

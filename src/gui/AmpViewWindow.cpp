@@ -67,6 +67,7 @@ mw0lge@grange-lane.co.uk
 #include "core/AppSettings.h"
 #include "core/dsp/Ps3DisplayAdapter.h"
 #include "core/session/PureSignalSessionFacade.h"
+#include "gui/containers/ContainerManager.h"
 #include "models/RadioModel.h"
 #include "gui/styles/WorkspacePreview.h"
 #include "gui/PureSignalViewStyle.h"
@@ -74,11 +75,13 @@ mw0lge@grange-lane.co.uk
 #include <QByteArray>
 #include <QCheckBox>
 #include <QCloseEvent>
+#include <QContextMenuEvent>
 #include <QDateTime>
 #include <QGridLayout>
 #include <QGuiApplication>
 #include <QHideEvent>
 #include <QLabel>
+#include <QMenu>
 #include <QScreen>
 #include <QShowEvent>
 #include <QSignalBlocker>
@@ -123,10 +126,12 @@ AmpViewWindow::AmpViewWindow(RadioModel* radioModel,
                              PureSignal* pureSignal,
                              QWidget* parent,
                              bool embedded,
-                             bool preview)
+                             bool preview,
+                             ContainerManager* containerManager)
     : QDialog(parent)
     , m_embedded(embedded)
     , m_preview(preview)
+    , m_containerManager(containerManager)
 {
     setObjectName(QStringLiteral("ampViewWindow"));
     setWindowTitle(QStringLiteral("AmpView 1.0")); // AmpView.Designer.cs:223
@@ -551,6 +556,44 @@ void AmpViewWindow::updateReadout()
                  ampLabel, formatted(values.magnitudeAmp, 3),
                  correctionLabel, formatted(values.magnitudeCorrection, 3),
                  formatted(values.phaseAmp, 1), formatted(values.phaseCorrection, 1)));
+}
+
+void AmpViewWindow::contextMenuEvent(QContextMenuEvent* event)
+{
+    if (m_embedded || m_preview || m_containerManager == nullptr) {
+        QDialog::contextMenuEvent(event);
+        return;
+    }
+    QMenu menu(this);
+    const auto targets = m_containerManager->ampViewDockTargets();
+    QMenu* install = menu.addMenu(tr("Install in Main Panel"));
+    for (const auto& target : targets) {
+        QAction* action = install->addAction(
+            target.second.isEmpty() ? tr("Pallet") : target.second);
+        action->setData(target.first);
+    }
+    if (targets.isEmpty()) {
+        install->addAction(tr("No pallets available"))->setEnabled(false);
+    }
+    menu.addSeparator();
+    QAction* keep = menu.addAction(tr("Keep as separate window"));
+    keep->setCheckable(true);
+    keep->setChecked(!m_containerManager->ampViewDocked());
+    QAction* chosen = menu.exec(event->globalPos());
+    event->accept();
+    if (chosen == nullptr) {
+        return;
+    }
+    if (chosen == keep) {
+        m_containerManager->detachAmpView();
+        return;
+    }
+    const QString groupId = chosen->data().toString();
+    if (groupId.isEmpty()) {
+        return;
+    }
+    m_containerManager->installAmpViewInGroup(groupId);
+    hide();
 }
 
 void AmpViewWindow::closeEvent(QCloseEvent* event)

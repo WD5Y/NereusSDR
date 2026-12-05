@@ -1244,7 +1244,20 @@ void ContainerContentHost::projectStackRows()
     const bool wantFill = fillSetting && responsiveBaseHeight <= 0 && fittedGridHeight < 0;
     if (fillSetting && !wantFill) { restoreFitted(); }
     // Workspace preview: header slots still need placing without bar rows.
-    if (responsiveBaseHeight <= 0 && headerGap == 0 && fittedGridHeight < 0 && !fillSetting) { return; }
+    if (responsiveBaseHeight <= 0 && headerGap == 0 && fittedGridHeight < 0 && !fillSetting) {
+        // A plain vertical stack still needs its natural height reserved:
+        // widgetResizable(true) otherwise squeezes the rows into the viewport
+        // instead of letting the scroll area appear. This is what made the
+        // Main 1 applet column compress when its group pallet got short.
+        m_body->setMinimumHeight(qRound(qMin(double(QWIDGETSIZE_MAX), fixedHeight)));
+        updateGrips();
+        const int preferred = preferredContentHeight();
+        if (preferred != m_lastPreferredHeight) {
+            m_lastPreferredHeight = preferred;
+            emit preferredContentHeightChanged();
+        }
+        return;
+    }
     double scale = 1.0;
     if (responsiveBaseHeight > 0) {
         // Workspace preview, auto height: the bars scale by the width the

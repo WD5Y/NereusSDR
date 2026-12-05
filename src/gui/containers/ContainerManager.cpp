@@ -1462,6 +1462,8 @@ void ContainerManager::reconcileWorkspace(const WorkspaceDocument& document)
             // Workspace preview: edges, free placement and the edge drag.
             connect(c, &ContainerWidget::moveToEdgeRequested, this,
                     [this, id = d.id](DockEdge edge) { moveContainerToEdge(id, edge); });
+            connect(c, &ContainerWidget::moveToGroupRequested, this,
+                    [this, id = d.id](const QString& groupId) { moveContainerToGroup(id, groupId, -1); });
             connect(c, &ContainerWidget::placeFreeRequested, this,
                     [this, id = d.id] { placeContainerFree(id); });
             connect(c, &ContainerWidget::edgeDragStarted, this, [this, id = d.id] {
@@ -1760,6 +1762,21 @@ void ContainerManager::reconcileWorkspace(const WorkspaceDocument& document)
         }
     }
     const qint64 walkNs = timing.nsecsElapsed();
+    QList<QPair<QString, QString>> groupTargets;
+    for (const auto& g : document.containers) {
+        if (isGroupHost(g)) {
+            groupTargets.append({g.id, g.name});
+        }
+    }
+    for (auto* c : m_containers) {
+        QList<QPair<QString, QString>> targets;
+        for (const auto& g : groupTargets) {
+            if (g.first != c->id()) {
+                targets.append(g);
+            }
+        }
+        c->setGroupTargets(targets);
+    }
     layoutGroupHosts(document);
     if (edgeMode()) {
         layoutEdgeStrips(document);
@@ -2079,6 +2096,20 @@ void ContainerManager::layoutGroupHosts(const WorkspaceDocument& document)
                 continue;
             }
             if (auto* w = container(child.id)) {
+                int visibleRows = -1;
+                if (auto* host = contentHost(child.id)) {
+                    visibleRows = 0;
+                    for (const auto& row : host->entryRows()) {
+                        if (row.presentationVisible) {
+                            ++visibleRows;
+                        }
+                    }
+                }
+                // A multi-item legacy face (WaveNode) must not be stretched;
+                // a single-face meter or an applet stack can take the room.
+                // Unknown content (no host) is treated as a fixed face.
+                w->setProperty("groupStretch",
+                               child.fillHeight || (visibleRows >= 0 && visibleRows <= 1));
                 // The size the child had before it joined the group: a
                 // meter container's hint is much smaller than its face, so
                 // the group must keep the saved size to avoid squeezing it.
@@ -2166,6 +2197,136 @@ void ContainerManager::setGroupAmpView(const QString& groupId, bool allow)
     if (document != m_store->snapshot()) {
         commitWorkspace(document, document.revision);
     }
+}
+
+QString ContainerManager::ensureAmpViewContainer(WorkspaceDocument& document)
+{
+    for (auto& d : document.containers) {
+        if (d.config.value(QStringLiteral("helperContainer")).toString()
+            == QLatin1String("helper.ampview")) {
+            d.visible = true;
+            d.allowAmpView = true;
+            return d.id;
+        }
+    }
+    ContainerDocument amp;
+    amp.id = QUuid::createUuid().toString(QUuid::WithoutBraces);
+    amp.name = tr("AmpView");
+    amp.layout = ContentLayout::VerticalStack;
+    amp.dockMode = DockMode::PanelDocked;
+    amp.visible = true;
+    amp.fillHeight = true;
+    amp.allowAmpView = true;
+    amp.config[QStringLiteral("helperContainer")] = QStringLiteral("helper.ampview");
+    amp.config[QStringLiteral("enabled")] = true;
+    ContentEntry entry;
+    entry.id = QUuid::createUuid().toString(QUuid::WithoutBraces);
+    entry.typeId = QStringLiteral("helper.ampview");
+    entry.name = tr("AmpView");
+    entry.visible = true;
+    amp.contents.append(entry);
+    document.containers.append(amp);
+    return amp.id;
+}
+
+QList<QPair<QString, QString>> ContainerManager::ampViewDockTargets() const
+{
+    QList<QPair<QString, QString>> targets;
+    if (!m_store) {
+        return targets;
+    }
+    const WorkspaceDocument document = m_store->snapshot();
+    for (const auto& d : document.containers) {
+        if (isGroupHost(d)) {
+            targets.append(qMakePair(d.id, d.name));
+        }
+    }
+    return targets;
+}
+
+void ContainerManager::installAmpViewInGroup(const QString& groupId)
+{
+    if (!m_store || m_reconciling) {
+        return;
+    }
+    WorkspaceDocument document = m_store->snapshot();
+    int groupIndex = -1;
+    for (int i = 0; i < document.containers.size(); ++i) {
+        if (document.containers[i].id == groupId) {
+            groupIndex = i;
+            break;
+        }
+    }
+    if (groupIndex < 0 || !isGroupHost(document.containers[groupIndex])) {
+        return;
+    }
+    const QString ampId = ensureAmpViewContainer(document);
+    int ampIndex = -1;
+    for (int i = 0; i < document.containers.size(); ++i) {
+        if (document.containers[i].id == ampId) {
+            ampIndex = i;
+            break;
+        }
+    }
+    if (ampIndex < 0) {
+        return;
+    }
+    ContainerDocument amp = document.containers.takeAt(ampIndex);
+    amp.groupParentId = groupId;
+    amp.dockMode = DockMode::PanelDocked;
+    amp.visible = true;
+    amp.allowAmpView = true;
+    amp.screen.reset();
+    amp.home.reset();
+    amp.geometryPane.reset();
+    int insertAt = document.containers.size();
+    for (int i = document.containers.size() - 1; i >= 0; --i) {
+        if (document.containers[i].groupParentId == groupId) {
+            insertAt = i + 1;
+            break;
+        }
+    }
+    document.containers.insert(insertAt, amp);
+    if (document != m_store->snapshot()) {
+        commitWorkspace(document, document.revision);
+    }
+}
+
+void ContainerManager::detachAmpView()
+{
+    if (!m_store || m_reconciling) {
+        return;
+    }
+    WorkspaceDocument document = m_store->snapshot();
+    bool changed = false;
+    for (auto& d : document.containers) {
+        if (d.config.value(QStringLiteral("helperContainer")).toString()
+            == QLatin1String("helper.ampview")) {
+            if (!d.groupParentId.isEmpty() || d.visible) {
+                d.groupParentId.clear();
+                d.visible = false;
+                changed = true;
+            }
+        }
+    }
+    if (changed) {
+        commitWorkspace(document, document.revision);
+    }
+}
+
+bool ContainerManager::ampViewDocked() const
+{
+    if (!m_store) {
+        return false;
+    }
+    const WorkspaceDocument document = m_store->snapshot();
+    for (const auto& d : document.containers) {
+        if (d.config.value(QStringLiteral("helperContainer")).toString()
+            == QLatin1String("helper.ampview")) {
+            return !d.groupParentId.isEmpty() && d.visible;
+        }
+    }
+    return false;
 }
 
 ContainerManager::GroupDropTarget ContainerManager::groupDropTargetAt(const QPoint& global) const

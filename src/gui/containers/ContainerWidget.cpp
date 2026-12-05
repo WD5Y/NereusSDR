@@ -792,6 +792,33 @@ void ContainerWidget::resizeEvent(QResizeEvent* event)
     }
 }
 
+void ContainerWidget::setGroupTargets(const QList<QPair<QString, QString>>& targets)
+{
+    m_groupTargets = targets;
+}
+
+void ContainerWidget::addGroupMenu(QMenu& menu)
+{
+    QList<QPair<QString, QString>> targets;
+    for (const auto& target : m_groupTargets) {
+        if (target.first != m_id) {
+            targets.append(target);
+        }
+    }
+    if (targets.isEmpty()) {
+        return;
+    }
+    auto* group = menu.addMenu(tr("Move into Group"));
+    group->setToolTip(tr("Move this container into a group pallet."));
+    for (const auto& target : targets) {
+        const QString name = target.second.isEmpty() ? target.first : target.second;
+        auto* action = group->addAction(name, this, [this, id = target.first] {
+            emit moveToGroupRequested(id);
+        });
+        action->setToolTip(tr("Move this container into the %1 pallet.").arg(name));
+    }
+}
+
 void ContainerWidget::populateWorkspaceMenu(QMenu& menu)
 {
     addQrzCollapseAction(menu);
@@ -831,6 +858,7 @@ void ContainerWidget::populateWorkspaceMenu(QMenu& menu)
     // The switch, not a Shift hold: choosing it while Shift is held turns
     // the switch on.
     arrange->setChecked(m_arrangeSwitchOn);
+    addGroupMenu(menu);
     if (auto* host = qobject_cast<ContainerContentHost*>(m_content)) {
         menu.addSeparator();
         host->addContentsMenu(menu);

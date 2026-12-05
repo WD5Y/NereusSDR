@@ -23104,6 +23104,7 @@ PsForm* MainWindow::ensurePsForm()
         PureSignal* coordinator =
             (m_radioModel ? m_radioModel->pureSignal() : nullptr);
         m_psForm = new PsForm(m_radioModel, coordinator, this);
+        m_psForm->setContainerManager(m_containerManager);
         connect(m_psForm, &PsForm::showTwoToneMeasurementsChanged,
                 this, &MainWindow::setImdMeasurementsShown);
     }
@@ -23115,6 +23116,9 @@ void MainWindow::restoreAmpViewOnStartup()
     // AmpView is a child of the PureSignal window, so it needs that window's
     // object graph to exist. Create it hidden and restore only AmpView.
     if (!AmpViewWindow::shouldReopen()) { return; }
+    // Inside a pallet: the docked helper is the AmpView, so do not also
+    // restore the standalone dialog.
+    if (m_containerManager && m_containerManager->ampViewDocked()) { return; }
     ensurePsForm()->restoreAmpView();
 }
 

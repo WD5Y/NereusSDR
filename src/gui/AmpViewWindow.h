@@ -84,6 +84,7 @@ mw0lge@grange-lane.co.uk
 
 class QCheckBox;
 class QCloseEvent;
+class QContextMenuEvent;
 class QHideEvent;
 class QLabel;
 class QShowEvent;
@@ -93,6 +94,7 @@ class QWidget;
 namespace NereusSDR {
 
 class AmpViewChart;
+class ContainerManager;
 class PureSignal;
 class PureSignalSessionFacade;
 class RadioModel;
@@ -109,7 +111,8 @@ public:
                            PureSignal* pureSignal = nullptr,
                            QWidget* parent = nullptr,
                            bool embedded = false,
-                           bool preview = false);
+                           bool preview = false,
+                           ContainerManager* containerManager = nullptr);
     ~AmpViewWindow() override;
 
     /// True when AmpView was visible at the last Nereus exit.
@@ -124,6 +127,7 @@ public:
 
 protected:
     void closeEvent(QCloseEvent* event) override;
+    void contextMenuEvent(QContextMenuEvent* event) override;
     void hideEvent(QHideEvent* event) override;
     void showEvent(QShowEvent* event) override;
 
@@ -149,6 +153,7 @@ private:
     void applyPresentationStyle();
 
     QPointer<PureSignalSessionFacade> m_facade;
+    ContainerManager* m_containerManager{nullptr};
     bool m_exitPersisted{false};
     bool m_userOpen{false};
     bool m_embedded{false};

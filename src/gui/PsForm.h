@@ -98,6 +98,7 @@ class QWidget;
 namespace NereusSDR {
 
 class AmpViewWindow;
+class ContainerManager;
 class DspAssetDialog;
 class RadioModel;
 class PureSignal;
@@ -166,6 +167,10 @@ public:
     /// Create/reuse the AmpView singleton and show it. Used by the AmpView
     /// button and by startup restore when AmpView was open at the last exit.
     void restoreAmpView();
+
+    /// The workspace manager that owns the main-panel pallets, so the
+    /// standalone AmpView dialog can install itself in one or stay outside.
+    void setContainerManager(ContainerManager* manager);
 
     // Returns true when the dialog is currently in collapsed (Advanced)
     // mode (560x60 strip).  False when expanded (560x300 full form).
@@ -331,6 +336,7 @@ private:
     // cycles.  Mirrors Thetis PSForm.cs:454-464 btnPSAmpView_Click +
     // PSForm.cs FixAmpViewOnTop pattern [v2.10.3.13].
     AmpViewWindow* m_ampView{nullptr};
+    ContainerManager* m_containerManager{nullptr};
     QPointer<DspAssetDialog> m_assetDialog;
     QSet<quint32> m_pendingActions;
 };

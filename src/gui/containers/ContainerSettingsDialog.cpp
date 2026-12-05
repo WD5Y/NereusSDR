@@ -1434,6 +1434,71 @@ void ContainerSettingsDialog::buildContainerPropertiesSection(QVBoxLayout* paren
     row2->addWidget(m_highlightCheck);
     row2->addStretch();
 
+    // Workspace-wide lock switches: the two locks are separate features, so
+    // each gets its own all/none pair. They apply to every container and are
+    // committed through the same draft as Apply, so they persist.
+    auto* lockAllRow = new QHBoxLayout;
+    lockAllRow->setContentsMargins(0, 0, 0, 0);
+    lockAllRow->setSpacing(6);
+    lockAllRow->addWidget(new QLabel(tr("All containers:"), bar));
+    auto* lockAll = makeBtn(tr("Lock all"), bar);
+    lockAll->setObjectName("lockAllContainers");
+    lockAll->setToolTip(tr("Lock the place and membership of every container."));
+    auto* unlockAll = makeBtn(tr("Unlock all"), bar);
+    unlockAll->setObjectName("unlockAllContainers");
+    unlockAll->setToolTip(tr("Unlock every container."));
+    auto* lockAllItems = makeBtn(tr("Lock all items"), bar);
+    lockAllItems->setObjectName("lockAllItems");
+    lockAllItems->setToolTip(tr("Freeze the objects in every container."));
+    auto* unlockAllItems = makeBtn(tr("Unlock all items"), bar);
+    unlockAllItems->setObjectName("unlockAllItems");
+    unlockAllItems->setToolTip(tr("Let the objects in every container move again."));
+    lockAllRow->addWidget(lockAll);
+    lockAllRow->addWidget(unlockAll);
+    lockAllRow->addWidget(lockAllItems);
+    lockAllRow->addWidget(unlockAllItems);
+    lockAllRow->addStretch();
+    outer->addLayout(lockAllRow);
+
+    const auto applyAllLocks = [this](bool itemLock, bool value) {
+        if (m_editSession) {
+            saveCurrentDraft();
+            WorkspaceDocument draft = m_editSession->draft();
+            for (auto& c : draft.containers) {
+                if (itemLock) {
+                    c.lockItemPositions = value;
+                } else {
+                    c.locked = value;
+                }
+            }
+            m_editSession->setDraft(draft);
+            QCheckBox* box = itemLock ? m_lockItemsCheck : m_lockCheck;
+            if (box) {
+                const QSignalBlocker blocker(box);
+                box->setChecked(value);
+            }
+            applyDraft();
+            return;
+        }
+        if (!m_manager) {
+            return;
+        }
+        for (auto* c : m_manager->allContainers()) {
+            if (c == nullptr) {
+                continue;
+            }
+            if (itemLock) {
+                c->setLockItemPositions(value);
+            } else {
+                c->setLocked(value);
+            }
+        }
+    };
+    connect(lockAll, &QPushButton::clicked, this, [applyAllLocks] { applyAllLocks(false, true); });
+    connect(unlockAll, &QPushButton::clicked, this, [applyAllLocks] { applyAllLocks(false, false); });
+    connect(lockAllItems, &QPushButton::clicked, this, [applyAllLocks] { applyAllLocks(true, true); });
+    connect(unlockAllItems, &QPushButton::clicked, this, [applyAllLocks] { applyAllLocks(true, false); });
+
     m_btnDuplicate = makeBtn(QStringLiteral("Duplicate"), bar);
     m_btnDelete    = makeBtn(QStringLiteral("Delete"),    bar);
     m_btnDelete->setStyleSheet(

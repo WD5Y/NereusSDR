@@ -238,6 +238,13 @@ public:
     // Group "Allow AmpView": ensure an AmpView helper container is a child of
     // the group (create it when needed), or release it when turned off.
     void setGroupAmpView(const QString& groupId, bool allow);
+    // Standalone AmpView dialog: install the helper in a pallet, or keep the
+    // dialog outside (detached from every group). Targets are the group
+    // pallets, by id and display name.
+    QList<QPair<QString, QString>> ampViewDockTargets() const;
+    void installAmpViewInGroup(const QString& groupId);
+    void detachAmpView();
+    bool ampViewDocked() const;
     // Windows native window move ended (WM_EXITSIZEMOVE); hwnd is the shell.
     void onNativeMoveFinished(quintptr hwnd);
     void reconcileWorkspace(const WorkspaceDocument& document);
@@ -587,6 +594,7 @@ private:
     bool m_hfHelperEnabled = false;
     bool m_waveNodeHelperEnabled = false;
     QString m_waveNodeSpectrumId;
+    QString ensureAmpViewContainer(WorkspaceDocument& document);
     // Hide when slice not open: the open slice ids, once any is reported.
     QSet<int> m_openSlices;
     bool m_sliceOpenKnown = false;
