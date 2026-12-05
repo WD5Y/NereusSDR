@@ -126,11 +126,11 @@ package includes the container-editing fixes, the RF-spectrum IMD3 overlay
 and the WaveNode Shoulder selector:
 
 - `NereusSDR-2026.12.4-Hotfix-Windows-x64.msi`
-- Size: 227,651,584 bytes
-- SHA-256: `932D6B386BAD88E16F030AA87DDF17EBF17A6EF9F69C8804C37314AAA33F03F6`
+- Size: 227,655,680 bytes
+- SHA-256: `90AA5D254DCCAE90BC1AE7DE18A79FAC288D78BCFC63899C75061FFAE6CDA9C5`
 - Installed over 2026.12.4; `NereusSDR --version` reports
-  `NereusSDR 2026.12.4`. The MSI product version is 1.12.4.7 so it upgrades
-  the original 1.12.4 and the 1.12.4.1 through 1.12.4.6 packages.
+  `NereusSDR 2026.12.4`. The MSI product version is 1.12.4.8 so it upgrades
+  the original 1.12.4 and the 1.12.4.1 through 1.12.4.7 packages.
   Shortcuts remain `NereusSDR 2026.12.4`.
 - The installed app connects to the Anvelina Pro 3 with this package.
 
@@ -171,13 +171,19 @@ Added to the installed 2026.12.4 app.
   shown or hidden, and whenever the console is resized. Untick it to keep the
   applets' natural heights and the scrollbar. It is on by default for
   vertical stacks and saved per container.
+- **Clearer RX-bypass wording.** On the Anvelina Pro 3 the Ext 2 on TX box now
+  reads **RX Bypass on TX (amp feedback)**, with a tooltip explaining that it
+  routes the receive/PureSignal feedback path to the amplifier-output tap. The
+  auto box reads **Auto: RX Bypass follows external PA**, and a short note under
+  the row states the amp + PureSignal setup. The generic RX-Out relay is called
+  out as separate in its tooltip. Labels and notes only; no behaviour change.
 - The 2026.12.4 test suite remains 10/10; these later changes are UI-only.
 
-Installed hashes after the Fill height additions:
+Installed hashes after the clearer RX-bypass labels:
 
 - `NereusSDR.exe`: `F9F950F27E6434A8AE6D50F6E51914A7D3A538533B02F5D8C1F3A9DEDEAFAA38`
-- `NereusSDRLib.dll`: `1C5E68AEA5D0D867C2A4220334C6F8CBE7C39312E1BD9F03E60FCC6609727198`
-- `NereusCore.dll`: `B95F97F1AD76116441A2242BD6F7179ED01D7DF4E88C0F4E4293DF606F76097A`
+- `NereusSDRLib.dll`: `FEDFFE12D130F716D1A3BB748648A1731864E066768F93142E5C96089EF67E2F`
+- `NereusCore.dll`: `BAFC9E589B80A9A3ADB33B36FD331A2C256D429361AA1162C1E0DB1568F15B44`
 
 ## Pending upstream PRs
 

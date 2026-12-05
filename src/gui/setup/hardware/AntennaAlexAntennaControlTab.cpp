@@ -736,8 +736,11 @@ void AntennaAlexAntennaControlTab::buildTxBypassStrip(QVBoxLayout* outerLayout)
 {
     auto* frame = new QFrame(this);
     frame->setFrameShape(QFrame::StyledPanel);
-    auto* row = new QHBoxLayout(frame);
-    row->setContentsMargins(8, 4, 8, 4);
+    auto* frameLayout = new QVBoxLayout(frame);
+    frameLayout->setContentsMargins(8, 4, 8, 4);
+    frameLayout->setSpacing(4);
+    auto* row = new QHBoxLayout;
+    row->setContentsMargins(0, 0, 0, 0);
     row->setSpacing(12);
 
     m_chkRxOutOnTx     = new QCheckBox(tr("RX Bypass on TX"), frame);
@@ -745,7 +748,7 @@ void AntennaAlexAntennaControlTab::buildTxBypassStrip(QVBoxLayout* outerLayout)
     m_chkExt2OutOnTx   = new QCheckBox(tr("Ext 2 on TX"), frame);
     // WD5Y: "Rx Bypass on Tx Auto" - links Ext 2 on TX to the external PA
     // switch (xPA on -> Ext 2 on TX; xPA off -> off).
-    m_chkAutoBypass    = new QCheckBox(tr("Rx Bypass on Tx Auto"), frame);
+    m_chkAutoBypass    = new QCheckBox(tr("Auto: RX Bypass follows external PA"), frame);
     // From Thetis setup.designer.cs:5733-5745 [v2.10.3.15]
     // From Thetis-Enhanced (EU2AV) setup.designer.cs:5734-5746 [@567a7ec]
     //   this.chkBPF2Gnd.Text = "Gnd BPF2 on Tx";
@@ -776,8 +779,9 @@ void AntennaAlexAntennaControlTab::buildTxBypassStrip(QVBoxLayout* outerLayout)
 
     // Tooltips — From Thetis setup.cs:6178/6198 [v2.10.3.13 @501e3f5].
     // SKU-specific tooltip for chkEXT2OutOnTx is picked in applySkuProfile().
-    m_chkRxOutOnTx->setToolTip(tr("Enable RX Bypass Out relay on transmit."));
+    m_chkRxOutOnTx->setToolTip(tr("Enable the generic RX-Out relay on transmit. This is separate from the amp-feedback path."));
     m_chkExt1OutOnTx->setToolTip(tr("Route Ext 1 to receive path during transmit."));
+    m_chkAutoBypass->setToolTip(tr("Turn RX Bypass on TX on with the external PA (xPA) switch and off without it. Keeps the PS feedback coming from the amp coupler automatically."));
     // The Thetis control for this relay is chkDisableRXOut.
     m_chkRxOutOverride->setToolTip(tr("Disable the RX Bypass Out relay."));
     m_chkUseTxAntForRx->setToolTip(tr("Use the TX antenna for RX instead of the RX antenna."));
@@ -798,6 +802,14 @@ void AntennaAlexAntennaControlTab::buildTxBypassStrip(QVBoxLayout* outerLayout)
     row->addWidget(m_chkRxOutOverride);
     row->addWidget(m_chkUseTxAntForRx);
     row->addStretch();
+    frameLayout->addLayout(row);
+
+    auto* bypassNote = new QLabel(
+        tr("External amp + PureSignal: enable RX Bypass on TX (amp feedback). "
+           "Auto follows the external-PA (xPA) switch."), frame);
+    bypassNote->setWordWrap(true);
+    bypassNote->setStyleSheet(QStringLiteral("color: #9aa4b2;"));
+    frameLayout->addWidget(bypassNote);
 
     outerLayout->addWidget(frame);
 
