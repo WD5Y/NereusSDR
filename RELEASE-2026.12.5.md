@@ -55,7 +55,13 @@ present in the group (creating it when needed) and releases it when unticked.
   Floating groups persist like any other container.
 - **Drag into a group.** Drag a docked container's header, or a floating
   container's window, onto a group; it joins the group at the drop position.
-  Dragging a group child out to an edge removes it from the group.
+  Dragging a group child out to an edge removes it from the group. Popped-out
+  shell windows (PureSignal, Phone/CW) join when their native window move
+  ends, so their title bar works too.
+- **Group overflow scrolls.** When the children do not fit, the group keeps
+  their natural sizes and scrolls along its orientation instead of squeezing
+  them. A meter container such as WaveNode keeps its aspect and its items do
+  not overlap.
 - **Locking.** **Lock** on a group freezes its frame and disables its splitter
   handles; **Lock items** freezes the contents of each child container. Both
   are saved in the workspace and restored on restart, as are group membership,
@@ -64,13 +70,13 @@ present in the group (creating it when needed) and releases it when unticked.
 ## Package
 
 - `NereusSDR-2026.12.5-Windows-x64.msi`
-- Size: 227,672,064 bytes
-- SHA-256: `71716DBE1040C682D325C59286A9B8D22D1C4D5BA179C5E26E5145ABFDC261CE`
+- Size: 227,676,160 bytes
+- SHA-256: `6CC643DEDB3CA74E2C8B07CA1EC06575D6E19EC2FEE31313D432B3C0A3080DDC`
 - Installed; `NereusSDR --version` reports `NereusSDR 2026.12.5`. The MSI
-  product version is 1.12.5.2.
+  product version is 1.12.5.3.
 
 Installed hashes:
 
-- `NereusSDR.exe`: `564589FAEF0FD866D35D7772AB7AE272EA0CC1D14E167A5AACA26E1DA2A20E49`
-- `NereusSDRLib.dll`: `4A7C877D6547DCBC322091EF625B2D0269A770D3B276768B967A3BD437A2AF9B`
+- `NereusSDR.exe`: `6B0B6F37BB6C34012BFCFD33A09246D42835ED5995B2665C8F2714B68935B4ED`
+- `NereusSDRLib.dll`: `527FC787C0E3F642D7A7CF4708CD78A01CC95086D82A568762B349FFDF3B7C87`
 - `NereusCore.dll`: `2E1949BDA14E3C7CEFB48C558AED33912D8FBFBF1F83C451794838BDE67BC87F`

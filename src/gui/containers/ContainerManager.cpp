@@ -325,8 +325,13 @@ mw0lge@grange-lane.co.uk
 #include <QElapsedTimer>
 #include <QScreen>
 #include <QApplication>
+#include <QCursor>
+#include <QAbstractNativeEventFilter>
 #include <QScrollArea>
 #include <QSplitterHandle>
+#ifdef Q_OS_WIN
+#include <windows.h>
+#endif
 #include "ContainerWidget.h"
 #include "ContainerSettingsDialog.h"
 #include "FloatingContainer.h"
@@ -372,6 +377,28 @@ mw0lge@grange-lane.co.uk
 namespace NereusSDR {
 
 namespace {
+#ifdef Q_OS_WIN
+// A floating window moved by its native title bar/frame sends no Qt mouse
+// release, so the group drop is judged when Windows ends the move. Only a
+// window the manager owns is considered.
+class FloatMoveFilter final : public QAbstractNativeEventFilter {
+public:
+    explicit FloatMoveFilter(ContainerManager* manager) : m_manager(manager) {}
+    bool nativeEventFilter(const QByteArray& eventType, void* message, qintptr* result) override
+    {
+        Q_UNUSED(result);
+        if (eventType == "windows_generic_MSG") {
+            auto* msg = static_cast<MSG*>(message);
+            if (msg != nullptr && msg->message == WM_EXITSIZEMOVE) {
+                m_manager->onNativeMoveFinished(reinterpret_cast<quintptr>(msg->hwnd));
+            }
+        }
+        return false;
+    }
+private:
+    ContainerManager* m_manager;
+};
+#endif
 // The document with every applet entry hidden and no revision: two
 // documents equal this way differ in nothing but which applets show.
 WorkspaceDocument withAppletsHidden(WorkspaceDocument document)
@@ -635,6 +662,10 @@ ContainerManager::ContainerManager(QWidget* dockParent, QSplitter* splitter,
     for (QScreen* screen : present) {
         watchScreen(screen);
     }
+#ifdef Q_OS_WIN
+    m_floatMoveFilter = new FloatMoveFilter(this);
+    qApp->installNativeEventFilter(m_floatMoveFilter);
+#endif
     qCDebug(lcContainer) << "ContainerManager created";
 }
 
@@ -644,6 +675,13 @@ MeterPoller* ContainerManager::previewPoller() const { return m_previewPoller; }
 ContainerManager::~ContainerManager()
 {
     m_geometryCommit.stop();
+#ifdef Q_OS_WIN
+    if (m_floatMoveFilter) {
+        qApp->removeNativeEventFilter(m_floatMoveFilter);
+        delete m_floatMoveFilter;
+        m_floatMoveFilter = nullptr;
+    }
+#endif
     if (m_store) { disconnect(m_store, nullptr, this, nullptr); }
     if (m_registry) { disconnect(m_registry, nullptr, this, nullptr); }
     for (auto* c : m_containers) { if (auto* host = contentHost(c->id())) { host->releaseViews(); } }
@@ -2243,6 +2281,17 @@ void ContainerManager::finishFloatDrag(const QString& id, const QPoint& global)
         return;
     }
     moveContainerToGroup(id, target.groupId, target.index);
+}
+
+void ContainerManager::onNativeMoveFinished(quintptr hwnd)
+{
+    for (auto it = m_floatingForms.constBegin(); it != m_floatingForms.constEnd(); ++it) {
+        FloatingContainer* form = it.value();
+        if (form != nullptr && quintptr(form->winId()) == hwnd) {
+            finishFloatDrag(it.key(), QCursor::pos());
+            return;
+        }
+    }
 }
 
 void ContainerManager::captureArrangement(WorkspaceDocument& document) const

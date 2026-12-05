@@ -3,15 +3,17 @@
 // src/gui/containers/GroupContainerHost.h  (NereusSDR)
 // =================================================================
 // NereusSDR-original. The content host of a Group container: a splitter
-// that stacks child containers vertically or horizontally and, in Fill
-// mode, shares the host's size across them so they follow the console
-// instead of keeping individual sizes.
+// that stacks child containers vertically or horizontally. When the
+// children do not fit, the host scrolls along its orientation instead of
+// squeezing them, so each child keeps its aspect and its items do not
+// overlap.
 // =================================================================
 
 #include <QList>
 #include <QWidget>
 
 class QResizeEvent;
+class QScrollArea;
 class QSplitter;
 
 namespace NereusSDR {
@@ -25,7 +27,8 @@ public:
     Qt::Orientation orientation() const;
 
     // Share the host's size across the children (proportional to their
-    // natural sizes). Off leaves the splitter to the operator.
+    // natural sizes) when they fit. When they do not, keep their natural
+    // sizes and scroll.
     void setFill(bool fill);
     bool fill() const { return m_fill; }
 
@@ -55,6 +58,8 @@ protected:
 private:
     void refit();
 
+    QScrollArea* m_scroll{nullptr};
+    QWidget* m_body{nullptr};
     QSplitter* m_splitter{nullptr};
     bool m_fill{true};
     bool m_fitting{false};

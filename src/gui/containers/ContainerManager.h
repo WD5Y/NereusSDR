@@ -187,6 +187,8 @@ class QSplitter;
 class QSplitterHandle;
 class QWidget;
 
+class QAbstractNativeEventFilter;
+
 namespace NereusSDR {
 
 class ContainerWorkspaceStore;
@@ -236,6 +238,8 @@ public:
     // Group "Allow AmpView": ensure an AmpView helper container is a child of
     // the group (create it when needed), or release it when turned off.
     void setGroupAmpView(const QString& groupId, bool allow);
+    // Windows native window move ended (WM_EXITSIZEMOVE); hwnd is the shell.
+    void onNativeMoveFinished(quintptr hwnd);
     void reconcileWorkspace(const WorkspaceDocument& document);
     CommitResult commitWorkspace(const WorkspaceDocument& document, quint64 expectedRevision);
     // Shows or hides containers by Show on RX / TX, and hands the state to
@@ -725,6 +729,7 @@ private:
     QMap<QString, ContainerWidget*> m_containers;
     QMap<QString, FloatingContainer*> m_floatingForms;
     QMap<QString, GroupContainerHost*> m_groupHosts;
+    QAbstractNativeEventFilter* m_floatMoveFilter{nullptr};
     QString m_panelContainerId;
     ContainerContentFactory m_contentFactory;
 

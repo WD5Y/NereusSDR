@@ -7,6 +7,8 @@
 #include "GroupContainerHost.h"
 
 #include <QResizeEvent>
+#include <QScrollArea>
+#include <QScrollBar>
 #include <QSplitter>
 #include <QSplitterHandle>
 #include <QVBoxLayout>
@@ -20,14 +22,29 @@ GroupContainerHost::GroupContainerHost(QWidget* parent)
 {
     setObjectName(QStringLiteral("groupContainerHost"));
     setAutoFillBackground(false);
-    auto* layout = new QVBoxLayout(this);
-    layout->setContentsMargins(0, 0, 0, 0);
-    layout->setSpacing(0);
-    m_splitter = new QSplitter(Qt::Vertical, this);
+    auto* outer = new QVBoxLayout(this);
+    outer->setContentsMargins(0, 0, 0, 0);
+    outer->setSpacing(0);
+
+    m_scroll = new QScrollArea(this);
+    m_scroll->setFrameShape(QFrame::NoFrame);
+    m_scroll->setWidgetResizable(true);
+    m_scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAsNeeded);
+    m_scroll->setVerticalScrollBarPolicy(Qt::ScrollBarAsNeeded);
+
+    m_body = new QWidget(m_scroll);
+    m_body->setObjectName(QStringLiteral("groupContainerBody"));
+    auto* bodyLayout = new QVBoxLayout(m_body);
+    bodyLayout->setContentsMargins(0, 0, 0, 0);
+    bodyLayout->setSpacing(0);
+    m_splitter = new QSplitter(Qt::Vertical, m_body);
     m_splitter->setObjectName(QStringLiteral("groupContainerSplitter"));
     m_splitter->setHandleWidth(6);
     m_splitter->setChildrenCollapsible(false);
-    layout->addWidget(m_splitter);
+    bodyLayout->addWidget(m_splitter);
+    m_scroll->setWidget(m_body);
+    outer->addWidget(m_scroll);
+
     connect(m_splitter, &QSplitter::splitterMoved, this, &GroupContainerHost::extentsChanged);
 }
 
@@ -37,6 +54,10 @@ void GroupContainerHost::setOrientation(Qt::Orientation orientation)
         return;
     }
     m_splitter->setOrientation(orientation);
+    m_scroll->setHorizontalScrollBarPolicy(orientation == Qt::Horizontal
+                                               ? Qt::ScrollBarAsNeeded : Qt::ScrollBarAlwaysOff);
+    m_scroll->setVerticalScrollBarPolicy(orientation == Qt::Vertical
+                                             ? Qt::ScrollBarAsNeeded : Qt::ScrollBarAlwaysOff);
     refit();
 }
 
@@ -138,7 +159,7 @@ int GroupContainerHost::preferredContentHeight() const
 
 int GroupContainerHost::insertionIndexAt(const QPoint& globalPos) const
 {
-    const QPoint pos = mapFromGlobal(globalPos);
+    const QPoint pos = m_splitter->mapFromGlobal(globalPos);
     const bool vertical = m_splitter->orientation() == Qt::Vertical;
     const int along = vertical ? pos.y() : pos.x();
     for (int i = 0; i < m_splitter->count(); ++i) {
@@ -146,7 +167,7 @@ int GroupContainerHost::insertionIndexAt(const QPoint& globalPos) const
         if (w == nullptr || w->isHidden()) {
             continue;
         }
-        const QRect r(w->mapTo(this, QPoint(0, 0)), w->size());
+        const QRect r(w->mapTo(m_splitter, QPoint(0, 0)), w->size());
         const int centre = vertical ? r.center().y() : r.center().x();
         if (along < centre) {
             return i;
@@ -179,12 +200,17 @@ void GroupContainerHost::resizeEvent(QResizeEvent* event)
 
 void GroupContainerHost::refit()
 {
-    if (!m_fill || m_fitting || m_splitter->count() == 0) {
+    if (!m_fill || m_fitting) {
+        return;
+    }
+    if (m_splitter->count() == 0) {
+        m_body->setMinimumWidth(0);
+        m_body->setMinimumHeight(0);
         return;
     }
     const bool vertical = m_splitter->orientation() == Qt::Vertical;
-    const int available = vertical ? m_splitter->height() : m_splitter->width();
-    if (available <= 0) {
+    const int viewport = vertical ? m_scroll->viewport()->height() : m_scroll->viewport()->width();
+    if (viewport <= 0) {
         return;
     }
     QList<int> natural;
@@ -202,19 +228,35 @@ void GroupContainerHost::refit()
         return;
     }
     m_fitting = true;
-    const double ratio = double(available) / total;
-    QList<int> targets;
-    targets.reserve(natural.size());
-    double running = 0;
-    int assigned = 0;
-    for (int i = 0; i < natural.size(); ++i) {
-        running += natural.at(i) * ratio;
-        int target = qRound(running) - assigned;
-        target = qMax(1, target);
-        targets.append(target);
-        assigned += target;
+    const int handles = m_splitter->handleWidth() * qMax(0, m_splitter->count() - 1);
+    if (total + handles <= viewport) {
+        // Fits: share the extra room proportionally.
+        m_body->setMinimumWidth(0);
+        m_body->setMinimumHeight(0);
+        const double ratio = double(viewport) / total;
+        QList<int> targets;
+        targets.reserve(natural.size());
+        double running = 0;
+        int assigned = 0;
+        for (int i = 0; i < natural.size(); ++i) {
+            running += natural.at(i) * ratio;
+            int target = qRound(running) - assigned;
+            target = qMax(1, target);
+            targets.append(target);
+            assigned += target;
+        }
+        m_splitter->setSizes(targets);
+    } else {
+        // Does not fit: keep every child at its natural size and scroll.
+        if (vertical) {
+            m_body->setMinimumWidth(0);
+            m_body->setMinimumHeight(total + handles);
+        } else {
+            m_body->setMinimumHeight(0);
+            m_body->setMinimumWidth(total + handles);
+        }
+        m_splitter->setSizes(natural);
     }
-    m_splitter->setSizes(targets);
     m_fitting = false;
 }
 
