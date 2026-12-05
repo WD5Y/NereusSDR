@@ -126,9 +126,13 @@ AmpViewWindow::AmpViewWindow(RadioModel* radioModel,
 {
     setObjectName(QStringLiteral("ampViewWindow"));
     setWindowTitle(QStringLiteral("AmpView 1.0")); // AmpView.Designer.cs:223
-    setMinimumSize(440, 380);                       // AmpView.Designer.cs:221
+    setMinimumSize(440, 240);                       // lower than Thetis's 380 so it can be shortened
     resize(564, 401);                               // AmpView.Designer.cs:214
     setModal(false);
+    // The Thetis dialog has no minimize; add it so the window can be tucked
+    // away while the rest of the console uses the height.
+    setWindowFlags(windowFlags() | Qt::WindowMinimizeButtonHint
+                   | Qt::WindowMaximizeButtonHint);
 
     if (radioModel) {
         // A radio has one facade, which owns display identity/subscription.
