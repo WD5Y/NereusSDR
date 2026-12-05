@@ -108,6 +108,10 @@ Applied to the installed 2026.12.4 app after the initial release:
   and blocks both the meter item drag and the free-canvas body drag
   immediately; Apply/OK persists it. The container Lock remains separate and
   still allows object adjustment, as its tooltip says.
+- **Lock items persists.** The workspace document's `lockItemPositions` is now
+  restored into the live container on load. Previously the widget reported
+  false and the next save erased it, so the checkbox and the hand returned
+  after a restart. The checkbox stays checked and the items stay locked.
 - The Container Settings dialog now carries these instructions.
 
 Installed hashes after the container-editing hotfix (superseded by the IMD3
@@ -123,10 +127,10 @@ and the WaveNode Shoulder selector:
 
 - `NereusSDR-2026.12.4-Hotfix-Windows-x64.msi`
 - Size: 227,655,680 bytes
-- SHA-256: `A759F4FD5B5EDB257A74426F7BA7774D0FC053F4E6F916A0C13824F64F7C863F`
+- SHA-256: `692610620F55646EE151A11478522681362FC444F1B94333D4B0170912C7C347`
 - Installed over 2026.12.4; `NereusSDR --version` reports
-  `NereusSDR 2026.12.4`. The MSI product version is 1.12.4.4 so it upgrades
-  the original 1.12.4 and the 1.12.4.1, 1.12.4.2 and 1.12.4.3 packages.
+  `NereusSDR 2026.12.4`. The MSI product version is 1.12.4.5 so it upgrades
+  the original 1.12.4 and the 1.12.4.1 through 1.12.4.4 packages.
   Shortcuts remain `NereusSDR 2026.12.4`.
 - The installed app connects to the Anvelina Pro 3 with this package.
 
@@ -160,7 +164,7 @@ Added to the installed 2026.12.4 app.
 Installed hashes after the RF IMD3 additions:
 
 - `NereusSDR.exe`: `594D8FA1CDF5285BDFF756230625D13C80BAF9C0203A81F21EEFA380F4DDC389`
-- `NereusSDRLib.dll`: `E57FEAAF7A93AE6069E09D45D458F186BA69C5BB04BD0B4A2D8446FF777819E3`
+- `NereusSDRLib.dll`: `035C1F03ADF58C8320B6A49E4C33422E5A96DC6B5986E4FB24D6F833CFB76C58`
 - `NereusCore.dll`: `B95F97F1AD76116441A2242BD6F7179ED01D7DF4E88C0F4E4293DF606F76097A`
 
 ## Pending upstream PRs
