@@ -72,6 +72,9 @@ present in the group (creating it when needed) and releases it when unticked.
 - **Pallet too small flag.** When the panels' natural size exceeds the pallet,
   a small amber **Pallet too small - scroll or enlarge** flag appears; it hides
   again when the pallet has room.
+- **Legacy item edits don't re-flow the pallet.** Moving an item inside a
+  child container (for example WaveNode's SWR Protect button) commits without
+  re-fitting the group, so the other legacy items no longer scramble.
 - **Locking.** **Lock** on a group freezes its frame and disables its splitter
   handles; **Lock items** freezes the contents of each child container. Both
   are saved in the workspace and restored on restart, as are group membership,
@@ -81,12 +84,12 @@ present in the group (creating it when needed) and releases it when unticked.
 
 - `NereusSDR-2026.12.5-Windows-x64.msi`
 - Size: 227,676,160 bytes
-- SHA-256: `DCBF012081B00459268C6FEC26D7591D4CA8CE3AA52A8B86458BD3FF2390E13C`
+- SHA-256: `40FA08DC711D2032012B28AD3E03EF03B559DF22215B92CC0596E1B1CEB9288B`
 - Installed; `NereusSDR --version` reports `NereusSDR 2026.12.5`. The MSI
-  product version is 1.12.5.7.
+  product version is 1.12.5.8.
 
 Installed hashes:
 
-- `NereusSDR.exe`: `10F4F54B3BFBB80FB83703C080B359D8346EBB8FB4AA00E3768A50892E539B16`
-- `NereusSDRLib.dll`: `E5C3DF27DACBF0F778C67633A427C67A66EC303F3E5FE385BD9B6111CBDD90A1`
+- `NereusSDR.exe`: `4736C4666D830776A271888FCE4AFADA92AB53ACE897C7F99CCC8FA858514A03`
+- `NereusSDRLib.dll`: `04EB893FAED7FEDBC34A8E87BA260EECD959953EAE181BA6CFB5CC502009D2AC`
 - `NereusCore.dll`: `2E1949BDA14E3C7CEFB48C558AED33912D8FBFBF1F83C451794838BDE67BC87F`

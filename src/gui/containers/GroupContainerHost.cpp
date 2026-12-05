@@ -110,13 +110,29 @@ void GroupContainerHost::setContainers(const QList<QWidget*>& widgets)
             m_splitter->insertWidget(i, w);
         }
     }
-    if (m_splitter->count() != previousCount) {
+    const bool membershipChanged = (m_splitter->count() != previousCount) || (m_lastOrder != widgets);
+    m_lastOrder = widgets;
+    QList<int> naturalW;
+    QList<int> naturalH;
+    for (QWidget* w : widgets) {
+        naturalW.append(w != nullptr ? w->property("groupNaturalWidth").toInt() : 0);
+        naturalH.append(w != nullptr ? w->property("groupNaturalHeight").toInt() : 0);
+    }
+    const bool naturalChanged = naturalW != m_lastNaturalW || naturalH != m_lastNaturalH;
+    m_lastNaturalW = naturalW;
+    m_lastNaturalH = naturalH;
+    if (membershipChanged) {
         // Membership changed: go back to the natural sizes.
         m_manual = false;
         m_userExtents.clear();
         m_lastSizes.clear();
     }
-    refit();
+    // A content-only commit (a legacy item moved inside a child) must not
+    // re-fit the pallet and re-scale every child. Only membership or a saved
+    // natural size change does.
+    if (membershipChanged || naturalChanged) {
+        refit();
+    }
 }
 
 QList<QWidget*> GroupContainerHost::containers() const

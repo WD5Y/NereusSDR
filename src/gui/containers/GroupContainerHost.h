@@ -71,6 +71,9 @@ private:
     QTimer m_settle;
     QList<int> m_lastSizes;
     QList<int> m_userExtents;
+    QList<int> m_lastNaturalW;
+    QList<int> m_lastNaturalH;
+    QList<QWidget*> m_lastOrder;
     bool m_fill{true};
     bool m_fitting{false};
     bool m_manual{false};
