@@ -193,6 +193,7 @@ class ContainerWorkspaceStore;
 class EdgeDockArea;
 class ContainerContentRegistry;
 class ContainerContentHost;
+class GroupContainerHost;
 class ContainerWidget;
 class FloatingContainer;
 class MeterItem;
@@ -231,6 +232,10 @@ public:
     ContainerWorkspaceStore* workspaceStore() const;
     ContainerContentRegistry* contentRegistry() const;
     ContainerContentHost* contentHost(const QString& id) const;
+    GroupContainerHost* groupHost(const QString& id) const;
+    // Group "Allow AmpView": ensure an AmpView helper container is a child of
+    // the group (create it when needed), or release it when turned off.
+    void setGroupAmpView(const QString& groupId, bool allow);
     void reconcileWorkspace(const WorkspaceDocument& document);
     CommitResult commitWorkspace(const WorkspaceDocument& document, quint64 expectedRevision);
     // Shows or hides containers by Show on RX / TX, and hands the state to
@@ -702,10 +707,18 @@ private:
     QString extractMeterItems(ContainerWidget* container);
     void    installFreshMeter(ContainerWidget* container, const QString& payload);
 
+    // Group containers: a host stacks its groupParentId children. A group
+    // child is never placed by an edge strip or the pane.
+    static bool isGroupHost(const ContainerDocument& document);
+    static bool isGroupChild(const ContainerDocument& document);
+    void layoutGroupHosts(const WorkspaceDocument& document);
+    void clearGroupHost(const QString& id);
+
     QWidget* m_dockParent{nullptr};
     QSplitter* m_splitter{nullptr};
     QMap<QString, ContainerWidget*> m_containers;
     QMap<QString, FloatingContainer*> m_floatingForms;
+    QMap<QString, GroupContainerHost*> m_groupHosts;
     QString m_panelContainerId;
     ContainerContentFactory m_contentFactory;
 

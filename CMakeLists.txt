@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(NereusSDR VERSION 2026.12.4 LANGUAGES C CXX)
+project(NereusSDR VERSION 2026.12.5 LANGUAGES C CXX)
 
 if(APPLE)
     enable_language(OBJCXX)
@@ -2266,6 +2266,8 @@ set(GUI_SOURCES
     src/gui/containers/ContainerPreviewWidget.cpp
     src/gui/containers/ContainerContentHost.h
     src/gui/containers/ContainerContentHost.cpp
+    src/gui/containers/GroupContainerHost.h
+    src/gui/containers/GroupContainerHost.cpp
     src/gui/containers/ContainerSourceAdapter.h
     src/gui/containers/ContainerSourceAdapter.cpp
     src/gui/containers/LegacyContainerImporter.h

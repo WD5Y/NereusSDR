@@ -709,6 +709,14 @@ ArrangeResult ContainerArrangeController::removeContainer(const QString& id)
     if (!result.ok) {
         return result;
     }
+    // A removed group host releases its children; they become top-level
+    // containers (their group parent no longer exists).
+    for (auto& other : d.containers) {
+        if (other.groupParentId == id) {
+            other.groupParentId.clear();
+            other.dockMode = DockMode::PanelDocked;
+        }
+    }
     d.containers.removeAt(source);
     return commit(d);
 }

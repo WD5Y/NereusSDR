@@ -15206,6 +15206,7 @@ void MainWindow::populateDefaultMeter()
         LongpathContent::registerAll(*registry, sources);
         SMeterDialContent::registerDial(*registry, sources);
         registerHelperContent(*registry);
+        registerAmpViewContent(*registry, m_radioModel);
         // The TX applet's rows as independent container content, so a
         // container can hold the monitor controls (or any other row) on
         // their own.  The applet's own panel is unchanged.

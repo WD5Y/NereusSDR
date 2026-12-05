@@ -47,7 +47,8 @@ const QStringList kWorkspaceFields{"schemaVersion", "revision", "mainContainerId
 const QStringList kContainerFields{"id", "name", "contents", "layout", "dockMode", "edge", "anchor", "header",
                                    "geometry", "geometryPane", "screen", "home", "visible", "locked", "lockItemPositions",
                                    "linkedHfAuto", "linkedWaveNode",
-                                   "autoHeight", "fillHeight", "popOutShell", "config"};
+                                   "autoHeight", "fillHeight", "groupLayout", "groupParentId", "allowAmpView",
+                                   "popOutShell", "config"};
 const QStringList kScreenFields{"name", "serial", "geometry"};
 const QStringList kHomeFields{"dockMode", "edge", "before", "after", "geometry", "geometryPane"};
 const QStringList kArrangementFields{"strips", "gridAlignment"};
@@ -432,6 +433,9 @@ bool decodeContainer(const QJsonObject& object, ContainerDocument& container)
         || !boolField(object, "linkedWaveNode", container.linkedWaveNode)
         || !boolField(object, "autoHeight", container.autoHeight)
         || !boolField(object, "fillHeight", container.fillHeight)
+        || !stringField(object, "groupLayout", container.groupLayout)
+        || !stringField(object, "groupParentId", container.groupParentId)
+        || !boolField(object, "allowAmpView", container.allowAmpView)
         || !boolField(object, "popOutShell", container.popOutShell) || !objectField(object, "config", container.config)
         || !object["contents"].isArray()) {
         return false;
@@ -597,6 +601,15 @@ QJsonObject encodeContainer(const ContainerDocument& container)
     if (container.fillHeight != (container.layout == ContentLayout::VerticalStack)) {
         object["fillHeight"] = container.fillHeight;
     }
+    if (!container.groupParentId.isEmpty()) {
+        object["groupParentId"] = container.groupParentId;
+    }
+    if (container.groupLayout != QLatin1String("none")) {
+        object["groupLayout"] = container.groupLayout;
+    }
+    if (container.allowAmpView) {
+        object["allowAmpView"] = true;
+    }
     object["popOutShell"] = container.popOutShell;
     object["config"] = container.config;
     return object;
@@ -715,6 +728,54 @@ QString ContainerDocumentCodec::validate(const WorkspaceDocument& document)
             if (entry.returnLocation && collides(entry.returnLocation->extensions, kReturnFields)) {
                 return QStringLiteral("Return location extensions collide with known fields: %1").arg(entry.id);
             }
+        }
+    }
+    // Group containers: a child names an existing group host, cannot be the
+    // main container, must be panel-docked, and the parent chain must not
+    // loop or exceed a sane nesting depth.
+    QHash<QString, const ContainerDocument*> byId;
+    for (const ContainerDocument& container : document.containers) {
+        byId.insert(container.id, &container);
+    }
+    for (const ContainerDocument& container : document.containers) {
+        if (container.groupLayout != QLatin1String("none")
+            && container.groupLayout != QLatin1String("vertical")
+            && container.groupLayout != QLatin1String("horizontal")) {
+            return QStringLiteral("Invalid group layout in container %1").arg(container.id);
+        }
+        if (container.groupParentId.isEmpty()) {
+            continue;
+        }
+        if (container.groupParentId == container.id) {
+            return QStringLiteral("A group container cannot parent itself: %1").arg(container.id);
+        }
+        if (container.id == document.mainContainerId) {
+            return QStringLiteral("The main container cannot be a group child: %1").arg(container.id);
+        }
+        const auto parent = byId.constFind(container.groupParentId);
+        if (parent == byId.constEnd()) {
+            return QStringLiteral("Group parent does not exist: %1").arg(container.groupParentId);
+        }
+        if ((*parent)->groupLayout == QLatin1String("none")) {
+            return QStringLiteral("Group parent is not a group container: %1").arg(container.groupParentId);
+        }
+        if (container.dockMode != DockMode::PanelDocked) {
+            return QStringLiteral("A group child must be panel-docked: %1").arg(container.id);
+        }
+        int depth = 0;
+        QString walk = container.groupParentId;
+        while (!walk.isEmpty()) {
+            if (++depth > 8) {
+                return QStringLiteral("Group nesting is too deep: %1").arg(container.id);
+            }
+            if (walk == container.id) {
+                return QStringLiteral("Group parent chain loops: %1").arg(container.id);
+            }
+            const auto next = byId.constFind(walk);
+            if (next == byId.constEnd()) {
+                break;
+            }
+            walk = (*next)->groupParentId;
         }
     }
     for (auto it = document.arrangement.strips.constBegin(); it != document.arrangement.strips.constEnd(); ++it) {

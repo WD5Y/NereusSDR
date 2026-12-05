@@ -5,6 +5,7 @@
 #include "core/mmio/ExternalVariableEngine.h"
 #include "core/mmio/MmioEndpoint.h"
 #include "gui/HelperApps.h"
+#include "gui/AmpViewWindow.h"
 #include "models/RadioModel.h"
 #include "core/TxSliceArbiter.h"
 #include "core/WdspTypes.h"
@@ -1639,6 +1640,24 @@ void registerHelperContent(ContainerContentRegistry& registry)
     registry.registerWidgetFactory(spectrum.typeId, spectrum,
         [](const ContentEntry&, QWidget* parent, ContentRenderMode mode) -> QWidget* {
             return new WaveNodeSpectrumPanel(parent, mode == ContentRenderMode::Preview);
+        });
+}
+
+void registerAmpViewContent(ContainerContentRegistry& registry, RadioModel* radio)
+{
+    ContentDescriptor descriptor;
+    descriptor.typeId = QStringLiteral("helper.ampview");
+    descriptor.title = QStringLiteral("AmpView");
+    descriptor.singleton = false;
+    descriptor.available = radio != nullptr;
+    if (radio == nullptr) {
+        descriptor.unavailableReason = QStringLiteral("AmpView needs a radio session");
+    }
+    descriptor.group = ContentGroup::Panels;
+    registry.registerWidgetFactory(descriptor.typeId, descriptor,
+        [radio](const ContentEntry&, QWidget* parent, ContentRenderMode mode) -> QWidget* {
+            return new AmpViewWindow(radio, nullptr, parent, /*embedded=*/true,
+                                     /*preview=*/mode == ContentRenderMode::Preview);
         });
 }
 

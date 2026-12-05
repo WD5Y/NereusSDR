@@ -107,7 +107,9 @@ class NEREUS_GUI_EXPORT AmpViewWindow final : public QDialog {
 public:
     explicit AmpViewWindow(RadioModel* radioModel = nullptr,
                            PureSignal* pureSignal = nullptr,
-                           QWidget* parent = nullptr);
+                           QWidget* parent = nullptr,
+                           bool embedded = false,
+                           bool preview = false);
     ~AmpViewWindow() override;
 
     /// True when AmpView was visible at the last Nereus exit.
@@ -149,6 +151,8 @@ private:
     QPointer<PureSignalSessionFacade> m_facade;
     bool m_exitPersisted{false};
     bool m_userOpen{false};
+    bool m_embedded{false};
+    bool m_preview{false};
     AmpViewChart* m_chart{nullptr};
     QLabel* m_displayStatus{nullptr};
     QLabel* m_cursorReadout{nullptr};

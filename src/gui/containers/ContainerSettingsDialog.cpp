@@ -1368,7 +1368,18 @@ void ContainerSettingsDialog::buildContainerPropertiesSection(QVBoxLayout* paren
             m_editSession->setDraft(draft);loadCurrentDraft();
         });
         m_placementCombo=new QComboBox(bar); m_placementCombo->setObjectName("containerPlacement"); m_placementCombo->addItem(tr("Panel"),int(DockMode::PanelDocked));m_placementCombo->addItem(tr("Overlay"),int(DockMode::OverlayDocked));m_placementCombo->addItem(tr("Floating"),int(DockMode::Floating));
+        m_groupCombo=new QComboBox(bar); m_groupCombo->setObjectName("containerGroup");
+        m_groupCombo->addItem(tr("Group: None"),QStringLiteral("none"));
+        m_groupCombo->addItem(tr("Group: Vertical"),QStringLiteral("vertical"));
+        m_groupCombo->addItem(tr("Group: Horizontal"),QStringLiteral("horizontal"));
+        m_groupCombo->setToolTip(tr("Host other containers in this container, stacked vertically or horizontally."));
+        m_groupParentCombo=new QComboBox(bar); m_groupParentCombo->setObjectName("containerGroupParent");
+        m_groupParentCombo->addItem(tr("Group parent: None"),QString());
+        m_groupParentCombo->setToolTip(tr("Place this container inside a group container."));
+        m_allowAmpViewCheck=makeCheck(tr("Allow AmpView"), m_container && m_container->allowAmpView());
+        m_allowAmpViewCheck->setToolTip(tr("Allow the AmpView panel to be added to this container."));
         modes->addWidget(new QLabel(tr("Header:"),bar));modes->addWidget(m_headerCombo);modes->addWidget(m_layoutCombo);modes->addWidget(m_placementCombo);
+        modes->addWidget(m_groupCombo);modes->addWidget(m_groupParentCombo);
         m_anchorCombo=new QComboBox(bar);m_anchorCombo->setObjectName("containerAnchor");
         const QStringList anchors{tr("Left"),tr("Top left"),tr("Top"),tr("Top right"),tr("Right"),tr("Bottom right"),tr("Bottom"),tr("Bottom left")};
         for(int i=0;i<anchors.size();++i) {m_anchorCombo->addItem(anchors[i],i);}modes->addWidget(m_anchorCombo);modes->addStretch();
@@ -1394,11 +1405,12 @@ void ContainerSettingsDialog::buildContainerPropertiesSection(QVBoxLayout* paren
             }
             m_editSession->setDraft(draft); updatePreview(); onItemSelectionChanged();
         });
-        for(auto* combo:{m_headerCombo,m_layoutCombo,m_placementCombo,m_anchorCombo}) {applyComboStyle(combo);connect(combo,qOverload<int>(&QComboBox::currentIndexChanged),this,[this]{updatePreview();});}
+        for(auto* combo:{m_headerCombo,m_layoutCombo,m_placementCombo,m_anchorCombo,m_groupCombo,m_groupParentCombo}) {applyComboStyle(combo);connect(combo,qOverload<int>(&QComboBox::currentIndexChanged),this,[this]{updatePreview();});}
     } else {row2->addWidget(m_hideTitleCheck);}
     row2->addWidget(m_minimisesCheck);
     row2->addWidget(m_autoHeightCheck);
     row2->addWidget(m_fillHeightCheck);
+    row2->addWidget(m_allowAmpViewCheck);
     row2->addWidget(m_hidesWhenRxNotUsedCheck);
     row2->addWidget(m_noControlsCheck);
     row2->addWidget(m_highlightCheck);
@@ -2927,6 +2939,23 @@ void ContainerSettingsDialog::loadCurrentDraft()
         if(m_layoutCombo) {m_layoutCombo->setCurrentIndex(m_layoutCombo->findData(int(c.layout)));}
         if(m_anchorCombo) {m_anchorCombo->setCurrentIndex(m_anchorCombo->findData(int(c.anchor)));}
         if(m_placementCombo) {m_placementCombo->setCurrentIndex(m_placementCombo->findData(int(c.dockMode)));}
+        if(m_groupCombo) {m_groupCombo->setCurrentIndex(qMax(0, m_groupCombo->findData(c.groupLayout)));}
+        if(m_groupParentCombo) {
+            const QSignalBlocker block(m_groupParentCombo);
+            m_groupParentCombo->clear();
+            m_groupParentCombo->addItem(tr("Group parent: None"), QString());
+            if (m_editSession) {
+                for (const auto& other : m_editSession->draft().containers) {
+                    if (other.id == c.id) { continue; }
+                    if (other.groupLayout != QLatin1String("vertical")
+                        && other.groupLayout != QLatin1String("horizontal")) { continue; }
+                    m_groupParentCombo->addItem(other.name.isEmpty() ? other.id : other.name, other.id);
+                }
+            }
+            const int groupIndex = m_groupParentCombo->findData(c.groupParentId);
+            m_groupParentCombo->setCurrentIndex(groupIndex >= 0 ? groupIndex : 0);
+        }
+        if(m_allowAmpViewCheck) { m_allowAmpViewCheck->setChecked(c.allowAmpView); }
         if(m_preview) { m_preview->setDocument(c); }
         break;
     }
@@ -2946,6 +2975,9 @@ CommitResult ContainerSettingsDialog::applyDraft()
     if (result.status==CommitStatus::Saved) {
         // Manager projects the one Saved committed signal from this store.
         m_container=m_manager->container(m_selectedId); loadCurrentDraft(); refreshDraftDropdown();
+        if (m_allowAmpViewCheck) {
+            m_manager->setGroupAmpView(m_selectedId, m_allowAmpViewCheck->isChecked());
+        }
     }
     if(m_transactionStatus) { m_transactionStatus->setText(result.status==CommitStatus::Saved ? tr("All drafts saved.") : result.error); }
     return result;
@@ -3043,7 +3075,34 @@ void ContainerSettingsDialog::saveCurrentDraft()
             }
             if(m_anchorCombo) {d.anchor=static_cast<AxisLock>(m_anchorCombo->currentData().toInt());}
             if(m_placementCombo) {d.dockMode=static_cast<DockMode>(m_placementCombo->currentData().toInt());}
+            if(m_groupCombo) {
+                const QString group = m_groupCombo->currentData().toString();
+                d.groupLayout = (group == QLatin1String("vertical") || group == QLatin1String("horizontal"))
+                    ? group : QStringLiteral("none");
+            }
+            if(m_groupParentCombo) {
+                const QString parent = m_groupParentCombo->currentData().toString();
+                d.groupParentId = parent;
+                if (!parent.isEmpty()) {
+                    // A group child is laid out by its host, never by a strip.
+                    d.dockMode = DockMode::PanelDocked;
+                    d.screen.reset();
+                    d.home.reset();
+                    d.geometryPane.reset();
+                }
+            }
+            if(m_allowAmpViewCheck) { d.allowAmpView=m_allowAmpViewCheck->isChecked(); }
             break;
+        }
+        // A child whose group stopped being a group is released.
+        QSet<QString> groups;
+        for (const auto& c : document.containers) {
+            if (c.groupLayout != QLatin1String("none")) { groups.insert(c.id); }
+        }
+        for (auto& c : document.containers) {
+            if (!c.groupParentId.isEmpty() && !groups.contains(c.groupParentId)) {
+                c.groupParentId.clear();
+            }
         }
         m_editSession->setDraft(document);
     }

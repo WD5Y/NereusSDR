@@ -5,7 +5,11 @@
 namespace NereusSDR {
 
 class ContainerContentRegistry;
+class RadioModel;
 
 void registerHelperContent(ContainerContentRegistry& registry);
+// AmpView as container content. `radio` supplies the PureSignal facade; a
+// null radio leaves the entry unavailable.
+void registerAmpViewContent(ContainerContentRegistry& registry, RadioModel* radio);
 
 } // namespace NereusSDR

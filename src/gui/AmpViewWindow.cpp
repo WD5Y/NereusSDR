@@ -121,18 +121,29 @@ void persistPreference(const char* key, bool enabled)
 
 AmpViewWindow::AmpViewWindow(RadioModel* radioModel,
                              PureSignal* pureSignal,
-                             QWidget* parent)
+                             QWidget* parent,
+                             bool embedded,
+                             bool preview)
     : QDialog(parent)
+    , m_embedded(embedded)
+    , m_preview(preview)
 {
     setObjectName(QStringLiteral("ampViewWindow"));
     setWindowTitle(QStringLiteral("AmpView 1.0")); // AmpView.Designer.cs:223
     setMinimumSize(440, 240);                       // lower than Thetis's 380 so it can be shortened
     resize(564, 401);                               // AmpView.Designer.cs:214
     setModal(false);
-    // The Thetis dialog has no minimize; add it so the window can be tucked
-    // away while the rest of the console uses the height.
-    setWindowFlags(windowFlags() | Qt::WindowMinimizeButtonHint
-                   | Qt::WindowMaximizeButtonHint);
+    if (embedded) {
+        // A container content, not a window: no frame, no minimise/maximise.
+        setWindowFlags(Qt::Widget);
+        setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
+        setMinimumSize(0, 0);
+    } else {
+        // The Thetis dialog has no minimize; add it so the window can be tucked
+        // away while the rest of the console uses the height.
+        setWindowFlags(windowFlags() | Qt::WindowMinimizeButtonHint
+                       | Qt::WindowMaximizeButtonHint);
+    }
 
     if (radioModel) {
         // A radio has one facade, which owns display identity/subscription.
@@ -147,7 +158,9 @@ AmpViewWindow::AmpViewWindow(RadioModel* radioModel,
     applyPresentationStyle();
     restorePreferences();
     connectUi();
-    restoreAndRepairGeometry();
+    if (!embedded) {
+        restoreAndRepairGeometry();
+    }
 
     m_presentationTimer = new QTimer(this);
     m_presentationTimer->setInterval(1000);
@@ -208,6 +221,9 @@ void AmpViewWindow::buildUi()
     m_chkLowRes->setObjectName(QStringLiteral("chkAVLowRes"));
     m_chkStayOnTop = new QCheckBox(tr("On Top"), this);
     m_chkStayOnTop->setObjectName(QStringLiteral("chkStayOnTop"));
+    if (m_embedded) {
+        m_chkStayOnTop->hide();
+    }
     options->addWidget(m_chkShowGain, 0, 0);
     options->addWidget(m_chkPhaseZoom, 0, 1);
     options->addWidget(m_chkLowRes, 1, 0);
@@ -285,7 +301,9 @@ void AmpViewWindow::restorePreferences()
                               m_chkCorrectionMagnitude->isChecked());
     m_chart->setSeriesVisible(AmpViewChart::Series::CorrectionPhase,
                               m_chkCorrectionPhase->isChecked());
-    setWindowFlag(Qt::WindowStaysOnTopHint, m_chkStayOnTop->isChecked());
+    if (!m_embedded) {
+        setWindowFlag(Qt::WindowStaysOnTopHint, m_chkStayOnTop->isChecked());
+    }
     updateReadout();
 }
 
@@ -350,6 +368,9 @@ void AmpViewWindow::repairOffscreenPosition()
 
 void AmpViewWindow::persistGeometry() const
 {
+    if (m_embedded) {
+        return;
+    }
     AppSettings::instance().setValue(
         QLatin1String(kGeometry), QString::fromLatin1(saveGeometry().toBase64()));
 }
@@ -408,12 +429,16 @@ void AmpViewWindow::onStayOnTopToggled(bool on)
 
 void AmpViewWindow::setSubscribed(bool subscribed)
 {
-    if (m_subscribed == subscribed) {
+    if (m_preview || m_subscribed == subscribed) {
         return;
     }
     m_subscribed = subscribed;
     if (m_facade) {
-        m_facade->setAmpViewSubscribed(subscribed);
+        if (subscribed) {
+            m_facade->addAmpViewSubscriber();
+        } else {
+            m_facade->removeAmpViewSubscriber();
+        }
     }
 }
 
@@ -530,6 +555,10 @@ void AmpViewWindow::updateReadout()
 
 void AmpViewWindow::closeEvent(QCloseEvent* event)
 {
+    if (m_embedded) {
+        event->ignore();
+        return;
+    }
     persistGeometry(); // AmpView.cs:465-468 Common.SaveForm
     // A close during Nereus shutdown (from the parent's teardown) must not
     // erase the "was open at exit" flag saved by persistForExit().
@@ -555,9 +584,11 @@ void AmpViewWindow::showEvent(QShowEvent* event)
 {
     applyPresentationStyle();
     QDialog::showEvent(event);
-    m_userOpen = true;
-    AppSettings::instance().setValue(QLatin1String(kOpen), true);
-    repairOffscreenPosition();
+    if (!m_embedded) {
+        m_userOpen = true;
+        AppSettings::instance().setValue(QLatin1String(kOpen), true);
+        repairOffscreenPosition();
+    }
     setSubscribed(true);
     if (m_presentationTimer) {
         m_presentationTimer->start();

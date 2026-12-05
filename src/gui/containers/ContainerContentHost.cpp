@@ -559,7 +559,8 @@ void ContainerContentHost::reconcile(const ContainerDocument& document)
     };
     for (const auto& entry : document.contents) {
         EntryRow row; row.entryId = entry.id; row.context = effectiveContext(document, entry);
-        row.effectiveVisible = entry.visible && m_registry.isAvailable(entry);
+        const bool ampViewAllowed = entry.typeId != QLatin1String("helper.ampview") || document.allowAmpView;
+        row.effectiveVisible = entry.visible && ampViewAllowed && m_registry.isAvailable(entry);
         row.presentationVisible = row.effectiveVisible;
         if (entry.typeId.startsWith("applet:")) {
             finishRun();
@@ -698,7 +699,8 @@ void ContainerContentHost::reconcileFreeCanvas(const ContainerDocument& document
     m_canvas->show();
     for(const auto& entry:document.contents) {
         EntryRow row;row.entryId=entry.id;row.context=effectiveContext(document,entry);
-        row.effectiveVisible=entry.visible && m_registry.isAvailable(entry);
+        const bool ampViewAllowed = entry.typeId != QLatin1String("helper.ampview") || document.allowAmpView;
+        row.effectiveVisible=entry.visible && ampViewAllowed && m_registry.isAvailable(entry);
         const EntryRow* old=nullptr;
         for(const auto& candidate:oldRows) {if(candidate.entryId==entry.id) {old=&candidate;break;}}
         if(entry.typeId.startsWith("applet:")) {

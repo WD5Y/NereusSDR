@@ -351,6 +351,7 @@ mw0lge@grange-lane.co.uk
 #include <QUuid>
 #include <algorithm>
 #include "ContainerContentHost.h"
+#include "GroupContainerHost.h"
 #include "ContainerContentRegistry.h"
 #include "ContainerWorkspaceStore.h"
 #include "gui/GuiApplication.h"
@@ -706,6 +707,34 @@ ContainerContentHost* ContainerManager::contentHost(const QString& id) const
 {
     auto* c = container(id);
     return c ? qobject_cast<ContainerContentHost*>(c->content()) : nullptr;
+}
+
+GroupContainerHost* ContainerManager::groupHost(const QString& id) const
+{
+    return m_groupHosts.value(id, nullptr);
+}
+
+bool ContainerManager::isGroupHost(const ContainerDocument& document)
+{
+    return document.groupLayout == QLatin1String("vertical")
+        || document.groupLayout == QLatin1String("horizontal");
+}
+
+bool ContainerManager::isGroupChild(const ContainerDocument& document)
+{
+    return !document.groupParentId.isEmpty();
+}
+
+void ContainerManager::clearGroupHost(const QString& id)
+{
+    if (auto* host = m_groupHosts.take(id)) {
+        if (auto* c = container(id); c && c->content() == host) {
+            // The container is being destroyed; drop the host without
+            // touching the child containers it may still show.
+            host->setParent(nullptr);
+            host->deleteLater();
+        }
+    }
 }
 CommitResult ContainerManager::commitWorkspace(const WorkspaceDocument& document, quint64 expectedRevision)
 {
@@ -1222,9 +1251,17 @@ void ContainerManager::reconcileWorkspace(const WorkspaceDocument& document)
             }
         }
     }
+    QHash<QString, const ContainerDocument*> docsById;
+    for (const auto& d : document.containers) { docsById.insert(d.id, &d); }
     QSet<QString> changed;
     for (const auto& d : document.containers) {
-        if (!contentHost(d.id) || contentHost(d.id)->needsReconcile(d) || (container(d.id) && container(d.id)->dockMode()!=d.dockMode)) { changed.insert(d.id); }
+        const bool group = isGroupHost(d);
+        const bool hostChanged = !group && (!contentHost(d.id) || contentHost(d.id)->needsReconcile(d));
+        const auto prior = m_documentSizing.constFind(d.id);
+        const bool groupChanged = prior == m_documentSizing.constEnd()
+            || prior->groupParentId != d.groupParentId || prior->groupLayout != d.groupLayout
+            || prior->allowAmpView != d.allowAmpView;
+        if (hostChanged || groupChanged || (container(d.id) && container(d.id)->dockMode()!=d.dockMode)) { changed.insert(d.id); }
     }
     // Release all singleton trees before removing a host or moving between hosts.
     for (auto* c : m_containers) {
@@ -1424,12 +1461,33 @@ void ContainerManager::reconcileWorkspace(const WorkspaceDocument& document)
         buildNs += part.nsecsElapsed();
         part.start();
         auto* host = contentHost(d.id);
-        const bool reparent = fresh || c->dockMode() != d.dockMode;
+        const auto parentIt = docsById.constFind(d.groupParentId);
+        const bool groupChild = !d.groupParentId.isEmpty() && parentIt != docsById.constEnd()
+            && isGroupHost(**parentIt);
+        const auto priorSizing = m_documentSizing.constFind(d.id);
+        const bool groupMembershipChanged = priorSizing == m_documentSizing.constEnd()
+            || priorSizing->groupParentId != d.groupParentId || priorSizing->groupLayout != d.groupLayout;
+        // A group that stops being a group must not delete the children with
+        // its host. Detach them; the normal content host replaces the host.
+        if (!isGroupHost(d) && m_groupHosts.contains(d.id)) {
+            if (auto* old = m_groupHosts.take(d.id)) {
+                for (QWidget* w : old->containers()) { w->setParent(nullptr); w->hide(); }
+            }
+        }
+        auto* group = isGroupHost(d) ? m_groupHosts.value(d.id) : nullptr;
+        if (group != nullptr && c->content() != group) {
+            m_groupHosts.remove(d.id);
+            group = nullptr;
+        }
+        const bool reparent = fresh || c->dockMode() != d.dockMode || groupMembershipChanged;
         if (host && reparent) { host->releaseViews(); }
         auto* form = m_floatingForms.value(d.id);
         if (reparent) {
             c->hide(); form->hide(); form->setContainerFloating(d.dockMode == DockMode::Floating);
-            if (d.dockMode == DockMode::Floating) { form->takeOwner(c); }
+            if (groupChild) {
+                // The group host places it in layoutGroupHosts().
+            }
+            else if (d.dockMode == DockMode::Floating) { form->takeOwner(c); }
             else if (d.dockMode == DockMode::PanelDocked && edgeMode()) {
                 // Workspace preview: its edge's strip; layoutEdgeStrips orders it.
                 m_edgeArea->strip(d.edge)->splitter()->addWidget(c);
@@ -1442,7 +1500,7 @@ void ContainerManager::reconcileWorkspace(const WorkspaceDocument& document)
         // An applets-only commit changes none of these (appletVisibilityOnly).
         if (!appletVisibilityOnly) {
             c->setDockMode(d.dockMode); c->setNotes(d.name); c->setRxSource(d.config.value("rxSource").toInt(1));
-            c->setAxisLock(d.anchor); c->setLocked(lockApplies() && d.locked); c->setLockItemPositions(d.lockItemPositions); c->setAutoHeight(d.autoHeight); c->setFillHeight(d.fillHeight);
+            c->setAxisLock(d.anchor); c->setLocked(lockApplies() && d.locked); c->setLockItemPositions(d.lockItemPositions); c->setAutoHeight(d.autoHeight); c->setFillHeight(d.fillHeight); c->setAllowAmpView(d.allowAmpView);
             c->setPopOutShell(d.popOutShell);
             c->setHeaderMode(d.header);
             if (WorkspacePreview::enabled()) {
@@ -1494,7 +1552,16 @@ void ContainerManager::reconcileWorkspace(const WorkspaceDocument& document)
         }
         placementNs += part.nsecsElapsed();
         part.start();
-        if (!host) {
+        if (isGroupHost(d)) {
+            if (!group) {
+                group = new GroupContainerHost(c);
+                m_groupHosts.insert(d.id, group);
+                c->setContent(group);
+            }
+            group->setOrientation(d.groupLayout == QLatin1String("horizontal") ? Qt::Horizontal : Qt::Vertical);
+            group->setFill(true);
+            group->setArrangeActive(arranging());
+        } else if (!host) {
             host = new ContainerContentHost(*m_registry, c);
             // Fade on RX / TX: a widget row made now starts in the current
             // transmit state; a row on another session's radio does not
@@ -1557,7 +1624,7 @@ void ContainerManager::reconcileWorkspace(const WorkspaceDocument& document)
         // change as it is: nothing in it is shown or hidden.
         const bool contentUnchanged = appletVisibilityOnly
             && m_documentSizing.contains(d.id) && m_documentSizing.value(d.id) == d;
-        if (!contentUnchanged) {
+        if (!contentUnchanged && host) {
             host->setArrangeController(m_arrange);
             // Workspace preview: entry headers follow the container's header mode
             // and the app-level Arrange (both inert with the switch off).
@@ -1569,7 +1636,8 @@ void ContainerManager::reconcileWorkspace(const WorkspaceDocument& document)
         part.start();
         if (d.autoHeight && d.dockMode != DockMode::PanelDocked && !c->isMinimised()) {
             QWidget *target = d.dockMode == DockMode::Floating ? static_cast<QWidget *>(form) : c;
-            int height=host->preferredContentHeight()+c->headerExtent();
+            int height=(group ? group->preferredContentHeight()
+                              : (host ? host->preferredContentHeight() : 0)) + c->headerExtent();
             if (const int available = availableHeightFor(target); d.layout == ContentLayout::FreeCanvas && available > 0) {
                 height = qMin(height, available);
             }
@@ -1585,7 +1653,7 @@ void ContainerManager::reconcileWorkspace(const WorkspaceDocument& document)
                 target->resize(wanted);
             }
         }
-        if (!d.autoHeight && d.dockMode == DockMode::Floating && c->operatorSizesHeight()
+        if (!d.autoHeight && d.dockMode == DockMode::Floating && !group && c->operatorSizesHeight()
             && !c->isMinimised() && form->height() < c->naturalHeight() && !c->dragActive()) {
             // Workspace preview: the operator's height, but never less than
             // the content needs (nor more than all the screens have).
@@ -1621,7 +1689,10 @@ void ContainerManager::reconcileWorkspace(const WorkspaceDocument& document)
         // A free container is shown by placeFreeContainers() below, from its
         // remembered place; nothing is clamped into that place here.
         part.start();
-        if (d.dockMode == DockMode::Floating) {
+        if (groupChild) {
+            // layoutGroupHosts() inserts it into its host and shows it there.
+            c->hide();
+        } else if (d.dockMode == DockMode::Floating) {
             c->show();
             form->setVisible(effectiveVisible(d));
         } else {
@@ -1640,6 +1711,7 @@ void ContainerManager::reconcileWorkspace(const WorkspaceDocument& document)
         }
     }
     const qint64 walkNs = timing.nsecsElapsed();
+    layoutGroupHosts(document);
     if (edgeMode()) {
         layoutEdgeStrips(document);
     }
@@ -1815,10 +1887,16 @@ void ContainerManager::applyEdgeStripContentHints(bool sideStripsOnly)
                 if (const auto* host = contentHost(c->id())) {
                     widest = qMax(widest, host->contentMinimumWidth());
                 }
+                if (const auto* group = groupHost(c->id())) {
+                    widest = qMax(widest, group->contentMinimumWidth());
+                }
                 minimumCross = qMax(minimumCross, widest);
             } else if (auto* host = contentHost(c->id())) {
                 preferredCross = qMax(preferredCross,
                                       host->preferredContentHeight() + c->headerExtent());
+            } else if (auto* group = groupHost(c->id())) {
+                preferredCross = qMax(preferredCross,
+                                      group->preferredContentHeight() + c->headerExtent());
             }
         }
         m_edgeArea->setStripContentHint(edge, minimumCross, preferredCross);
@@ -1851,8 +1929,15 @@ void ContainerManager::layoutEdgeStrips(const WorkspaceDocument& document)
     // Document order is strip order.
     QMap<DockEdge, QList<QWidget*>> widgets;
     QMap<DockEdge, QStringList> ids;
+    QHash<QString, const ContainerDocument*> byId;
+    for (const auto& d : document.containers) { byId.insert(d.id, &d); }
     for (const auto& d : document.containers) {
         if (d.dockMode != DockMode::PanelDocked) {
+            continue;
+        }
+        // A container hosted by a group is laid out by the group, not a strip.
+        const auto parent = byId.constFind(d.groupParentId);
+        if (!d.groupParentId.isEmpty() && parent != byId.constEnd() && isGroupHost(**parent)) {
             continue;
         }
         if (auto* c = container(d.id)) {
@@ -1925,6 +2010,99 @@ void ContainerManager::layoutEdgeStrips(const WorkspaceDocument& document)
             // not the previous arrangement's.
             m_edgeArea->strip(edge)->resetExtents();
         }
+    }
+}
+
+void ContainerManager::layoutGroupHosts(const WorkspaceDocument& document)
+{
+    for (const auto& d : document.containers) {
+        if (!isGroupHost(d)) {
+            continue;
+        }
+        auto* c = container(d.id);
+        auto* gh = m_groupHosts.value(d.id);
+        if (c == nullptr || gh == nullptr) {
+            continue;
+        }
+        QList<QWidget*> children;
+        for (const auto& child : document.containers) {
+            if (child.groupParentId != d.id) {
+                continue;
+            }
+            if (auto* w = container(child.id)) {
+                children.append(w);
+            }
+        }
+        gh->setOrientation(d.groupLayout == QLatin1String("horizontal") ? Qt::Horizontal : Qt::Vertical);
+        gh->setFill(true);
+        gh->setContainers(children);
+        c->setContentMinimumWidth(gh->contentMinimumWidth());
+        for (const auto& child : document.containers) {
+            if (child.groupParentId != d.id) {
+                continue;
+            }
+            if (auto* w = container(child.id)) {
+                w->setVisible(effectiveVisible(child));
+            }
+        }
+    }
+}
+
+void ContainerManager::setGroupAmpView(const QString& groupId, bool allow)
+{
+    if (!m_store || m_reconciling) {
+        return;
+    }
+    WorkspaceDocument document = m_store->snapshot();
+    int groupIndex = -1;
+    int ampIndex = -1;
+    for (int i = 0; i < document.containers.size(); ++i) {
+        const auto& d = document.containers[i];
+        if (d.id == groupId) {
+            groupIndex = i;
+        }
+        if (d.config.value(QStringLiteral("helperContainer")).toString()
+            == QLatin1String("helper.ampview")) {
+            ampIndex = i;
+        }
+    }
+    if (groupIndex < 0 || !isGroupHost(document.containers[groupIndex])) {
+        return;
+    }
+    if (allow) {
+        if (ampIndex < 0) {
+            ContainerDocument amp;
+            amp.id = QUuid::createUuid().toString(QUuid::WithoutBraces);
+            amp.name = tr("AmpView");
+            amp.layout = ContentLayout::VerticalStack;
+            amp.dockMode = DockMode::PanelDocked;
+            amp.groupParentId = groupId;
+            amp.config[QStringLiteral("helperContainer")] = QStringLiteral("helper.ampview");
+            amp.config[QStringLiteral("enabled")] = true;
+            amp.allowAmpView = true;
+            ContentEntry entry;
+            entry.id = QUuid::createUuid().toString(QUuid::WithoutBraces);
+            entry.typeId = QStringLiteral("helper.ampview");
+            entry.name = tr("AmpView");
+            entry.visible = true;
+            amp.contents.append(entry);
+            document.containers.append(amp);
+        } else {
+            auto& amp = document.containers[ampIndex];
+            amp.groupParentId = groupId;
+            amp.dockMode = DockMode::PanelDocked;
+            amp.visible = true;
+            amp.allowAmpView = true;
+        }
+    } else if (ampIndex >= 0) {
+        auto& amp = document.containers[ampIndex];
+        if (amp.groupParentId == groupId) {
+            amp.groupParentId.clear();
+            amp.visible = false;
+        }
+    }
+    if (document != m_store->snapshot()) {
+        commitWorkspace(document, document.revision);
     }
 }
 
@@ -2008,6 +2186,7 @@ void ContainerManager::moveContainerToEdge(const QString& id, DockEdge edge, int
     ContainerDocument moved = draft.containers.takeAt(position);
     moved.dockMode = DockMode::PanelDocked;
     moved.edge = edge;
+    moved.groupParentId.clear();
     int insertAt = draft.containers.size();
     if (target < order.size()) {
         insertAt = indexOfId(order[target]);
@@ -2045,6 +2224,7 @@ void ContainerManager::placeContainerFree(const QString& id)
                      qMax(0, (m_dockParent->height() - size.height()) / 2))
             : QPoint();
         d.dockMode = DockMode::OverlayDocked;
+        d.groupParentId.clear();
         // Off any spot another free container already has.
         d.geometry = defaultFreeRect(QRect(origin, size), id);
         // Placed for the pane as it is now.
@@ -2393,6 +2573,10 @@ bool ContainerManager::commitDockMode(const QString& id, DockMode mode)
                 emit workspaceError(tr("Arrangement is locked"));
                 return true;
             }
+            // A container that leaves the panel leaves its group too.
+            if (mode != DockMode::PanelDocked) {
+                d.groupParentId.clear();
+            }
             if (mode == DockMode::Floating && d.dockMode == DockMode::PanelDocked && edgeMode()) {
                 // Workspace preview: a strip container popped out keeps its
                 // own size (its width, its content's height plus the
@@ -2409,8 +2593,7 @@ bool ContainerManager::commitDockMode(const QString& id, DockMode mode)
                     d.geometry = docked->geometry();
                 }
             }
-            if (mode == DockMode::OverlayDocked && d.dockMode == DockMode::Floating && dockParentLaidOut()) {
-                // A window's rect is in screen coordinates. Made free, the
+            if (mode == DockMode::OverlayDocked && d.dockMode == DockMode::Floating && dockParentLaidOut()) {                // A window's rect is in screen coordinates. Made free, the
                 // container's place is the rect it lands at inside the pane.
                 const QSize size = d.geometry.isValid() ? d.geometry.size() : kPlacementFallbackSize;
                 const QRect landing = d.geometry.isValid()
@@ -2631,6 +2814,11 @@ void ContainerManager::wireContainer(ContainerWidget* container)
 QString ContainerManager::extractMeterItems(ContainerWidget* container)
 {
     if (!container) { return {}; }
+    // A group host owns its child containers; never treat a nested meter as
+    // the group's own content.
+    if (groupHost(container->id()) || qobject_cast<GroupContainerHost*>(container->content())) {
+        return {};
+    }
     QWidget* content = container->content();
     MeterWidget* meter = innerMeterWidget(content);
     if (!meter) { return {}; }
@@ -2654,6 +2842,9 @@ QString ContainerManager::extractMeterItems(ContainerWidget* container)
 void ContainerManager::installFreshMeter(ContainerWidget* container, const QString& payload)
 {
     if (!container || payload.isEmpty()) { return; }
+    if (groupHost(container->id()) || qobject_cast<GroupContainerHost*>(container->content())) {
+        return;
+    }
 
     auto* fresh = new MeterWidget();
     fresh->deserializeItems(payload);
@@ -2690,6 +2881,7 @@ ContainerWidget* ContainerManager::duplicateContainer(const QString& sourceId)
                 m_storageError=QStringLiteral("A singleton applet already has a placement; move it instead of duplicating it"); emit workspaceError(m_storageError); return nullptr;
             } }
             auto copy=source; copy.id=QUuid::createUuid().toString(QUuid::WithoutBraces); copy.dockMode=DockMode::Floating;
+            copy.groupParentId.clear();
             for (auto& entry : copy.contents) {
                 // A copied LED or web image gets its own 4-char ID.
                 if (m_registry) { entry=m_registry->withNewItemIdentity(entry); }
@@ -2725,6 +2917,7 @@ ContainerWidget* ContainerManager::duplicateContainer(const QString& sourceId)
     dup->setContainerHidesWhenRxNotUsed(src->containerHidesWhenRxNotUsed());
     dup->setAutoHeight(src->autoHeight());
     dup->setFillHeight(src->fillHeight());
+    dup->setAllowAmpView(src->allowAmpView());
     dup->setTitleBarVisible(src->isTitleBarVisible());
     dup->setPinOnTop(src->isPinOnTop());
     dup->setAxisLock(src->axisLock());
@@ -3094,6 +3287,15 @@ void ContainerManager::destroyContainer(const QString& id)
         FloatingContainer* form = m_floatingForms.take(id);
         form->hide();
         form->deleteLater();
+    }
+
+    // A group host must not take its children down with it. Detach them; the
+    // arrange controller has already cleared their parent in the document.
+    if (auto* group = m_groupHosts.take(id)) {
+        for (QWidget* w : group->containers()) {
+            w->setParent(nullptr);
+            w->hide();
+        }
     }
 
     ContainerWidget* container = m_containers.take(id);
@@ -4052,7 +4254,7 @@ void ContainerManager::saveState()
             auto* c = container(d.id); if (!c) { continue; }
             // Geometry commits retain the committed content verbatim; live readings
             // and stack projection are presentation state, not document edits.
-            d.name = c->notes(); d.dockMode = c->dockMode(); d.locked = c->isLocked(); d.lockItemPositions = c->lockItemPositions(); d.autoHeight = c->autoHeight(); d.fillHeight = c->fillHeight(); d.anchor = c->axisLock();
+            d.name = c->notes(); d.dockMode = c->dockMode(); d.locked = c->isLocked(); d.lockItemPositions = c->lockItemPositions(); d.autoHeight = c->autoHeight(); d.fillHeight = c->fillHeight(); d.allowAmpView = c->allowAmpView(); d.anchor = c->axisLock();
             // The remembered place, never the widget's rect: what is shown
             // may differ for a while (a small pane, a missing screen).
             d.geometry = m_rememberedGeometry.value(d.id, d.geometry);

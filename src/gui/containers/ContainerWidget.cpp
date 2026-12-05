@@ -1470,6 +1470,11 @@ void ContainerWidget::setFillHeight(bool fillHeight)
     }
 }
 
+void ContainerWidget::setAllowAmpView(bool allow)
+{
+    m_allowAmpView = allow;
+}
+
 bool ContainerWidget::operatorSizesHeight() const
 {
     return m_groupHeader != nullptr && m_popOutShell && isFloating();

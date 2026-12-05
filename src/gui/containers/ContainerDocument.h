@@ -119,6 +119,14 @@ struct ContainerDocument {
     // instead of keeping their natural heights and scrolling. On by default
     // for a vertical stack; untick to keep the natural heights and the bar.
     bool fillHeight = false;
+    // Group container (workspace look): a container whose children are other
+    // containers. "none" is an ordinary container; "vertical"/"horizontal"
+    // stack its groupParentId children. A child names its host here and is
+    // laid out by the host, not by an edge strip. allowAmpView lets the group
+    // host the AmpView helper container.
+    QString groupLayout{QStringLiteral("none")};
+    QString groupParentId;
+    bool allowAmpView = false;
     bool popOutShell = false;
     QJsonObject config, extensions;
     QSizeF freeCanvasExtent() const;
