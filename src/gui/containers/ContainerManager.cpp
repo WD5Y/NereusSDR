@@ -1442,7 +1442,7 @@ void ContainerManager::reconcileWorkspace(const WorkspaceDocument& document)
         // An applets-only commit changes none of these (appletVisibilityOnly).
         if (!appletVisibilityOnly) {
             c->setDockMode(d.dockMode); c->setNotes(d.name); c->setRxSource(d.config.value("rxSource").toInt(1));
-            c->setAxisLock(d.anchor); c->setLocked(lockApplies() && d.locked); c->setAutoHeight(d.autoHeight);
+            c->setAxisLock(d.anchor); c->setLocked(lockApplies() && d.locked); c->setLockItemPositions(d.lockItemPositions); c->setAutoHeight(d.autoHeight);
             c->setPopOutShell(d.popOutShell);
             c->setHeaderMode(d.header);
             if (WorkspacePreview::enabled()) {
