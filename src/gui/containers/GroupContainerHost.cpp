@@ -8,6 +8,7 @@
 
 #include <QResizeEvent>
 #include <QSplitter>
+#include <QSplitterHandle>
 #include <QVBoxLayout>
 
 #include <cmath>
@@ -135,11 +136,39 @@ int GroupContainerHost::preferredContentHeight() const
     return height;
 }
 
+int GroupContainerHost::insertionIndexAt(const QPoint& globalPos) const
+{
+    const QPoint pos = mapFromGlobal(globalPos);
+    const bool vertical = m_splitter->orientation() == Qt::Vertical;
+    const int along = vertical ? pos.y() : pos.x();
+    for (int i = 0; i < m_splitter->count(); ++i) {
+        QWidget* w = m_splitter->widget(i);
+        if (w == nullptr || w->isHidden()) {
+            continue;
+        }
+        const QRect r(w->mapTo(this, QPoint(0, 0)), w->size());
+        const int centre = vertical ? r.center().y() : r.center().x();
+        if (along < centre) {
+            return i;
+        }
+    }
+    return m_splitter->count();
+}
+
 void GroupContainerHost::setArrangeActive(bool active)
 {
     // The manager drives each child container's own arrange state; the host
     // only keeps the splitter usable while arranging.
     Q_UNUSED(active);
+}
+
+void GroupContainerHost::setLocked(bool locked)
+{
+    for (int i = 0; i < m_splitter->count(); ++i) {
+        if (QSplitterHandle* handle = m_splitter->handle(i)) {
+            handle->setEnabled(!locked);
+        }
+    }
 }
 
 void GroupContainerHost::resizeEvent(QResizeEvent* event)

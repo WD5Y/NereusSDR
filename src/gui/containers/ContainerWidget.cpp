@@ -2048,9 +2048,13 @@ void ContainerWidget::endDrag()
         }
     }
     endDragSizeHold();
+    const bool wasArrangeDrag = m_arrangeDrag;
     m_dragging = false;
     m_arrangeDrag = false;
     emit geometryInteractionFinished();
+    if (!wasArrangeDrag && (isFloating() || isOverlayDocked())) {
+        emit floatDragFinished(QCursor::pos());
+    }
     m_dragStartPos = QPoint();
     m_titleBar->unsetCursor();
     m_titleLabel->setCursor(Qt::OpenHandCursor);

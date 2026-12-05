@@ -508,6 +508,9 @@ signals:
     void edgeDragStarted();
     void edgeDragMoved(const QPoint& globalPos);
     void edgeDragFinished(const QPoint& globalPos);
+    // A floating/overlay window released after a normal drag; the manager
+    // checks whether it was dropped on a group container.
+    void floatDragFinished(const QPoint& globalPos);
     void edgeDragCancelled();
     void floatRequested();
     void dockRequested();

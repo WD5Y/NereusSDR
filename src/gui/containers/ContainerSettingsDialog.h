@@ -243,6 +243,7 @@ private:
     QComboBox* m_meterFaceCombo=nullptr;
     QComboBox *m_headerCombo=nullptr, *m_layoutCombo=nullptr, *m_placementCombo=nullptr, *m_anchorCombo=nullptr;
     QComboBox *m_groupCombo=nullptr, *m_groupParentCombo=nullptr;
+    QComboBox *m_edgeCombo=nullptr;
     QCheckBox *m_allowAmpViewCheck=nullptr;
     // Set by "Restore legacy canvas": forces that layout in the next apply,
     // because UI changes are re-read and could otherwise overwrite it.

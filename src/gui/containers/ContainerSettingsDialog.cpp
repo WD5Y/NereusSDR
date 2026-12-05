@@ -1378,8 +1378,16 @@ void ContainerSettingsDialog::buildContainerPropertiesSection(QVBoxLayout* paren
         m_groupParentCombo->setToolTip(tr("Place this container inside a group container."));
         m_allowAmpViewCheck=makeCheck(tr("Allow AmpView"), m_container && m_container->allowAmpView());
         m_allowAmpViewCheck->setToolTip(tr("Allow the AmpView panel to be added to this container."));
-        modes->addWidget(new QLabel(tr("Header:"),bar));modes->addWidget(m_headerCombo);modes->addWidget(m_layoutCombo);modes->addWidget(m_placementCombo);
-        modes->addWidget(m_groupCombo);modes->addWidget(m_groupParentCombo);
+        m_edgeCombo=new QComboBox(bar); m_edgeCombo->setObjectName("containerEdge");
+        m_edgeCombo->addItem(tr("Edge: Left"), int(DockEdge::Left));
+        m_edgeCombo->addItem(tr("Edge: Right"), int(DockEdge::Right));
+        m_edgeCombo->addItem(tr("Edge: Top"), int(DockEdge::Top));
+        m_edgeCombo->addItem(tr("Edge: Bottom"), int(DockEdge::Bottom));
+        m_edgeCombo->setToolTip(tr("Where a Panel container docks in the console. Use Bottom for a horizontal group below the console."));
+        modes->addWidget(new QLabel(tr("Header:"),bar));modes->addWidget(m_headerCombo);
+        modes->addWidget(new QLabel(tr("Layout:"),bar));modes->addWidget(m_layoutCombo);
+        modes->addWidget(new QLabel(tr("Placement:"),bar));modes->addWidget(m_placementCombo);
+        modes->addWidget(m_edgeCombo);
         m_anchorCombo=new QComboBox(bar);m_anchorCombo->setObjectName("containerAnchor");
         const QStringList anchors{tr("Left"),tr("Top left"),tr("Top"),tr("Top right"),tr("Right"),tr("Bottom right"),tr("Bottom"),tr("Bottom left")};
         for(int i=0;i<anchors.size();++i) {m_anchorCombo->addItem(anchors[i],i);}modes->addWidget(m_anchorCombo);modes->addStretch();
@@ -1405,12 +1413,19 @@ void ContainerSettingsDialog::buildContainerPropertiesSection(QVBoxLayout* paren
             }
             m_editSession->setDraft(draft); updatePreview(); onItemSelectionChanged();
         });
-        for(auto* combo:{m_headerCombo,m_layoutCombo,m_placementCombo,m_anchorCombo,m_groupCombo,m_groupParentCombo}) {applyComboStyle(combo);connect(combo,qOverload<int>(&QComboBox::currentIndexChanged),this,[this]{updatePreview();});}
+        for(auto* combo:{m_headerCombo,m_layoutCombo,m_placementCombo,m_anchorCombo,m_groupCombo,m_groupParentCombo,m_edgeCombo}) {applyComboStyle(combo);connect(combo,qOverload<int>(&QComboBox::currentIndexChanged),this,[this]{updatePreview();});}
+        auto* groupRow = new QHBoxLayout;
+        groupRow->addWidget(new QLabel(tr("Group:"), bar));
+        groupRow->addWidget(m_groupCombo);
+        groupRow->addWidget(new QLabel(tr("Group parent:"), bar));
+        groupRow->addWidget(m_groupParentCombo);
+        groupRow->addWidget(m_allowAmpViewCheck);
+        groupRow->addStretch();
+        outer->addLayout(groupRow);
     } else {row2->addWidget(m_hideTitleCheck);}
     row2->addWidget(m_minimisesCheck);
     row2->addWidget(m_autoHeightCheck);
     row2->addWidget(m_fillHeightCheck);
-    row2->addWidget(m_allowAmpViewCheck);
     row2->addWidget(m_hidesWhenRxNotUsedCheck);
     row2->addWidget(m_noControlsCheck);
     row2->addWidget(m_highlightCheck);
@@ -2940,6 +2955,10 @@ void ContainerSettingsDialog::loadCurrentDraft()
         if(m_anchorCombo) {m_anchorCombo->setCurrentIndex(m_anchorCombo->findData(int(c.anchor)));}
         if(m_placementCombo) {m_placementCombo->setCurrentIndex(m_placementCombo->findData(int(c.dockMode)));}
         if(m_groupCombo) {m_groupCombo->setCurrentIndex(qMax(0, m_groupCombo->findData(c.groupLayout)));}
+        if(m_edgeCombo) {
+            m_edgeCombo->setCurrentIndex(qMax(0, m_edgeCombo->findData(int(c.edge))));
+            m_edgeCombo->setEnabled(c.groupParentId.isEmpty());
+        }
         if(m_groupParentCombo) {
             const QSignalBlocker block(m_groupParentCombo);
             m_groupParentCombo->clear();
@@ -3075,6 +3094,7 @@ void ContainerSettingsDialog::saveCurrentDraft()
             }
             if(m_anchorCombo) {d.anchor=static_cast<AxisLock>(m_anchorCombo->currentData().toInt());}
             if(m_placementCombo) {d.dockMode=static_cast<DockMode>(m_placementCombo->currentData().toInt());}
+            if(m_edgeCombo) {d.edge=static_cast<DockEdge>(m_edgeCombo->currentData().toInt());}
             if(m_groupCombo) {
                 const QString group = m_groupCombo->currentData().toString();
                 d.groupLayout = (group == QLatin1String("vertical") || group == QLatin1String("horizontal"))

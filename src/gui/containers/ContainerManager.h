@@ -713,6 +713,12 @@ private:
     static bool isGroupChild(const ContainerDocument& document);
     void layoutGroupHosts(const WorkspaceDocument& document);
     void clearGroupHost(const QString& id);
+    // Drag/drop into a group.
+    struct GroupDropTarget { bool valid{false}; QString groupId; int index{0}; };
+    GroupDropTarget groupDropTargetAt(const QPoint& global) const;
+    bool groupChainContains(const QString& groupId, const QString& ancestorId) const;
+    void moveContainerToGroup(const QString& id, const QString& groupId, int index);
+    void finishFloatDrag(const QString& id, const QPoint& global);
 
     QWidget* m_dockParent{nullptr};
     QSplitter* m_splitter{nullptr};

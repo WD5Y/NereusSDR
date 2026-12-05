@@ -1438,6 +1438,11 @@ void ContainerManager::reconcileWorkspace(const WorkspaceDocument& document)
                 if (!edgeMode() || m_edgeDragId != id) {
                     return;
                 }
+                const auto group = groupDropTargetAt(global);
+                if (group.valid) {
+                    m_edgeArea->clearDropPreview();
+                    return;
+                }
                 const auto target = m_edgeArea->dropTargetAt(global);
                 if (target.valid) {
                     m_edgeArea->showDropPreview(target.edge, target.index);
@@ -1448,6 +1453,9 @@ void ContainerManager::reconcileWorkspace(const WorkspaceDocument& document)
             connect(c, &ContainerWidget::edgeDragFinished, this, [this, id = d.id](const QPoint& global) {
                 finishEdgeDrag(id, global);
                 emit containerDragFinished();
+            });
+            connect(c, &ContainerWidget::floatDragFinished, this, [this, id = d.id](const QPoint& global) {
+                finishFloatDrag(id, global);
             });
             connect(c, &ContainerWidget::edgeDragCancelled, this, [this] {
                 m_edgeDragId.clear();
@@ -1561,6 +1569,7 @@ void ContainerManager::reconcileWorkspace(const WorkspaceDocument& document)
             group->setOrientation(d.groupLayout == QLatin1String("horizontal") ? Qt::Horizontal : Qt::Vertical);
             group->setFill(true);
             group->setArrangeActive(arranging());
+            group->setLocked(d.locked);
         } else if (!host) {
             host = new ContainerContentHost(*m_registry, c);
             // Fade on RX / TX: a widget row made now starts in the current
@@ -2035,6 +2044,7 @@ void ContainerManager::layoutGroupHosts(const WorkspaceDocument& document)
         }
         gh->setOrientation(d.groupLayout == QLatin1String("horizontal") ? Qt::Horizontal : Qt::Vertical);
         gh->setFill(true);
+        gh->setLocked(d.locked);
         gh->setContainers(children);
         c->setContentMinimumWidth(gh->contentMinimumWidth());
         for (const auto& child : document.containers) {
@@ -2104,6 +2114,135 @@ void ContainerManager::setGroupAmpView(const QString& groupId, bool allow)
     if (document != m_store->snapshot()) {
         commitWorkspace(document, document.revision);
     }
+}
+
+ContainerManager::GroupDropTarget ContainerManager::groupDropTargetAt(const QPoint& global) const
+{
+    GroupDropTarget best;
+    qint64 bestArea = -1;
+    for (auto it = m_groupHosts.constBegin(); it != m_groupHosts.constEnd(); ++it) {
+        auto* c = container(it.key());
+        auto* gh = it.value();
+        if (c == nullptr || gh == nullptr || !c->isVisible()) {
+            continue;
+        }
+        const QRect r(c->mapToGlobal(QPoint(0, 0)), c->size());
+        if (!r.contains(global)) {
+            continue;
+        }
+        const qint64 area = qint64(r.width()) * r.height();
+        if (bestArea < 0 || area < bestArea) {
+            bestArea = area;
+            best.valid = true;
+            best.groupId = it.key();
+            best.index = gh->insertionIndexAt(global);
+        }
+    }
+    return best;
+}
+
+bool ContainerManager::groupChainContains(const QString& groupId, const QString& ancestorId) const
+{
+    QString p = groupId;
+    int depth = 0;
+    while (!p.isEmpty() && depth++ < 32) {
+        if (p == ancestorId) {
+            return true;
+        }
+        const auto it = m_documentSizing.constFind(p);
+        if (it == m_documentSizing.constEnd()) {
+            break;
+        }
+        p = it->groupParentId;
+    }
+    return false;
+}
+
+void ContainerManager::moveContainerToGroup(const QString& id, const QString& groupId, int index)
+{
+    if (!m_store || m_reconciling) {
+        return;
+    }
+    WorkspaceDocument document = m_store->snapshot();
+    int childIndex = -1;
+    int groupIndex = -1;
+    for (int i = 0; i < document.containers.size(); ++i) {
+        if (document.containers[i].id == id) { childIndex = i; }
+        if (document.containers[i].id == groupId) { groupIndex = i; }
+    }
+    if (childIndex < 0 || groupIndex < 0 || childIndex == groupIndex
+        || !isGroupHost(document.containers[groupIndex])) {
+        return;
+    }
+    if (lockApplies() && (document.containers[childIndex].locked
+                          || document.containers[groupIndex].locked)) {
+        emit workspaceError(tr("Arrangement is locked"));
+        return;
+    }
+    // A group cannot be moved inside itself or one of its descendants.
+    QString walk = document.containers[groupIndex].groupParentId;
+    int depth = 0;
+    while (!walk.isEmpty() && depth++ < 32) {
+        if (walk == id) {
+            emit workspaceError(tr("A group cannot be placed inside itself"));
+            return;
+        }
+        int parentIndex = -1;
+        for (int i = 0; i < document.containers.size(); ++i) {
+            if (document.containers[i].id == walk) { parentIndex = i; break; }
+        }
+        if (parentIndex < 0) {
+            break;
+        }
+        walk = document.containers[parentIndex].groupParentId;
+    }
+
+    ContainerDocument child = document.containers.takeAt(childIndex);
+    child.groupParentId = groupId;
+    child.dockMode = DockMode::PanelDocked;
+    child.screen.reset();
+    child.home.reset();
+    child.geometryPane.reset();
+
+    QStringList order;
+    for (const auto& other : document.containers) {
+        if (other.groupParentId == groupId && other.id != id) {
+            order.append(other.id);
+        }
+    }
+    const int position = qBound(0, index, int(order.size()));
+    int insertAt = document.containers.size();
+    if (position < order.size()) {
+        for (int i = 0; i < document.containers.size(); ++i) {
+            if (document.containers[i].id == order.at(position)) {
+                insertAt = i;
+                break;
+            }
+        }
+    } else if (!order.isEmpty()) {
+        for (int i = 0; i < document.containers.size(); ++i) {
+            if (document.containers[i].id == order.last()) {
+                insertAt = i + 1;
+                break;
+            }
+        }
+    }
+    document.containers.insert(insertAt, child);
+    if (document != m_store->snapshot()) {
+        commitWorkspace(document, document.revision);
+    }
+}
+
+void ContainerManager::finishFloatDrag(const QString& id, const QPoint& global)
+{
+    if (!m_store || m_reconciling) {
+        return;
+    }
+    const GroupDropTarget target = groupDropTargetAt(global);
+    if (!target.valid || target.groupId == id || groupChainContains(target.groupId, id)) {
+        return;
+    }
+    moveContainerToGroup(id, target.groupId, target.index);
 }
 
 void ContainerManager::captureArrangement(WorkspaceDocument& document) const
@@ -2295,6 +2434,15 @@ void ContainerManager::clearDropPreviewForTest()
 void ContainerManager::finishEdgeDrag(const QString& id, const QPoint& globalPos)
 {
     if (!edgeMode() || m_edgeDragId != id) {
+        return;
+    }
+    const GroupDropTarget groupTarget = groupDropTargetAt(globalPos);
+    if (groupTarget.valid && groupTarget.groupId != id
+        && !groupChainContains(groupTarget.groupId, id)) {
+        m_edgeDragId.clear();
+        m_edgeArea->clearDropPreview();
+        m_edgeArea->setTargetBandsVisible(arranging());
+        moveContainerToGroup(id, groupTarget.groupId, groupTarget.index);
         return;
     }
     const auto target = m_edgeArea->dropTargetAt(globalPos);

@@ -39,8 +39,12 @@ public:
 
     int contentMinimumWidth() const;
     int preferredContentHeight() const;
+    // The insertion index for a point in global coordinates.
+    int insertionIndexAt(const QPoint& globalPos) const;
 
     void setArrangeActive(bool active);
+    // A locked group cannot be re-split by dragging its handles.
+    void setLocked(bool locked);
 
 signals:
     void extentsChanged();

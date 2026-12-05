@@ -42,15 +42,35 @@ present in the group (creating it when needed) and releases it when unticked.
 - The group is opt-in; old workspaces load with no groups.
 - This build is UI/layout work; the 2026.12.4 DSP test suite is unchanged.
 
+## Placement, tiers and locking
+
+- **Edge positioning.** Container Settings has an **Edge: Left / Right / Top /
+  Bottom** selector. With **Placement: Panel**, a group becomes a tier on that
+  edge; multiple groups on one edge stack as tiers. Left/Right are vertical
+  tiers beside the console, Top/Bottom are horizontal tiers above/below it.
+  With all four edges occupied the console sits inside a complete rectangular
+  panel. Docked tiers live inside the main window and resize with it.
+- **Outside the window.** **Placement: Floating** lets a group be positioned
+  and sized beyond the console window (another monitor or overlapping it).
+  Floating groups persist like any other container.
+- **Drag into a group.** Drag a docked container's header, or a floating
+  container's window, onto a group; it joins the group at the drop position.
+  Dragging a group child out to an edge removes it from the group.
+- **Locking.** **Lock** on a group freezes its frame and disables its splitter
+  handles; **Lock items** freezes the contents of each child container. Both
+  are saved in the workspace and restored on restart, as are group membership,
+  order, edge, and placement.
+
 ## Package
 
 - `NereusSDR-2026.12.5-Windows-x64.msi`
-- Size: 227,667,968 bytes
-- SHA-256: `30171F87016950E85CBABDE60C71EAE1E8FCA6EDFAD4830893374C1FD945BCD8`
-- Installed; `NereusSDR --version` reports `NereusSDR 2026.12.5`.
+- Size: 227,672,064 bytes
+- SHA-256: `71716DBE1040C682D325C59286A9B8D22D1C4D5BA179C5E26E5145ABFDC261CE`
+- Installed; `NereusSDR --version` reports `NereusSDR 2026.12.5`. The MSI
+  product version is 1.12.5.2.
 
 Installed hashes:
 
-- `NereusSDR.exe`: `A299ED8F0C82709FB2F874F9D0E4A95B96411C87E1053B76063B6F6D66B11BCE`
-- `NereusSDRLib.dll`: `2A19607A490D7081664C20B24D8BCCBE7A1FDF4974D4D5557F2F26136FBCD20A`
+- `NereusSDR.exe`: `564589FAEF0FD866D35D7772AB7AE272EA0CC1D14E167A5AACA26E1DA2A20E49`
+- `NereusSDRLib.dll`: `4A7C877D6547DCBC322091EF625B2D0269A770D3B276768B967A3BD437A2AF9B`
 - `NereusCore.dll`: `2E1949BDA14E3C7CEFB48C558AED33912D8FBFBF1F83C451794838BDE67BC87F`
