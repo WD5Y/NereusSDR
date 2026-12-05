@@ -10,6 +10,7 @@
 // =================================================================
 
 #include <QList>
+#include <QTimer>
 #include <QWidget>
 
 class QResizeEvent;
@@ -57,12 +58,17 @@ protected:
 
 private:
     void refit();
+    void redistribute();
 
     QScrollArea* m_scroll{nullptr};
     QWidget* m_body{nullptr};
     QSplitter* m_splitter{nullptr};
+    QTimer m_settle;
+    QList<int> m_lastSizes;
+    QList<int> m_userExtents;
     bool m_fill{true};
     bool m_fitting{false};
+    bool m_manual{false};
 };
 
 } // namespace NereusSDR

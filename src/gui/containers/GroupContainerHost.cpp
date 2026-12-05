@@ -31,7 +31,6 @@ GroupContainerHost::GroupContainerHost(QWidget* parent)
     m_scroll->setWidgetResizable(true);
     m_scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAsNeeded);
     m_scroll->setVerticalScrollBarPolicy(Qt::ScrollBarAsNeeded);
-
     m_body = new QWidget(m_scroll);
     m_body->setObjectName(QStringLiteral("groupContainerBody"));
     auto* bodyLayout = new QVBoxLayout(m_body);
@@ -45,7 +44,10 @@ GroupContainerHost::GroupContainerHost(QWidget* parent)
     m_scroll->setWidget(m_body);
     outer->addWidget(m_scroll);
 
-    connect(m_splitter, &QSplitter::splitterMoved, this, &GroupContainerHost::extentsChanged);
+    connect(m_splitter, &QSplitter::splitterMoved, this, [this] { m_settle.start(); });
+    m_settle.setSingleShot(true);
+    m_settle.setInterval(120);
+    connect(&m_settle, &QTimer::timeout, this, &GroupContainerHost::redistribute);
 }
 
 void GroupContainerHost::setOrientation(Qt::Orientation orientation)
@@ -54,10 +56,11 @@ void GroupContainerHost::setOrientation(Qt::Orientation orientation)
         return;
     }
     m_splitter->setOrientation(orientation);
-    m_scroll->setHorizontalScrollBarPolicy(orientation == Qt::Horizontal
-                                               ? Qt::ScrollBarAsNeeded : Qt::ScrollBarAlwaysOff);
-    m_scroll->setVerticalScrollBarPolicy(orientation == Qt::Vertical
-                                             ? Qt::ScrollBarAsNeeded : Qt::ScrollBarAlwaysOff);
+    // Either axis may need a bar: the along axis when the children do not
+    // fit, and the cross axis when the tier is shorter/narrower than a
+    // child's natural face.
+    m_scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAsNeeded);
+    m_scroll->setVerticalScrollBarPolicy(Qt::ScrollBarAsNeeded);
     refit();
 }
 
@@ -77,6 +80,7 @@ void GroupContainerHost::setFill(bool fill)
 
 void GroupContainerHost::setContainers(const QList<QWidget*>& widgets)
 {
+    const int previousCount = m_splitter->count();
     // Remove the ones that left the group. removeWidget does not delete; the
     // manager reparents them to a strip, the pane or a floating shell.
     for (int i = m_splitter->count() - 1; i >= 0; --i) {
@@ -94,6 +98,12 @@ void GroupContainerHost::setContainers(const QList<QWidget*>& widgets)
         if (m_splitter->indexOf(w) != i) {
             m_splitter->insertWidget(i, w);
         }
+    }
+    if (m_splitter->count() != previousCount) {
+        // Membership changed: go back to the natural sizes.
+        m_manual = false;
+        m_userExtents.clear();
+        m_lastSizes.clear();
     }
     refit();
 }
@@ -217,7 +227,6 @@ void GroupContainerHost::refit()
         return;
     }
     QList<int> natural;
-    int total = 0;
     for (int i = 0; i < m_splitter->count(); ++i) {
         QWidget* w = m_splitter->widget(i);
         int size = 1;
@@ -229,24 +238,50 @@ void GroupContainerHost::refit()
                                          : qMax(1, w->sizeHint().width()));
         }
         natural.append(size);
-        total += size;
+    }
+    const QList<int> base = (m_manual && m_userExtents.size() == natural.size()) ? m_userExtents : natural;
+    int total = 0;
+    for (int value : base) {
+        total += value;
     }
     if (total <= 0) {
         return;
     }
     m_fitting = true;
     const int handles = m_splitter->handleWidth() * qMax(0, m_splitter->count() - 1);
+    int crossMin = 0;
+    for (int i = 0; i < m_splitter->count(); ++i) {
+        QWidget* w = m_splitter->widget(i);
+        if (w == nullptr || w->isHidden()) {
+            continue;
+        }
+        const int saved = vertical ? w->property("groupNaturalWidth").toInt()
+                                   : w->property("groupNaturalHeight").toInt();
+        const int hint = vertical ? w->sizeHint().width() : w->sizeHint().height();
+        crossMin = qMax(crossMin, saved > 0 ? saved : hint);
+    }
+    // QScrollArea reads the widget's minimum size hint, which comes from the
+    // layout. Put the cross-axis floor on the splitter itself so a short tier
+    // scrolls instead of compressing the children's fixed-size items.
+    const int alongMin = (total + handles <= viewport) ? 0 : total + handles;
+    if (vertical) {
+        m_splitter->setMinimumWidth(crossMin);
+        m_splitter->setMinimumHeight(alongMin);
+    } else {
+        m_splitter->setMinimumHeight(crossMin);
+        m_splitter->setMinimumWidth(alongMin);
+    }
+    m_body->setMinimumWidth(0);
+    m_body->setMinimumHeight(0);
     if (total + handles <= viewport) {
         // Fits: share the extra room proportionally.
-        m_body->setMinimumWidth(0);
-        m_body->setMinimumHeight(0);
         const double ratio = double(viewport) / total;
         QList<int> targets;
-        targets.reserve(natural.size());
+        targets.reserve(base.size());
         double running = 0;
         int assigned = 0;
-        for (int i = 0; i < natural.size(); ++i) {
-            running += natural.at(i) * ratio;
+        for (int i = 0; i < base.size(); ++i) {
+            running += base.at(i) * ratio;
             int target = qRound(running) - assigned;
             target = qMax(1, target);
             targets.append(target);
@@ -254,17 +289,94 @@ void GroupContainerHost::refit()
         }
         m_splitter->setSizes(targets);
     } else {
-        // Does not fit: keep every child at its natural size and scroll.
-        if (vertical) {
-            m_body->setMinimumWidth(0);
-            m_body->setMinimumHeight(total + handles);
-        } else {
-            m_body->setMinimumHeight(0);
-            m_body->setMinimumWidth(total + handles);
-        }
-        m_splitter->setSizes(natural);
+        // Does not fit: keep every child at its base size and scroll.
+        m_splitter->setSizes(base);
     }
     m_fitting = false;
+}
+
+void GroupContainerHost::redistribute()
+{
+    if (m_fitting || m_splitter->count() < 2) {
+        return;
+    }
+    const QList<int> sizes = m_splitter->sizes();
+    if (sizes.size() != m_splitter->count()) {
+        return;
+    }
+    if (m_lastSizes.size() != sizes.size()) {
+        m_lastSizes = sizes;
+        m_userExtents = sizes;
+        m_manual = true;
+        return;
+    }
+    // Pin the child that grew; share what is left across all the others in
+    // proportion to their previous sizes, so the whole group re-flows.
+    int pinned = -1;
+    int best = 0;
+    for (int i = 0; i < sizes.size(); ++i) {
+        const int delta = sizes.at(i) - m_lastSizes.at(i);
+        if (delta > best) {
+            best = delta;
+            pinned = i;
+        }
+    }
+    if (pinned < 0) {
+        m_lastSizes = sizes;
+        m_userExtents = sizes;
+        m_manual = true;
+        return;
+    }
+    int total = 0;
+    for (int value : sizes) {
+        total += value;
+    }
+    int otherSum = 0;
+    for (int i = 0; i < m_lastSizes.size(); ++i) {
+        if (i != pinned) {
+            otherSum += m_lastSizes.at(i);
+        }
+    }
+    const int remaining = total - sizes.at(pinned);
+    if (otherSum <= 0 || remaining <= 0) {
+        m_lastSizes = sizes;
+        m_userExtents = sizes;
+        m_manual = true;
+        return;
+    }
+    QList<int> targets(sizes.size(), 0);
+    targets[pinned] = sizes.at(pinned);
+    double running = 0;
+    int assigned = 0;
+    for (int i = 0; i < sizes.size(); ++i) {
+        if (i == pinned) {
+            continue;
+        }
+        running += double(m_lastSizes.at(i)) * remaining / otherSum;
+        int target = qRound(running) - assigned;
+        target = qMax(1, target);
+        targets[i] = target;
+        assigned += target;
+    }
+    int sum = 0;
+    for (int value : targets) {
+        sum += value;
+    }
+    if (sum != total) {
+        for (int i = sizes.size() - 1; i >= 0; --i) {
+            if (i != pinned) {
+                targets[i] = qMax(1, targets.at(i) + total - sum);
+                break;
+            }
+        }
+    }
+    m_fitting = true;
+    m_splitter->setSizes(targets);
+    m_fitting = false;
+    m_lastSizes = targets;
+    m_userExtents = targets;
+    m_manual = true;
+    emit extentsChanged();
 }
 
 } // namespace NereusSDR

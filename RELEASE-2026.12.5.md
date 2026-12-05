@@ -61,7 +61,11 @@ present in the group (creating it when needed) and releases it when unticked.
 - **Group overflow scrolls.** When the children do not fit, the group keeps
   their natural sizes and scrolls along its orientation instead of squeezing
   them. A meter container such as WaveNode keeps its aspect and its items do
-  not overlap.
+  not overlap. A short horizontal tier also scrolls vertically, so a
+  fixed-size meter face keeps its natural height.
+- **Resize one, the rest re-flow.** Dragging a splitter handle pins the panel
+  you resized and shares the rest of the pallet across the other panels in
+  proportion to their previous sizes. The split is kept when the tier resizes.
 - **Locking.** **Lock** on a group freezes its frame and disables its splitter
   handles; **Lock items** freezes the contents of each child container. Both
   are saved in the workspace and restored on restart, as are group membership,
@@ -71,12 +75,12 @@ present in the group (creating it when needed) and releases it when unticked.
 
 - `NereusSDR-2026.12.5-Windows-x64.msi`
 - Size: 227,676,160 bytes
-- SHA-256: `31521CD60BE7E82B0C5F88B40251362824E78EDAE0554F7A7C0E22F3E9EA2A3C`
+- SHA-256: `C14E14A8CC98D6E6FA73CD94E9B5923DFFA1376BB06123A33854580D3F2A5656`
 - Installed; `NereusSDR --version` reports `NereusSDR 2026.12.5`. The MSI
-  product version is 1.12.5.4.
+  product version is 1.12.5.5.
 
 Installed hashes:
 
-- `NereusSDR.exe`: `6B0B6F37BB6C34012BFCFD33A09246D42835ED5995B2665C8F2714B68935B4ED`
-- `NereusSDRLib.dll`: `3C96AB5AB0494ED7939F96BF2CB7910BE11D2AF9CE4CC8689A452FE1206E7A62`
+- `NereusSDR.exe`: `BE0CC9496FD42875358B8FA6A4E23DEDC22D4A72DCB9E5401ED3CE1E8E62FC16`
+- `NereusSDRLib.dll`: `8F987F5992CBFBF264EEBF87EEE449688C021CB7A75C5D763CD7A102D5DF4A89`
 - `NereusCore.dll`: `2E1949BDA14E3C7CEFB48C558AED33912D8FBFBF1F83C451794838BDE67BC87F`
