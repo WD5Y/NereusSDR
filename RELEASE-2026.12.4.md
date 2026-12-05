@@ -127,10 +127,10 @@ and the WaveNode Shoulder selector:
 
 - `NereusSDR-2026.12.4-Hotfix-Windows-x64.msi`
 - Size: 227,655,680 bytes
-- SHA-256: `692610620F55646EE151A11478522681362FC444F1B94333D4B0170912C7C347`
+- SHA-256: `689913150032A663A69B7A0BE1E36A7E73E623D9F785DFA78DEBADF0C3CFEC88`
 - Installed over 2026.12.4; `NereusSDR --version` reports
-  `NereusSDR 2026.12.4`. The MSI product version is 1.12.4.5 so it upgrades
-  the original 1.12.4 and the 1.12.4.1 through 1.12.4.4 packages.
+  `NereusSDR 2026.12.4`. The MSI product version is 1.12.4.6 so it upgrades
+  the original 1.12.4 and the 1.12.4.1 through 1.12.4.5 packages.
   Shortcuts remain `NereusSDR 2026.12.4`.
 - The installed app connects to the Anvelina Pro 3 with this package.
 
@@ -159,12 +159,16 @@ Added to the installed 2026.12.4 app.
 - PureSignal needs enough drive to converge; at very low power it may not
   correct the amplifier. Measure the amplifier first with PS off, then
   enable PS at normal drive.
+- **AmpView can be shortened and minimized.** The modeless AmpView window's
+  minimum height is now 240 px (was 380) and it carries minimize/maximize
+  buttons. The width and horizontal position are unchanged; drag only the
+  top/bottom edge to reclaim vertical space.
 - The 2026.12.4 test suite remains 10/10; these later changes are UI-only.
 
 Installed hashes after the RF IMD3 additions:
 
 - `NereusSDR.exe`: `594D8FA1CDF5285BDFF756230625D13C80BAF9C0203A81F21EEFA380F4DDC389`
-- `NereusSDRLib.dll`: `035C1F03ADF58C8320B6A49E4C33422E5A96DC6B5986E4FB24D6F833CFB76C58`
+- `NereusSDRLib.dll`: `88383540B568EC55C80F3CC106B65080AD56EB7E71124B4EC4F30631435D3B4D`
 - `NereusCore.dll`: `B95F97F1AD76116441A2242BD6F7179ED01D7DF4E88C0F4E4293DF606F76097A`
 
 ## Pending upstream PRs
