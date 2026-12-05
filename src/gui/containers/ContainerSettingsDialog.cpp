@@ -1302,6 +1302,9 @@ void ContainerSettingsDialog::buildContainerPropertiesSection(QVBoxLayout* paren
                                          m_container && m_container->containerMinimises());
     m_autoHeightCheck        = makeCheck(QStringLiteral("Auto height"),
                                          m_container && m_container->autoHeight());
+    m_fillHeightCheck        = makeCheck(QStringLiteral("Fill height"),
+                                         m_container && m_container->fillHeight());
+    m_fillHeightCheck->setToolTip(tr("Vertical stack: share the container's height across its applets so they grow and shrink with the console instead of scrolling. Untick to keep their natural heights and the scrollbar."));
     m_hidesWhenRxNotUsedCheck = makeCheck(tr("Hide when slice not open"),
                                          m_container && m_container->containerHidesWhenRxNotUsed());
     m_noControlsCheck        = makeCheck(tr("No controls"),
@@ -1395,6 +1398,7 @@ void ContainerSettingsDialog::buildContainerPropertiesSection(QVBoxLayout* paren
     } else {row2->addWidget(m_hideTitleCheck);}
     row2->addWidget(m_minimisesCheck);
     row2->addWidget(m_autoHeightCheck);
+    row2->addWidget(m_fillHeightCheck);
     row2->addWidget(m_hidesWhenRxNotUsedCheck);
     row2->addWidget(m_noControlsCheck);
     row2->addWidget(m_highlightCheck);
@@ -2313,6 +2317,7 @@ void ContainerSettingsDialog::onContainerDropdownChanged(int index)
     if (m_hideTitleCheck) { m_hideTitleCheck->setChecked(!m_container->isTitleBarVisible()); }
     if (m_minimisesCheck) { m_minimisesCheck->setChecked(m_container->containerMinimises()); }
     if (m_autoHeightCheck) { m_autoHeightCheck->setChecked(m_container->autoHeight()); }
+    if (m_fillHeightCheck) { m_fillHeightCheck->setChecked(m_container->fillHeight()); }
     if (m_hidesWhenRxNotUsedCheck) {
         m_hidesWhenRxNotUsedCheck->setChecked(m_container->containerHidesWhenRxNotUsed());
     }
@@ -2903,6 +2908,7 @@ void ContainerSettingsDialog::loadCurrentDraft()
         if(m_hideTitleCheck) { m_hideTitleCheck->setChecked(c.header==HeaderMode::Hidden); }
         if(m_minimisesCheck) { m_minimisesCheck->setChecked(c.config.value("containerMinimises").toBool()); }
         if(m_autoHeightCheck) { m_autoHeightCheck->setChecked(c.autoHeight); }
+        if(m_fillHeightCheck) { m_fillHeightCheck->setChecked(c.fillHeight); }
         if(m_hidesWhenRxNotUsedCheck) { m_hidesWhenRxNotUsedCheck->setChecked(c.config.value("hidesWhenRxNotUsed").toBool()); }
         if(m_noControlsCheck) { m_noControlsCheck->setChecked(c.config.value("noControls").toBool()); }
         if(m_highlightCheck) { m_highlightCheck->setChecked(c.config.value("highlight").toBool()); }
@@ -3009,6 +3015,7 @@ void ContainerSettingsDialog::saveCurrentDraft()
             }
             if (m_minimisesCheck) { setBool("containerMinimises",m_minimisesCheck->isChecked()); }
             if (m_autoHeightCheck) { d.autoHeight=m_autoHeightCheck->isChecked(); }
+            if (m_fillHeightCheck) { d.fillHeight=m_fillHeightCheck->isChecked(); }
             if (m_hidesWhenRxNotUsedCheck) { setBool("hidesWhenRxNotUsed",m_hidesWhenRxNotUsedCheck->isChecked()); }
             if (m_noControlsCheck) { setBool("noControls",m_noControlsCheck->isChecked()); }
             if(m_headerCombo) {d.header=static_cast<HeaderMode>(m_headerCombo->currentData().toInt());}
@@ -3072,6 +3079,9 @@ void ContainerSettingsDialog::applyToContainer()
     }
     if (m_autoHeightCheck) {
         m_container->setAutoHeight(m_autoHeightCheck->isChecked());
+    }
+    if (m_fillHeightCheck) {
+        m_container->setFillHeight(m_fillHeightCheck->isChecked());
     }
     if (m_hidesWhenRxNotUsedCheck) {
         m_container->setContainerHidesWhenRxNotUsed(

@@ -1460,6 +1460,16 @@ void ContainerWidget::setAutoHeight(bool autoHeight)
     updateChrome();
 }
 
+void ContainerWidget::setFillHeight(bool fillHeight)
+{
+    m_fillHeight = fillHeight;
+    // The host owns the stack projection; a direct change (the settings
+    // dialog's live path) must re-fit now, not wait for a reconcile.
+    if (auto* host = qobject_cast<ContainerContentHost*>(m_content)) {
+        host->setFillHeight(fillHeight);
+    }
+}
+
 bool ContainerWidget::operatorSizesHeight() const
 {
     return m_groupHeader != nullptr && m_popOutShell && isFloating();

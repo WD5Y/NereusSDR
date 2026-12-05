@@ -128,6 +128,7 @@ Q_LOGGING_CATEGORY(lcFreeCanvas,"nereus.container.canvas")
 #include <QPainter>
 #include <QTimer>
 #include <QSet>
+#include <QResizeEvent>
 #include "ContainerContentRegistry.h"
 #include "ContentFade.h"
 #include "core/LogCategories.h"
@@ -1139,6 +1140,23 @@ void ContainerContentHost::scheduleStackProjection()
         projectStackRows();
     });
 }
+
+void ContainerContentHost::setFillHeight(bool fill)
+{
+    if (m_document.fillHeight == fill) { return; }
+    m_document.fillHeight = fill;
+    scheduleStackProjection();
+}
+
+void ContainerContentHost::resizeEvent(QResizeEvent* event)
+{
+    QWidget::resizeEvent(event);
+    // The container's height is the console's height for the right column:
+    // re-share it across the stack's rows as it changes.
+    if (m_document.layout == ContentLayout::VerticalStack) {
+        scheduleStackProjection();
+    }
+}
 void ContainerContentHost::projectStackRows()
 {
     if (!m_materialized || m_document.layout != ContentLayout::VerticalStack) { return; }
@@ -1148,6 +1166,22 @@ void ContainerContentHost::projectStackRows()
     const QMargins margins = m_layout->contentsMargins();
     const int usableWidth = qMax(0, m_scroll->viewport()->width() - margins.left() - margins.right());
     if (usableWidth <= 0) { return; }
+    // Fill height (vertical stack): the container's height is shared across
+    // its applet rows, so they grow and shrink with the console instead of
+    // keeping their natural heights and scrolling. When it is off (or auto
+    // height is on) put back each row's own constraints first, so the
+    // natural sizes and the scrollbar return.
+    const bool fillSetting = !m_document.autoHeight && m_document.fillHeight;
+    const auto restoreFitted = [this] {
+        for (auto& row : m_rows) {
+            if (row.widget && !row.item && row.heightFitted) {
+                row.widget->setMinimumHeight(row.naturalMin);
+                row.widget->setMaximumHeight(row.naturalMax);
+                row.heightFitted = false;
+            }
+        }
+    };
+    if (!fillSetting) { restoreFitted(); }
     double responsiveBaseHeight = 0;
     double fixedHeight = margins.top() + margins.bottom() + (m_bannerMenu ? 22 : 0);
     const int headerGap = entryHeaderReserve();
@@ -1196,8 +1230,11 @@ void ContainerContentHost::projectStackRows()
             fixedHeight += fittedGridHeight - only->baseHeight;
         }
     }
+    // Fill height needs the same pass even when a stack has no bar rows.
+    const bool wantFill = fillSetting && responsiveBaseHeight <= 0 && fittedGridHeight < 0;
+    if (fillSetting && !wantFill) { restoreFitted(); }
     // Workspace preview: header slots still need placing without bar rows.
-    if (responsiveBaseHeight <= 0 && headerGap == 0 && fittedGridHeight < 0) { return; }
+    if (responsiveBaseHeight <= 0 && headerGap == 0 && fittedGridHeight < 0 && !fillSetting) { return; }
     double scale = 1.0;
     if (responsiveBaseHeight > 0) {
         // Workspace preview, auto height: the bars scale by the width the
@@ -1263,7 +1300,61 @@ void ContainerContentHost::projectStackRows()
     // QScrollArea otherwise chooses the layout's minimum, which can reduce a
     // borrowed Preferred widget or word-wrapped placeholder to zero height in
     // a scrolling body. Reserve their measured hints without changing the views.
-    m_body->setMinimumHeight(qRound(qMin(double(QWIDGETSIZE_MAX), fixedHeight + responsiveBottom)));
+    double bodyMinimum = fixedHeight + responsiveBottom;
+    if (wantFill) {
+        // One row per visible applet widget (a singleton view is one row).
+        QVector<EntryRow*> flex;
+        QSet<QWidget*> seen;
+        for (auto& row : m_rows) {
+            if (!row.widget || !row.presentationVisible || row.item) { continue; }
+            if (seen.contains(row.widget.data())) { continue; }
+            seen.insert(row.widget.data());
+            flex.append(&row);
+        }
+        if (!flex.isEmpty()) {
+            double flexBase = 0;
+            double prefSum = 0;
+            for (EntryRow* row : flex) {
+                if (row->naturalHeight <= 0) {
+                    row->naturalMin = row->widget->minimumHeight();
+                    row->naturalMax = row->widget->maximumHeight();
+                    row->naturalHeight = qMax(1, preferredWidgetHeight(row->widget, usableWidth));
+                    // A scaled dial (stackFills) keeps its own floor; an
+                    // applet may shrink to half its natural height before
+                    // the stack gives up and scrolls.
+                    row->fillFloor = stackFills(row->widget)
+                        ? qMax(1, row->naturalMin)
+                        : qMax(1, qMin(row->naturalHeight,
+                                       row->naturalMin > 0 ? row->naturalMin
+                                                           : qRound(row->naturalHeight * 0.5)));
+                }
+                // Mirror the first loop's contribution for this row (its
+                // natural size before any fit, or the fitted size after), so
+                // the non-flex height is exact.
+                flexBase += stackFills(row->widget) ? qMax(1, row->widget->minimumHeight())
+                                                    : preferredWidgetHeight(row->widget, usableWidth);
+                prefSum += row->naturalHeight;
+            }
+            const double otherFixed = fixedHeight - flexBase;
+            const int available = qMax(0, int(std::lround(m_scroll->viewport()->height() - otherFixed)));
+            if (available > 0 && prefSum > 0) {
+                // Share the height in proportion to each row's natural
+                // height; the running total keeps the rows' sum exact.
+                const double ratio = double(available) / prefSum;
+                double running = 0;
+                int assigned = 0;
+                for (EntryRow* row : flex) {
+                    running += row->naturalHeight * ratio;
+                    const int target = qMax(row->fillFloor, qRound(running) - assigned);
+                    row->widget->setFixedHeight(target);
+                    row->heightFitted = true;
+                    assigned += target;
+                }
+                bodyMinimum = otherFixed + assigned;
+            }
+        }
+    }
+    m_body->setMinimumHeight(qRound(qMin(double(QWIDGETSIZE_MAX), bodyMinimum)));
     updateGrips();
     const int preferred = preferredContentHeight();
     if (preferred != m_lastPreferredHeight) {

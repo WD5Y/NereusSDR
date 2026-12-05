@@ -332,6 +332,8 @@ public:
     void setNoControls(bool noControls);
     bool autoHeight() const { return m_autoHeight; }
     void setAutoHeight(bool autoHeight);
+    bool fillHeight() const { return m_fillHeight; }
+    void setFillHeight(bool fillHeight);
     // Workspace preview only: the window of one popped-out object. Its
     // height follows its content until the operator resizes it in height
     // (corner, or the bottom edge while arranging); that resize turns auto
@@ -633,6 +635,7 @@ private:
     QString m_notes;
     int m_containerHeight{kMinContainerHeight};
     bool m_autoHeight{false};
+    bool m_fillHeight{false};
     bool m_titleBarVisible{true};
     bool m_minimised{false};          // runtime only, not persisted
     // The Place Free widget, or the popped-out window, before a QRZ collapse.

@@ -47,7 +47,7 @@ const QStringList kWorkspaceFields{"schemaVersion", "revision", "mainContainerId
 const QStringList kContainerFields{"id", "name", "contents", "layout", "dockMode", "edge", "anchor", "header",
                                    "geometry", "geometryPane", "screen", "home", "visible", "locked", "lockItemPositions",
                                    "linkedHfAuto", "linkedWaveNode",
-                                   "autoHeight", "popOutShell", "config"};
+                                   "autoHeight", "fillHeight", "popOutShell", "config"};
 const QStringList kScreenFields{"name", "serial", "geometry"};
 const QStringList kHomeFields{"dockMode", "edge", "before", "after", "geometry", "geometryPane"};
 const QStringList kArrangementFields{"strips", "gridAlignment"};
@@ -431,9 +431,15 @@ bool decodeContainer(const QJsonObject& object, ContainerDocument& container)
         || !boolField(object, "linkedHfAuto", container.linkedHfAuto)
         || !boolField(object, "linkedWaveNode", container.linkedWaveNode)
         || !boolField(object, "autoHeight", container.autoHeight)
+        || !boolField(object, "fillHeight", container.fillHeight)
         || !boolField(object, "popOutShell", container.popOutShell) || !objectField(object, "config", container.config)
         || !object["contents"].isArray()) {
         return false;
+    }
+    // Documents from before Fill height: a vertical stack fills by default,
+    // so the right-hand applet column stretches to the console height.
+    if (!object.contains("fillHeight") && container.layout == ContentLayout::VerticalStack) {
+        container.fillHeight = true;
     }
     if (object.contains("edge")
         && (!object["edge"].isString() || !edgeFromName(object["edge"].toString(), container.edge))) {
@@ -586,6 +592,11 @@ QJsonObject encodeContainer(const ContainerDocument& container)
         object["linkedWaveNode"] = true;
     }
     object["autoHeight"] = container.autoHeight;
+    // Fill height defaults to on for a vertical stack and off otherwise, so
+    // only a value that differs from that default is written.
+    if (container.fillHeight != (container.layout == ContentLayout::VerticalStack)) {
+        object["fillHeight"] = container.fillHeight;
+    }
     object["popOutShell"] = container.popOutShell;
     object["config"] = container.config;
     return object;

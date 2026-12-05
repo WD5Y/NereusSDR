@@ -70,6 +70,14 @@ public:
         QJsonObject context;
         int offset = 0, height = 0;
         int baseHeight = 0; // configured calibration, never a projected size
+        // Fill height (vertical stack): the row's natural size hint and the
+        // constraints it had before the fit fixed its height, so the fit can
+        // grow/shrink it without ratcheting and be undone when turned off.
+        int naturalHeight = 0;
+        int naturalMin = 0;
+        int naturalMax = QWIDGETSIZE_MAX;
+        int fillFloor = 0;
+        bool heightFitted = false;
         bool effectiveVisible = false;
         bool presentationVisible = false; // includes a visible unavailable placeholder
     };
@@ -77,6 +85,10 @@ public:
     ~ContainerContentHost() override;
     void reconcile(const ContainerDocument& document);
     bool needsReconcile(const ContainerDocument& document) const;
+    // Fill height: share the container's height across the stack's applet
+    // rows (see ContainerDocument::fillHeight). Re-run when the container
+    // resizes or an applet is added, removed or hidden.
+    void setFillHeight(bool fill);
     QVector<MeterWidget*> meterSurfaces() const;
     // Enables/disables the meter items' own drag (OpenHand cursor). The
     // container's Lock items checkbox drives this, including a live toggle
@@ -137,6 +149,7 @@ signals:
     void contentMinimumWidthChanged(int width);
 protected:
     bool eventFilter(QObject* watched, QEvent* event) override;
+    void resizeEvent(QResizeEvent* event) override;
 private:
     void reconcileFreeCanvas(const ContainerDocument&);
     void connectConfigNotifier(QWidget* widget, const QString& entryId);

@@ -114,6 +114,11 @@ struct ContainerDocument {
     // keeps this separate from the container Lock (ucMeter.LockItemPositions).
     bool lockItemPositions = false;
     bool autoHeight = false;
+    // Vertical stack only: share the container's height across its applet
+    // rows so they grow and shrink with the container (and the console)
+    // instead of keeping their natural heights and scrolling. On by default
+    // for a vertical stack; untick to keep the natural heights and the bar.
+    bool fillHeight = false;
     bool popOutShell = false;
     QJsonObject config, extensions;
     QSizeF freeCanvasExtent() const;

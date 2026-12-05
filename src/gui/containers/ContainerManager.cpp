@@ -1442,7 +1442,7 @@ void ContainerManager::reconcileWorkspace(const WorkspaceDocument& document)
         // An applets-only commit changes none of these (appletVisibilityOnly).
         if (!appletVisibilityOnly) {
             c->setDockMode(d.dockMode); c->setNotes(d.name); c->setRxSource(d.config.value("rxSource").toInt(1));
-            c->setAxisLock(d.anchor); c->setLocked(lockApplies() && d.locked); c->setLockItemPositions(d.lockItemPositions); c->setAutoHeight(d.autoHeight);
+            c->setAxisLock(d.anchor); c->setLocked(lockApplies() && d.locked); c->setLockItemPositions(d.lockItemPositions); c->setAutoHeight(d.autoHeight); c->setFillHeight(d.fillHeight);
             c->setPopOutShell(d.popOutShell);
             c->setHeaderMode(d.header);
             if (WorkspacePreview::enabled()) {
@@ -2724,6 +2724,7 @@ ContainerWidget* ContainerManager::duplicateContainer(const QString& sourceId)
     dup->setContainerMinimises(src->containerMinimises());
     dup->setContainerHidesWhenRxNotUsed(src->containerHidesWhenRxNotUsed());
     dup->setAutoHeight(src->autoHeight());
+    dup->setFillHeight(src->fillHeight());
     dup->setTitleBarVisible(src->isTitleBarVisible());
     dup->setPinOnTop(src->isPinOnTop());
     dup->setAxisLock(src->axisLock());
@@ -4051,7 +4052,7 @@ void ContainerManager::saveState()
             auto* c = container(d.id); if (!c) { continue; }
             // Geometry commits retain the committed content verbatim; live readings
             // and stack projection are presentation state, not document edits.
-            d.name = c->notes(); d.dockMode = c->dockMode(); d.locked = c->isLocked(); d.lockItemPositions = c->lockItemPositions(); d.autoHeight = c->autoHeight(); d.anchor = c->axisLock();
+            d.name = c->notes(); d.dockMode = c->dockMode(); d.locked = c->isLocked(); d.lockItemPositions = c->lockItemPositions(); d.autoHeight = c->autoHeight(); d.fillHeight = c->fillHeight(); d.anchor = c->axisLock();
             // The remembered place, never the widget's rect: what is shown
             // may differ for a while (a small pane, a missing screen).
             d.geometry = m_rememberedGeometry.value(d.id, d.geometry);

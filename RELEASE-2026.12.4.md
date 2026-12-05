@@ -126,11 +126,11 @@ package includes the container-editing fixes, the RF-spectrum IMD3 overlay
 and the WaveNode Shoulder selector:
 
 - `NereusSDR-2026.12.4-Hotfix-Windows-x64.msi`
-- Size: 227,655,680 bytes
-- SHA-256: `689913150032A663A69B7A0BE1E36A7E73E623D9F785DFA78DEBADF0C3CFEC88`
+- Size: 227,651,584 bytes
+- SHA-256: `932D6B386BAD88E16F030AA87DDF17EBF17A6EF9F69C8804C37314AAA33F03F6`
 - Installed over 2026.12.4; `NereusSDR --version` reports
-  `NereusSDR 2026.12.4`. The MSI product version is 1.12.4.6 so it upgrades
-  the original 1.12.4 and the 1.12.4.1 through 1.12.4.5 packages.
+  `NereusSDR 2026.12.4`. The MSI product version is 1.12.4.7 so it upgrades
+  the original 1.12.4 and the 1.12.4.1 through 1.12.4.6 packages.
   Shortcuts remain `NereusSDR 2026.12.4`.
 - The installed app connects to the Anvelina Pro 3 with this package.
 
@@ -163,12 +163,20 @@ Added to the installed 2026.12.4 app.
   minimum height is now 240 px (was 380) and it carries minimize/maximize
   buttons. The width and horizontal position are unchanged; drag only the
   top/bottom edge to reclaim vertical space.
+- **Right column stretches to the console height.** Container Settings now has
+  a **Fill height** checkbox beside **Auto height**. On a vertical-stack
+  container it shares the container's height across its applet rows, so the
+  right column's S-Meter, RX and TX grow and shrink with the console instead
+  of scrolling. It re-fits automatically when an applet is added, removed,
+  shown or hidden, and whenever the console is resized. Untick it to keep the
+  applets' natural heights and the scrollbar. It is on by default for
+  vertical stacks and saved per container.
 - The 2026.12.4 test suite remains 10/10; these later changes are UI-only.
 
-Installed hashes after the RF IMD3 additions:
+Installed hashes after the Fill height additions:
 
-- `NereusSDR.exe`: `594D8FA1CDF5285BDFF756230625D13C80BAF9C0203A81F21EEFA380F4DDC389`
-- `NereusSDRLib.dll`: `88383540B568EC55C80F3CC106B65080AD56EB7E71124B4EC4F30631435D3B4D`
+- `NereusSDR.exe`: `F9F950F27E6434A8AE6D50F6E51914A7D3A538533B02F5D8C1F3A9DEDEAFAA38`
+- `NereusSDRLib.dll`: `1C5E68AEA5D0D867C2A4220334C6F8CBE7C39312E1BD9F03E60FCC6609727198`
 - `NereusCore.dll`: `B95F97F1AD76116441A2242BD6F7179ED01D7DF4E88C0F4E4293DF606F76097A`
 
 ## Pending upstream PRs
