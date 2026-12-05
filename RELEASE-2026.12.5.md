@@ -66,6 +66,12 @@ present in the group (creating it when needed) and releases it when unticked.
 - **Resize one, the rest re-flow.** Dragging a splitter handle pins the panel
   you resized and shares the rest of the pallet across the other panels in
   proportion to their previous sizes. The split is kept when the tier resizes.
+- **Fill panels.** Container Settings has a **Fill panels** checkbox for a
+  group (on by default), the group equivalent of Main Panel 1's Fill height.
+  It stretches the child panels to fill the pallet.
+- **Pallet too small flag.** When the panels' natural size exceeds the pallet,
+  a small amber **Pallet too small - scroll or enlarge** flag appears; it hides
+  again when the pallet has room.
 - **Locking.** **Lock** on a group freezes its frame and disables its splitter
   handles; **Lock items** freezes the contents of each child container. Both
   are saved in the workspace and restored on restart, as are group membership,
@@ -75,12 +81,12 @@ present in the group (creating it when needed) and releases it when unticked.
 
 - `NereusSDR-2026.12.5-Windows-x64.msi`
 - Size: 227,676,160 bytes
-- SHA-256: `88F69EF10811BF0A85F2C96C3554065D741F89CDE898A514E6343A4D4A5863DB`
+- SHA-256: `DCBF012081B00459268C6FEC26D7591D4CA8CE3AA52A8B86458BD3FF2390E13C`
 - Installed; `NereusSDR --version` reports `NereusSDR 2026.12.5`. The MSI
-  product version is 1.12.5.6.
+  product version is 1.12.5.7.
 
 Installed hashes:
 
-- `NereusSDR.exe`: `BE0CC9496FD42875358B8FA6A4E23DEDC22D4A72DCB9E5401ED3CE1E8E62FC16`
-- `NereusSDRLib.dll`: `A7DFB0CC5D1A0E733750759141F387EEE655C23E29E41B209173D99AB1F61AB2`
+- `NereusSDR.exe`: `10F4F54B3BFBB80FB83703C080B359D8346EBB8FB4AA00E3768A50892E539B16`
+- `NereusSDRLib.dll`: `E5C3DF27DACBF0F778C67633A427C67A66EC303F3E5FE385BD9B6111CBDD90A1`
 - `NereusCore.dll`: `2E1949BDA14E3C7CEFB48C558AED33912D8FBFBF1F83C451794838BDE67BC87F`

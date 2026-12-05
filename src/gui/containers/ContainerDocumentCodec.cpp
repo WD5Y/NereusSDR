@@ -47,7 +47,7 @@ const QStringList kWorkspaceFields{"schemaVersion", "revision", "mainContainerId
 const QStringList kContainerFields{"id", "name", "contents", "layout", "dockMode", "edge", "anchor", "header",
                                    "geometry", "geometryPane", "screen", "home", "visible", "locked", "lockItemPositions",
                                    "linkedHfAuto", "linkedWaveNode",
-                                   "autoHeight", "fillHeight", "groupLayout", "groupParentId", "allowAmpView",
+                                   "autoHeight", "fillHeight", "groupLayout", "groupParentId", "allowAmpView", "groupFill",
                                    "popOutShell", "config"};
 const QStringList kScreenFields{"name", "serial", "geometry"};
 const QStringList kHomeFields{"dockMode", "edge", "before", "after", "geometry", "geometryPane"};
@@ -436,6 +436,7 @@ bool decodeContainer(const QJsonObject& object, ContainerDocument& container)
         || !stringField(object, "groupLayout", container.groupLayout)
         || !stringField(object, "groupParentId", container.groupParentId)
         || !boolField(object, "allowAmpView", container.allowAmpView)
+        || !boolField(object, "groupFill", container.groupFill)
         || !boolField(object, "popOutShell", container.popOutShell) || !objectField(object, "config", container.config)
         || !object["contents"].isArray()) {
         return false;
@@ -609,6 +610,10 @@ QJsonObject encodeContainer(const ContainerDocument& container)
     }
     if (container.allowAmpView) {
         object["allowAmpView"] = true;
+    }
+    // Group Fill defaults to on; only an explicit off is written.
+    if (!container.groupFill) {
+        object["groupFill"] = false;
     }
     object["popOutShell"] = container.popOutShell;
     object["config"] = container.config;

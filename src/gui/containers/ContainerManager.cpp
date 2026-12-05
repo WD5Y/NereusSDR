@@ -326,6 +326,8 @@ mw0lge@grange-lane.co.uk
 #include <QScreen>
 #include <QApplication>
 #include <QCursor>
+#include <QPointer>
+#include <QTimer>
 #include <QAbstractNativeEventFilter>
 #include <QScrollArea>
 #include <QSplitterHandle>
@@ -1605,7 +1607,7 @@ void ContainerManager::reconcileWorkspace(const WorkspaceDocument& document)
                 c->setContent(group);
             }
             group->setOrientation(d.groupLayout == QLatin1String("horizontal") ? Qt::Horizontal : Qt::Vertical);
-            group->setFill(true);
+            group->setFill(d.groupFill);
             group->setArrangeActive(arranging());
             group->setLocked(d.locked);
         } else if (!host) {
@@ -2087,10 +2089,16 @@ void ContainerManager::layoutGroupHosts(const WorkspaceDocument& document)
             }
         }
         gh->setOrientation(d.groupLayout == QLatin1String("horizontal") ? Qt::Horizontal : Qt::Vertical);
-        gh->setFill(true);
+        gh->setFill(d.groupFill);
         gh->setLocked(d.locked);
         gh->setContainers(children);
         c->setContentMinimumWidth(gh->contentMinimumWidth());
+        QPointer<GroupContainerHost> guard(gh);
+        QTimer::singleShot(0, gh, [guard] {
+            if (guard) {
+                guard->reflow();
+            }
+        });
         for (const auto& child : document.containers) {
             if (child.groupParentId != d.id) {
                 continue;

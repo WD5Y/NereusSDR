@@ -245,6 +245,7 @@ private:
     QComboBox *m_groupCombo=nullptr, *m_groupParentCombo=nullptr;
     QComboBox *m_edgeCombo=nullptr;
     QCheckBox *m_allowAmpViewCheck=nullptr;
+    QCheckBox *m_groupFillCheck=nullptr;
     // Set by "Restore legacy canvas": forces that layout in the next apply,
     // because UI changes are re-read and could otherwise overwrite it.
     std::optional<ContentLayout> m_layoutOverride;

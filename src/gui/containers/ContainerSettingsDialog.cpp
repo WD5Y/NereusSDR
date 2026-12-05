@@ -1378,6 +1378,8 @@ void ContainerSettingsDialog::buildContainerPropertiesSection(QVBoxLayout* paren
         m_groupParentCombo->setToolTip(tr("Place this container inside a group container."));
         m_allowAmpViewCheck=makeCheck(tr("Allow AmpView"), m_container && m_container->allowAmpView());
         m_allowAmpViewCheck->setToolTip(tr("Allow the AmpView panel to be added to this container."));
+        m_groupFillCheck=makeCheck(tr("Fill panels"), true);
+        m_groupFillCheck->setToolTip(tr("Stretch the panels to fill this group container."));
         m_edgeCombo=new QComboBox(bar); m_edgeCombo->setObjectName("containerEdge");
         m_edgeCombo->addItem(tr("Edge: Left"), int(DockEdge::Left));
         m_edgeCombo->addItem(tr("Edge: Right"), int(DockEdge::Right));
@@ -1419,6 +1421,7 @@ void ContainerSettingsDialog::buildContainerPropertiesSection(QVBoxLayout* paren
         groupRow->addWidget(m_groupCombo);
         groupRow->addWidget(new QLabel(tr("Group parent:"), bar));
         groupRow->addWidget(m_groupParentCombo);
+        groupRow->addWidget(m_groupFillCheck);
         groupRow->addWidget(m_allowAmpViewCheck);
         groupRow->addStretch();
         outer->addLayout(groupRow);
@@ -2975,6 +2978,7 @@ void ContainerSettingsDialog::loadCurrentDraft()
             m_groupParentCombo->setCurrentIndex(groupIndex >= 0 ? groupIndex : 0);
         }
         if(m_allowAmpViewCheck) { m_allowAmpViewCheck->setChecked(c.allowAmpView); }
+        if(m_groupFillCheck) { m_groupFillCheck->setChecked(c.groupFill); }
         if(m_preview) { m_preview->setDocument(c); }
         break;
     }
@@ -3112,6 +3116,7 @@ void ContainerSettingsDialog::saveCurrentDraft()
                 }
             }
             if(m_allowAmpViewCheck) { d.allowAmpView=m_allowAmpViewCheck->isChecked(); }
+            if(m_groupFillCheck) { d.groupFill=m_groupFillCheck->isChecked(); }
             break;
         }
         // A child whose group stopped being a group is released.

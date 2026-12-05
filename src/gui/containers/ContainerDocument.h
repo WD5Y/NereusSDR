@@ -127,6 +127,8 @@ struct ContainerDocument {
     QString groupLayout{QStringLiteral("none")};
     QString groupParentId;
     bool allowAmpView = false;
+    // Group host: stretch the child panels to fill the group (default on).
+    bool groupFill = true;
     bool popOutShell = false;
     QJsonObject config, extensions;
     QSizeF freeCanvasExtent() const;

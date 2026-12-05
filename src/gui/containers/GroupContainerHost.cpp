@@ -6,6 +6,7 @@
 
 #include "GroupContainerHost.h"
 
+#include <QLabel>
 #include <QResizeEvent>
 #include <QScrollArea>
 #include <QScrollBar>
@@ -22,6 +23,7 @@ GroupContainerHost::GroupContainerHost(QWidget* parent)
 {
     setObjectName(QStringLiteral("groupContainerHost"));
     setAutoFillBackground(false);
+    setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
     auto* outer = new QVBoxLayout(this);
     outer->setContentsMargins(0, 0, 0, 0);
     outer->setSpacing(0);
@@ -29,6 +31,7 @@ GroupContainerHost::GroupContainerHost(QWidget* parent)
     m_scroll = new QScrollArea(this);
     m_scroll->setFrameShape(QFrame::NoFrame);
     m_scroll->setWidgetResizable(false);
+    m_scroll->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
     m_scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAsNeeded);
     m_scroll->setVerticalScrollBarPolicy(Qt::ScrollBarAsNeeded);
     m_body = new QWidget(m_scroll);
@@ -43,6 +46,14 @@ GroupContainerHost::GroupContainerHost(QWidget* parent)
     bodyLayout->addWidget(m_splitter);
     m_scroll->setWidget(m_body);
     outer->addWidget(m_scroll);
+
+    m_overflowFlag = new QLabel(tr("Pallet too small - scroll or enlarge"), this);
+    m_overflowFlag->setObjectName(QStringLiteral("groupOverflowFlag"));
+    m_overflowFlag->setStyleSheet(QStringLiteral(
+        "QLabel { background: #5a3a00; color: #ffcc66; border: 1px solid #a07000;"
+        " border-radius: 3px; padding: 2px 6px; }"));
+    m_overflowFlag->setAttribute(Qt::WA_TransparentForMouseEvents);
+    m_overflowFlag->hide();
 
     connect(m_splitter, &QSplitter::splitterMoved, this, [this] { m_settle.start(); });
     m_settle.setSingleShot(true);
@@ -205,10 +216,31 @@ void GroupContainerHost::setLocked(bool locked)
     }
 }
 
+void GroupContainerHost::reflow()
+{
+    refit();
+}
+
+void GroupContainerHost::updateOverflowFlag(bool overflow)
+{
+    m_overflow = overflow;
+    if (m_overflowFlag == nullptr) {
+        return;
+    }
+    m_overflowFlag->setVisible(overflow);
+    if (!overflow) {
+        return;
+    }
+    m_overflowFlag->adjustSize();
+    m_overflowFlag->move(qMax(4, width() - m_overflowFlag->width() - 6), 4);
+    m_overflowFlag->raise();
+}
+
 void GroupContainerHost::resizeEvent(QResizeEvent* event)
 {
     QWidget::resizeEvent(event);
     refit();
+    updateOverflowFlag(m_overflow);
 }
 
 void GroupContainerHost::refit()
@@ -265,6 +297,8 @@ void GroupContainerHost::refit()
     // children keep their face and the pallet scrolls.
     const int viewportW = m_scroll->viewport()->width();
     const int viewportH = m_scroll->viewport()->height();
+    const int crossViewport = vertical ? viewportW : viewportH;
+    updateOverflowFlag((total + handles > viewport) || (crossMin > crossViewport));
     const int bodyW = vertical ? qMax(viewportW, crossMin) : qMax(viewportW, total + handles);
     const int bodyH = vertical ? qMax(viewportH, total + handles) : qMax(viewportH, crossMin);
     m_body->setMinimumSize(0, 0);

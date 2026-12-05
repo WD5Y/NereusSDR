@@ -13,6 +13,7 @@
 #include <QTimer>
 #include <QWidget>
 
+class QLabel;
 class QResizeEvent;
 class QScrollArea;
 class QSplitter;
@@ -43,6 +44,8 @@ public:
 
     int contentMinimumWidth() const;
     int preferredContentHeight() const;
+    // Re-run the fit after the container has been laid out.
+    void reflow();
     // The insertion index for a point in global coordinates.
     int insertionIndexAt(const QPoint& globalPos) const;
 
@@ -59,16 +62,19 @@ protected:
 private:
     void refit();
     void redistribute();
+    void updateOverflowFlag(bool overflow);
 
     QScrollArea* m_scroll{nullptr};
     QWidget* m_body{nullptr};
     QSplitter* m_splitter{nullptr};
+    QLabel* m_overflowFlag{nullptr};
     QTimer m_settle;
     QList<int> m_lastSizes;
     QList<int> m_userExtents;
     bool m_fill{true};
     bool m_fitting{false};
     bool m_manual{false};
+    bool m_overflow{false};
 };
 
 } // namespace NereusSDR
