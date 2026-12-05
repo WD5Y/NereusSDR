@@ -440,6 +440,14 @@ bool ContainerContentHost::needsReconcile(const ContainerDocument& document) con
             comparable.extensions.remove("freeCanvasRect");previous.extensions.remove("freeCanvasRect");
             comparable.paintOrder=previous.paintOrder;comparable.visible=previous.visible;comparable.name=previous.name;
         }
+        // A legacy item's own geometry was applied live by its drag. Ignore
+        // that change here so the commit does not rebuild and re-lay-out the
+        // whole surface (which scrambled the other items).
+        if (entry.config.contains("legacyRecord") && prior.config.contains("legacyRecord")) {
+            comparable.canvasRect = previous.canvasRect;
+            comparable.config.remove(QStringLiteral("legacyRecord"));
+            previous.config.remove(QStringLiteral("legacyRecord"));
+        }
         if (comparable!=previous && m_registry.hasWidgetFactory(entry.typeId)) {
             // Workspace preview: the widget's own config edit, already shown.
             const auto row = std::find_if(m_rows.cbegin(), m_rows.cend(),
