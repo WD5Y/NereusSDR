@@ -28,7 +28,7 @@ GroupContainerHost::GroupContainerHost(QWidget* parent)
 
     m_scroll = new QScrollArea(this);
     m_scroll->setFrameShape(QFrame::NoFrame);
-    m_scroll->setWidgetResizable(true);
+    m_scroll->setWidgetResizable(false);
     m_scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAsNeeded);
     m_scroll->setVerticalScrollBarPolicy(Qt::ScrollBarAsNeeded);
     m_body = new QWidget(m_scroll);
@@ -260,38 +260,30 @@ void GroupContainerHost::refit()
         const int hint = vertical ? w->sizeHint().width() : w->sizeHint().height();
         crossMin = qMax(crossMin, saved > 0 ? saved : hint);
     }
-    // QScrollArea reads the widget's minimum size hint, which comes from the
-    // layout. Put the cross-axis floor on the splitter itself so a short tier
-    // scrolls instead of compressing the children's fixed-size items.
-    const int alongMin = (total + handles <= viewport) ? 0 : total + handles;
-    if (vertical) {
-        m_splitter->setMinimumWidth(crossMin);
-        m_splitter->setMinimumHeight(alongMin);
-    } else {
-        m_splitter->setMinimumHeight(crossMin);
-        m_splitter->setMinimumWidth(alongMin);
+    // Size the scrolled body ourselves. With widgetResizable off, the body
+    // keeps the natural cross size even when the tier is shorter, so the
+    // children keep their face and the pallet scrolls.
+    const int viewportW = m_scroll->viewport()->width();
+    const int viewportH = m_scroll->viewport()->height();
+    const int bodyW = vertical ? qMax(viewportW, crossMin) : qMax(viewportW, total + handles);
+    const int bodyH = vertical ? qMax(viewportH, total + handles) : qMax(viewportH, crossMin);
+    m_body->setMinimumSize(0, 0);
+    m_body->resize(bodyW, bodyH);
+    m_splitter->setMinimumSize(0, 0);
+    const int available = vertical ? bodyH : bodyW;
+    const double ratio = double(available) / total;
+    QList<int> targets;
+    targets.reserve(base.size());
+    double running = 0;
+    int assigned = 0;
+    for (int i = 0; i < base.size(); ++i) {
+        running += base.at(i) * ratio;
+        int target = qRound(running) - assigned;
+        target = qMax(1, target);
+        targets.append(target);
+        assigned += target;
     }
-    m_body->setMinimumWidth(0);
-    m_body->setMinimumHeight(0);
-    if (total + handles <= viewport) {
-        // Fits: share the extra room proportionally.
-        const double ratio = double(viewport) / total;
-        QList<int> targets;
-        targets.reserve(base.size());
-        double running = 0;
-        int assigned = 0;
-        for (int i = 0; i < base.size(); ++i) {
-            running += base.at(i) * ratio;
-            int target = qRound(running) - assigned;
-            target = qMax(1, target);
-            targets.append(target);
-            assigned += target;
-        }
-        m_splitter->setSizes(targets);
-    } else {
-        // Does not fit: keep every child at its base size and scroll.
-        m_splitter->setSizes(base);
-    }
+    m_splitter->setSizes(targets);
     m_fitting = false;
 }
 
