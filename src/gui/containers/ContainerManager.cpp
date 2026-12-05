@@ -2077,6 +2077,12 @@ void ContainerManager::layoutGroupHosts(const WorkspaceDocument& document)
                 continue;
             }
             if (auto* w = container(child.id)) {
+                // The size the child had before it joined the group: a
+                // meter container's hint is much smaller than its face, so
+                // the group must keep the saved size to avoid squeezing it.
+                const QSize natural = child.geometry.isValid() ? child.geometry.size() : QSize();
+                w->setProperty("groupNaturalWidth", natural.width());
+                w->setProperty("groupNaturalHeight", natural.height());
                 children.append(w);
             }
         }

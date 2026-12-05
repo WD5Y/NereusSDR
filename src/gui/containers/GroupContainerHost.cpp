@@ -148,7 +148,10 @@ int GroupContainerHost::preferredContentHeight() const
         if (w == nullptr || w->isHidden()) {
             continue;
         }
-        const int child = qMax(w->minimumHeight(), w->sizeHint().height());
+        const int child = qMax(w->minimumHeight(), [&] {
+            const int natural = w->property("groupNaturalHeight").toInt();
+            return natural > 0 ? natural : w->sizeHint().height();
+        }());
         height = vertical ? height + child : qMax(height, child);
     }
     if (vertical) {
@@ -219,7 +222,11 @@ void GroupContainerHost::refit()
         QWidget* w = m_splitter->widget(i);
         int size = 1;
         if (w != nullptr && !w->isHidden()) {
-            size = vertical ? qMax(1, w->sizeHint().height()) : qMax(1, w->sizeHint().width());
+            const int saved = vertical ? w->property("groupNaturalHeight").toInt()
+                                       : w->property("groupNaturalWidth").toInt();
+            size = saved > 0 ? saved
+                             : (vertical ? qMax(1, w->sizeHint().height())
+                                         : qMax(1, w->sizeHint().width()));
         }
         natural.append(size);
         total += size;
