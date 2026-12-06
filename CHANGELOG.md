@@ -28,8 +28,9 @@ the DSP test suite is unchanged.
 - **VFO lock.** Session-only (not restored on startup), the VFO flag follows
   the model lock, and memory recall releases the lock and tunes. A large red
   dismissible banner explains it.
-- **Project cleanup.** Version set to 2026.12.6; Release and Debug builds,
-  Visual Studio solution, MSI, desktop folder and shortcut renamed to match.
+- **Project cleanup.** Version set to 2026.12.6-wd5y; Release build, Visual
+  Studio solution, MSI, desktop folder and shortcut renamed to match. Debug is
+  not provided (MSVC's automatic-export limit, LNK1189).
 
 ## [2026.12.4] - 2026-12-03
 

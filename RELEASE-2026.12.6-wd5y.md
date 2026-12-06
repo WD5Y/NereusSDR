@@ -95,8 +95,10 @@ persist with the workspace.
 ## Builds
 
 - **Release:** `build\Release\NereusSDR.exe` (packaged into the MSI).
-- **Debug:** `build\Debug\NereusSDR.exe`, built with `/bigobj` for the large
-  generated moc files (Debug only; Release is unchanged).
+- **Debug:** not provided. MSVC’s automatic DLL-export scan exceeds the
+  65,535-member link limit in Debug (LNK1189); turning auto-export off leaves
+  955 unannotated symbols unresolved. The solution keeps the Debug
+  configuration, but the supported build is Release.
 - **Visual Studio solution:** `build\NereusSDR-2026.12.6-wd5y.sln` (classic) and
   `build\NereusSDR-2026.12.6-wd5y.slnx` (VS 18). The MSI project is in the solution
   but not part of the default Build; build `NereusSDR-MSI` explicitly.
