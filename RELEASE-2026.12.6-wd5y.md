@@ -124,16 +124,19 @@ Upstream `boydsoftprez/NereusSDR` `main` was merged at `0184c3fa6`
 ## Package
 
 - `NereusSDR-2026.12.6-wd5y-Windows-x64.msi`
-- Size: 227,692,544 bytes
-- SHA-256: `6F7E87084A3083921BA6D868A1C76AD4C27A849610D8FBD70170B2E433DAD3C7`
+- Size: 227,700,736 bytes
+- SHA-256: `3A08C2D189DFB7BFF9155174EBD156EA748307429040B8FC10438DC784D5B9C8`
 - MSI product version: 1.12.6.1. `NereusSDR --version` reports
-  `NereusSDR 2026.12.6-wd5y`; the title bar shows the build date.
+  `NereusSDR 2026.12.6-wd5y`; the title bar reads
+  `NereusSDR 2026.12.6-wd5y (12.06.26) | wd5y/2026.12.6@b9aa78e88`.
 
 Installed hashes:
 
-- `NereusSDR.exe`: `B8D99C6E65D2ACADA298DEE7E19CFB438FF367B168D4EBE91C6E476C8BC6C8A2`
-- `NereusSDRLib.dll`: `CC89D7856D7E9A520E7A663067DCCE2781BDA1BE04861FF9120E46FCCCBC1A24`
-- `NereusCore.dll`: `4B5AD603E0E2D8C96BD2D634CE95BE390B162182B1EB51EB5B711F6EE9820979`
+- `NereusSDR.exe`: `5585C48FCF5FEF073C7CDBF39BF1A3C9AC79A696AF3AB07625100DB5EE9CDBDA`
+- `NereusSDRLib.dll`: `4D2C078DA68979DC6EF20ED9CD1AF9C6DFB5CC214D8EFAF5ECDEE14FC28BDB6B`
+- `NereusCore.dll`: `FDAC0D1849963EDE295208DCA1A70A1C203575949D4EEE747688B12DD7E9CF19`
 
-The 2026.12.4 DSP test suite is unchanged; this release is UI/layout, memories
-and AmpView persistence work.
+This release includes the merged upstream `boydsoftprez/NereusSDR` main
+(`0184c3fa6`) and the wd5y 2026.12.5/6 work. The 2026.12.4 DSP test suite is
+unchanged; this release is UI/layout, memories, AmpView persistence and the
+upstream display/band-edge/PSK-reporter changes.
