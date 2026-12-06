@@ -1,4 +1,4 @@
-﻿# WD5Y Additions â€” Thetis and Nereus
+﻿# WD5Y Additions - Thetis and Nereus
 
 This file collects the WD5Y work from its start so it can be reviewed in one
 place. It covers three eras:
@@ -12,11 +12,29 @@ The commits remain the authoritative record; this is the human-readable map.
 
 **When it started.** The Nereus-side work began roughly a month before the
 2026-11-21 revision. The preserved working trees date from 2026-10-08
-(`Nereus - SDR\Nereus-10.0` and `Nereus-5.2`), the 11.7â€“11.11 snapshots from
+(`Nereus - SDR\Nereus-10.0` and `Nereus-5.2`), the 11.7-11.11 snapshots from
 2026-11-07 through 2026-11-19, and the HF-Auto project plus its hand-off from
 2026-11-09/10. The private Nereus git history begins with the 2026-11-21 base
 edition; the earlier work survives as those trees and the hand-off package.
 The Thetis work is older still, starting 2023-01-14.
+
+---
+
+## 2026.12.6-wd5y (upstream 2026.12.6 merge)
+
+- Merged `boydsoftprez/NereusSDR` `main` at `0184c3fa6` (display pixel
+  decimation, View band-edge switches, PSK Reporter default server, Linux
+  portal file dialogs, tests/website) while keeping every WD5Y change.
+- Main-panel pallets: horizontal panels fill width and scale children with
+  height (AmpView included); vertical panels fill height and scale with width.
+- Container Settings Minimum: orientation-aware **Set to current size** and
+  **Reset (free)**, persisted in the workspace.
+- AmpView stays attached to its group across restarts and Container Settings
+  applies; the compact PureSignal keeps the correction threshold bar and moves
+  the action buttons behind **Settings...**.
+- VFO lock is session-only, the VFO flag follows the model lock, and memory
+  recall releases the lock and tunes; the red banner explains it.
+- Output Spectrum toggles only its helper and re-flows the remaining group.
 
 ---
 
