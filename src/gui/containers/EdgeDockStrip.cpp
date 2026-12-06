@@ -654,6 +654,22 @@ void EdgeDockArea::setStripContentHint(DockEdge edge, int minimumCross, int pref
     }
 }
 
+void EdgeDockArea::setStripResizeLocked(DockEdge edge, bool locked)
+{
+    // The tier's thickness handle is the edge-area splitter handle before the
+    // strip, not the container's own handle. A locked pallet must stop it too.
+    QSplitter* splitter = EdgeDockStrip::orientationFor(edge) == Qt::Vertical
+        ? m_middle : m_vertical;
+    EdgeDockStrip* s = strip(edge);
+    const int index = splitter->indexOf(s);
+    if (index < 0) {
+        return;
+    }
+    if (QSplitterHandle* h = splitter->handle(index)) {
+        h->setEnabled(!locked);
+    }
+}
+
 bool EdgeDockArea::hasThickness(DockEdge edge) const
 {
     return m_explicit[indexOf(edge)];

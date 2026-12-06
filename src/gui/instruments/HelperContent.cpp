@@ -641,7 +641,7 @@ public:
     }
 
     QSize sizeHint() const override { return QSize(720, 420); }
-    QSize minimumSizeHint() const override { return QSize(360, 240); }
+    QSize minimumSizeHint() const override { return QSize(320, 120); }
 
 protected:
     void showEvent(QShowEvent* event) override
@@ -665,36 +665,31 @@ private:
     void buildUi()
     {
         auto* outer = new QVBoxLayout(this);
-        outer->setContentsMargins(4, 4, 4, 4);
-        outer->setSpacing(3);
+        outer->setContentsMargins(2, 2, 2, 2);
+        outer->setSpacing(1);
 
         auto* titleRow = new QHBoxLayout;
-        auto* title = new QLabel(tr("Output Spectrum"), this);
-        QFont titleFont = title->font();
-        titleFont.setBold(true);
-        title->setFont(titleFont);
-        titleRow->addWidget(title);
-        titleRow->addSpacing(10);
+        titleRow->setSpacing(2);
         titleRow->addWidget(new QLabel(tr("Span"), this));
         m_spanSpin = new QSpinBox(this);
         m_spanSpin->setRange(1000, 40000);
         m_spanSpin->setSingleStep(1000);
         m_spanSpin->setValue(20000);
-        m_spanSpin->setSuffix(tr(" Hz"));
+        m_spanSpin->setSuffix(tr("Hz"));
         m_spanSpin->setKeyboardTracking(false);
-        m_spanSpin->setMinimumWidth(104);
+        m_spanSpin->setMinimumWidth(88);
         m_spanSpin->setObjectName(QStringLiteral("OutputSpectrumSpan"));
         m_spanSpin->setToolTip(tr(
             "Total span, centred on the carrier (0 Hz).\n"
             "The plot edges are plus/minus half this value."));
         titleRow->addWidget(m_spanSpin);
-        titleRow->addWidget(new QLabel(tr("Sensor"), this));
+        titleRow->addWidget(new QLabel(tr("Sens"), this));
         m_sensor = new QComboBox(this);
         m_sensor->addItem(tr("Ch. 1"), 0);
         m_sensor->addItem(tr("Ch. 2"), 1);
         m_sensor->setToolTip(tr("WN-2 high-speed channel (either input)."));
         titleRow->addWidget(m_sensor);
-        titleRow->addWidget(new QLabel(tr("Range"), this));
+        titleRow->addWidget(new QLabel(tr("Rng"), this));
         m_range = new QComboBox(this);
         m_range->addItem(tr("High 0-10 W"), 0);
         m_range->addItem(tr("Med 0-150 W"), 1);
@@ -705,7 +700,7 @@ private:
         outer->addLayout(titleRow);
 
         auto* controlRow = new QHBoxLayout;
-        controlRow->setSpacing(4);
+        controlRow->setSpacing(2);
         controlRow->addWidget(new QLabel(tr("Avg"), this));
         m_avg = new QComboBox(this);
         m_avg->addItem(tr("Off"), 1);
@@ -714,12 +709,12 @@ private:
         m_avg->addItem(tr("8"), 8);
         m_avg->addItem(tr("16"), 16);
         controlRow->addWidget(m_avg);
-        m_peakHold = new QCheckBox(tr("Peak hold"), this);
+        m_peakHold = new QCheckBox(tr("Pk hold"), this);
         controlRow->addWidget(m_peakHold);
         controlRow->addSpacing(6);
         m_qualityMode = new QComboBox(this);
         m_qualityMode->setObjectName(QStringLiteral("OutputSpectrumQuality"));
-        m_qualityMode->addItem(tr("Shoulder"), QStringLiteral("shoulder"));
+        m_qualityMode->addItem(tr("Shdr"), QStringLiteral("shoulder"));
         m_qualityMode->addItem(tr("Off"), QStringLiteral("off"));
         m_qualityMode->setToolTip(tr(
             "Out-of-band envelope cleanliness.\n"
@@ -728,7 +723,7 @@ private:
             "two-tone envelope).\n"
             "This is not RF IMD3; use the IMD3 button by 2-Tone for the RF "
             "spectrum measurement."));
-        m_qualityMode->setFixedWidth(76);
+        m_qualityMode->setFixedWidth(62);
         controlRow->addWidget(m_qualityMode);
         controlRow->setAlignment(m_qualityMode, Qt::AlignVCenter);
         controlRow->addSpacing(6);
@@ -739,20 +734,21 @@ private:
             "keyed, and freezes at unkey until the next transmission or "
             "Reset."));
         controlRow->addWidget(m_hold);
-        m_reset = new QPushButton(tr("Reset"), this);
+        m_reset = new QPushButton(tr("Rst"), this);
         m_reset->setToolTip(tr("Clear the peak-hold and held traces."));
         controlRow->addWidget(m_reset);
         m_run = new QPushButton(tr("Pause"), this);
         m_run->setCheckable(true);
         m_run->setToolTip(tr("Freeze the analyser."));
         controlRow->addWidget(m_run);
-        m_demo = new QCheckBox(tr("Demo"), this);
+        m_demo = new QCheckBox(tr("Dmo"), this);
         m_demo->setToolTip(tr("Generate a two-tone test signal for display testing."));
         controlRow->addWidget(m_demo);
         controlRow->addStretch(1);
         outer->addLayout(controlRow);
 
         auto* displayRow = new QHBoxLayout;
+        displayRow->setSpacing(2);
         displayRow->addWidget(new QLabel(tr("View"), this));
         m_view = new QComboBox(this);
         m_view->setObjectName(QStringLiteral("OutputSpectrumView"));
@@ -782,9 +778,9 @@ private:
         m_rate->setDecimals(1);
         m_rate->setSingleStep(1.0);
         m_rate->setValue(kWnDefaultRate / 1000.0);
-        m_rate->setSuffix(tr(" ksps"));
+        m_rate->setSuffix(tr("k"));
         m_rate->setKeyboardTracking(false);
-        m_rate->setMinimumWidth(84);
+        m_rate->setMinimumWidth(66);
         m_rate->setObjectName(QStringLiteral("OutputSpectrumRate"));
         m_rate->setToolTip(tr(
             "Fast-sample rate used to label the frequency axis.\n"
@@ -848,26 +844,24 @@ private:
         connect(m_run, &QPushButton::toggled, this, [this](bool paused) {
             m_run->setText(paused ? tr("Run") : tr("Pause"));
         });
-        connect(m_demo, &QCheckBox::toggled, this, [this](bool on) {
-            saveSettings();
-            if (!m_demoTimer) { return; }
-            if (on) { m_demoTimer->start(); } else { m_demoTimer->stop(); }
-            if (!on) {
-                m_samples.clear();
-                m_seq = 0;
-                m_gotData = false;
-                m_averageHistory.clear();
-                m_peakDb.clear();
-                m_lastDb.clear();
-                if (m_plot) {
-                    m_plot->setData({}, {}, m_spanHz, m_sampleRate, m_viewMode, false, m_floorDb,
-                                    m_caption->text(), statusText(), Imd3Readout{},
-                                    OutputQuality{});
-                }
-                if (m_statusLabel) { m_statusLabel->setText(statusText()); }
-            }
-        });
+    // The helper is often scaled small in the bottom pallet. Keep the rows
+    // compact and let the plot take the rest so labels, combos and suffixes
+    // do not clip at the size shown.
+    QFont compactFont = font();
+    compactFont.setPixelSize(11);
+    for (QWidget* w : findChildren<QWidget*>()) {
+        if (qobject_cast<QLabel*>(w) || qobject_cast<QCheckBox*>(w)
+            || qobject_cast<QComboBox*>(w) || qobject_cast<QSpinBox*>(w)
+            || qobject_cast<QDoubleSpinBox*>(w) || qobject_cast<QPushButton*>(w)) {
+            w->setFont(compactFont);
+        }
     }
+    setStyleSheet(QStringLiteral(
+        "QComboBox, QSpinBox, QDoubleSpinBox, QPushButton {"
+        " font-size: 11px; min-height: 16px; padding: 0 2px; }"
+        " QLabel, QCheckBox { font-size: 11px; }"));
+    if (m_plot) { m_plot->setMinimumHeight(0); m_plot->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Ignored); }
+}
 
     void loadSettings()
     {

@@ -2050,6 +2050,17 @@ void ContainerManager::applyEdgeStripContentHints(bool sideStripsOnly)
                                       group->preferredContentHeight() + c->headerExtent());
             }
         }
+        // A strip whose pallets are all locked must not be resized by its
+        // thickness handle either (Main Panel 2's top divider).
+        bool anyContainer = false;
+        bool allLocked = true;
+        for (QWidget* w : m_edgeArea->strip(edge)->containers()) {
+            if (auto* cw = qobject_cast<ContainerWidget*>(w)) {
+                anyContainer = true;
+                if (!cw->isLocked()) { allLocked = false; }
+            }
+        }
+        m_edgeArea->setStripResizeLocked(edge, anyContainer && allLocked);
         m_edgeArea->setStripContentHint(edge, minimumCross, preferredCross);
     }
 }
