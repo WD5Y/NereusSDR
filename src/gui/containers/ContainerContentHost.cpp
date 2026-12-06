@@ -466,6 +466,9 @@ void ContainerContentHost::reconcile(const ContainerDocument& document)
 {
     m_scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAsNeeded);
     if(document.layout==ContentLayout::FreeCanvas) {reconcileFreeCanvas(document);return;}
+    if (needsReconcile(document)) {
+        qCInfo(lcContainer) << "hostRebuild" << document.id << int(document.layout);
+    }
     if (!needsReconcile(document)) {
         m_document = document;
         // Late singleton attachment/capability changes never reset meter history.
