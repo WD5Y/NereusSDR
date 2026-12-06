@@ -752,9 +752,9 @@ private:
         displayRow->addWidget(new QLabel(tr("View"), this));
         m_view = new QComboBox(this);
         m_view->setObjectName(QStringLiteral("OutputSpectrumView"));
-        m_view->addItem(tr("Auto (mode)"), 0);
-        m_view->addItem(tr("Centered"), 1);
-        m_view->addItem(tr("One-sided"), 2);
+        m_view->addItem(tr("Auto"), 0);
+        m_view->addItem(tr("Ctr"), 1);
+        m_view->addItem(tr("1-side"), 2);
         m_view->setToolTip(tr(
             "Auto follows the transmit mode: AM/CW centred, USB with 0 Hz at "
             "the left edge, LSB with 0 Hz at the right edge.\n"
