@@ -53,6 +53,7 @@
 class QVBoxLayout;
 class QScrollArea;
 class QMenu;
+class QLabel;
 namespace NereusSDR {
 class ContainerArrangeController;
 class ContainerContentRegistry;
@@ -89,6 +90,9 @@ public:
     // rows (see ContainerDocument::fillHeight). Re-run when the container
     // resizes or an applet is added, removed or hidden.
     void setFillHeight(bool fill);
+    // Show the "Pallet too small" flag when this content scrolls (the main
+    // panel's plain container uses it; groups have their own host flag).
+    void setOverflowFlagEnabled(bool enabled);
     QVector<MeterWidget*> meterSurfaces() const;
     // Enables/disables the meter items' own drag (OpenHand cursor). The
     // container's Lock items checkbox drives this, including a live toggle
@@ -176,6 +180,7 @@ private:
     int entryHeaderReserve() const;
     QString entryTitle(const ContentEntry& entry) const;
     void updateContentMinimumWidth();
+    void updateOverflowFlag();
     int verticalBarExtent() const;
     void applyPreviewRightMargin();
     QHash<QString, QPointer<WorkspaceEntryHeader>> m_entryHeaders;
@@ -199,6 +204,9 @@ private:
     QVBoxLayout* m_layout = nullptr;
     QWidget* m_body = nullptr;
     QScrollArea* m_scroll = nullptr;
+    QLabel* m_overflowFlag = nullptr;
+    bool m_overflowFlagEnabled = false;
+    bool m_overflowFlagDismissed = false;
     FreeCanvasSurface* m_canvas = nullptr;
     quint64 m_generation = 0;
     quint64 m_projectionEpoch = 0;

@@ -238,6 +238,10 @@ public:
     // Group "Allow AmpView": ensure an AmpView helper container is a child of
     // the group (create it when needed), or release it when turned off.
     void setGroupAmpView(const QString& groupId, bool allow);
+    // Universal locks, reachable from Containers > Locks.
+    void setAllContainerLocks(bool locked);
+    void setAllItemLocks(bool locked);
+    void setAllLocks(bool locked); // both locks on every container
     // Standalone AmpView dialog: install the helper in a pallet, or keep the
     // dialog outside (detached from every group). Targets are the group
     // pallets, by id and display name.

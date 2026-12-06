@@ -1423,8 +1423,73 @@ void ContainerSettingsDialog::buildContainerPropertiesSection(QVBoxLayout* paren
         groupRow->addWidget(m_groupParentCombo);
         groupRow->addWidget(m_groupFillCheck);
         groupRow->addWidget(m_allowAmpViewCheck);
+        // Minimum size: one guarded axis, chosen by the pallet's own
+        // orientation. A vertical pallet (side strip or vertical group) keeps
+        // a minimum width; a horizontal pallet (top/bottom strip or
+        // horizontal group) keeps a minimum height. The operator sets it from
+        // the current size and can reset it to free before choosing another.
+        auto* minRow = new QHBoxLayout;
+        minRow->addWidget(new QLabel(tr("Minimum:"), bar));
+        m_minAxisLabel = new QLabel(tr("Height"), bar);
+        m_minAxisLabel->setObjectName(QStringLiteral("containerMinAxis"));
+        m_minAxisLabel->setToolTip(tr("A vertical pallet keeps a minimum width; a horizontal pallet keeps a minimum height."));
+        minRow->addWidget(m_minAxisLabel);
+        m_minValueLabel = new QLabel(tr("Automatic"), bar);
+        m_minValueLabel->setObjectName(QStringLiteral("containerMinValue"));
+        m_minValueLabel->setMinimumWidth(110);
+        minRow->addWidget(m_minValueLabel);
+        auto* setMin = makeBtn(tr("Set to current size"), bar);
+        setMin->setObjectName(QStringLiteral("containerSetMin"));
+        setMin->setToolTip(tr("Use this pallet's current size as its minimum on the guarded axis."));
+        minRow->addWidget(setMin);
+        auto* resetMin = makeBtn(tr("Reset (free)"), bar);
+        resetMin->setObjectName(QStringLiteral("containerResetMin"));
+        resetMin->setToolTip(tr("Remove the minimum so this pallet can be dragged fully; set a new one after."));
+        minRow->addWidget(resetMin);
+        auto applyMinConfig = [this](bool free, int width, int height) {
+            if (!m_container) { return; }
+            if (m_editSession) {
+                saveCurrentDraft();
+                WorkspaceDocument draft = m_editSession->draft();
+                for (auto& c : draft.containers) {
+                    if (c.id != m_selectedId) { continue; }
+                    c.config.remove(QStringLiteral("minWidthPct"));
+                    c.config.remove(QStringLiteral("minHeightPct"));
+                    if (free) {
+                        c.config.remove(QStringLiteral("minWidth"));
+                        c.config.remove(QStringLiteral("minHeight"));
+                        c.config[QStringLiteral("minFree")] = true;
+                    } else {
+                        c.config[QStringLiteral("minFree")] = false;
+                        c.config[QStringLiteral("minWidth")] = width;
+                        c.config[QStringLiteral("minHeight")] = height;
+                    }
+                }
+                m_editSession->setDraft(draft);
+                applyDraft();
+            } else if (free) {
+                m_container->setMinimumWidth(0);
+                m_container->setMinimumHeight(0);
+            } else {
+                m_container->setMinimumWidth(width);
+                m_container->setMinimumHeight(height);
+            }
+        };
+        connect(setMin, &QPushButton::clicked, this, [this, applyMinConfig] {
+            if (!m_container) { return; }
+            // Only the guarded axis takes the current size; the other is
+            // left at 0 so it keeps fitting/scrolling naturally.
+            const int width = m_minAxisHorizontal ? 0 : m_container->width();
+            const int height = m_minAxisHorizontal ? m_container->height() : 0;
+            applyMinConfig(false, width, height);
+        });
+        connect(resetMin, &QPushButton::clicked, this, [applyMinConfig] {
+            applyMinConfig(true, 0, 0);
+        });
+        minRow->addStretch();
         groupRow->addStretch();
         outer->addLayout(groupRow);
+        outer->addLayout(minRow);
     } else {row2->addWidget(m_hideTitleCheck);}
     row2->addWidget(m_minimisesCheck);
     row2->addWidget(m_autoHeightCheck);
@@ -3044,6 +3109,38 @@ void ContainerSettingsDialog::loadCurrentDraft()
         }
         if(m_allowAmpViewCheck) { m_allowAmpViewCheck->setChecked(c.allowAmpView); }
         if(m_groupFillCheck) { m_groupFillCheck->setChecked(c.groupFill); }
+        // The guarded axis follows the pallet's orientation, not its name:
+        // vertical = minimum width, horizontal = minimum height.
+        bool horizontal = true;
+        if (c.groupLayout == QLatin1String("horizontal")) {
+            horizontal = true;
+        } else if (c.groupLayout == QLatin1String("vertical")) {
+            horizontal = false;
+        } else if (c.dockMode == DockMode::PanelDocked) {
+            horizontal = (c.edge == DockEdge::Top || c.edge == DockEdge::Bottom);
+        } else if (m_container) {
+            horizontal = m_container->width() >= m_container->height();
+        }
+        m_minAxisHorizontal = horizontal;
+        if (m_minAxisLabel) {
+            m_minAxisLabel->setText(horizontal ? tr("Height") : tr("Width"));
+        }
+        if (m_minValueLabel) {
+            const int px = c.config.value(horizontal ? QStringLiteral("minHeight")
+                                                    : QStringLiteral("minWidth")).toInt(0);
+            const int pct = c.config.value(horizontal ? QStringLiteral("minHeightPct")
+                                                     : QStringLiteral("minWidthPct")).toInt(0);
+            const bool free = c.config.value(QStringLiteral("minFree")).toBool(false);
+            if (px > 0) {
+                m_minValueLabel->setText(tr("%1 px").arg(px));
+            } else if (pct > 0) {
+                m_minValueLabel->setText(tr("%1%").arg(pct));
+            } else if (free) {
+                m_minValueLabel->setText(tr("Free (no minimum)"));
+            } else {
+                m_minValueLabel->setText(tr("Automatic"));
+            }
+        }
         if(m_preview) { m_preview->setDocument(c); }
         break;
     }
@@ -3182,6 +3279,8 @@ void ContainerSettingsDialog::saveCurrentDraft()
             }
             if(m_allowAmpViewCheck) { d.allowAmpView=m_allowAmpViewCheck->isChecked(); }
             if(m_groupFillCheck) { d.groupFill=m_groupFillCheck->isChecked(); }
+            // Minimum size is committed by the Set/Reset buttons themselves;
+            // there are no value fields to copy here.
             break;
         }
         // A child whose group stopped being a group is released.

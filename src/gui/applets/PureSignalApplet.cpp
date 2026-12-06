@@ -172,7 +172,12 @@ void PureSignalApplet::buildUI()
     setFont(readable);
     m_instruments = new PureSignalInstruments(QStringLiteral("PsApplet"), true, this);
     root->addWidget(m_instruments);
-    auto* actions = new QHBoxLayout;
+    // Workspace look: the pallet shows the correction-feedback threshold and
+    // readouts, and the rest is one Settings call-up. The classic dock keeps
+    // the inline action buttons.
+    const bool compact = WorkspacePreview::enabled();
+    auto* actionsHost = new QWidget(this);
+    auto* actions = new QHBoxLayout(actionsHost);
     actions->setSpacing(5);
     m_autoCalBtn = greenToggle(QStringLiteral("Auto"));
     m_calibrateBtn = styledButton(QStringLiteral("Calibrate"));
@@ -193,8 +198,9 @@ void PureSignalApplet::buildUI()
     for (QPushButton* button : {m_autoCalBtn, m_calibrateBtn, m_twoToneBtn, m_imd3Btn}) {
         actions->addWidget(button);
     }
-    root->addLayout(actions);
-    auto* files = new QHBoxLayout;
+    root->addWidget(actionsHost);
+    auto* filesHost = new QWidget(this);
+    auto* files = new QHBoxLayout(filesHost);
     files->setSpacing(5);
     m_saveBtn = styledButton(QStringLiteral("Save"));
     m_restoreBtn = styledButton(QStringLiteral("Restore…"));
@@ -209,7 +215,17 @@ void PureSignalApplet::buildUI()
     details->setObjectName(QStringLiteral("PsAppletDetailsBtn"));
     connect(details, &QPushButton::clicked, this, &PureSignalApplet::openPureSignalDialogRequested);
     files->addWidget(details);
-    root->addLayout(files);
+    root->addWidget(filesHost);
+    if (compact) {
+        actionsHost->hide();
+        filesHost->hide();
+        m_settingsBtn = styledButton(tr("Settings…"));
+        m_settingsBtn->setObjectName(QStringLiteral("PsAppletSettingsBtn"));
+        m_settingsBtn->setToolTip(tr("Open the PureSignal settings, calibration and save/restore controls."));
+        connect(m_settingsBtn, &QPushButton::clicked, this,
+                &PureSignalApplet::openPureSignalDialogRequested);
+        root->addWidget(m_settingsBtn);
+    }
     m_status = new QLabel(this);
     m_status->setObjectName(QStringLiteral("PsAppletStatusLabel"));
     m_status->setWordWrap(true);

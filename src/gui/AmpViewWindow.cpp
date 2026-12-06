@@ -68,6 +68,7 @@ mw0lge@grange-lane.co.uk
 #include "core/dsp/Ps3DisplayAdapter.h"
 #include "core/session/PureSignalSessionFacade.h"
 #include "gui/containers/ContainerManager.h"
+#include "gui/containers/ContainerWidget.h"
 #include "models/RadioModel.h"
 #include "gui/styles/WorkspacePreview.h"
 #include "gui/PureSignalViewStyle.h"
@@ -79,9 +80,11 @@ mw0lge@grange-lane.co.uk
 #include <QDateTime>
 #include <QGridLayout>
 #include <QGuiApplication>
+#include <QHBoxLayout>
 #include <QHideEvent>
 #include <QLabel>
 #include <QMenu>
+#include <QToolButton>
 #include <QScreen>
 #include <QShowEvent>
 #include <QSignalBlocker>
@@ -142,7 +145,10 @@ AmpViewWindow::AmpViewWindow(RadioModel* radioModel,
         // A container content, not a window: no frame, no minimise/maximise.
         setWindowFlags(Qt::Widget);
         setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
-        setMinimumSize(0, 0);
+        // The chart grid and readouts need room, but the pallet may scale the
+        // whole AmpView down with its height; below this the group scrolls
+        // rather than blanking the display.
+        setMinimumSize(0, 140);
     } else {
         // The Thetis dialog has no minimize; add it so the window can be tucked
         // away while the rest of the console uses the height.
@@ -160,6 +166,11 @@ AmpViewWindow::AmpViewWindow(RadioModel* radioModel,
     }
 
     buildUi();
+    if (embedded) {
+        // The chart is a plain QWidget, but a right-click on it must reach
+        // the AmpView container menu even when the child header is clipped.
+        m_chart->installEventFilter(this);
+    }
     applyPresentationStyle();
     restorePreferences();
     connectUi();
@@ -251,7 +262,49 @@ void AmpViewWindow::buildUi()
     options->addWidget(m_chkMeasuredPhase, 3, 0);
     options->addWidget(m_chkCorrectionMagnitude, 3, 1);
     options->addWidget(m_chkCorrectionPhase, 4, 0);
-    root->addLayout(options);
+    // Checkboxes are settings, not display: hide them and expose them from a
+    // small settings button. The chart then gets the full height in both the
+    // pallet and the popped-out dialog.
+    auto* settingsBar = new QHBoxLayout;
+    settingsBar->setContentsMargins(7, 0, 7, 0);
+    for (auto* box : {m_chkShowGain, m_chkPhaseZoom, m_chkLowRes, m_chkStayOnTop,
+                      m_chkReference, m_chkMeasuredMagnitude, m_chkMeasuredPhase,
+                      m_chkCorrectionMagnitude, m_chkCorrectionPhase}) {
+        if (box != nullptr) { box->hide(); }
+    }
+    settingsBar->addStretch();
+    auto* button = new QToolButton(this);
+    button->setObjectName(QStringLiteral("ampViewSettingsButton"));
+    button->setText(tr("⚙ Settings"));
+    button->setToolTip(tr("AmpView display settings"));
+    button->setAutoRaise(true);
+    settingsBar->addWidget(button);
+    root->insertLayout(0, settingsBar);
+
+    auto* menu = new QMenu(button);
+    const auto addCheck = [menu](QCheckBox* box, const QString& text) {
+        QAction* action = menu->addAction(text);
+        action->setCheckable(true);
+        action->setChecked(box->isChecked());
+        QObject::connect(action, &QAction::toggled, box, &QCheckBox::setChecked);
+        QObject::connect(box, &QCheckBox::toggled, action, &QAction::setChecked);
+    };
+    addCheck(m_chkShowGain, tr("Show Gain"));
+    addCheck(m_chkPhaseZoom, tr("Phase Zoom"));
+    addCheck(m_chkLowRes, tr("Low Res"));
+    menu->addSeparator();
+    addCheck(m_chkReference, tr("Reference"));
+    addCheck(m_chkMeasuredMagnitude, tr("Amp mag/gain"));
+    addCheck(m_chkMeasuredPhase, tr("Amp phase"));
+    addCheck(m_chkCorrectionMagnitude, tr("Correction mag/gain"));
+    addCheck(m_chkCorrectionPhase, tr("Correction phase"));
+    if (!m_embedded) {
+        menu->addSeparator();
+        addCheck(m_chkStayOnTop, tr("On Top"));
+    }
+    connect(button, &QToolButton::clicked, this, [button, menu] {
+        menu->exec(button->mapToGlobal(QPoint(0, button->height())));
+    });
 }
 
 void AmpViewWindow::applyPresentationStyle()
@@ -558,8 +611,49 @@ void AmpViewWindow::updateReadout()
                  formatted(values.phaseAmp, 1), formatted(values.phaseCorrection, 1)));
 }
 
+void AmpViewWindow::showEmbeddedMenu(const QPoint& globalPos)
+{
+    // The embedded chart is the AmpView container's face. Offer the
+    // container actions here too: a group child's own header can be clipped
+    // or scrolled away, and the chart is the obvious place to right-click to
+    // take AmpView out.
+    ContainerWidget* container = nullptr;
+    for (QWidget* p = parentWidget(); p != nullptr; p = p->parentWidget()) {
+        if (auto* c = qobject_cast<ContainerWidget*>(p)) {
+            container = c;
+            break;
+        }
+    }
+    if (container == nullptr) {
+        return;
+    }
+    QMenu menu(this);
+    menu.addAction(tr("Move AmpView out (floating window)"), container,
+                   [container] { container->requestFloat(); });
+    container->addGroupTargetsMenu(menu);
+    menu.addSeparator();
+    menu.addAction(tr("AmpView container settings…"), container,
+                   [container] { container->requestSettings(); });
+    menu.exec(globalPos);
+}
+
+bool AmpViewWindow::eventFilter(QObject* watched, QEvent* event)
+{
+    if (m_embedded && event->type() == QEvent::ContextMenu) {
+        auto* context = static_cast<QContextMenuEvent*>(event);
+        showEmbeddedMenu(context->globalPos());
+        return true;
+    }
+    return QDialog::eventFilter(watched, event);
+}
+
 void AmpViewWindow::contextMenuEvent(QContextMenuEvent* event)
 {
+    if (m_embedded) {
+        showEmbeddedMenu(event->globalPos());
+        event->accept();
+        return;
+    }
     if (m_embedded || m_preview || m_containerManager == nullptr) {
         QDialog::contextMenuEvent(event);
         return;

@@ -443,7 +443,7 @@ bool ContainerContentHost::needsReconcile(const ContainerDocument& document) con
         // A legacy item's own geometry was applied live by its drag. Ignore
         // that change here so the commit does not rebuild and re-lay-out the
         // whole surface (which scrambled the other items).
-        if (entry.config.contains("legacyRecord") && prior.config.contains("legacyRecord")) {
+        if (entry.config.contains("legacyRecord") || prior.config.contains("legacyRecord")) {
             comparable.canvasRect = previous.canvasRect;
             comparable.config.remove(QStringLiteral("legacyRecord"));
             previous.config.remove(QStringLiteral("legacyRecord"));
@@ -464,7 +464,7 @@ bool ContainerContentHost::needsReconcile(const ContainerDocument& document) con
 }
 void ContainerContentHost::reconcile(const ContainerDocument& document)
 {
-    m_scroll->setHorizontalScrollBarPolicy(document.layout==ContentLayout::FreeCanvas?Qt::ScrollBarAsNeeded:Qt::ScrollBarAlwaysOff);
+    m_scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAsNeeded);
     if(document.layout==ContentLayout::FreeCanvas) {reconcileFreeCanvas(document);return;}
     if (!needsReconcile(document)) {
         m_document = document;
@@ -1097,6 +1097,13 @@ void ContainerContentHost::updateContentMinimumWidth()
         minimum = m_surfaceMinimumWidth;
         const QMargins margins = m_layout->contentsMargins();
         const int body = m_body->minimumSizeHint().width();
+        // Keep the scrolled body at the rows' width so a narrowed pallet
+        // shows a horizontal bar and the controls can be scrolled to, rather
+        // than being compressed/clipped.
+        const int bodyMin = qMax(0, body - verticalBarExtent());
+        if (bodyMin > 0 && m_body->minimumWidth() != bodyMin) {
+            m_body->setMinimumWidth(bodyMin);
+        }
         if (body > margins.left() + margins.right()) {
             const int bar = verticalBarExtent();
             // Workspace preview: the right margin and the bar share one place.
@@ -1244,20 +1251,7 @@ void ContainerContentHost::projectStackRows()
     const bool wantFill = fillSetting && responsiveBaseHeight <= 0 && fittedGridHeight < 0;
     if (fillSetting && !wantFill) { restoreFitted(); }
     // Workspace preview: header slots still need placing without bar rows.
-    if (responsiveBaseHeight <= 0 && headerGap == 0 && fittedGridHeight < 0 && !fillSetting) {
-        // A plain vertical stack still needs its natural height reserved:
-        // widgetResizable(true) otherwise squeezes the rows into the viewport
-        // instead of letting the scroll area appear. This is what made the
-        // Main 1 applet column compress when its group pallet got short.
-        m_body->setMinimumHeight(qRound(qMin(double(QWIDGETSIZE_MAX), fixedHeight)));
-        updateGrips();
-        const int preferred = preferredContentHeight();
-        if (preferred != m_lastPreferredHeight) {
-            m_lastPreferredHeight = preferred;
-            emit preferredContentHeightChanged();
-        }
-        return;
-    }
+    if (responsiveBaseHeight <= 0 && headerGap == 0 && fittedGridHeight < 0 && !fillSetting) { return; }
     double scale = 1.0;
     if (responsiveBaseHeight > 0) {
         // Workspace preview, auto height: the bars scale by the width the
@@ -1342,9 +1336,9 @@ void ContainerContentHost::projectStackRows()
                     row->naturalMin = row->widget->minimumHeight();
                     row->naturalMax = row->widget->maximumHeight();
                     row->naturalHeight = qMax(1, preferredWidgetHeight(row->widget, usableWidth));
-                    // A scaled dial (stackFills) keeps its own floor; an
-                    // applet may shrink to half its natural height before
-                    // the stack gives up and scrolls.
+                    // A scaled dial (stackFills) keeps its own floor; a
+                    // single-face applet may shrink to half its natural height
+                    // for a group child scaling with the pallet, then scroll.
                     row->fillFloor = stackFills(row->widget)
                         ? qMax(1, row->naturalMin)
                         : qMax(1, qMin(row->naturalHeight,

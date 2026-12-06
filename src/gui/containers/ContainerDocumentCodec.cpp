@@ -661,6 +661,37 @@ DocumentResult ContainerDocumentCodec::decode(const QByteArray& json)
     if (!error.isEmpty()) {
         return {false, {}, error};
     }
+    // Self-heal: a group that actually hosts an AmpView child is allowed to
+    // host it, even when an older document never set the group's own flag.
+    // Without this, opening Container Settings on that group and pressing
+    // Apply would read the unchecked "Allow AmpView" box as "remove it" and
+    // detach the child.
+    QSet<QString> ampViewParents;
+    for (const auto& container : document.containers) {
+        if (container.config.value(QStringLiteral("helperContainer")).toString()
+                == QLatin1String("helper.ampview")
+            && !container.groupParentId.isEmpty()) {
+            ampViewParents.insert(container.groupParentId);
+        }
+    }
+    for (auto& container : document.containers) {
+        if (ampViewParents.contains(container.id)) {
+            container.allowAmpView = true;
+        }
+    }
+    // The main pallet's vertical stack keeps its applet rows at their own
+    // layout heights. Forcing a complex applet (RX filter grid, TX controls)
+    // shorter makes its internal rows overlap, so the stack scrolls at the
+    // shortfall instead. Fill height remains an explicit per-pallet choice.
+    if (!document.extensions.contains(QStringLiteral("mainStackNatural"))) {
+        for (auto& container : document.containers) {
+            if (container.id == document.mainContainerId
+                && container.layout == ContentLayout::VerticalStack) {
+                container.fillHeight = false;
+            }
+        }
+        document.extensions[QStringLiteral("mainStackNatural")] = true;
+    }
     return {true, document, {}};
 }
 

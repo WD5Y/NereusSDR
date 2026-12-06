@@ -390,6 +390,7 @@ class QSplitter;
 class QMenu;
 class QDialog;
 class QPushButton;
+class QLabel;
 
 namespace NereusSDR {
 
@@ -1986,6 +1987,8 @@ private:
     // Lazy-constructed on first openPureSignalDialog() call; lives for the
     // lifetime of MainWindow.  Hidden on close, never destroyed.
     PsForm* m_psForm{nullptr};
+    void refreshVfoLockBanner();
+    QLabel* m_vfoLockBanner{nullptr};
     // R-R3-21: one Diversity dialog per window, kept across closes. It was
     // a function-local static, shared by every window a session switch
     // built, so the second window reopened a dialog its first window had

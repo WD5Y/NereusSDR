@@ -154,6 +154,7 @@ private:
     QPushButton* m_saveBtn       = nullptr;
     // Control 6 — restore coefficients
     QPushButton* m_restoreBtn    = nullptr;
+    QPushButton* m_settingsBtn   = nullptr;
 
     // Control 7 — two-tone test (green toggle)
     QPushButton* m_twoToneBtn    = nullptr;

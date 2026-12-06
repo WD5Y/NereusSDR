@@ -341,6 +341,12 @@ public:
     // The group pallets this container can be moved into (id, name), set by
     // the manager; shown as "Move into Group" in both menus.
     void setGroupTargets(const QList<QPair<QString, QString>>& targets);
+    // The group host's children (id, name), for the "Pop Out Panel" submenu.
+    void setGroupChildren(const QList<QPair<QString, QString>>& children);
+    // Actions the embedded content's own menu can offer (AmpView's chart).
+    void requestFloat();
+    void requestSettings();
+    void addGroupTargetsMenu(QMenu& menu);
     // Workspace preview only: the window of one popped-out object. Its
     // height follows its content until the operator resizes it in height
     // (corner, or the bottom edge while arranging); that resize turns auto
@@ -512,6 +518,8 @@ signals:
     void placeFreeRequested();
     // Move this container into a group pallet (the right-click action).
     void moveToGroupRequested(const QString& groupId);
+    // Pop one of this group's children out into a floating window.
+    void popOutChildRequested(const QString& childId);
     void edgeDragStarted();
     void edgeDragMoved(const QPoint& globalPos);
     void edgeDragFinished(const QPoint& globalPos);
@@ -701,6 +709,7 @@ private:
     QString m_chromeRules;
     QString m_holderRule;
     QList<QPair<QString, QString>> m_groupTargets;
+    QList<QPair<QString, QString>> m_groupChildren;
     QWidget* m_content{nullptr};
     HfAutoControls* m_hfAutoControls{nullptr};
     QWidget* m_waveNodeControls{nullptr};

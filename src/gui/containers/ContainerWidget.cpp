@@ -797,6 +797,26 @@ void ContainerWidget::setGroupTargets(const QList<QPair<QString, QString>>& targ
     m_groupTargets = targets;
 }
 
+void ContainerWidget::requestFloat()
+{
+    emit floatRequested();
+}
+
+void ContainerWidget::requestSettings()
+{
+    emit settingsRequested();
+}
+
+void ContainerWidget::addGroupTargetsMenu(QMenu& menu)
+{
+    addGroupMenu(menu);
+}
+
+void ContainerWidget::setGroupChildren(const QList<QPair<QString, QString>>& children)
+{
+    m_groupChildren = children;
+}
+
 void ContainerWidget::addGroupMenu(QMenu& menu)
 {
     QList<QPair<QString, QString>> targets;
@@ -805,17 +825,26 @@ void ContainerWidget::addGroupMenu(QMenu& menu)
             targets.append(target);
         }
     }
-    if (targets.isEmpty()) {
-        return;
+    if (!targets.isEmpty()) {
+        auto* group = menu.addMenu(tr("Move into Group"));
+        group->setToolTip(tr("Move this container into a group pallet."));
+        for (const auto& target : targets) {
+            const QString name = target.second.isEmpty() ? target.first : target.second;
+            auto* action = group->addAction(name, this, [this, id = target.first] {
+                emit moveToGroupRequested(id);
+            });
+            action->setToolTip(tr("Move this container into the %1 pallet.").arg(name));
+        }
     }
-    auto* group = menu.addMenu(tr("Move into Group"));
-    group->setToolTip(tr("Move this container into a group pallet."));
-    for (const auto& target : targets) {
-        const QString name = target.second.isEmpty() ? target.first : target.second;
-        auto* action = group->addAction(name, this, [this, id = target.first] {
-            emit moveToGroupRequested(id);
-        });
-        action->setToolTip(tr("Move this container into the %1 pallet.").arg(name));
+    if (!m_groupChildren.isEmpty()) {
+        auto* pop = menu.addMenu(tr("Pop Out Panel"));
+        pop->setToolTip(tr("Pop a child out of this group into a floating window."));
+        for (const auto& child : m_groupChildren) {
+            const QString name = child.second.isEmpty() ? child.first : child.second;
+            pop->addAction(name, this, [this, id = child.first] {
+                emit popOutChildRequested(id);
+            });
+        }
     }
 }
 

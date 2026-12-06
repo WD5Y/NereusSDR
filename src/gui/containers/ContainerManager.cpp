@@ -924,16 +924,11 @@ bool ContainerManager::returnHome(const QString& id)
     if (!home && id == draft.mainContainerId) {
         return false;
     }
-    // Its own strip; with no home, the main container's.
-    DockEdge edge = DockEdge::Right;
+    // Its own strip; with no home, the edge it was last docked to (a group
+    // keeps Bottom, for example), else the default.
+    DockEdge edge = self->edge;
     if (home) {
         edge = home->edge;
-    } else {
-        for (const auto& d : draft.containers) {
-            if (d.id == draft.mainContainerId && d.dockMode == DockMode::PanelDocked) {
-                edge = d.edge;
-            }
-        }
     }
     QStringList strip;
     for (const auto& d : draft.containers) {
@@ -1304,9 +1299,24 @@ void ContainerManager::reconcileWorkspace(const WorkspaceDocument& document)
         if (hostChanged || groupChanged || (container(d.id) && container(d.id)->dockMode()!=d.dockMode)) { changed.insert(d.id); }
     }
     // Release all singleton trees before removing a host or moving between hosts.
+    QSet<QString> rebuildGroupChildren;
     for (auto* c : m_containers) {
         if (auto* host = contentHost(c->id())) {
             if (changed.contains(c->id()) || !ids.contains(c->id())) { host->releaseViews(); }
+        }
+        // A group host owns its children's content, but the children's
+        // QRhiWidgets (spectrum, panadapter) still carry the old top-level
+        // window's QRhi when the group is moved between the console and a
+        // floating shell. Release them with the host and rebuild after the
+        // move, or the new window renders textures from the old device.
+        if (groupHost(c->id()) && (changed.contains(c->id()) || !ids.contains(c->id()))) {
+            for (const auto& childDoc : document.containers) {
+                if (childDoc.groupParentId != c->id()) { continue; }
+                if (auto* childHost = contentHost(childDoc.id)) {
+                    childHost->releaseViews();
+                    rebuildGroupChildren.insert(childDoc.id);
+                }
+            }
         }
     }
     part.start();
@@ -1464,6 +1474,8 @@ void ContainerManager::reconcileWorkspace(const WorkspaceDocument& document)
                     [this, id = d.id](DockEdge edge) { moveContainerToEdge(id, edge); });
             connect(c, &ContainerWidget::moveToGroupRequested, this,
                     [this, id = d.id](const QString& groupId) { moveContainerToGroup(id, groupId, -1); });
+            connect(c, &ContainerWidget::popOutChildRequested, this,
+                    [this](const QString& childId) { floatContainer(childId); });
             connect(c, &ContainerWidget::placeFreeRequested, this,
                     [this, id = d.id] { placeContainerFree(id); });
             connect(c, &ContainerWidget::edgeDragStarted, this, [this, id = d.id] {
@@ -1553,6 +1565,32 @@ void ContainerManager::reconcileWorkspace(const WorkspaceDocument& document)
             c->setAxisLock(d.anchor); c->setLocked(lockApplies() && d.locked); c->setLockItemPositions(d.lockItemPositions); c->setAutoHeight(d.autoHeight); c->setFillHeight(d.fillHeight); c->setAllowAmpView(d.allowAmpView);
             c->setPopOutShell(d.popOutShell);
             c->setHeaderMode(d.header);
+            // Per-container minimum, orientation-guarded and persisted in the
+            // workspace. minFree (Reset) bypasses the automatic content floor
+            // so the operator can drag the pallet fully and set a new one.
+            const int cfgMinW = d.config.value(QStringLiteral("minWidth")).toInt(0);
+            const int cfgMinH = d.config.value(QStringLiteral("minHeight")).toInt(0);
+            const bool cfgMinFree = d.config.value(QStringLiteral("minFree")).toBool(false);
+            c->setProperty("userMinWidth", cfgMinW);
+            c->setProperty("userMinHeight", cfgMinH);
+            c->setProperty("userMinFree", cfgMinFree);
+            if (!isGroupHost(d)) {
+                // A single container has no group host to apply its floor, so
+                // the manager raises the pallet's own minimum. Never LOWER it
+                // here: the content host's announced width (the widest row)
+                // is a safety floor and is applied by
+                // contentMinimumWidthChanged. Lowering it to the bare 260 px
+                // was letting a narrow panel clip its rows behind a scrollbar.
+                const int widthFloor = qMax(ContainerWidget::kMinContainerWidth, cfgMinW);
+                int wantedFloor = widthFloor;
+                if (const auto* contentHost = this->contentHost(c->id())) {
+                    wantedFloor = qMax(wantedFloor, contentHost->contentMinimumWidth());
+                }
+                if (c->minimumWidth() < wantedFloor) {
+                    c->setMinimumWidth(wantedFloor);
+                }
+                c->setMinimumHeight(cfgMinH);
+            }
             if (WorkspacePreview::enabled()) {
                 applyWorkspaceHeader(c, d);
                 c->setDockEdge(d.edge);
@@ -1643,12 +1681,24 @@ void ContainerManager::reconcileWorkspace(const WorkspaceDocument& document)
             // not a user resize: the splitter applies it now, inside the
             // reconcile guard, and no geometry is captured for it.
             connect(host, &ContainerContentHost::contentMinimumWidthChanged, this,
-                    [this, view = QPointer<ContainerWidget>(c), content = QPointer<ContainerContentHost>(host)] {
+                    [this, id = d.id, view = QPointer<ContainerWidget>(c), content = QPointer<ContainerContentHost>(host)] {
                 if (!view || !content || view->content() != content.data()) {
                     return;
                 }
                 QScopedValueRollback<bool> guard(m_reconciling, true);
-                view->setContentMinimumWidth(content->contentMinimumWidth());
+                // A lone panel in a group fills the pallet and scrolls its
+                // own content; do not push its content width back up as the
+                // container floor, or the group is forced wider and the
+                // panel's vertical bar leaves the visible area.
+                bool groupChild = false;
+                const auto sizing = m_documentSizing.constFind(id);
+                if (sizing != m_documentSizing.constEnd() && !sizing->groupParentId.isEmpty()) {
+                    groupChild = true;
+                }
+                // A group child scales with its pallet; its content must not
+                // raise the container floor and force a scrollbar.
+                const int contentMin = groupChild ? 0 : content->contentMinimumWidth();
+                view->setContentMinimumWidth(qMax(contentMin, view->property("userMinWidth").toInt()));
                 if (m_splitter && view->parentWidget() == m_splitter) {
                     m_splitter->refresh();
                 }
@@ -1778,6 +1828,18 @@ void ContainerManager::reconcileWorkspace(const WorkspaceDocument& document)
         c->setGroupTargets(targets);
     }
     layoutGroupHosts(document);
+    for (const QString& childId : rebuildGroupChildren) {
+        const auto it = docsById.constFind(childId);
+        if (it != docsById.constEnd()) {
+            if (auto* childHost = contentHost(childId)) {
+                // The loop's reconcile may already have rebuilt the child in
+                // the old host; release again so the final widgets are made
+                // in the group's new top-level window.
+                childHost->releaseViews();
+                childHost->reconcile(**it);
+            }
+        }
+    }
     if (edgeMode()) {
         layoutEdgeStrips(document);
     }
@@ -1953,14 +2015,37 @@ void ContainerManager::applyEdgeStripContentHints(bool sideStripsOnly)
                 if (const auto* host = contentHost(c->id())) {
                     widest = qMax(widest, host->contentMinimumWidth());
                 }
+                const int userW = c->property("userMinWidth").toInt();
+                const bool free = c->property("userMinFree").toBool();
                 if (const auto* group = groupHost(c->id())) {
-                    widest = qMax(widest, group->contentMinimumWidth());
+                    minimumCross = qMax(minimumCross,
+                                        userW > 0 ? userW
+                                                  : (free ? 0 : group->contentMinimumWidth()));
+                } else {
+                    minimumCross = qMax(minimumCross,
+                                        userW > 0 ? userW : (free ? 0 : widest));
                 }
-                minimumCross = qMax(minimumCross, widest);
             } else if (auto* host = contentHost(c->id())) {
+                const int userH = c->property("userMinHeight").toInt();
+                const bool free = c->property("userMinFree").toBool();
+                minimumCross = qMax(minimumCross,
+                                    userH > 0 ? userH
+                                              : (free ? 0
+                                                      : host->minimumSizeHint().height()
+                                                            + c->headerExtent()));
                 preferredCross = qMax(preferredCross,
                                       host->preferredContentHeight() + c->headerExtent());
             } else if (auto* group = groupHost(c->id())) {
+                // A Top/Bottom tier must not be dragged below the tallest
+                // child's visible minimum (AmpView's grid/readouts), unless
+                // the operator reset it to free.
+                const int userH = c->property("userMinHeight").toInt();
+                const bool free = c->property("userMinFree").toBool();
+                minimumCross = qMax(minimumCross,
+                                    userH > 0 ? userH
+                                              : (free ? 0
+                                                      : group->contentMinimumHeight()
+                                                            + c->headerExtent()));
                 preferredCross = qMax(preferredCross,
                                       group->preferredContentHeight() + c->headerExtent());
             }
@@ -2095,8 +2180,15 @@ void ContainerManager::layoutGroupHosts(const WorkspaceDocument& document)
             if (child.groupParentId != d.id) {
                 continue;
             }
+            // A hidden child leaves the group's splitter; leaving a hidden
+            // 1 px item in it made the whole group lay out blank after the
+            // Output Spectrum toggle. It is re-added when shown again.
+            if (!effectiveVisible(child)) {
+                continue;
+            }
             if (auto* w = container(child.id)) {
                 int visibleRows = -1;
+                int contentHeight = 0;
                 if (auto* host = contentHost(child.id)) {
                     visibleRows = 0;
                     for (const auto& row : host->entryRows()) {
@@ -2104,26 +2196,77 @@ void ContainerManager::layoutGroupHosts(const WorkspaceDocument& document)
                             ++visibleRows;
                         }
                     }
+                    contentHeight = host->preferredContentHeight();
                 }
+                w->setProperty("groupContentHeight", contentHeight);
                 // A multi-item legacy face (WaveNode) must not be stretched;
                 // a single-face meter or an applet stack can take the room.
                 // Unknown content (no host) is treated as a fixed face.
                 w->setProperty("groupStretch",
                                child.fillHeight || (visibleRows >= 0 && visibleRows <= 1));
+                // Horizontal fill: a child's content fills the child (Fill
+                // Height), so shortening the pallet scales the faces with it
+                // instead of adding per-child scrollbars. Only the header plus
+                // a small grip is a hard floor.
+                const bool horizontalGroup = d.groupLayout == QLatin1String("horizontal");
+                int minHeight = 0;
+                auto* groupChildWidget = qobject_cast<ContainerWidget*>(w);
+                if (horizontalGroup && groupChildWidget != nullptr) {
+                    minHeight = groupChildWidget->headerExtent() + 20;
+                    groupChildWidget->setFillHeight(true);
+                } else {
+                    minHeight = w->minimumSizeHint().height();
+                }
+                w->setProperty("groupMinHeight", minHeight);
                 // The size the child had before it joined the group: a
                 // meter container's hint is much smaller than its face, so
                 // the group must keep the saved size to avoid squeezing it.
                 const QSize natural = child.geometry.isValid() ? child.geometry.size() : QSize();
                 w->setProperty("groupNaturalWidth", natural.width());
                 w->setProperty("groupNaturalHeight", natural.height());
+                // A legacy/free canvas (WaveNode) must keep its aspect when
+                // the pallet scales; stretching one axis is what disrupts it.
+                const bool canvas = child.layout == ContentLayout::FreeCanvas
+                    || child.layout == ContentLayout::LegacyCanvas;
+                int contentH = natural.height();
+                if (auto* cw = qobject_cast<ContainerWidget*>(w)) {
+                    contentH = qMax(1, contentH - cw->headerExtent());
+                }
+                w->setProperty("groupAspect", canvas && contentH > 0
+                                   ? double(natural.width()) / double(contentH)
+                                   : 0.0);
                 children.append(w);
             }
         }
         gh->setOrientation(d.groupLayout == QLatin1String("horizontal") ? Qt::Horizontal : Qt::Vertical);
         gh->setFill(d.groupFill);
         gh->setLocked(d.locked);
+        QList<QPair<QString, QString>> groupChildren;
+        for (const auto& child : document.containers) {
+            if (child.groupParentId == d.id) {
+                groupChildren.append(qMakePair(child.id, child.name));
+            }
+        }
+        c->setGroupChildren(groupChildren);
         gh->setContainers(children);
-        c->setContentMinimumWidth(gh->contentMinimumWidth());
+        const int consoleW = m_dockParent != nullptr ? m_dockParent->width() : 0;
+        const int consoleH = m_dockParent != nullptr ? m_dockParent->height() : 0;
+        const int userW = qMax(d.config.value(QStringLiteral("minWidth")).toInt(0),
+                               consoleW * d.config.value(QStringLiteral("minWidthPct")).toInt(0) / 100);
+        const int userH = qMax(d.config.value(QStringLiteral("minHeight")).toInt(0),
+                               consoleH * d.config.value(QStringLiteral("minHeightPct")).toInt(0) / 100);
+        // A non-zero value replaces the automatic floor; 0 with minFree
+        // removed it entirely (Reset); 0 without it is automatic.
+        const bool minFree = d.config.value(QStringLiteral("minFree")).toBool(false);
+        const int effectiveW = userW > 0 ? userW
+                                         : (minFree ? 0 : gh->contentMinimumWidth());
+        const int effectiveH = userH > 0 ? userH
+                                         : (minFree ? 0 : gh->contentMinimumHeight());
+        c->setProperty("userMinWidth", userW);
+        c->setProperty("userMinHeight", userH);
+        c->setProperty("userMinFree", minFree);
+        c->setContentMinimumWidth(effectiveW);
+        c->setMinimumHeight(effectiveH);
         QPointer<GroupContainerHost> guard(gh);
         QTimer::singleShot(0, gh, [guard] {
             if (guard) {
@@ -2162,6 +2305,10 @@ void ContainerManager::setGroupAmpView(const QString& groupId, bool allow)
     if (groupIndex < 0 || !isGroupHost(document.containers[groupIndex])) {
         return;
     }
+    // The group's own flag mirrors the choice. It must agree with the helper
+    // membership, or the next Container Settings Apply would read an
+    // unchecked box and detach the AmpView again.
+    document.containers[groupIndex].allowAmpView = allow;
     if (allow) {
         if (ampIndex < 0) {
             ContainerDocument amp;
@@ -2197,6 +2344,40 @@ void ContainerManager::setGroupAmpView(const QString& groupId, bool allow)
     if (document != m_store->snapshot()) {
         commitWorkspace(document, document.revision);
     }
+}
+
+void ContainerManager::setAllContainerLocks(bool locked)
+{
+    if (!m_store || m_reconciling) { return; }
+    WorkspaceDocument document = m_store->snapshot();
+    bool changed = false;
+    for (auto& d : document.containers) {
+        if (d.locked != locked) { d.locked = locked; changed = true; }
+    }
+    if (changed) { commitWorkspace(document, document.revision); }
+}
+
+void ContainerManager::setAllItemLocks(bool locked)
+{
+    if (!m_store || m_reconciling) { return; }
+    WorkspaceDocument document = m_store->snapshot();
+    bool changed = false;
+    for (auto& d : document.containers) {
+        if (d.lockItemPositions != locked) { d.lockItemPositions = locked; changed = true; }
+    }
+    if (changed) { commitWorkspace(document, document.revision); }
+}
+
+void ContainerManager::setAllLocks(bool locked)
+{
+    if (!m_store || m_reconciling) { return; }
+    WorkspaceDocument document = m_store->snapshot();
+    bool changed = false;
+    for (auto& d : document.containers) {
+        if (d.locked != locked) { d.locked = locked; changed = true; }
+        if (d.lockItemPositions != locked) { d.lockItemPositions = locked; changed = true; }
+    }
+    if (changed) { commitWorkspace(document, document.revision); }
 }
 
 QString ContainerManager::ensureAmpViewContainer(WorkspaceDocument& document)
@@ -2260,6 +2441,9 @@ void ContainerManager::installAmpViewInGroup(const QString& groupId)
     if (groupIndex < 0 || !isGroupHost(document.containers[groupIndex])) {
         return;
     }
+    // Installing the helper marks the host as allowing it, so Container
+    // Settings opens with Allow AmpView checked and Apply keeps it.
+    document.containers[groupIndex].allowAmpView = true;
     const QString ampId = ensureAmpViewContainer(document);
     int ampIndex = -1;
     for (int i = 0; i < document.containers.size(); ++i) {
@@ -2299,13 +2483,24 @@ void ContainerManager::detachAmpView()
     }
     WorkspaceDocument document = m_store->snapshot();
     bool changed = false;
+    QString formerParent;
     for (auto& d : document.containers) {
         if (d.config.value(QStringLiteral("helperContainer")).toString()
             == QLatin1String("helper.ampview")) {
             if (!d.groupParentId.isEmpty() || d.visible) {
+                formerParent = d.groupParentId;
                 d.groupParentId.clear();
                 d.visible = false;
                 changed = true;
+            }
+        }
+    }
+    // The host no longer allows the helper: keep its flag in step so the
+    // Container Settings box shows the real state.
+    if (!formerParent.isEmpty()) {
+        for (auto& d : document.containers) {
+            if (d.id == formerParent) {
+                d.allowAmpView = false;
             }
         }
     }
@@ -2695,6 +2890,7 @@ void ContainerManager::finishEdgeDrag(const QString& id, const QPoint& globalPos
         }
         const QSize size = freePlacementSize(id, d);
         d.dockMode = DockMode::Floating;
+        d.groupParentId.clear();
         d.geometry = QRect(globalPos - QPoint(size.width() / 2, WorkspaceGroupHeader::kHeight / 2), size);
         d.screen = screenForNewWindow(d.geometry);
         if (commitWorkspace(draft, draft.revision).status == CommitStatus::Saved) {
@@ -2779,6 +2975,7 @@ void ContainerManager::finishArrangeDrop(const QString& id, const QPoint& global
                 continue;
             }
             d.dockMode = mode;
+            d.groupParentId.clear();
             d.geometry = geometry;
             d.geometryPane.reset();
             d.screen.reset();
@@ -2942,6 +3139,7 @@ bool ContainerManager::commitDockMode(const QString& id, DockMode mode)
     for (auto &d : document.containers) {
         if (d.id == id) {
             if (lockApplies() && d.locked) {
+                qCWarning(lcContainer) << "commitDockMode refused: locked" << id;
                 emit workspaceError(tr("Arrangement is locked"));
                 return true;
             }
@@ -2985,7 +3183,10 @@ bool ContainerManager::commitDockMode(const QString& id, DockMode mode)
             }
             const bool becomesWindow = mode == DockMode::Floating && d.dockMode != mode;
             d.dockMode = mode;
-            if (commitWorkspace(document, document.revision).status == CommitStatus::Saved && becomesWindow) {
+            const CommitResult result = commitWorkspace(document, document.revision);
+            qCWarning(lcContainer) << "commitDockMode" << id << "mode" << int(mode)
+                                   << "status" << int(result.status) << result.error;
+            if (result.status == CommitStatus::Saved && becomesWindow) {
                 keepNewWindowPlace(id);
             }
             return true;
@@ -3106,10 +3307,16 @@ void ContainerManager::wireContainer(ContainerWidget* container)
             const auto show = [this] {
                 if (ContainerWidget* c = waveNodeSpectrumWidget()) {
                     c->setVisible(true);
-                    if (QWidget* shell = c->window(); shell && shell != c) {
-                        shell->show();
-                        shell->raise();
-                        shell->activateWindow();
+                    // Only a floating container has its own shell. For a
+                    // docked one c->window() is the main console; showing/
+                    // hiding it here closed the console while audio kept
+                    // running (the Output Spectrum button bug).
+                    if (c->isFloating()) {
+                        if (QWidget* shell = c->window(); shell && shell != c) {
+                            shell->show();
+                            shell->raise();
+                            shell->activateWindow();
+                        }
                     }
                 }
                 updateWaveNodeSpectrumButtons();
@@ -3122,7 +3329,11 @@ void ContainerManager::wireContainer(ContainerWidget* container)
             if (!id.isEmpty()) { setContainerVisible(id, false); }
             const auto hide = [this] {
                 if (ContainerWidget* c = waveNodeSpectrumWidget()) {
-                    if (QWidget* shell = c->window(); shell && shell != c) { shell->hide(); }
+                    // Again, only a floating container owns a shell; a docked
+                    // one's window is the main console.
+                    if (c->isFloating()) {
+                        if (QWidget* shell = c->window(); shell && shell != c) { shell->hide(); }
+                    }
                     c->hide();
                 }
                 updateWaveNodeSpectrumButtons();
@@ -3685,6 +3896,8 @@ void ContainerManager::destroyContainer(const QString& id)
 
 void ContainerManager::floatContainer(const QString& id)
 {
+    qCWarning(lcContainer) << "floatContainer requested" << id
+                           << "store" << (m_store != nullptr) << "reconciling" << m_reconciling;
     if (commitDockMode(id, DockMode::Floating)) { return; }
     if (!m_containers.contains(id) || !m_floatingForms.contains(id)) {
         return;

@@ -128,6 +128,7 @@ public:
 protected:
     void closeEvent(QCloseEvent* event) override;
     void contextMenuEvent(QContextMenuEvent* event) override;
+    bool eventFilter(QObject* watched, QEvent* event) override;
     void hideEvent(QHideEvent* event) override;
     void showEvent(QShowEvent* event) override;
 
@@ -151,6 +152,7 @@ private:
     void refreshAvailability();
     void updateReadout();
     void applyPresentationStyle();
+    void showEmbeddedMenu(const QPoint& globalPos);
 
     QPointer<PureSignalSessionFacade> m_facade;
     ContainerManager* m_containerManager{nullptr};

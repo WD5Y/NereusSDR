@@ -2425,6 +2425,8 @@ MainWindow::MainWindow(const RemoteStationOptions& station, QWidget* parent,
     // the overlay goes on air with every pan (V11).
     connect(m_radioModel, &RadioModel::activeSliceChanged,
             this, &MainWindow::refreshBandStackTicks);
+    connect(m_radioModel, &RadioModel::activeSliceChanged,
+            this, [this](int) { refreshVfoLockBanner(); });
     connect(m_radioModel, &RadioModel::sliceAdded,
             this, &MainWindow::refreshBandStackTicks);
     connect(m_radioModel, &RadioModel::sliceRemoved,
@@ -3374,6 +3376,7 @@ void MainWindow::watchBandStackSlice(SliceModel* slice)
     }
     connect(slice, &SliceModel::frequencyChanged, this, &MainWindow::refreshBandStackRows);
     connect(slice, &SliceModel::lockedChanged, this, &MainWindow::refreshBandStackRows);
+    connect(slice, &SliceModel::lockedChanged, this, &MainWindow::refreshVfoLockBanner);
     connect(slice, &SliceModel::frequencyChanged, this, [this, slice](double hz) {
         if (slice == activeSliceForWindow()
             && m_bandStackNumberBand != BandDefaults::bandGridBandFromFrequency(hz)) {
@@ -7000,6 +7003,12 @@ VfoWidget* MainWindow::createSliceFlag(SliceModel* slice, SpectrumWidget* sw)
     newFlag->setRxAntenna(slice->rxAntenna());
     newFlag->setTxAntenna(slice->txAntenna());
     newFlag->setStepHz(slice->stepHz());
+    // The flag is the visible VFO lock. Keep its guard and indicator in step
+    // with the model: without this a lock set by the Rx applet, a container
+    // lock button or a memory recall left the flag painting "unlocked" while
+    // SliceModel refused setFrequency (and the wheel kept tuning).
+    newFlag->setLocked(slice->locked());
+    connect(slice, &SliceModel::lockedChanged, newFlag, &VfoWidget::setLocked);
     newFlag->setBoardCapabilities(m_radioModel->boardCapabilities());
     newFlag->setHpsdrSku(m_radioModel->hardwareProfile().model);
     // VFO flag crash lane fix round (2026-10-01): moved here from
@@ -16409,6 +16418,22 @@ void MainWindow::buildMenuBar()
         connect(profilesAction, &QAction::triggered, this, &MainWindow::showWorkspaceProfilesDialog);
     }
     if (m_containerManager) {
+        // Universal locks: every container and/or every item at once.
+        QMenu* locksMenu = containersMenu->addMenu(QStringLiteral("&Locks"));
+        locksMenu->setObjectName(QStringLiteral("containersLocks"));
+        locksMenu->addAction(tr("Lock all containers"), m_containerManager,
+                             [this] { m_containerManager->setAllContainerLocks(true); });
+        locksMenu->addAction(tr("Unlock all containers"), m_containerManager,
+                             [this] { m_containerManager->setAllContainerLocks(false); });
+        locksMenu->addAction(tr("Lock all items"), m_containerManager,
+                             [this] { m_containerManager->setAllItemLocks(true); });
+        locksMenu->addAction(tr("Unlock all items"), m_containerManager,
+                             [this] { m_containerManager->setAllItemLocks(false); });
+        locksMenu->addSeparator();
+        locksMenu->addAction(tr("Lock containers + items"), m_containerManager,
+                             [this] { m_containerManager->setAllLocks(true); });
+        locksMenu->addAction(tr("Unlock containers + items"), m_containerManager,
+                             [this] { m_containerManager->setAllLocks(false); });
         // Both looks, last in this group: everything the header hide
         // buttons (or Hide container, a closed floating window, or an
         // applet unticked below) took off the screen, one click from
@@ -21184,6 +21209,11 @@ void MainWindow::bindRemoteCwx()
 
 bool MainWindow::eventFilter(QObject* watched, QEvent* event)
 {
+    if (m_vfoLockBanner != nullptr && watched == m_vfoLockBanner
+        && event->type() == QEvent::MouseButtonPress) {
+        m_vfoLockBanner->hide();
+        return true;
+    }
     // Container Settings' Minimizes: floating containers follow this
     // window's minimize and restore.
     if (watched == this && event->type() == QEvent::WindowStateChange && m_containerManager
@@ -25389,13 +25419,58 @@ FrequencyMemory MainWindow::memoryFromCurrent() const
     return memory;
 }
 
+void MainWindow::refreshVfoLockBanner()
+{
+    if (!m_radioModel) { return; }
+    // The banner follows the slice this window actually shows; the model's
+    // active slice can be a different locked slice in a shared layout.
+    const SliceModel* slice = activeSliceForWindow();
+    if (slice == nullptr) { slice = m_radioModel->activeSlice(); }
+    const bool locked = slice != nullptr && slice->locked();
+    if (m_vfoLockBanner == nullptr) {
+        QWidget* host = centralWidget() != nullptr ? centralWidget() : this;
+        m_vfoLockBanner = new QLabel(host);
+        m_vfoLockBanner->setObjectName(QStringLiteral("vfoLockBanner"));
+        m_vfoLockBanner->setAlignment(Qt::AlignCenter);
+        m_vfoLockBanner->setText(tr("VFO LOCKED\nTuning is locked. Recalling a memory releases the lock.\nClick to dismiss"));
+        m_vfoLockBanner->setStyleSheet(QStringLiteral(
+            "QLabel { background: rgba(110, 20, 20, 235); color: #ffd2d2;"
+            " border: 2px solid #ff6060; border-radius: 10px;"
+            " padding: 20px 30px; font-size: 24px; font-weight: bold; }"));
+        m_vfoLockBanner->setCursor(Qt::PointingHandCursor);
+        m_vfoLockBanner->installEventFilter(this);
+        m_vfoLockBanner->hide();
+    }
+    if (!locked) {
+        m_vfoLockBanner->hide();
+        return;
+    }
+    QWidget* host = m_vfoLockBanner->parentWidget();
+    m_vfoLockBanner->adjustSize();
+    m_vfoLockBanner->move(qMax(0, (host->width() - m_vfoLockBanner->width()) / 2), 80);
+    m_vfoLockBanner->show();
+    m_vfoLockBanner->raise();
+}
+
 bool MainWindow::applyMemory(const FrequencyMemory& memory)
 {
     if (!m_radioModel) { return false; }
     SliceModel* slice = m_radioModel->activeSlice();
+    if (!slice && !m_radioModel->slices().isEmpty()) {
+        // After a restart the active-slice pointer can be unset even though
+        // the visible slice exists. Recall to that slice rather than doing
+        // nothing.
+        slice = m_radioModel->slices().first();
+        m_radioModel->setActiveSliceById(slice->sliceIndex());
+    }
     if (!slice) {
         QMessageBox::information(this, tr("Memories"), tr("There is no active slice."));
         return false;
+    }
+    // A VFO lock makes setFrequency a no-op. A memory recall is an explicit
+    // operator tune, so release the lock first.
+    if (slice->locked()) {
+        slice->setLocked(false);
     }
 
     const QString refusal = m_radioModel->retuneRefusalFor(slice, memory.frequencyHz);
@@ -25549,7 +25624,7 @@ void MainWindow::updateMemoryFromCurrent(const QString& id)
 void MainWindow::recallMemory(const QString& id)
 {
     if (const FrequencyMemory* memory = m_memoryStore.find(id)) {
-        applyMemory(*memory);
+        if (!applyMemory(*memory)) { return; }
         // A recall can emit intermediate VFO values, and the helper may
         // collapse the burst and skip its C/L sequence. Re-assert the settled
         // frequency once, shortly after, with the duplicate check cleared.

@@ -1,123 +1,110 @@
 # NereusSDR 2026.12.5
 
-Released 2026-12-05. Built from `wd5y/2026.12.5`.
+Released 2026-12-06. Built from `wd5y/2026.12.5`.
 
-## Group containers (Main Panel 1 and Main Panel 2)
+## Main panels as pallets
 
-Container Settings now has a **Group** selector: **None**, **Vertical**, or
-**Horizontal**. A group container hosts other containers and stacks them in
-the chosen direction, with the same automatic **Fill** behaviour as the Main
-Panel's applets: the group shares its size across its children and re-fits
-when a child is added, removed or shown/hidden, and when the console resizes.
-Existing layouts are unchanged (the default is None).
+Both main panels are pallets. Each can be vertical or horizontal, and the fit
+rules follow the panel's orientation, not its name:
 
-Main Panel 1 is itself a vertical group whose applets live in a **Main 1
-Applets** child container, so both main panels are pallets and can host other
-panels or AmpView the same way.
+- A **horizontal pallet** fills its width. The child containers share that
+  width (splitter handles still adjust the proportions), and their faces scale
+  with the pallet height. There is no horizontal scrollbar on the pallet; each
+  child's content fills the child, so shortening the pallet scales the faces
+  instead of adding per-child scrollbars.
+- A **vertical pallet** fills its height and scales its children with the
+  width. Only the cross axis scrolls, and only when the tier drops below the
+  grip floor.
 
-To build a horizontal Main Panel 2 below the console:
+Main Panel 1 is a single container in the Right strip (S-Meter, RX, TX).
+Main Panel 2 is a horizontal group in the Bottom strip (HF-Auto, WaveNode,
+Output Spectrum, Phone/CW, PureSignal, AmpView). AmpView is a member of Main
+Panel 2, scales with the pallet height, and stays painted while it scales.
 
-1. Create a container and name it (for example, **Main Panel 2**).
-2. In its Settings set **Group: Horizontal** and **Placement: Panel**.
-3. Open each container to include (HF-Auto, WaveNode, Output Spectrum,
-   PureSignal, Phone/CW, AmpView) and set **Group parent: Main Panel 2**.
-4. The group lays them out side by side and keeps them fitted to the width.
+## Minimum size: Set / Reset
 
-Group membership is stored in the workspace document (`groupLayout`,
-`groupParentId`), validated for cycles, self-parenting, nesting depth (8) and
-the main container. A removed group releases its children back to the normal
-panel rather than deleting them.
+Container Settings -> **Minimum** shows only the guarded axis for the selected
+pallet: **Width** for a vertical pallet, **Height** for a horizontal one.
 
-Right-click a container and choose **Move into Group** to send it to either
-main panel; the same action is on the native popped-out shell menu. Dragging a
-container onto a group works as before.
+- **Set to current size** stores that axis's current size in the workspace and
+  it is restored on restart.
+- **Reset (free)** removes the saved minimum and the automatic content floor,
+  so the pallet can be dragged fully low. Set a new minimum afterwards.
+- The values (`minWidth`, `minHeight`, `minFree`) persist in the workspace
+  document. There are no numeric px/% entry fields.
 
-## AmpView as dockable content
+## Group containers
 
-AmpView is no longer only a dialog. Its chart and controls are available as
-container content (**AmpView** in the container contents list) and as a
-dockable helper container. It subscribes to the PureSignal display only while
-visible, and the facade subscription is reference-counted so the standalone
-AmpView window and embedded AmpView panels can coexist.
+Container Settings has a **Group** selector: **None**, **Vertical**, or
+**Horizontal**. A group hosts `groupParentId` children and lays them out in the
+chosen direction. Membership, order, edge, placement, locks and per-child
+sizes persist in the workspace.
 
-Right-click the standalone **AmpView 1.0** dialog for **Install in Main
-Panel ▸ Main Panel / Main Panel 2**, or **Keep as separate window** to leave
-it outside. Installing moves the AmpView helper into the chosen pallet and
-closes the dialog; keeping it separate detaches the helper and leaves the
-dialog on screen. If AmpView is docked at startup the standalone dialog is not
-restored as well.
+- **Move into Group** on the container menu sends a container to either main
+  panel; dragging a group child out clears its membership.
+- **Allow AmpView** keeps the AmpView helper in the group. The host's flag is
+  kept in sync with membership and is self-healed on load, so reopening
+  Container Settings on the group or reinstalling no longer detaches AmpView.
+- **Fill panels** (on by default) makes the children share the pallet.
+- **Pallet too small - scroll or enlarge** appears when a child cannot fit at
+  its floor; it hides again when the pallet has room, and clicking it dismisses
+  the notice until the next overflow.
+- **Output Spectrum button.** Toggling the WaveNode Output Spectrum control now
+  shows/hides only that helper. It no longer calls `hide()` on the main console
+  (a docked container's `window()` is the console), which had hidden the UI
+  while audio kept running. Hiding the child also takes it out of the group's
+  splitter, so the remaining five re-flow instead of leaving the group blank.
+  This works with container or item locks on; locks do not block visibility.
 
-The group's **Allow AmpView** checkbox ensures an AmpView helper container is
-present in the group (creating it when needed) and releases it when unticked.
+## AmpView
 
-## Notes
+AmpView is available as container content and as a dockable helper container
+(`helper.ampview`), or as the standalone **AmpView 1.0** dialog. Right-click the
+standalone dialog for **Install in Main Panel -> Main Panel / Main Panel 2**, or
+**Keep as separate window**. Installing closes the dialog; keeping it separate
+detaches the helper and leaves the dialog on screen. A docked AmpView is not
+duplicated by the standalone restore at startup. Without a radio/PureSignal
+session it shows the unavailable state.
 
-- AmpView needs a radio/PureSignal session; without one it shows the
-  unavailable state.
-- The group is opt-in; old workspaces load with no groups.
-- This build is UI/layout work; the 2026.12.4 DSP test suite is unchanged.
+## PureSignal in the pallets
 
-## Placement, tiers and locking
+The PureSignal container keeps the correction-feedback threshold bar and the
+calibration readouts. Its action buttons (Auto, Calibrate, 2-Tone, IMD3, Save,
+Restore, Details) are replaced by one **Settings…** call-up that opens the
+PureSignal window. The TX applet's PS-A buttons remain the quick access on
+Main Panel 1, so the two surfaces no longer duplicate each other.
 
-- **Edge positioning.** Container Settings has an **Edge: Left / Right / Top /
-  Bottom** selector. With **Placement: Panel**, a group becomes a tier on that
-  edge; multiple groups on one edge stack as tiers. Left/Right are vertical
-  tiers beside the console, Top/Bottom are horizontal tiers above/below it.
-  With all four edges occupied the console sits inside a complete rectangular
-  panel. Docked tiers live inside the main window and resize with it.
-- **Outside the window.** **Placement: Floating** lets a group be positioned
-  and sized beyond the console window (another monitor or overlapping it).
-  Floating groups persist like any other container.
-- **Drag into a group.** Drag a docked container's header, or a floating
-  container's window, onto a group; it joins the group at the drop position.
-  Dragging a group child out to an edge removes it from the group. Popped-out
-  shell windows (PureSignal, Phone/CW) join when their native window move
-  ends, so their title bar works too.
-- **Group overflow scrolls.** When the children do not fit, the group keeps
-  their natural sizes and scrolls along its orientation instead of squeezing
-  them. A meter container such as WaveNode keeps its aspect and its items do
-  not overlap. A short horizontal tier also scrolls vertically, so a
-  fixed-size meter face keeps its natural height. A lone child fills the
-  pallet and scrolls its own contents; when its face is wider than the pallet
-  the scroll starts centred, so the column reads as centred rather than pushed
-  to one side.
-- **Resize one, the rest re-flow.** Dragging a splitter handle pins the panel
-  you resized and shares the rest of the pallet across the other panels in
-  proportion to their previous sizes. The split is kept when the tier resizes.
-- **No shrink below the natural face.** In a multi-panel group each child keeps
-  its saved natural size along the group axis, so a splitter cannot crush
-  WaveNode or any other panel into overlapping items. A panel may be made
-  larger (or the pallet enlarged); stretchable single-face panels take the
-  extra room.
-- **Fill panels.** Container Settings has a **Fill panels** checkbox for a
-  group (on by default), the group equivalent of Main Panel 1's Fill height.
-  It stretches the child panels to fill the pallet.
-- **Pallet too small flag.** When the panels' natural size exceeds the pallet,
-  a small amber **Pallet too small - scroll or enlarge** flag appears; it hides
-  again when the pallet has room. This includes a lone child whose face is
-  wider or taller than its pallet.
-- **Legacy item edits don't re-flow the pallet.** Moving an item inside a
-  child container (for example WaveNode's SWR Protect button) commits without
-  re-fitting the group, so the other legacy items no longer scramble.
-- **Locking.** **Lock** on a group freezes its frame and disables its splitter
-  handles; **Lock items** freezes the contents of each child container. Both
-  are saved in the workspace and restored on restart, as are group membership,
-  order, edge, and placement.
-- **Lock all / Unlock all.** Container Settings has a workspace-wide row:
-  **Lock all** and **Unlock all** for the container lock, and **Lock all
-  items** / **Unlock all items** for the item lock. They apply to every
-  container and commit through the same draft as Apply, so they persist.
+## VFO lock and memories
+
+- The VFO lock is a live tuning guard, not a saved preference: a lock left on
+  at exit is not restored, so the red banner no longer appears on startup.
+- The VFO flag now follows the model lock (Rx applet, container lock button,
+  or a memory recall), so the flag and the wheel always agree.
+- Memory recall releases the VFO lock and tunes the stored frequency, mode,
+  filter and settings.
+- While locked, a large red **VFO LOCKED - Tuning is locked. Recalling a memory
+  releases the lock. Click to dismiss.** banner is shown; clicking it dismisses.
+
+## Locks
+
+Container Settings has workspace-wide **Lock all / Unlock all** and **Lock all
+items / Unlock all items** actions, alongside the per-container **Lock** and
+**Lock items** switches. They commit through the same draft as Apply and
+persist with the workspace.
 
 ## Package
 
 - `NereusSDR-2026.12.5-Windows-x64.msi`
-- Size: 227,684,352 bytes
-- SHA-256: `A0BD58B8E2F650291984EFAB2F6D2B3A8E39781D9F510BC64EB4BD663FADEC26`
-- Installed; `NereusSDR --version` reports `NereusSDR 2026.12.5`. The MSI
-  product version is 1.12.5.17.
+- Size: 227,692,544 bytes
+- SHA-256: `BC71FDF2B72AF6EE54DCFE60D29A2B1FE1240F42244F979CB21451BE25F43018`
+- MSI product version: 1.12.5.94. `NereusSDR --version` reports
+  `NereusSDR 2026.12.5`; the title bar shows the build date.
 
 Installed hashes:
 
-- `NereusSDR.exe`: `6656D6CA7B3C2B84491F0F4B9D5A51A44889A733AB8590D438E934B4266F78B7`
-- `NereusSDRLib.dll`: `095FC410E26DC124A56B0DFF7962D3C9A147531D5194B9543D30C1A6EC40F951`
-- `NereusCore.dll`: `2E1949BDA14E3C7CEFB48C558AED33912D8FBFBF1F83C451794838BDE67BC87F`
+- `NereusSDR.exe`: `5EE0463EBEA2BA1C58EFCA4BDF2493896E6D7BDA609FB7FD9D75FBF3CB2386BF`
+- `NereusSDRLib.dll`: `AFF1462928E70E2E5616B37E1D5D68DE9AEA2CF4B6DF50CD3ED6387B881C481B`
+- `NereusCore.dll`: `005A8D76A8AD5962A2FCC1ED5496E92A1DD3D46B617CFEF9B6C35AF0644DC033`
+
+The 2026.12.4 DSP test suite is unchanged; this release is UI/layout, memories
+and AmpView persistence work.

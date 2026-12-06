@@ -4531,9 +4531,11 @@ void SliceModel::restoreFromSettings(Band band, bool restoreTuning)
                   [this](double v) { setSnbK2(v); });
     restoreInt("SnbOutputBandwidthHz", "SnbDefaultOutputBW", 6000,
                [this](int v) { setSnbOutputBandwidthHz(v); });
-    if (s.contains(sp + QStringLiteral("Locked"))) {
-        setLocked(s.value(sp + QStringLiteral("Locked")).toString() == QLatin1String("True"));
-    }
+    // The VFO lock is a live tuning guard, not a saved preference: a lock
+    // left on when the console closed must not come back silently on the
+    // next start (it would show as a lock the operator never set, and the
+    // visible flag had no event to paint it). Each session starts unlocked;
+    // a runtime lock is still saved for diagnostics but never restored.
     if (s.contains(sp + QStringLiteral("Muted"))) {
         setMuted(s.value(sp + QStringLiteral("Muted")).toString() == QLatin1String("True"));
     }

@@ -10,6 +10,7 @@
 // =================================================================
 
 #include <QList>
+#include <QElapsedTimer>
 #include <QTimer>
 #include <QWidget>
 
@@ -43,6 +44,7 @@ public:
     void setExtents(const QList<int>& extents);
 
     int contentMinimumWidth() const;
+    int contentMinimumHeight() const;
     int preferredContentHeight() const;
     // Re-run the fit after the container has been laid out.
     void reflow();
@@ -58,6 +60,8 @@ signals:
 
 protected:
     void resizeEvent(QResizeEvent* event) override;
+    bool eventFilter(QObject* watched, QEvent* event) override;
+    QSize minimumSizeHint() const override;
 
 private:
     void refit();
@@ -78,6 +82,14 @@ private:
     bool m_fitting{false};
     bool m_manual{false};
     bool m_overflow{false};
+    bool m_flagDismissed{false};
+    int m_lastBodyW{-1};
+    int m_lastBodyH{-1};
+    QList<int> m_lastTargets;
+    QElapsedTimer m_refitClock;
+    int m_refitChanges{0};
+    bool m_refitFrozen{false};
+    int m_lastAppliedAlong{-1};
 };
 
 } // namespace NereusSDR

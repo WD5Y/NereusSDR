@@ -621,8 +621,9 @@ int EdgeDockArea::thickness(DockEdge edge) const
     const int i = indexOf(edge);
     const int padding = 2 * EdgeDockStrip::paddingFor(edge);
     const bool side = EdgeDockStrip::orientationFor(edge) == Qt::Vertical;
-    // A side strip is never narrower than its widest container's minimum.
-    const int floor = side && m_minimumCross[i] > 0 ? m_minimumCross[i] + padding : 0;
+    // A strip is never smaller than its containers' minimum across it, on
+    // any edge (side strips by width, top/bottom tiers by height).
+    const int floor = m_minimumCross[i] > 0 ? m_minimumCross[i] + padding : 0;
     if (m_explicit[i]) {
         return qMax(m_thickness[i], floor);
     }
@@ -646,6 +647,10 @@ void EdgeDockArea::setStripContentHint(DockEdge edge, int minimumCross, int pref
     const int floor = m_minimumCross[i] > 0 ? m_minimumCross[i] + 2 * EdgeDockStrip::paddingFor(edge) : 0;
     if (EdgeDockStrip::orientationFor(edge) == Qt::Vertical) {
         s->setMinimumWidth(floor);
+    } else {
+        // A Top/Bottom tier must not be dragged below its content's visible
+        // minimum (AmpView's grid/readouts).
+        s->setMinimumHeight(floor);
     }
 }
 

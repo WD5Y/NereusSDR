@@ -5,6 +5,7 @@
 // =================================================================
 
 #include "GroupContainerHost.h"
+#include "ContainerWidget.h"
 
 #include <QLabel>
 #include <QResizeEvent>
@@ -12,6 +13,7 @@
 #include <QScrollBar>
 #include <QSplitter>
 #include <QSplitterHandle>
+#include <QStyle>
 #include <QVBoxLayout>
 
 #include <cmath>
@@ -57,8 +59,22 @@ GroupContainerHost::GroupContainerHost(QWidget* parent)
     m_overflowFlag->setStyleSheet(QStringLiteral(
         "QLabel { background: #5a3a00; color: #ffcc66; border: 1px solid #a07000;"
         " border-radius: 3px; padding: 2px 6px; }"));
-    m_overflowFlag->setAttribute(Qt::WA_TransparentForMouseEvents);
+    m_overflowFlag->setCursor(Qt::PointingHandCursor);
+    m_overflowFlag->setToolTip(tr("Click to hide this warning for a better view"));
+    m_overflowFlag->installEventFilter(this);
     m_overflowFlag->hide();
+    // Scrolling the pallet is the acknowledgement: hide the prompt once the
+    // operator uses either bar. It returns only after the pallet fits again.
+    const auto dismissOverflowFlag = [this] {
+        if (m_overflowFlag != nullptr && m_overflowFlag->isVisible()) {
+            m_flagDismissed = true;
+            m_overflowFlag->hide();
+        }
+    };
+    connect(m_scroll->verticalScrollBar(), &QScrollBar::sliderMoved, this, dismissOverflowFlag);
+    connect(m_scroll->verticalScrollBar(), &QScrollBar::actionTriggered, this, dismissOverflowFlag);
+    connect(m_scroll->horizontalScrollBar(), &QScrollBar::sliderMoved, this, dismissOverflowFlag);
+    connect(m_scroll->horizontalScrollBar(), &QScrollBar::actionTriggered, this, dismissOverflowFlag);
 
     connect(m_splitter, &QSplitter::splitterMoved, this, [this] { m_settle.start(); });
     m_settle.setSingleShot(true);
@@ -132,17 +148,22 @@ void GroupContainerHost::setContainers(const QList<QWidget*>& widgets)
         const int baseW = w->property("groupBaseMinW").toInt();
         const int baseH = w->property("groupBaseMinH").toInt();
         if (widgets.size() > 1) {
-            // Keep each panel at its natural face along the group; the
-            // splitter then gives the remaining room to the others instead
-            // of crushing this one's items.
+            // Keep each panel's natural face as the preferred size, but allow
+            // the whole pallet to scale down to 85% before it scrolls.
             const int naturalW = w->property("groupNaturalWidth").toInt();
             const int naturalH = w->property("groupNaturalHeight").toInt();
             if (m_splitter->orientation() == Qt::Vertical) {
                 w->setMinimumWidth(baseW);
-                w->setMinimumHeight(qMax(baseH, naturalH));
+                w->setMinimumHeight(qMax(baseH, qMax(qRound(naturalH * 0.30),
+                                                         qMax(w->minimumSizeHint().height(),
+                                                              w->property("groupMinHeight").toInt()))));
             } else {
-                w->setMinimumWidth(qMax(baseW, naturalW));
-                w->setMinimumHeight(baseH);
+                // Horizontal fill: each child shrinks toward the 120 px floor
+                // and its content fills the child (sets Fill Height below), so
+                // the whole row scales with the pallet height instead of
+                // showing per-child scrollbars.
+                w->setMinimumWidth(120);
+                w->setMinimumHeight(w->property("groupMinHeight").toInt());
             }
         } else {
             w->setMinimumWidth(baseW);
@@ -173,6 +194,9 @@ void GroupContainerHost::setContainers(const QList<QWidget*>& widgets)
         m_manual = false;
         m_userExtents.clear();
         m_lastSizes.clear();
+        m_lastBodyW = -1;
+        m_lastBodyH = -1;
+        m_lastTargets.clear();
     }
     // A content-only commit (a legacy item moved inside a child) must not
     // re-fit the pallet and re-scale every child. Only membership or a saved
@@ -205,12 +229,52 @@ void GroupContainerHost::setExtents(const QList<int>& extents)
     }
 }
 
+int GroupContainerHost::contentMinimumHeight() const
+{
+    // A horizontal pallet must not be dragged below the tallest child's
+    // visible minimum, or AmpView and dense faces blank out. Width is free
+    // (the horizontal fit fills it); height has this safety floor.
+    if (m_splitter->orientation() != Qt::Horizontal) {
+        return 0;
+    }
+    int minimum = 0;
+    for (int i = 0; i < m_splitter->count(); ++i) {
+        QWidget* w = m_splitter->widget(i);
+        if (w == nullptr || w->isHidden()) {
+            continue;
+        }
+        minimum = qMax(minimum, w->property("groupMinHeight").toInt());
+    }
+    return minimum;
+}
+
 int GroupContainerHost::contentMinimumWidth() const
 {
-    // The host scrolls its children instead of squeezing them, so it does not
-    // impose their combined width on the pallet. A group can be narrowed to
-    // the tier and shows its horizontal bar; the amber flag says why.
-    return 0;
+    // Vertical pallets have a hard minimum WIDTH: the widest child's content
+    // must stay visible. Horizontal pallets are free in width (they fit).
+    if (m_splitter->orientation() != Qt::Vertical) {
+        return 0;
+    }
+    int minimum = 0;
+    for (int i = 0; i < m_splitter->count(); ++i) {
+        QWidget* w = m_splitter->widget(i);
+        if (w == nullptr || w->isHidden()) {
+            continue;
+        }
+        int need = w->minimumSizeHint().width();
+        if (auto* child = qobject_cast<ContainerWidget*>(w)) {
+            need = qMax(need, child->contentMinimumWidth());
+        }
+        minimum = qMax(minimum, need);
+    }
+    return minimum > 0 ? minimum : 160;
+}
+
+QSize GroupContainerHost::minimumSizeHint() const
+{
+    // Free resize: the pallet can be dragged down and the group scrolls.
+    // Optional user minimums are applied by the manager.
+    return QSize(0, 0);
 }
 
 int GroupContainerHost::preferredContentHeight() const
@@ -280,13 +344,32 @@ void GroupContainerHost::updateOverflowFlag(bool overflow)
     if (m_overflowFlag == nullptr) {
         return;
     }
-    m_overflowFlag->setVisible(overflow);
     if (!overflow) {
+        // Room again: a later overflow is worth showing again.
+        m_flagDismissed = false;
+        m_overflowFlag->hide();
         return;
     }
+    if (m_flagDismissed) {
+        m_overflowFlag->hide();
+        return;
+    }
+    m_overflowFlag->setVisible(true);
     m_overflowFlag->adjustSize();
     m_overflowFlag->move(qMax(4, width() - m_overflowFlag->width() - 6), 4);
     m_overflowFlag->raise();
+}
+
+bool GroupContainerHost::eventFilter(QObject* watched, QEvent* event)
+{
+    if (watched == m_overflowFlag && event->type() == QEvent::MouseButtonPress) {
+        // Acknowledged: hide the warning until the pallet fits again and
+        // later becomes too small once more.
+        m_flagDismissed = true;
+        m_overflowFlag->hide();
+        return true;
+    }
+    return QWidget::eventFilter(watched, event);
 }
 
 void GroupContainerHost::resizeEvent(QResizeEvent* event)
@@ -343,7 +426,8 @@ void GroupContainerHost::refit()
         const int saved = vertical ? w->property("groupNaturalWidth").toInt()
                                    : w->property("groupNaturalHeight").toInt();
         const int hint = vertical ? w->sizeHint().width() : w->sizeHint().height();
-        crossMin = qMax(crossMin, saved > 0 ? saved : hint);
+        const int childMin = vertical ? 0 : w->property("groupMinHeight").toInt();
+        crossMin = qMax(crossMin, vertical ? (saved > 0 ? saved : hint) : childMin);
     }
     // Size the scrolled body ourselves. With widgetResizable off, the body
     // keeps the natural cross size even when the tier is shorter, so the
@@ -374,6 +458,25 @@ void GroupContainerHost::refit()
         bodyW = vertical ? qMax(viewportW, crossMin) : viewportW;
         bodyH = vertical ? viewportH : qMax(viewportH, crossMin);
         targets.append(vertical ? bodyH : bodyW);
+    } else if (!vertical) {
+        // Horizontal pallet: the children always fill the width, scaling
+        // toward the 120 px floor, and the body height follows the pallet so
+        // their heights scale with it. crossMin is only the small grip floor,
+        // so this scales instead of scrolling.
+        bodyW = viewportW;
+        bodyH = qMax(viewportH, crossMin);
+        const int available = qMax(1, viewportW - handles);
+        const double ratio = total > 0 ? double(available) / total : 1.0;
+        int sum = 0;
+        for (int i = 0; i < base.size(); ++i) {
+            const int target = qMax(120, qRound(base.at(i) * ratio));
+            targets.append(target);
+            sum += target;
+        }
+        if (!targets.isEmpty()) {
+            const int last = targets.size() - 1;
+            targets[last] = qMax(120, targets.at(last) + available - sum);
+        }
     } else if (extra > 0 && stretchTotal > 0) {
         // Fill the pallet by growing only the panels that can stretch
         // without distorting (single-face meters, applet stacks). A
@@ -410,6 +513,18 @@ void GroupContainerHost::refit()
             });
         }
     }
+    // The overflow notice is about an actual scrollbar, not a minimum-size
+    // heuristic: a filled/scaled pallet can be below the old cross floor and
+    // still show everything. Re-check once the bars have updated.
+    QTimer::singleShot(0, this, [this] {
+        if (m_scroll->verticalScrollBar()->isVisible()
+            || m_scroll->horizontalScrollBar()->isVisible()) {
+            return;
+        }
+        if (m_overflowFlag != nullptr) {
+            m_overflowFlag->hide();
+        }
+    });
     m_fitting = false;
 }
 

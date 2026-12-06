@@ -343,6 +343,13 @@ private:
     // controls for full Thetis parity on the property bar.
     QCheckBox*   m_lockCheck{nullptr};
     QCheckBox*   m_lockItemsCheck{nullptr};
+    // Minimum size is set from the pallet's current size, on the axis its
+    // orientation guards: a vertical pallet keeps a minimum WIDTH, a
+    // horizontal pallet a minimum HEIGHT. Reset clears it and lets the
+    // pallet go free so a new minimum can be chosen.
+    QLabel*      m_minAxisLabel{nullptr};
+    QLabel*      m_minValueLabel{nullptr};
+    bool         m_minAxisHorizontal{true};
     QCheckBox*   m_hideTitleCheck{nullptr};   // inverse of titleBarVisible
     QCheckBox*   m_minimisesCheck{nullptr};
     QCheckBox*   m_autoHeightCheck{nullptr};
