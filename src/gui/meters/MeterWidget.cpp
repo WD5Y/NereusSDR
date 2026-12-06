@@ -800,6 +800,7 @@ void MeterWidget::reflowStackedItems()
     int maxSlot = -1;
     for (const MeterItem* item : m_items) {
         if (!item) { continue; }
+        if (qobject_cast<const TextOverlayItem*>(item) != nullptr) { continue; }
         if (item->itemHeight() > 0.30f) {
             const float bottom = item->y() + item->itemHeight();
             if (bottom > bandTop) { bandTop = bottom; }
@@ -819,6 +820,8 @@ void MeterWidget::reflowStackedItems()
 
     for (MeterItem* item : m_items) {
         if (!item) { continue; }
+        // Free-positioned labels never ride a stack row.
+        if (qobject_cast<TextOverlayItem*>(item) != nullptr) { continue; }
         item->layoutInStackSlot(h, slotHeightPx, bandTop);
     }
 }
