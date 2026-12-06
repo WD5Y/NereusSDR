@@ -2,6 +2,7 @@
 #include "gui/hotkeys/devices/DeviceInput.h"
 #include "gui/GuiApplication.h"
 #include "gui/HelperApps.h"
+#include "gui/PortalThemeChoice.h"
 #include "gui/ScriptRunner.h"
 #include "gui/styles/AppTheme.h"
 #include "gui/styles/WorkspacePreview.h"
@@ -118,6 +119,19 @@ int main(int argc, char* argv[])
             }
         }
     }
+
+#if defined(Q_OS_LINUX)
+    // On Cinnamon (X11) Qt's native file dialog is created but never mapped,
+    // leaving the window modal-blocked behind an invisible dialog. Routing
+    // dialogs through xdg-desktop-portal shows Cinnamon's own chooser. Only
+    // when no platform theme is set already, and not in an AppImage.
+    if (NereusSDR::shouldUsePortalThemeOnThisDesktop(
+            qEnvironmentVariable("XDG_CURRENT_DESKTOP"),
+            qEnvironmentVariable("QT_QPA_PLATFORMTHEME"),
+            !qEnvironmentVariableIsEmpty("APPDIR") || !qEnvironmentVariableIsEmpty("APPIMAGE"))) {
+        qputenv("QT_QPA_PLATFORMTHEME", "xdgdesktopportal");
+    }
+#endif
 
     NereusSDR::GuiApplication app(argc, argv);
     NereusSDR::DeviceInput::allowRealDevices();
