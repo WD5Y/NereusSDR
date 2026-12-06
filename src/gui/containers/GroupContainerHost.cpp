@@ -226,6 +226,11 @@ void GroupContainerHost::setExtents(const QList<int>& extents)
 {
     if (extents.size() == m_splitter->count()) {
         m_splitter->setSizes(extents);
+        // A restored split is the operator's choice too: keep it as the
+        // manual base so a later resize scales these proportions instead of
+        // falling back to the children's natural sizes.
+        m_userExtents = extents;
+        m_manual = true;
     }
 }
 

@@ -969,8 +969,21 @@ void MeterWidget::mousePressEvent(QMouseEvent* event){
             if (areaA != areaB) { return areaA > areaB; }
             return a->zOrder() > b->zOrder();
         });
+        MeterItem* overlay = nullptr;
+        for (MeterItem* item : hits) {
+            if (qobject_cast<TextOverlayItem*>(item) == nullptr) { continue; }
+            if (overlay == nullptr || item->zOrder() >= overlay->zOrder()) {
+                overlay = item;
+            }
+        }
         MeterItem* best = hits.isEmpty() ? nullptr : hits.first();
-        if (best && hits.size() > 1 && (event->modifiers() & Qt::ControlModifier)) {
+        if (overlay != nullptr && !(event->modifiers() & Qt::ControlModifier)) {
+            // A text overlay is a free label on top of the face: a plain click
+            // must grab the label, not the larger meter block underneath it.
+            best = overlay;
+            m_legacyCycleLast = nullptr;
+            m_legacyCyclePos = pos;
+        } else if (best && hits.size() > 1 && (event->modifiers() & Qt::ControlModifier)) {
             // Same spot: step through the stack; a fresh spot: start largest.
             const bool sameSpot = !m_legacyCyclePos.isNull()
                 && (pos - m_legacyCyclePos).manhattanLength() < 6.0;
