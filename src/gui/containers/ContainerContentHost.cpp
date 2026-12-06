@@ -447,6 +447,22 @@ bool ContainerContentHost::needsReconcile(const ContainerDocument& document) con
             comparable.canvasRect = previous.canvasRect;
             comparable.config.remove(QStringLiteral("legacyRecord"));
             previous.config.remove(QStringLiteral("legacyRecord"));
+            // A JSON legacy record (composite/face) also carries its rect in
+            // "properties", which applyLegacyGeometry updates with the live
+            // drop. Ignore those four geometry fields too, or the commit is
+            // seen as a content change and the host rebuilds/rescales the
+            // whole surface after every drag.
+            const auto stripGeometry = [](QJsonObject& config) {
+                if (!config.contains(QStringLiteral("properties"))) { return; }
+                QJsonObject properties = config.value(QStringLiteral("properties")).toObject();
+                properties.remove(QStringLiteral("x"));
+                properties.remove(QStringLiteral("y"));
+                properties.remove(QStringLiteral("w"));
+                properties.remove(QStringLiteral("h"));
+                config[QStringLiteral("properties")] = properties;
+            };
+            stripGeometry(comparable.config);
+            stripGeometry(previous.config);
         }
         if (comparable!=previous && m_registry.hasWidgetFactory(entry.typeId)) {
             // Workspace preview: the widget's own config edit, already shown.
