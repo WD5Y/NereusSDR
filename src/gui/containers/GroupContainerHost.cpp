@@ -6,6 +6,7 @@
 
 #include "GroupContainerHost.h"
 #include "ContainerWidget.h"
+#include "core/LogCategories.h"
 
 #include <QLabel>
 #include <QResizeEvent>
@@ -530,6 +531,10 @@ void GroupContainerHost::refit()
             m_overflowFlag->hide();
         }
     });
+    qCInfo(lcContainer) << "groupRefit" << m_splitter->count()
+                        << "vp" << viewportW << viewportH
+                        << "body" << bodyW << bodyH
+                        << "targets" << targets;
     m_fitting = false;
 }
 
