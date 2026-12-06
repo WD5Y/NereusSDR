@@ -1,5 +1,36 @@
 # Changelog
 
+## [2026.12.6] - 2026-12-06
+
+WD5Y maintenance build on 2026.12.5. UI/layout, memories and persistence work;
+the DSP test suite is unchanged.
+
+- **Main-panel pallets.** Main Panel 1 (single container) and Main Panel 2
+  (horizontal group) both fill their tier. Horizontal groups fill width and
+  scale their children, AmpView included, with the height; vertical groups
+  fill height and scale with the width. The along axis never shows a bar; the
+  cross axis scrolls only below the children's floor.
+- **Minimum Set/Reset.** Container Settings -> Minimum shows only the guarded
+  axis (width for a vertical pallet, height for a horizontal one). *Set to
+  current size* stores it; *Reset (free)* removes both the saved minimum and
+  the automatic content floor so a new minimum can be chosen. Values persist
+  in the workspace.
+- **AmpView persistence.** The host group's *Allow AmpView* flag is kept in
+  sync with membership and self-healed on load, so reinstalling or reopening
+  Container Settings no longer detaches AmpView. Docked AmpView scales with
+  the pallet and stays painted.
+- **Compact PureSignal.** The pallet keeps the correction-feedback threshold
+  bar and calibration readouts; its action buttons collapse into a single
+  *Settings...* call-up. The TX applet's PS-A buttons remain on Main Panel 1.
+- **Output Spectrum toggle.** Shows/hides only the helper; it no longer hides
+  the main console. A hidden group child leaves the group's splitter so the
+  remaining children re-flow instead of blanking. Works with locks on.
+- **VFO lock.** Session-only (not restored on startup), the VFO flag follows
+  the model lock, and memory recall releases the lock and tunes. A large red
+  dismissible banner explains it.
+- **Project cleanup.** Version set to 2026.12.6; Release and Debug builds,
+  Visual Studio solution, MSI, desktop folder and shortcut renamed to match.
+
 ## [2026.12.4] - 2026-12-03
 
 WD5Y maintenance build on 2026.12.3.

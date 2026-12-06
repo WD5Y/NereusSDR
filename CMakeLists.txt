@@ -1,5 +1,13 @@
 cmake_minimum_required(VERSION 3.20)
-project(NereusSDR VERSION 2026.12.5 LANGUAGES C CXX)
+project(NereusSDR VERSION 2026.12.6 LANGUAGES C CXX)
+
+option(NEREUS_AUTO_EXPORT "Automatic DLL exports (disable for Debug object-limit workaround)" ON)
+
+if(MSVC)
+    # Debug builds add enough sections to the large generated moc files to
+    # exceed the default COFF object limit; /bigobj raises it (C1128).
+    add_compile_options("$<$<CONFIG:Debug>:/bigobj>")
+endif()
 
 if(APPLE)
     enable_language(OBJCXX)
@@ -2712,7 +2720,7 @@ endif()
 # the remaining functions and the application-private GUI DLL.
 foreach(_nereus_shared_target NereusCore NereusSDRLib)
     set_target_properties(${_nereus_shared_target} PROPERTIES
-        WINDOWS_EXPORT_ALL_SYMBOLS ON)
+        WINDOWS_EXPORT_ALL_SYMBOLS ${NEREUS_AUTO_EXPORT})
     # MSVC's command-line default emits unreferenced inline COMDATs, which
     # autoexport turns into import-library members (77,416 Core exports
     # exceeded LINK's 65,535-member limit in the Windows release build).
