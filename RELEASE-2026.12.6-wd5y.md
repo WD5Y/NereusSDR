@@ -55,6 +55,13 @@ sizes persist in the workspace.
   while audio kept running. Hiding the child also takes it out of the group's
   splitter, so the remaining five re-flow instead of leaving the group blank.
   This works with container or item locks on; locks do not block visibility.
+- **Output Spectrum compact panel.** Labels and View choices are abbreviated
+  (`Shdr`, `Dmo`, `Ctr`, `1-side`, `40.0k`) and controls use 11 px text with
+  tighter rows, so the panel fits at the current pallet size without items
+  overlapping; the plot yields the remaining height.
+- **Locked edge dividers.** A strip whose pallets are all locked disables its
+  thickness divider too, so Main Panel 2's top edge (and Main Panel 1's side
+  edge) cannot be dragged while locked.
 
 ## AmpView
 
@@ -127,16 +134,16 @@ Upstream `boydsoftprez/NereusSDR` `main` was merged at `0184c3fa6`
 
 - `NereusSDR-2026.12.6-wd5y-Windows-x64.msi`
 - Size: 227,700,736 bytes
-- SHA-256: `3A08C2D189DFB7BFF9155174EBD156EA748307429040B8FC10438DC784D5B9C8`
-- MSI product version: 1.12.6.1. `NereusSDR --version` reports
+- SHA-256: `A3837683149052C6982305F073703BB312C8C833BC46243391E874D1D6F6FAB0`
+- MSI product version: 1.12.6.3. `NereusSDR --version` reports
   `NereusSDR 2026.12.6-wd5y`; the title bar reads
-  `NereusSDR 2026.12.6-wd5y (12.06.26) | wd5y/2026.12.6@b9aa78e88`.
+  `NereusSDR 2026.12.6-wd5y (12.06.26) | wd5y/2026.12.6@e37e330a2`.
 
 Installed hashes:
 
-- `NereusSDR.exe`: `5585C48FCF5FEF073C7CDBF39BF1A3C9AC79A696AF3AB07625100DB5EE9CDBDA`
-- `NereusSDRLib.dll`: `4D2C078DA68979DC6EF20ED9CD1AF9C6DFB5CC214D8EFAF5ECDEE14FC28BDB6B`
-- `NereusCore.dll`: `FDAC0D1849963EDE295208DCA1A70A1C203575949D4EEE747688B12DD7E9CF19`
+- `NereusSDR.exe`: `FA648688179F7834B1FD0ABC91E3BF39458E16A091E212154F7233AA4A00C6C6`
+- `NereusSDRLib.dll`: `DB1552BE0362270BC581FAE54A299C359E91291B8F26A38BB1F654D402FA6CB6`
+- `NereusCore.dll`: `61A8DBFDDB9A1E07E8BD7ADD14A9F37439614254E8A62448CF688873850EB509`
 
 This release includes the merged upstream `boydsoftprez/NereusSDR` main
 (`0184c3fa6`) and the wd5y 2026.12.5/6 work. The 2026.12.4 DSP test suite is

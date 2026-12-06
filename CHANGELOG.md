@@ -25,6 +25,10 @@ the DSP test suite is unchanged.
 - **Output Spectrum toggle.** Shows/hides only the helper; it no longer hides
   the main console. A hidden group child leaves the group's splitter so the
   remaining children re-flow instead of blanking. Works with locks on.
+- **Output Spectrum compact panel.** Abbreviated labels/View choices and 11 px
+  rows keep the panel readable at the current pallet size with no overlap.
+- **Locked edge dividers.** An all-locked strip disables its thickness divider,
+  so Main Panel 2's top edge and Main Panel 1's side edge cannot move.
 - **VFO lock.** Session-only (not restored on startup), the VFO flag follows
   the model lock, and memory recall releases the lock and tunes. A large red
   dismissible banner explains it.
