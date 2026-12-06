@@ -1240,14 +1240,35 @@ void ContainerManager::reconcileWorkspace(const WorkspaceDocument& document)
     // nothing at all is not one of these: it takes the full pass, whose
     // re-polish brings a docked panel on screen on Windows (7cd61fbb9).
     bool appletVisibilityOnly = false;
+    bool legacyGeometryOnly = false;
     if (m_haveReconciledDocument && m_storageError.isEmpty()
         && m_containers.size() == document.containers.size()) {
         WorkspaceDocument previous = m_reconciledDocument;
         WorkspaceDocument current = document;
+        const bool anyChange = current != previous;
         previous.revision = 0;
         current.revision = 0;
-        appletVisibilityOnly = current != previous
-            && withAppletsHidden(current) == withAppletsHidden(previous);
+        // A legacy block move and the group-extent save that follows it must
+        // not re-fit the group: the live surface already has the new block
+        // position, and a re-fit resizes every pallet (the scramble).
+        previous.extensions = QJsonObject();
+        current.extensions = QJsonObject();
+        for (WorkspaceDocument* doc : {&previous, &current}) {
+            for (auto& container : doc->containers) {
+                for (auto& entry : container.contents) {
+                    entry.canvasRect = QRectF();
+                    entry.config.remove(QStringLiteral("legacyRecord"));
+                    entry.config.remove(QStringLiteral("properties"));
+                }
+            }
+        }
+        legacyGeometryOnly = anyChange && current == previous;
+        previous = m_reconciledDocument;
+        WorkspaceDocument currentAgain = document;
+        currentAgain.revision = 0;
+        previous.revision = 0;
+        appletVisibilityOnly = anyChange
+            && withAppletsHidden(currentAgain) == withAppletsHidden(previous);
     }
     // Where a reconcile's time goes (nereus.container.timing, off by default).
     QElapsedTimer timing;
@@ -1827,7 +1848,7 @@ void ContainerManager::reconcileWorkspace(const WorkspaceDocument& document)
         }
         c->setGroupTargets(targets);
     }
-    layoutGroupHosts(document);
+    if (!legacyGeometryOnly) { layoutGroupHosts(document); }
     for (const QString& childId : rebuildGroupChildren) {
         const auto it = docsById.constFind(childId);
         if (it != docsById.constEnd()) {
@@ -1840,7 +1861,7 @@ void ContainerManager::reconcileWorkspace(const WorkspaceDocument& document)
             }
         }
     }
-    if (edgeMode()) {
+    if (edgeMode() && !legacyGeometryOnly) {
         layoutEdgeStrips(document);
     }
     placeFreeContainers();
