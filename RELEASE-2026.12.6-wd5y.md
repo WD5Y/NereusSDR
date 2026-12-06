@@ -1,6 +1,6 @@
-# NereusSDR 2026.12.6
+# NereusSDR 2026.12.6-wd5y
 
-Released 2026-12-06. Built from `wd5y/2026.12.6`.
+Released 2026-12-06. Built from `wd5y/2026.12.6`, with upstream `boydsoftprez/NereusSDR` main merged at `0184c3fa6`.
 
 ## Main panels as pallets
 
@@ -97,19 +97,37 @@ persist with the workspace.
 - **Release:** `build\Release\NereusSDR.exe` (packaged into the MSI).
 - **Debug:** `build\Debug\NereusSDR.exe`, built with `/bigobj` for the large
   generated moc files (Debug only; Release is unchanged).
-- **Visual Studio solution:** `build\NereusSDR-2026.12.6.sln` (classic) and
-  `build\NereusSDR-2026.12.6.slnx` (VS 18). The MSI project is in the solution
+- **Visual Studio solution:** `build\NereusSDR-2026.12.6-wd5y.sln` (classic) and
+  `build\NereusSDR-2026.12.6-wd5y.slnx` (VS 18). The MSI project is in the solution
   but not part of the default Build; build `NereusSDR-MSI` explicitly.
 - Source tree: `C:\NereusSDR-wd5y-2026.12.6`.
-- Desktop shortcut: `NereusSDR 2026.12.6 bin` -> the tree's `bin` folder.
+- Desktop shortcut: `NereusSDR 2026.12.6-wd5y bin` -> the tree's `bin` folder.
+
+## Upstream merge
+
+Upstream `boydsoftprez/NereusSDR` `main` was merged at `0184c3fa6`
+(2026-12-06) with every wd5y change kept:
+
+- **Display Decimation is pixel decimation (issue #813).** The analyzer keeps
+  the full sample-rate/FFT resolution; the reducer draws fewer, wider columns
+  over the same span, and the Hz/bin readout is `rate / FFT size` at any
+  decimation. The extended view stays one column per pixel.
+- **View menu edge switches.** *Show Band Edges* (on by default) and *Show
+  Band Plan Edges* (off by default, cyan dashed) are saved as True/False.
+- **PSK Reporter.** The client is constructed with its default server host and
+  port, so records are queued only when tests ask for them.
+- **Linux file dialogs.** Cinnamon/X11 (non-AppImage) routes choosers through
+  `xdg-desktop-portal` so the dialog is not mapped behind the window.
+- Upstream tests and website/manual updates are included; Release builds
+  cleanly with them.
 
 ## Package
 
-- `NereusSDR-2026.12.6-Windows-x64.msi`
+- `NereusSDR-2026.12.6-wd5y-Windows-x64.msi`
 - Size: 227,692,544 bytes
 - SHA-256: `6F7E87084A3083921BA6D868A1C76AD4C27A849610D8FBD70170B2E433DAD3C7`
-- MSI product version: 1.12.6.0. `NereusSDR --version` reports
-  `NereusSDR 2026.12.6`; the title bar shows the build date.
+- MSI product version: 1.12.6.1. `NereusSDR --version` reports
+  `NereusSDR 2026.12.6-wd5y`; the title bar shows the build date.
 
 Installed hashes:
 

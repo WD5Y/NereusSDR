@@ -11121,7 +11121,7 @@ void MainWindow::buildUI()
 
     const QString buildTag = BuildIdentity::buildTag();
     if (!buildTag.isEmpty()) {
-        title += QStringLiteral(" Â· %1").arg(buildTag);
+        title += QStringLiteral(" | %1").arg(buildTag);
     }
 
     // Profile stays last: it is per-run operator state, whereas the build
