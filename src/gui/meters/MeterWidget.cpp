@@ -860,6 +860,10 @@ void MeterWidget::inferStackFromGeometry()
     QVector<Cluster> clusters;
     for (MeterItem* item : m_items) {
         if (!item) { continue; }
+        // Text overlays are free-positioned labels, not bar rows. Clustering
+        // them into a stack slot made a dragged label snap back on the next
+        // resize/rebuild; leave them out of stack inference.
+        if (qobject_cast<TextOverlayItem*>(item) != nullptr) { continue; }
         const float h = item->itemHeight();
         if (h <= 0.0f || h >= 0.30f) { continue; }  // skip composites + backgrounds
         const float yMin = item->y();
@@ -984,6 +988,9 @@ void MeterWidget::mousePressEvent(QMouseEvent* event){
         }
         if (best) {
             MeterItem* item = best;
+            // A manual move takes the block out of any stack row; otherwise a
+            // resize after the commit re-lays it to its old slot.
+            item->clearStackMetadata();
             m_legacyDragItem = item;
             m_legacyDragStart = pos;
             m_legacyDragging = true;
@@ -1003,6 +1010,7 @@ void MeterWidget::mousePressEvent(QMouseEvent* event){
                                      && other->property("legacyMoveGroup").toString() == group)
                     || (!partnerId.isEmpty() && otherId == partnerId);
                 if (member) {
+                    other->clearStackMetadata();
                     m_legacyDragGroup.append({other, QRectF(other->x(), other->y(),
                                                             other->itemWidth(), other->itemHeight())});
                 }
