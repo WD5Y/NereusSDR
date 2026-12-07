@@ -32,9 +32,20 @@ the DSP test suite is unchanged.
 - **VFO lock.** Session-only (not restored on startup), the VFO flag follows
   the model lock, and memory recall releases the lock and tunes. A large red
   dismissible banner explains it.
+- **Legacy item drags.** A dropped WaveNode text label or meter block stays
+  where it is dropped; the drop no longer rebuilds the container or re-fits the
+  pallet. Main Panel 2 no longer blanks after a drag: the commit pass hid every
+  group child and the re-show lived in the layout pass that a geometry-only
+  drop skips, so group children now stay in place on that path.
+- **Strip-docked geometry.** A panel docked in a strip keeps the strip's
+  geometry; its saved pre-dock rect is no longer re-applied on every commit
+  (that was fighting the strip and resizing the group).
+- **Stable group layout.** Removed the group-extent save feedback that looped
+  the group layout while dragging.
 - **Project cleanup.** Version set to 2026.12.6-wd5y; Release build, Visual
   Studio solution, MSI, desktop folder and shortcut renamed to match. Debug is
-  not provided (MSVC's automatic-export limit, LNK1189).
+  not provided (MSVC's automatic-export limit, LNK1189). Temporary drag/group
+  diagnostics were removed from the Release build.
 
 ## [2026.12.4] - 2026-12-03
 

@@ -63,6 +63,22 @@ sizes persist in the workspace.
   thickness divider too, so Main Panel 2's top edge (and Main Panel 1's side
   edge) cannot be dragged while locked.
 
+## Legacy item dragging
+
+- A dropped text label or meter block **stays where it is dropped**. The drop
+  no longer rebuilds the container or re-fits the pallet.
+- **Main Panel 2 no longer blanks after a drag.** The commit pass hides every
+  group child and the full layout pass re-shows them; a geometry-only drop
+  skipped that pass, leaving the whole pallet hidden until an unrelated window
+  resize. Group children now stay in place on a geometry-only commit.
+- A panel docked in a strip keeps the **strip's** geometry. Its saved pre-dock
+  rect is no longer re-applied on every commit, which had made the commit fight
+  the strip and resize the group.
+- The group-extent save feedback that looped the group layout was removed, so
+  the pallet stays stable while dragging.
+- Item hit priority is unchanged: a plain drag grabs a text overlay first;
+  Ctrl+drag steps to the block underneath.
+
 ## AmpView
 
 AmpView is available as container content and as a dockable helper container
@@ -134,15 +150,15 @@ Upstream `boydsoftprez/NereusSDR` `main` was merged at `0184c3fa6`
 
 - `NereusSDR-2026.12.6-wd5y-Windows-x64.msi`
 - Size: 227,700,736 bytes
-- SHA-256: `A3837683149052C6982305F073703BB312C8C833BC46243391E874D1D6F6FAB0`
-- MSI product version: 1.12.6.3. `NereusSDR --version` reports
-  `NereusSDR 2026.12.6-wd5y`; the title bar reads
-  `NereusSDR 2026.12.6-wd5y (12.06.26) | wd5y/2026.12.6@e37e330a2`.
+- SHA-256: `85202CC450ADF281070A1D0FB1C1433004D5530395E554D7DE8EB5720A751B43`
+- MSI product version: 1.12.6.16. `NereusSDR --version` reports
+  `NereusSDR 2026.12.6-wd5y`; the build tag is
+  `wd5y/2026.12.6@c14d8284b` (the commit the binaries were built from).
 
 Installed hashes:
 
-- `NereusSDR.exe`: `FA648688179F7834B1FD0ABC91E3BF39458E16A091E212154F7233AA4A00C6C6`
-- `NereusSDRLib.dll`: `DB1552BE0362270BC581FAE54A299C359E91291B8F26A38BB1F654D402FA6CB6`
+- `NereusSDR.exe`: `F28FCFA3439CBAEC94D4E0DF63ADF09A5F08B72EDA0E14B1D887294F45B7DFAC`
+- `NereusSDRLib.dll`: `3977D09C72864A60245F4EC80AFA0AE021489FC9C5D754B3F42567E3A23FA9A3`
 - `NereusCore.dll`: `61A8DBFDDB9A1E07E8BD7ADD14A9F37439614254E8A62448CF688873850EB509`
 
 This release includes the merged upstream `boydsoftprez/NereusSDR` main
