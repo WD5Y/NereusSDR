@@ -2306,6 +2306,25 @@ void ContainerManager::layoutGroupHosts(const WorkspaceDocument& document)
         }
         c->setGroupChildren(groupChildren);
         gh->setContainers(children);
+        // Restore the operator's split for this pallet from the last save.
+        // The values are pixel weights and refit() rescales them to the
+        // current tier. Apply once per host, and only when every weight is
+        // positive: zero weights would collapse every child into a corner.
+        if (!gh->property("groupExtentsRestored").toBool()) {
+            const QJsonObject all = document.extensions.value(QStringLiteral("groupExtents")).toObject();
+            const QJsonArray saved = all.value(d.id).toArray();
+            QList<int> extents;
+            bool usable = !saved.isEmpty();
+            for (const QJsonValue& value : saved) {
+                const int size = value.toInt();
+                if (size <= 0) { usable = false; }
+                extents.append(size);
+            }
+            if (usable && extents.size() == children.size()) {
+                gh->setExtents(extents);
+            }
+            gh->setProperty("groupExtentsRestored", true);
+        }
         const int consoleW = m_dockParent != nullptr ? m_dockParent->width() : 0;
         const int consoleH = m_dockParent != nullptr ? m_dockParent->height() : 0;
         const int userW = qMax(d.config.value(QStringLiteral("minWidth")).toInt(0),
@@ -4918,6 +4937,25 @@ void ContainerManager::saveState()
             d.config["border"] = c->hasBorder(); d.config["pinOnTop"] = c->isPinOnTop();
         }
         if (m_splitter && !edgeMode()) { QJsonArray sizes; for (int size : m_splitter->sizes()) { sizes.append(size); } document.extensions["splitterSizes"] = sizes; }
+        // Group child widths: captured from the live split at save time
+        // (close, lock, Apply), never from the automatic fit. layoutGroupHosts
+        // restores them once per host, so this cannot feed back into the fit.
+        {
+            QJsonObject groupExtents;
+            for (auto it = m_groupHosts.constBegin(); it != m_groupHosts.constEnd(); ++it) {
+                GroupContainerHost* gh = it.value();
+                if (gh == nullptr) { continue; }
+                const QList<int> sizes = gh->extents();
+                if (sizes.isEmpty()) { continue; }
+                bool usable = true;
+                for (int size : sizes) { if (size <= 0) { usable = false; break; } }
+                if (!usable) { continue; }
+                QJsonArray array;
+                for (int size : sizes) { array.append(size); }
+                groupExtents.insert(it.key(), array);
+            }
+            if (!groupExtents.isEmpty()) { document.extensions[QStringLiteral("groupExtents")] = groupExtents; }
+        }
         // Workspace preview: strip thickness and extents, not the splitter.
         if (edgeMode()) { captureArrangement(document); }
         if (document == m_store->snapshot()) { return; }
