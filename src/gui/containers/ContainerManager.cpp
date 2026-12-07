@@ -1257,6 +1257,7 @@ void ContainerManager::reconcileWorkspace(const WorkspaceDocument& document)
             for (auto& container : doc->containers) {
                 for (auto& entry : container.contents) {
                     entry.canvasRect = QRectF();
+                    entry.extensions.remove(QStringLiteral("_initialCanvasRect"));
                     entry.config.remove(QStringLiteral("legacyRecord"));
                     entry.config.remove(QStringLiteral("properties"));
                 }
@@ -1654,7 +1655,11 @@ void ContainerManager::reconcileWorkspace(const WorkspaceDocument& document)
                     if (windowSized) {
                         form->resize(form->fittedSize(d.geometry.size()));
                     }
-                } else {
+                } else if (d.dockMode != DockMode::PanelDocked || !edgeMode()) {
+                    // In the workspace look a strip owns a panel-docked
+                    // container's geometry. Re-applying the saved pre-dock
+                    // rect here made every commit fight the strip and resize
+                    // the group (and scramble its meters).
                     c->setGeometry(d.geometry);
                 }
             }
