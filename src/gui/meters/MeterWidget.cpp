@@ -774,7 +774,6 @@ void MeterWidget::paintEvent(QPaintEvent* event)
 void MeterWidget::resizeEvent(QResizeEvent* event)
 {
     MeterBaseClass::resizeEvent(event);
-    qCInfo(lcMeter) << "meterResize" << size();
     reflowStackedItems();
 #ifdef NEREUS_GPU_SPECTRUM
     markOverlayDirty();
@@ -1067,23 +1066,6 @@ void MeterWidget::mouseReleaseEvent(QMouseEvent* event)
             emit legacyGeometryEdited(id,
                 QRectF(item->x(), item->y(), item->itemWidth(), item->itemHeight()),
                 item->serialize());
-            qCInfo(lcMeter) << "legacyDrop" << id
-                            << QRectF(item->x(), item->y(), item->itemWidth(), item->itemHeight())
-                            << item->serialize().left(60);
-            QPointer<MeterItem> guard(item);
-            const auto later = [this, guard, id](int ms) {
-                QTimer::singleShot(ms, this, [guard, id, ms] {
-                    if (!guard) {
-                        qCInfo(lcMeter) << "legacyAfter" << ms << "gone" << id;
-                        return;
-                    }
-                    qCInfo(lcMeter) << "legacyAfter" << ms << id
-                                    << QRectF(guard->x(), guard->y(),
-                                              guard->itemWidth(), guard->itemHeight());
-                });
-            };
-            later(120);
-            later(900);
         };
         report(m_legacyDragItem);
         for (const auto& member : m_legacyDragGroup) { report(member.first.data()); }

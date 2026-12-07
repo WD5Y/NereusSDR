@@ -6,7 +6,6 @@
 
 #include "GroupContainerHost.h"
 #include "ContainerWidget.h"
-#include "core/LogCategories.h"
 
 #include <QLabel>
 #include <QResizeEvent>
@@ -392,7 +391,6 @@ bool GroupContainerHost::eventFilter(QObject* watched, QEvent* event)
 void GroupContainerHost::resizeEvent(QResizeEvent* event)
 {
     QWidget::resizeEvent(event);
-    qCInfo(lcContainer) << "groupResize" << size();
     refit();
     updateOverflowFlag(m_overflow);
 }
@@ -400,7 +398,6 @@ void GroupContainerHost::resizeEvent(QResizeEvent* event)
 void GroupContainerHost::refit()
 {
     if (!m_fill || m_fitting) {
-        qCInfo(lcContainer) << "refitSkip" << "fill" << m_fill << "busy" << m_fitting;
         return;
     }
     if (m_splitter->count() == 0) {
@@ -544,10 +541,6 @@ void GroupContainerHost::refit()
             m_overflowFlag->hide();
         }
     });
-    qCInfo(lcContainer) << "groupRefit" << m_splitter->count()
-                        << "vp" << viewportW << viewportH
-                        << "body" << bodyW << bodyH
-                        << "targets" << targets;
     m_fitting = false;
 }
 

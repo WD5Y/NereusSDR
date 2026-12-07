@@ -2306,15 +2306,6 @@ void ContainerManager::layoutGroupHosts(const WorkspaceDocument& document)
         }
         c->setGroupChildren(groupChildren);
         gh->setContainers(children);
-        {
-            int visibleChildren = 0;
-            for (QWidget* w : children) { if (w != nullptr && w->isVisible()) { ++visibleChildren; } }
-            qCInfo(lcContainer) << "groupLayout" << d.id << "children" << children.size()
-                                << "visible" << visibleChildren
-                                << "ghCount" << gh->containers().size()
-                                << "ghVisible" << gh->isVisible()
-                                << "cVisible" << c->isVisible();
-        }
         const int consoleW = m_dockParent != nullptr ? m_dockParent->width() : 0;
         const int consoleH = m_dockParent != nullptr ? m_dockParent->height() : 0;
         const int userW = qMax(d.config.value(QStringLiteral("minWidth")).toInt(0),
