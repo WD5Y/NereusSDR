@@ -42,6 +42,11 @@ the DSP test suite is unchanged.
   (that was fighting the strip and resizing the group).
 - **Stable group layout.** Removed the group-extent save feedback that looped
   the group layout while dragging.
+- **Group split widths persist.** A handle drag between group children (for
+  example PureSignal and AmpView) is captured when the workspace is written
+  and restored on the next start, scaled to the pallet. Restore runs once per
+  host and rejects zero/partial splits, so a bad save cannot collapse the
+  panel.
 - **Project cleanup.** Version set to 2026.12.6-wd5y; Release build, Visual
   Studio solution, MSI, desktop folder and shortcut renamed to match. Debug is
   not provided (MSVC's automatic-export limit, LNK1189). Temporary drag/group

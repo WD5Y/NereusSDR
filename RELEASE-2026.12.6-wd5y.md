@@ -46,6 +46,12 @@ sizes persist in the workspace.
   kept in sync with membership and is self-healed on load, so reopening
   Container Settings on the group or reinstalling no longer detaches AmpView.
 - **Fill panels** (on by default) makes the children share the pallet.
+- **Split widths persist.** Dragging a handle between group children (for
+  example PureSignal and AmpView) is saved with the workspace when it is
+  written (lock, Apply, close) and restored on the next start. The saved split
+  is a set of weights, so it scales with the pallet rather than pinning pixels.
+  Restore is applied once per host and rejects zero/partial splits, so a bad
+  save cannot collapse the panel.
 - **Pallet too small - scroll or enlarge** appears when a child cannot fit at
   its floor; it hides again when the pallet has room, and clicking it dismisses
   the notice until the next overflow.
@@ -149,16 +155,16 @@ Upstream `boydsoftprez/NereusSDR` `main` was merged at `0184c3fa6`
 ## Package
 
 - `NereusSDR-2026.12.6-wd5y-Windows-x64.msi`
-- Size: 227,700,736 bytes
-- SHA-256: `85202CC450ADF281070A1D0FB1C1433004D5530395E554D7DE8EB5720A751B43`
-- MSI product version: 1.12.6.16. `NereusSDR --version` reports
+- Size: 227,704,832 bytes
+- SHA-256: `90FE5199BA9DB8D903F6067B5810E06ACF33E0C607D54BEA80E45CCDF5A32DC5`
+- MSI product version: 1.12.6.19. `NereusSDR --version` reports
   `NereusSDR 2026.12.6-wd5y`; the build tag is
-  `wd5y/2026.12.6@c14d8284b` (the commit the binaries were built from).
+  `wd5y/2026.12.6@b21adff2f` (the commit the binaries were built from).
 
 Installed hashes:
 
-- `NereusSDR.exe`: `F28FCFA3439CBAEC94D4E0DF63ADF09A5F08B72EDA0E14B1D887294F45B7DFAC`
-- `NereusSDRLib.dll`: `3977D09C72864A60245F4EC80AFA0AE021489FC9C5D754B3F42567E3A23FA9A3`
+- `NereusSDR.exe`: `C0F7754A07DFA4E9928DE9DD9070B873EBE4A53AB8E13155B355370C42EA0548`
+- `NereusSDRLib.dll`: `EAA9B977A3C6C73225F5E5DD4668B11F26F64F0D0577C957981D23378A4C4EB4`
 - `NereusCore.dll`: `61A8DBFDDB9A1E07E8BD7ADD14A9F37439614254E8A62448CF688873850EB509`
 
 This release includes the merged upstream `boydsoftprez/NereusSDR` main
