@@ -1818,7 +1818,15 @@ void ContainerManager::reconcileWorkspace(const WorkspaceDocument& document)
         part.start();
         if (groupChild) {
             // layoutGroupHosts() inserts it into its host and shows it there.
-            c->hide();
+            // A legacy-only commit skips that pass, and hiding the child here
+            // would then never be undone: the whole group stayed blank until
+            // an unrelated window resize ran the full pass. The child is
+            // already in its pallet, so leave it there.
+            if (legacyGeometryOnly) {
+                if (c->isHidden() && effectiveVisible(d)) { c->show(); }
+            } else {
+                c->hide();
+            }
         } else if (d.dockMode == DockMode::Floating) {
             c->show();
             form->setVisible(effectiveVisible(d));
