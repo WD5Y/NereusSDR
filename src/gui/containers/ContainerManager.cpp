@@ -1853,6 +1853,18 @@ void ContainerManager::reconcileWorkspace(const WorkspaceDocument& document)
         }
         c->setGroupTargets(targets);
     }
+    if (legacyGeometryOnly) {
+        // The drop changed only a legacy block's live rect; the group is not
+        // re-laid out. Force its scroll viewport to repaint so the pallet does
+        // not stay blank until the next window resize.
+        for (GroupContainerHost* gh : m_groupHosts) {
+            if (gh == nullptr) { continue; }
+            QPointer<GroupContainerHost> guard(gh);
+            QTimer::singleShot(0, gh, [guard] {
+                if (guard) { guard->refreshPaint(); }
+            });
+        }
+    }
     if (!legacyGeometryOnly) { layoutGroupHosts(document); }
     for (const QString& childId : rebuildGroupChildren) {
         const auto it = docsById.constFind(childId);

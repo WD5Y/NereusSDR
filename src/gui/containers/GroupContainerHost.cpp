@@ -223,6 +223,17 @@ QList<int> GroupContainerHost::extents() const
     return m_splitter->sizes();
 }
 
+void GroupContainerHost::refreshPaint()
+{
+    if (m_scroll != nullptr) {
+        if (QWidget* viewport = m_scroll->viewport()) { viewport->update(); }
+        m_scroll->update();
+    }
+    if (m_body != nullptr) { m_body->update(); }
+    if (m_splitter != nullptr) { m_splitter->update(); }
+    update();
+}
+
 void GroupContainerHost::setExtents(const QList<int>& extents)
 {
     if (extents.size() == m_splitter->count()) {

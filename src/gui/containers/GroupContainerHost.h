@@ -42,6 +42,7 @@ public:
 
     QList<int> extents() const;
     void setExtents(const QList<int>& extents);
+    void refreshPaint();
 
     int contentMinimumWidth() const;
     int contentMinimumHeight() const;
