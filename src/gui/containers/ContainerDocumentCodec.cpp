@@ -1,5 +1,8 @@
 // no-port-check: NereusSDR-original lossless presentation JSON codec.
 // Modification history (NereusSDR):
+//   2026-12-03 - qrzCollapsed is written only when true. A document
+//                 without the key loads unfolded, as before. Brian Sutton
+//                 (W4KZO), AI-assisted via xAI Grok.
 //   2026-10-25 - decodeEntry runs migrateEntryOnLoad on every entry it
 //                 decodes. J.J. Boyd (KG4VCF), AI-assisted via Anthropic
 //                 Claude Code.
@@ -48,7 +51,7 @@ const QStringList kContainerFields{"id", "name", "contents", "layout", "dockMode
                                    "geometry", "geometryPane", "screen", "home", "visible", "locked", "lockItemPositions",
                                    "linkedHfAuto", "linkedWaveNode",
                                    "autoHeight", "fillHeight", "groupLayout", "groupParentId", "allowAmpView", "groupFill",
-                                   "popOutShell", "config"};
+                                   "popOutShell", "qrzCollapsed", "config"};
 const QStringList kScreenFields{"name", "serial", "geometry"};
 const QStringList kHomeFields{"dockMode", "edge", "before", "after", "geometry", "geometryPane"};
 const QStringList kArrangementFields{"strips", "gridAlignment"};
@@ -437,7 +440,9 @@ bool decodeContainer(const QJsonObject& object, ContainerDocument& container)
         || !stringField(object, "groupParentId", container.groupParentId)
         || !boolField(object, "allowAmpView", container.allowAmpView)
         || !boolField(object, "groupFill", container.groupFill)
-        || !boolField(object, "popOutShell", container.popOutShell) || !objectField(object, "config", container.config)
+        || !boolField(object, "popOutShell", container.popOutShell)
+        || !boolField(object, "qrzCollapsed", container.qrzCollapsed)
+        || !objectField(object, "config", container.config)
         || !object["contents"].isArray()) {
         return false;
     }
@@ -616,6 +621,11 @@ QJsonObject encodeContainer(const ContainerDocument& container)
         object["groupFill"] = false;
     }
     object["popOutShell"] = container.popOutShell;
+    // Only when folded. Every other document keeps its bytes, and a
+    // missing key loads as open.
+    if (container.qrzCollapsed) {
+        object["qrzCollapsed"] = true;
+    }
     object["config"] = container.config;
     return object;
 }
