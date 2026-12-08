@@ -20,6 +20,28 @@ The Thetis work is older still, starting 2023-01-14.
 
 ---
 
+## 2026.12.7-wd5y (upstream 2026.12.7 merge)
+
+- Merged `boydsoftprez/NereusSDR` `main` at `00f118e2c` (2026-12-07) while
+  keeping every WD5Y change.
+- Upstream: waterfall first-frame texture crash fixed (#842); workspace profile
+  switching reconciles once instead of once per applet and macOS limits native
+  windows to the views that ask for one (#844); edge strips lay out again on
+  key-down/key-up; macOS overlays stack above the native spectrum/meters;
+  container preview dialog keeps its window on Linux (#743/#754).
+- Rotor: other programs on this computer can aim the beam through PstRotator
+  UDP commands (127.0.0.1:12000, off by default), and the serial port box is
+  editable with a validated tty/cu/rfcomm path and a scrolling list
+  (#846/#847, fixes #836).
+- Kept: main-panel pallets, Minimum Set/Reset, AmpView persistence, compact
+  PureSignal, Output Spectrum toggle/compact panel, locked edge dividers,
+  session VFO lock, stable legacy item drags, strip-docked geometry, and
+  persisted group child widths.
+- Version, MSI, tree, title, solutions and desktop shortcuts move to
+  `2026.12.7-wd5y` (MSI 1.12.7.1).
+
+---
+
 ## 2026.12.6-wd5y (upstream 2026.12.6 merge)
 
 - Merged `boydsoftprez/NereusSDR` `main` at `0184c3fa6` (display pixel
