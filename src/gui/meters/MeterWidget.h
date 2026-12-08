@@ -377,6 +377,7 @@ private:
 
 #ifdef NEREUS_GPU_SPECTRUM
     bool m_rhiInitialized{false};
+    bool m_traceFirstRenderPending{false}; // ProfileSwitchTrace: first frame after GPU init
 
     void initBackgroundPipeline();
     void initGeometryPipeline();

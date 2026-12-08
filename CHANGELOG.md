@@ -129,6 +129,37 @@ the 2026.12.0 section below.
   use the GPU. A new `-DNEREUS_GPU_METERS=ON` opt-in build is available; on
   the RX 9060 XT it reproduces the known AMD multi-QRhiWidget crash, so it
   stays experimental until the shared-surface work.
+## [2026.12.7] - 2026-12-07
+
+WD5Y release merging upstream `boydsoftprez/NereusSDR` main at `00f118e2c`
+(2026-12-07). All 2026.12.6 changes are kept.
+
+### Upstream merge
+
+- **Waterfall first-frame crash fixed (#842).** The waterfall texture now
+  starts at the waterfall image's size, so the first frame has nothing to
+  replace; this removes the Intel D3D11 crash on layouts whose waterfall is
+  narrower than the widget.
+- **Workspace profile loading (#844).** A profile switch reconciles once
+  instead of once per applet (about 4-6 s down to about 1-2 s on the bench);
+  macOS creates native windows only for the meters, spectrum and overlays
+  that ask for one; `ProfileSwitchTrace` timings live under
+  `nereus.container.timing`.
+- **Edge strips after the profile change.** Key-down/key-up lay the edge
+  strips out again (transmit-only panel alone on an edge, receive-only panel
+  leaving no band, shared strip width).
+- **macOS overlays.** The pan status strip, free-object header/corner and the
+  container headers/grips/drop line stay above the native spectrum and meters.
+- **Container dialog (issue #743, #754).** A hidden RHI anchor keeps the
+  preview dialog's window alive when the first meter is added on Linux.
+- **Rotor (#846, #847; fixes #836).** Other programs on this computer can turn
+  the rotor through PstRotator UDP commands on 127.0.0.1:12000, and the rotor
+  serial port can be typed (a real tty/cu/rfcomm device is required) with the
+  whole port list scrolling.
+
+### Version
+
+- Product, MSI, tree, title and shortcuts move to `2026.12.7-wd5y`.
 
 ## [2026.12.0] - 2026-12-03
 
