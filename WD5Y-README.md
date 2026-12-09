@@ -20,6 +20,18 @@ The Thetis work is older still, starting 2023-01-14.
 
 ---
 
+## 2026.12.8-wd5y (upstream 2026.12.8 merge)
+
+- Merged `boydsoftprez/NereusSDR` `main` at `0ce18110d` (2026-12-08) while
+  keeping every WD5Y change.
+- Upstream: the QRZ lookup remembers a collapsed card (#837) across the saved
+  layout, Place Free, floating windows, strips and profile switches, and an
+  IMD inspector test seeds at the settled width.
+- Version, MSI, tree, title, solutions and desktop shortcuts move to
+  `2026.12.8-wd5y` (MSI 1.12.8.0).
+
+---
+
 ## 2026.12.7-wd5y (upstream 2026.12.7 merge)
 
 - Merged `boydsoftprez/NereusSDR` `main` at `00f118e2c` (2026-12-07) while
