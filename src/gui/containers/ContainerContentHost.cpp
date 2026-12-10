@@ -149,6 +149,7 @@ Q_LOGGING_CATEGORY(lcFreeCanvas,"nereus.container.canvas")
 #include <QLabel>
 #include <QPushButton>
 #include <QMenu>
+#include <QInputDialog>
 #include "gui/containers/OwnedMenu.h"
 #include <QStyle>
 #include <QJsonArray>
@@ -1712,6 +1713,37 @@ void ContainerContentHost::addEntryActions(QMenu &menu, const QString &id)
             invoke(m_arrange->duplicateEntry(id, m_document.id, index + 1));
         });
         duplicate->setEnabled(!m_document.locked);
+    }
+    // A custom bar (the WaveNode temperature readouts and similar) has no
+    // property editor. Offer its range-label text size here: 0 keeps the
+    // automatic fit, a value pins the pixel size so the labels are not
+    // clipped on a short bar.
+    MeterItem *meterItem = nullptr;
+    for (const EntryRow &row : m_rows) {
+        if (row.entryId == id) {
+            meterItem = row.item.data();
+            break;
+        }
+    }
+    if (auto *bar = qobject_cast<BarPresetItem *>(meterItem)) {
+        menu.addSeparator();
+        auto *labelSize = menu.addAction(tr("Scale label size..."));
+        connect(labelSize, &QAction::triggered, this, [this, id, bar] {
+            bool ok = false;
+            const int pixels = QInputDialog::getInt(
+                this, tr("Scale label size"),
+                tr("Range label text size in pixels (0 = automatic):"),
+                bar->scaleLabelFontPixels(), 0, 40, 1, &ok);
+            if (!ok) {
+                return;
+            }
+            bar->setScaleLabelFontPixels(pixels);
+            if (m_arrange) {
+                m_arrange->setLegacyItem(id,
+                    QRectF(bar->x(), bar->y(), bar->itemWidth(), bar->itemHeight()),
+                    bar->serialize());
+            }
+        });
     }
 }
 void ContainerContentHost::addContentsMenu(QMenu &menu)
