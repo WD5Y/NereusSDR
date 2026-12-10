@@ -29,6 +29,9 @@ The Thetis work is older still, starting 2023-01-14.
   IMD inspector test seeds at the settled width.
 - Version, MSI, tree, title, solutions and desktop shortcuts move to
   `2026.12.8-wd5y` (MSI 1.12.8.0).
+- Patch 1.12.8.1: custom-bar range labels no longer clip on short bars, and
+  right-click an unlocked bar -> **Scale label size...** pins the pixel size
+  (0 = automatic). Saved with the bar.
 
 ---
 

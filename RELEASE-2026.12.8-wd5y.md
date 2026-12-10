@@ -1,7 +1,17 @@
 ﻿# NereusSDR 2026.12.8-wd5y
 
-Released 2026-12-08. Built from `wd5y/2026.12.8` (source `08b2a4aa1`), with
+Released 2026-12-08. Built from `wd5y/2026.12.8` (source `cd19f12b5`), with
 upstream `boydsoftprez/NereusSDR` main merged at `0ce18110d`.
+
+## Patch 1.12.8.1 — bar scale labels
+
+- **Adjustable range-label size.** Right-click an unlocked custom bar (for
+  example the WaveNode Temp 1 C / Temp 1 F readouts) and choose **Scale label
+  size...**. `0` keeps the automatic fit; `1`–`40` pins the text size in
+  pixels. The choice is saved with the bar.
+- **No clipping at the automatic size.** On a short bar the range labels now
+  shrink to the label box instead of being clipped at the bottom. The 11 px
+  workspace text floor is kept whenever it fits the box.
 
 Every 2026.12.7-wd5y feature is carried over unchanged; see
 `RELEASE-2026.12.7-wd5y.md` and `RELEASE-2026.12.6-wd5y.md` for the pallets,
@@ -50,16 +60,16 @@ adds the upstream work merged on 2026-12-08.
 
 - `NereusSDR-2026.12.8-wd5y-Windows-x64.msi`
 - Size: 227,725,312 bytes
-- SHA-256: `5D8274957BEE3E58D29032DF74BAD4E3630DD44F641C3C994EF28C7E237CF0F7`
-- MSI product version: 1.12.8.0. `NereusSDR --version` reports
+- SHA-256: `A555680A3BF7E7309A122A385833A51188DF045767DF80AB7EA2D7AE6B1BB1C4`
+- MSI product version: 1.12.8.1. `NereusSDR --version` reports
   `NereusSDR 2026.12.8-wd5y`; the title bar reads
-  `NereusSDR 2026.12.8-wd5y (12.08.26) | wd5y/2026.12.8@08b2a4aa1`.
+  `NereusSDR 2026.12.8-wd5y (12.09.26) | wd5y/2026.12.8@cd19f12b5`.
 
 Installed hashes:
 
-- `NereusSDR.exe`: `9759546C3E2EE3E20F4E296A2AC9166C5F0D58D44750F7FAC57D63289769787E`
-- `NereusSDRLib.dll`: `F4997A20421B51007AFA027BFEBD8E01B80C31D6AF929B2E437A91E5F7910706`
-- `NereusCore.dll`: `9FDCBD28C65BA607A9909CA4CADD3B67AA2B8D9F98DA45E4D92D4DA661CBE7AF`
+- `NereusSDR.exe`: `C2635935B135FED9752CFFD772F402A2672AAC774823B6AF34DE09F8AA54F246`
+- `NereusSDRLib.dll`: `ED508D2E9B5B4933AE5EDC1504BFAE29DE9B3C79C85CC63BF874DDB5E8BA1733`
+- `NereusCore.dll`: `07458C1A59D9F18904B892BDA7F02EBF4F40266F8D2275C44DFE70204CB184C6`
 
 ## Notes
 

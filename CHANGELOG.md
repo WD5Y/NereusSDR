@@ -17,6 +17,16 @@ WD5Y release merging upstream `boydsoftprez/NereusSDR` main at `0ce18110d`
 - Version, MSI, tree, title, solutions and shortcuts move to
   `2026.12.8-wd5y`.
 
+### Patch 1.12.8.1 — bar scale labels
+
+- **Adjustable range-label size.** Right-click an unlocked custom bar (for
+  example the WaveNode Temp 1 C / Temp 1 F readouts) and choose **Scale label
+  size...**: `0` keeps the automatic fit, `1`–`40` pins the pixel size. Saved
+  with the bar.
+- **No clipping at the automatic size.** On a short bar the range labels shrink
+  to their box instead of being chopped at the bottom; the 11 px workspace
+  floor is kept whenever it fits.
+
 ## [2026.12.7] - 2026-12-07
 
 WD5Y release merging upstream `boydsoftprez/NereusSDR` main at `00f118e2c`
