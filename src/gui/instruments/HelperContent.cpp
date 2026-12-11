@@ -1604,6 +1604,140 @@ private:
     OutputQuality m_quality;
 };
 
+// One WaveNode modern round-dial meter. Used in place of a cross-needle item
+// when the Modern view is selected; the container, text, temperatures and
+// buttons stay exactly where they are.
+class WaveNodeModernMeter : public QWidget {
+public:
+    WaveNodeModernMeter(QWidget* parent, int sensor, bool preview)
+        : QWidget(parent), m_sensor(std::clamp(sensor, 0, 3)), m_preview(preview)
+    {
+        setMinimumSize(80, 60);
+        setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
+        m_timer.setInterval(100);
+        connect(&m_timer, &QTimer::timeout, this, [this] { refresh(); });
+        if (!m_preview) { m_timer.start(); }
+        refresh();
+    }
+
+protected:
+    void paintEvent(QPaintEvent*) override
+    {
+        QPainter p(this);
+        p.setRenderHint(QPainter::Antialiasing);
+        p.fillRect(rect(), QColor(0x1b, 0x1b, 0x1b));
+
+        const double maxWatts = m_sensor == 0 ? 50.0 : 1500.0;
+        const double fwd = m_have ? m_fwd : 0.0;
+        const double ref = m_have ? m_ref : 0.0;
+        const double swr = m_have ? m_swr : 0.0;
+        const QPointF c(width() * 0.5, height() * 0.46);
+        const double radius = std::min(width() * 0.44, height() * 0.40);
+        const QRectF arcRect(c.x() - radius + 8, c.y() - radius + 8,
+                             (radius - 8) * 2, (radius - 8) * 2);
+        const auto angleFor = [](double value) {
+            const double t = std::clamp((value - 1.0) / 1.5, 0.0, 1.0);
+            return 225.0 - 270.0 * t;
+        };
+        p.setPen(QPen(QColor(0x3a, 0x4a, 0x40), 1.5));
+        p.setBrush(QColor(0x0b, 0x14, 0x10));
+        p.drawEllipse(c, radius, radius);
+        p.setPen(QPen(QColor(0x28, 0x8a, 0x3a), 2.4));
+        p.drawArc(arcRect, int(angleFor(1.0) * 16), int(-(angleFor(1.0) - angleFor(1.5)) * 16));
+        p.setPen(QPen(QColor(0xd0, 0x40, 0x40), 2.4));
+        p.drawArc(arcRect, int(angleFor(1.5) * 16), int(-(angleFor(1.5) - angleFor(2.5)) * 16));
+
+        p.setFont(QFont(QStringLiteral("Segoe UI"), 6));
+        for (double t = 1.0; t <= 2.5001; t += 0.1) {
+            const double a = qDegreesToRadians(angleFor(t));
+            const QPointF outer(c.x() + std::cos(a) * (radius - 10),
+                                c.y() - std::sin(a) * (radius - 10));
+            const QPointF inner(c.x() + std::cos(a) * (radius - 16),
+                                c.y() - std::sin(a) * (radius - 16));
+            p.setPen(QColor(0x8a, 0x9a, 0x8e));
+            p.drawLine(inner, outer);
+            if (std::abs(t - std::round(t * 2) / 2.0) < 0.001) {
+                const QPointF label(c.x() + std::cos(a) * (radius - 28),
+                                    c.y() - std::sin(a) * (radius - 28));
+                p.setPen(QColor(0x9a, 0xaa, 0x9e));
+                p.drawText(QRectF(label.x() - 12, label.y() - 6, 24, 12),
+                           Qt::AlignCenter, QString::number(t, 'f', 1));
+            }
+        }
+
+        const auto needle = [&](double angle, const QColor& color, double length) {
+            const double a = qDegreesToRadians(angle);
+            p.setPen(QPen(color, 2.0));
+            p.drawLine(c, QPointF(c.x() + std::cos(a) * length,
+                                  c.y() - std::sin(a) * length));
+        };
+        needle(m_have ? angleFor(std::max(1.0, swr)) : angleFor(1.0),
+               QColor(0x3a, 0xd0, 0x5a), radius - 20);
+        const double powerT = m_have && maxWatts > 0.0
+            ? std::clamp(fwd / maxWatts, 0.0, 1.0) : 0.0;
+        needle(225.0 - 270.0 * (0.25 + 0.5 * powerT), QColor(0xe0, 0x50, 0x40),
+               radius - 26);
+        p.setFont(QFont(QStringLiteral("Segoe UI"), 6, QFont::DemiBold));
+        for (int step = 0; step <= 4; ++step) {
+            const double t = step / 4.0;
+            const double a = qDegreesToRadians(157.5 - 135.0 * t);
+            const QPointF outer(c.x() + std::cos(a) * (radius + 3),
+                                c.y() - std::sin(a) * (radius + 3));
+            const QPointF inner(c.x() + std::cos(a) * (radius - 3),
+                                c.y() - std::sin(a) * (radius - 3));
+            p.setPen(QPen(QColor(0xe0, 0x50, 0x40), 1.4));
+            p.drawLine(inner, outer);
+            const QPointF label(c.x() + std::cos(a) * (radius + 14),
+                                c.y() - std::sin(a) * (radius + 14));
+            p.setPen(QColor(0xf0, 0x90, 0x80));
+            p.drawText(QRectF(label.x() - 16, label.y() - 5, 32, 10),
+                       Qt::AlignCenter,
+                       QString::number(step * maxWatts / 4.0, 'f', maxWatts < 100.0 ? 1 : 0));
+        }
+
+        p.setBrush(QColor(0x20, 0x24, 0x22));
+        p.setPen(QPen(QColor(0x6a, 0x7a, 0x6e), 1));
+        p.drawEllipse(c, 4, 4);
+        p.setPen(QColor(0xd6, 0xf0, 0xd8));
+        p.setFont(QFont(QStringLiteral("Segoe UI"), 9, QFont::DemiBold));
+        p.drawText(QRectF(0, height() - 30, width(), 14), Qt::AlignCenter,
+                   m_sensor == 0 ? QStringLiteral("Amp-In") : QStringLiteral("Amp-OuT"));
+        p.setFont(QFont(QStringLiteral("Segoe UI"), 6));
+        p.setPen(QColor(0xc0, 0xd8, 0xc4));
+        p.drawText(QRectF(0, height() - 16, width(), 12), Qt::AlignCenter,
+                   QStringLiteral("RF %1W  SWR %2  REF %3W")
+                       .arg(QString::number(fwd, 'f', fwd >= 100.0 ? 0 : 2))
+                       .arg(QString::number(swr, 'f', 2))
+                       .arg(QString::number(ref, 'f', ref >= 100.0 ? 0 : 2)));
+    }
+
+private:
+    void refresh()
+    {
+        MmioEndpoint* ep = ExternalVariableEngine::instance()
+                               .endpointByFourChar(QStringLiteral("Zjjg"));
+        if (!ep) { m_have = false; update(); return; }
+        const int n = m_sensor + 1;
+        const auto number = [ep](const QString& name) {
+            const QVariant value = ep->valueForName(name);
+            return value.isValid() ? value.toDouble() : 0.0;
+        };
+        m_fwd = number(QStringLiteral("fwdpwr%1").arg(n));
+        m_ref = number(QStringLiteral("refpwr%1").arg(n));
+        m_swr = std::max(1.0, number(QStringLiteral("swr%1").arg(n)));
+        m_have = ep->valueForName(QStringLiteral("fwdpwr%1").arg(n)).isValid();
+        update();
+    }
+
+    int m_sensor = 0;
+    bool m_preview = false;
+    bool m_have = false;
+    double m_fwd = 0.0;
+    double m_ref = 0.0;
+    double m_swr = 1.0;
+    QTimer m_timer;
+};
+
 // WaveNode 2026.12.11 face for Nereus: the independent app's round-dial panel,
 // drawn from the same Zjjg MMIO feed the cross-needle Classic container uses.
 // The native cross meters are never touched; this is a separate content type.
@@ -1967,6 +2101,19 @@ void registerHelperContent(ContainerContentRegistry& registry)
     registry.registerWidgetFactory(modern.typeId, modern,
         [](const ContentEntry&, QWidget* parent, ContentRenderMode mode) -> QWidget* {
             return new WaveNodeModernPanel(parent, mode == ContentRenderMode::Preview);
+        });
+
+    ContentDescriptor modernMeter;
+    modernMeter.typeId = QStringLiteral("meter.wavenodeModern");
+    modernMeter.title = QStringLiteral("WaveNode modern meter");
+    modernMeter.singleton = false;
+    modernMeter.available = true;
+    modernMeter.group = ContentGroup::ReadyMadeMeters;
+    registry.registerWidgetFactory(modernMeter.typeId, modernMeter,
+        [](const ContentEntry& entry, QWidget* parent, ContentRenderMode mode) -> QWidget* {
+            return new WaveNodeModernMeter(
+                parent, entry.context.value(QStringLiteral("sensor")).toInt(0),
+                mode == ContentRenderMode::Preview);
         });
 }
 

@@ -326,6 +326,7 @@ mw0lge@grange-lane.co.uk
 #include <QLineEdit>
 #include <QCheckBox>
 #include <QComboBox>
+#include "core/AppSettings.h"
 #include <QAbstractItemView>
 #include <QStyledItemDelegate>
 #include <QPushButton>
@@ -1321,6 +1322,32 @@ void ContainerSettingsDialog::buildContainerPropertiesSection(QVBoxLayout* paren
     }
     if (m_lockItemsCheck) {
         row2->addWidget(m_lockItemsCheck);
+    }
+    if (m_container && m_container->helperKind() == QLatin1String("helper.wavenode")) {
+        row2->addSpacing(12);
+        row2->addWidget(new QLabel(tr("Meters:"), bar));
+        m_waveNodeMeters = new QComboBox(bar);
+        m_waveNodeMeters->setObjectName("containerWaveNodeMeters");
+        m_waveNodeMeters->addItem(tr("Classic (cross-needle)"), QStringLiteral("classic"));
+        m_waveNodeMeters->addItem(tr("Modern (round dial)"), QStringLiteral("modern"));
+        m_waveNodeMeters->setToolTip(tr("Change only the two meter faces. Their positions and sizes stay as items, so they can be moved and resized like any other object."));
+        m_waveNodeMeters->setEnabled(false);
+        m_waveNodeMeters->setToolTip(tr("Meter style is selectable in the independent WaveNode app. Nereus keeps the shipped Classic face for now."));
+        const QString current = AppSettings::instance()
+            .value(QStringLiteral("Helpers/WaveNodePanel"), QStringLiteral("classic"))
+            .toString();
+        m_waveNodeMeters->setCurrentIndex(
+            m_waveNodeMeters->findData(current.compare(QLatin1String("modern"),
+                                                       Qt::CaseInsensitive) == 0
+                                           ? QStringLiteral("modern")
+                                           : QStringLiteral("classic")));
+        row2->addWidget(m_waveNodeMeters);
+        connect(m_waveNodeMeters, qOverload<int>(&QComboBox::currentIndexChanged),
+                this, [this](int) {
+                    if (m_loadingDraft || !m_manager || !m_waveNodeMeters) { return; }
+                    m_manager->setWaveNodePanelStyle(
+                        m_waveNodeMeters->currentData().toString());
+                });
     }
     if(m_editSession) {
         m_hideTitleCheck->hide();

@@ -4084,9 +4084,11 @@ QString ContainerManager::ensureWaveNodeModernContainer()
 }
 void ContainerManager::setWaveNodePanelStyle(const QString& style)
 {
-    // The embedded Modern face is not stable inside the dock strip yet.
-    // Keep Nereus on the shipped cross-meter container; the independent
-    // WaveNode app carries the Modern face.
+    // Nereus's legacy canvas cannot mix native widget meters with the
+    // TEXTOVERLAY/OTHERBTNS items: the widget takes over the content host and
+    // the rest of the panel disappears. Keep the shipped Classic face until a
+    // native MeterItem variant exists. The independent app has the meter-only
+    // selection.
     Q_UNUSED(style)
     const QString wanted = QStringLiteral("classic");
     AppSettings::instance().setValue(QStringLiteral("Helpers/WaveNodePanel"), wanted);
@@ -4113,8 +4115,6 @@ void ContainerManager::setWaveNodePanelStyle(const QString& style)
     }
     if (classicId.isEmpty()) { return; }
 
-    // A separate Modern window from earlier is removed. One container swaps
-    // its content, so the view changes in place and the size/place never move.
     for (int i = document.containers.size() - 1; i >= 0; --i) {
         if (document.containers[i].config.value(QStringLiteral("helperContainer")).toString()
             == QLatin1String("helper.wavenode_modern")) {
@@ -4131,34 +4131,39 @@ void ContainerManager::setWaveNodePanelStyle(const QString& style)
     target.visible = true;
     target.linkedWaveNode = true;
 
-    if (wanted == QLatin1String("modern")) {
-        ContentEntry entry;
-        entry.id = QUuid::createUuid().toString(QUuid::WithoutBraces);
-        entry.typeId = QStringLiteral("helper.wavenode_modern");
-        entry.name = tr("WaveNode (Modern)");
-        entry.visible = true;
-        target.contents = {entry};
-        target.layout = ContentLayout::VerticalStack;
-        target.fillHeight = true;
-        target.config[QStringLiteral("waveNodePanel")] = QStringLiteral("modern");
-    } else {
-        ContainerDocument imported;
-        QFile file(QCoreApplication::applicationDirPath()
-                   + QStringLiteral("/Container Files/WaveNode-good.dat"));
-        if (file.open(QIODevice::ReadOnly)) {
-            const DocumentResult decoded = ThetisContainerFile::decode(file.readAll());
-            if (decoded.ok && decoded.document.containers.size() == 1) {
-                imported = decoded.document.containers.first();
-            }
+    // Start from the shipped face, so every switch restores the original
+    // text, temperatures, buttons and spacing. Only the two meter items are
+    // exchanged for the Modern round-dial renderer.
+    ContainerDocument imported;
+    QFile file(QCoreApplication::applicationDirPath()
+               + QStringLiteral("/Container Files/WaveNode-good.dat"));
+    if (file.open(QIODevice::ReadOnly)) {
+        const DocumentResult decoded = ThetisContainerFile::decode(file.readAll());
+        if (decoded.ok && decoded.document.containers.size() == 1) {
+            imported = decoded.document.containers.first();
         }
-        if (!imported.contents.isEmpty()) {
-            target.contents = imported.contents;
-            target.layout = imported.layout;
-            target.fillHeight = imported.fillHeight;
-        }
-        target.config[QStringLiteral("waveNodePanel")] = QStringLiteral("classic");
-        target.config[QStringLiteral("thetisLayoutVersion")] = kHelperThetisLayoutVersion;
     }
+    if (!imported.contents.isEmpty()) {
+        target.contents = imported.contents;
+        target.layout = imported.layout;
+        target.fillHeight = imported.fillHeight;
+    }
+    if (wanted == QLatin1String("modern")) {
+        int gauge = 0;
+        for (ContentEntry& entry : target.contents) {
+            if (entry.typeId != QLatin1String("meter.crossNeedle")) { continue; }
+            const int sensor = entry.name.contains(QLatin1String("Right"),
+                                                   Qt::CaseInsensitive)
+                ? 1 : gauge;
+            entry.typeId = QStringLiteral("meter.wavenodeModern");
+            entry.context = QJsonObject{{QStringLiteral("sensor"), sensor}};
+            entry.config = QJsonObject{};
+            entry.extensions = QJsonObject{};
+            ++gauge;
+        }
+    }
+    target.config[QStringLiteral("waveNodePanel")] = wanted;
+    target.config[QStringLiteral("thetisLayoutVersion")] = kHelperThetisLayoutVersion;
 
     commitWorkspace(document, document.revision);
     if (ContainerWidget* w = container(classicId)) {
