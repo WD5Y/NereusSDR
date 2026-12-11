@@ -19,7 +19,6 @@ class QVBoxLayout;
 namespace NereusSDR {
 
 class ContainerContentRegistry;
-class HfAutoControls;
 class MeterWidget;
 
 class HfAutoApplet : public AppletWidget {
@@ -33,6 +32,8 @@ public:
     void syncFromModel() override {}
 
     void setFace(const QVector<ContentEntry>& contents);
+    // Keep the helper's own panel colour behind the readout face.
+    void setBackgroundColor(const QString& colour);
     // Same arrange mode as the WaveNode panel.
     void setItemEditEnabled(bool enabled);
     QSize sizeHint() const override { return QSize(600, 220); }
@@ -53,10 +54,10 @@ private:
     void showContextMenu(QContextMenuEvent* event);
 
     QVBoxLayout* m_layout{nullptr};
-    HfAutoControls* m_controls{nullptr};
     MeterWidget* m_canvas{nullptr};
     ContainerContentRegistry* m_registry{nullptr};
     QVector<ContentEntry> m_face;
+    QString m_backgroundColour;
     bool m_editing{false};
     bool m_helperStarted{false};
 };

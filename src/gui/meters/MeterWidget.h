@@ -156,6 +156,9 @@ public:
     // Legacy-canvas editing: while enabled, a drag on an item moves it (and
     // its linked partner) in normalized canvas space and reports the result.
     void setLegacyEditEnabled(bool on);
+// A helper face may keep its container's panel colour instead of the normal
+// meter background.
+void setBackgroundTransparent(bool on);
     bool legacyEditEnabled() const { return m_legacyEdit; }
 
     void updateMeterValue(int bindingId, double value);
@@ -332,6 +335,7 @@ private:
     QPointer<MeterItem> m_hoverItem;
     // Legacy-canvas drag state (see setLegacyEditEnabled).
     bool m_legacyEdit{false};
+bool m_backgroundTransparent{false};
     // Hold: see setReadingHold. A property of the surface, not an item, so
     // the power/reflected/SWR faces hold together.
     bool m_readingHold{false};

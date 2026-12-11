@@ -5,7 +5,6 @@
 
 #include "gui/HelperApps.h"
 #include "gui/containers/ContainerContentRegistry.h"
-#include "gui/containers/HfAutoControls.h"
 #include "gui/meters/MeterItem.h"
 #include "gui/meters/MeterWidget.h"
 
@@ -25,10 +24,8 @@ HfAutoApplet::HfAutoApplet(RadioModel* model, QWidget* parent)
     m_layout->setContentsMargins(0, 0, 0, 0);
     m_layout->setSpacing(0);
 
-    m_controls = new HfAutoControls(this);
-    m_controls->setMaximumHeight(28);
-    m_layout->addWidget(m_controls);
-
+    // The container already places the HfAutoControls strip for this helper.
+    // The applet owns only the readout face below it.
     setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
     rebuild();
 }
@@ -51,6 +48,14 @@ void HfAutoApplet::rebuild()
     m_canvas->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
     m_canvas->setMinimumHeight(160);
     m_canvas->installEventFilter(this);
+    // The helper face keeps its original panel colour; only the legacy
+    // container reflow was removed.
+    m_canvas->setBackgroundTransparent(true);
+    if (!m_backgroundColour.isEmpty()) {
+        m_canvas->setAutoFillBackground(true);
+        m_canvas->setStyleSheet(
+            QStringLiteral("background-color: %1;").arg(m_backgroundColour));
+    }
     m_canvas->setLegacyEditEnabled(m_editing);
     connect(m_canvas, &MeterWidget::legacyGeometryEdited, this,
             [this](const QString& id, const QRectF& rect, const QString& record) {
@@ -75,6 +80,19 @@ void HfAutoApplet::rebuild()
     setMinimumSize(420, 160);
     m_canvas->show();
     emit canvasChanged(m_canvas);
+}
+
+void HfAutoApplet::setBackgroundColor(const QString& colour)
+{
+    m_backgroundColour = colour;
+    if (!m_canvas) { return; }
+    if (colour.isEmpty()) {
+        m_canvas->setStyleSheet(QString());
+        m_canvas->setAutoFillBackground(false);
+    } else {
+        m_canvas->setAutoFillBackground(true);
+        m_canvas->setStyleSheet(QStringLiteral("background-color: %1;").arg(colour));
+    }
 }
 
 void HfAutoApplet::setItemEditEnabled(bool enabled)

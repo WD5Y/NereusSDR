@@ -771,7 +771,9 @@ void MeterWidget::paintEvent(QPaintEvent* event)
 #else
     Q_UNUSED(event);
     QPainter p(this);
-    p.fillRect(rect(), WorkspacePreview::dataBackground(QColor(0x0f, 0x0f, 0x1a), "panel", this));
+    if (!m_backgroundTransparent) {
+        p.fillRect(rect(), WorkspacePreview::dataBackground(QColor(0x0f, 0x0f, 0x1a), "panel", this));
+    }
     drawItems(p);
 #endif
 }
@@ -937,6 +939,13 @@ void MeterWidget::contextMenuEvent(QContextMenuEvent* event)
         }
     }
     MeterWidget::contextMenuEvent(event);
+}
+
+void MeterWidget::setBackgroundTransparent(bool on)
+{
+    if (m_backgroundTransparent == on) { return; }
+    m_backgroundTransparent = on;
+    update();
 }
 
 void MeterWidget::setLegacyEditEnabled(bool on)

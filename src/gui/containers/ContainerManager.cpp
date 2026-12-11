@@ -664,6 +664,10 @@ bool migrateHelperToApplet(WorkspaceDocument& document, ContainerContentRegistry
             if (wave) { wave->setFace(entries); }
             else { hf->setFace(entries); }
         }
+        if (hf) {
+            hf->setBackgroundColor(
+                container.config.value(QStringLiteral("backgroundColor")).toString());
+        }
         if (!native) {
             ContentEntry entry;
             entry.id = QUuid::createUuid().toString(QUuid::WithoutBraces);
