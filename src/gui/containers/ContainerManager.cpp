@@ -4084,16 +4084,15 @@ QString ContainerManager::ensureWaveNodeModernContainer()
 }
 void ContainerManager::setWaveNodePanelStyle(const QString& style)
 {
-    // Nereus's legacy canvas cannot mix native widget meters with the
-    // TEXTOVERLAY/OTHERBTNS items: the widget takes over the content host and
-    // the rest of the panel disappears. Keep the shipped Classic face until a
-    // native MeterItem variant exists. The independent app has the meter-only
-    // selection.
-    Q_UNUSED(style)
-    const QString wanted = QStringLiteral("classic");
+    const QString wanted = style.compare(QLatin1String("modern"), Qt::CaseInsensitive) == 0
+        ? QStringLiteral("modern") : QStringLiteral("classic");
     AppSettings::instance().setValue(QStringLiteral("Helpers/WaveNodePanel"), wanted);
-    if (!m_store || m_reconciling
+    if (!m_store
         || !HelperApps::instance().enabled(HelperApps::Helper::WaveNode)) {
+        return;
+    }
+    if (m_reconciling) {
+        QTimer::singleShot(400, this, [this, style] { setWaveNodePanelStyle(style); });
         return;
     }
 
@@ -4149,17 +4148,50 @@ void ContainerManager::setWaveNodePanelStyle(const QString& style)
         target.fillHeight = imported.fillHeight;
     }
     if (wanted == QLatin1String("modern")) {
+        QString guid;
+        if (MmioEndpoint* ep = ExternalVariableEngine::instance()
+                                   .endpointByFourChar(QStringLiteral("Zjjg"))) {
+            guid = ep->guid().toString(QUuid::WithoutBraces);
+        }
         int gauge = 0;
         for (ContentEntry& entry : target.contents) {
             if (entry.typeId != QLatin1String("meter.crossNeedle")) { continue; }
             const int sensor = entry.name.contains(QLatin1String("Right"),
                                                    Qt::CaseInsensitive)
-                ? 1 : gauge;
-            entry.typeId = QStringLiteral("meter.wavenodeModern");
-            entry.context = QJsonObject{{QStringLiteral("sensor"), sensor}};
-            entry.config = QJsonObject{};
+                ? 1
+                : entry.name.contains(QLatin1String("Left"),
+                                      Qt::CaseInsensitive)
+                    ? 0
+                    : (gauge == 0 ? 0 : 1);
+            const int n = sensor + 1;
+            const QRectF r = entry.canvasRect;
+            entry.typeId = QStringLiteral("WAVENODEROUND");
+            entry.config = QJsonObject{{
+                QStringLiteral("legacyRecord"),
+                QStringLiteral("WAVENODEROUND|%1|%2|%3|%4|%5|%6|%7")
+                    .arg(r.x()).arg(r.y()).arg(r.width()).arg(r.height())
+                    .arg(-1).arg(entry.paintOrder).arg(sensor)}};
+            entry.context = QJsonObject{
+                {QStringLiteral("mmioGuid"), guid},
+                {QStringLiteral("mmioVariable"), QStringLiteral("fwdpwr%1").arg(n)}};
+            if (!guid.isEmpty()) {
+                entry.context[QStringLiteral("mmioVariables")] = QJsonArray{
+                    QJsonObject{{QStringLiteral("guid"), guid},
+                                {QStringLiteral("variable"), QStringLiteral("refpwr%1").arg(n)}},
+                    QJsonObject{{QStringLiteral("guid"), guid},
+                                {QStringLiteral("variable"), QStringLiteral("swr%1").arg(n)}}};
+            }
             entry.extensions = QJsonObject{};
             ++gauge;
+        }
+        // The native meter draws its own Amp-In / Amp-OuT caption, so the
+        // imported Thetis captions are hidden to avoid a duplicate.
+        for (ContentEntry& entry : target.contents) {
+            if (entry.typeId == QLatin1String("TEXTOVERLAY")
+                && (entry.name == QLatin1String("Overlay 14,60")
+                    || entry.name == QLatin1String("Overlay 68,60"))) {
+                entry.visible = false;
+            }
         }
     }
     target.config[QStringLiteral("waveNodePanel")] = wanted;

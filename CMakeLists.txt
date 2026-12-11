@@ -2350,6 +2350,8 @@ set(GUI_SOURCES
     src/gui/containers/meter_property_editors/OtherButtonItemEditor.cpp
     src/gui/containers/meter_property_editors/VoiceRecordPlayItemEditor.cpp
     src/gui/meters/MeterWidget.cpp
+    src/gui/meters/WaveNodeRoundMeterItem.cpp
+    src/gui/meters/WaveNodeRoundMeterItem.h
     src/gui/meters/presets/BarPresetItem.cpp
     src/gui/meters/presets/BarPresetItem.h
     src/gui/meters/presets/CompositePresetItem.cpp

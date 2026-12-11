@@ -141,6 +141,7 @@
 #include "gui/meters/presets/ClockPresetItem.h"
 #include "gui/meters/presets/ContestPresetItem.h"
 #include "gui/meters/presets/SMeterPresetItem.h"
+#include "gui/meters/WaveNodeRoundMeterItem.h"
 #include <memory>
 #include <QLabel>
 #include <QVBoxLayout>
@@ -186,6 +187,7 @@ std::unique_ptr<MeterItem> allocate(const QString& type) {
     if(type=="meter.clock" || type=="ClockPreset") { return std::make_unique<ClockPresetItem>(); }
     if(type=="meter.contest" || type=="ContestPreset") { return std::make_unique<ContestPresetItem>(); }
     if(type=="meter.sMeter" || type=="SMeterPreset") { return std::make_unique<SMeterPresetItem>(); }
+    if(type=="WAVENODEROUND" || type=="meter.wavenodeRound") { return std::make_unique<WaveNodeRoundMeterItem>(); }
     if(type=="meter.spacer") { return std::make_unique<SpacerItem>(); }
     for(const QString& variant:BarPresetItem::variants()) { if(type==BarPresetItem::typeIdForFlavor(variant)) { auto face=std::make_unique<BarPresetItem>(); face->configureVariant(variant); return face; } }
     if (type == QLatin1String("meter.mic") || type == QLatin1String("meter.alc") || type == QLatin1String("meter.customBar") || type == QLatin1String("BarPreset")) {
@@ -240,7 +242,7 @@ bool validBaseFields(const QString& raw) {
 }
 QString catalogType(const QString& type)
 {
-    const QHash<QString,QString> aliases{{"BarPreset","meter.customBar"},{"PowerSwrPreset","meter.powerSwr"},{"AnanMM","meter.ananMulti"},{"CrossNeedle","meter.crossNeedle"},{"MagicEyePreset","meter.magicEye"},{"SignalTextPreset","meter.signalText"},{"HistoryGraphPreset","meter.historyGraph"},{"VfoDisplayPreset","meter.vfoDisplay"},{"ClockPreset","meter.clock"},{"ContestPreset","meter.contest"},{"SMeterPreset","meter.sMeter"}};
+    const QHash<QString,QString> aliases{{"BarPreset","meter.customBar"},{"PowerSwrPreset","meter.powerSwr"},{"AnanMM","meter.ananMulti"},{"CrossNeedle","meter.crossNeedle"},{"MagicEyePreset","meter.magicEye"},{"SignalTextPreset","meter.signalText"},{"HistoryGraphPreset","meter.historyGraph"},{"VfoDisplayPreset","meter.vfoDisplay"},{"ClockPreset","meter.clock"},{"ContestPreset","meter.contest"},{"SMeterPreset","meter.sMeter"},{"WAVENODEROUND","meter.wavenodeRound"}};
     return aliases.value(type,type);
 }
 // The type an entry's content resolves to. BarPreset (and its catalog type,
@@ -440,6 +442,7 @@ QVector<ContentDescriptor> ContainerContentRegistry::descriptors() const {
     add(QStringLiteral("meter.powerSwr"), QStringLiteral("Power / SWR"), ContentGroup::ReadyMadeMeters);
     add(QStringLiteral("meter.ananMulti"), QStringLiteral("ANAN multi meter"), ContentGroup::ReadyMadeMeters);
     add(QStringLiteral("meter.crossNeedle"), QStringLiteral("Cross needle"), ContentGroup::ReadyMadeMeters);
+    add(QStringLiteral("meter.wavenodeRound"), QStringLiteral("WaveNode round meter"), ContentGroup::ReadyMadeMeters);
     add(QStringLiteral("meter.magicEye"), QStringLiteral("Magic eye"), ContentGroup::ReadyMadeMeters);
     add(QStringLiteral("meter.signalText"), QStringLiteral("Signal text"), ContentGroup::ReadyMadeMeters);
     add(QStringLiteral("meter.historyGraph"), QStringLiteral("Signal history"), ContentGroup::ReadyMadeMeters);

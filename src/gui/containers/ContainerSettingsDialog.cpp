@@ -1331,8 +1331,6 @@ void ContainerSettingsDialog::buildContainerPropertiesSection(QVBoxLayout* paren
         m_waveNodeMeters->addItem(tr("Classic (cross-needle)"), QStringLiteral("classic"));
         m_waveNodeMeters->addItem(tr("Modern (round dial)"), QStringLiteral("modern"));
         m_waveNodeMeters->setToolTip(tr("Change only the two meter faces. Their positions and sizes stay as items, so they can be moved and resized like any other object."));
-        m_waveNodeMeters->setEnabled(false);
-        m_waveNodeMeters->setToolTip(tr("Meter style is selectable in the independent WaveNode app. Nereus keeps the shipped Classic face for now."));
         const QString current = AppSettings::instance()
             .value(QStringLiteral("Helpers/WaveNodePanel"), QStringLiteral("classic"))
             .toString();
