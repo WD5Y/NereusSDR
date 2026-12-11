@@ -3818,9 +3818,9 @@ void applyModernWaveNodeLayout(ContainerDocument& container)
     setLegacyRect(container, QStringLiteral("OTHER_BUTTONS"), QRectF(0.2946, 0.7500, 0.4100, 0.0650));
 
     // Housekeeping buttons stay reachable along the top right.
-    setLegacyRect(container, QStringLiteral("SWR Protect + Reset"), QRectF(0.9100, 0.0600, 0.0800, 0.0500));
-    setLegacyRect(container, QStringLiteral("Hold"), QRectF(0.7600, 0.0600, 0.0700, 0.0500));
-    setLegacyRect(container, QStringLiteral("PK / AVG"), QRectF(0.8350, 0.0600, 0.0700, 0.0500));
+    setLegacyRect(container, QStringLiteral("Hold"), QRectF(0.7200, 0.0600, 0.0580, 0.0500));
+    setLegacyRect(container, QStringLiteral("PK / AVG"), QRectF(0.7830, 0.0600, 0.0550, 0.0500));
+    setLegacyRect(container, QStringLiteral("SWR Protect + Reset"), QRectF(0.8430, 0.0600, 0.1420, 0.0500));
 
     container.config[QStringLiteral("waveNodePanel")] = QStringLiteral("modern");
 }
