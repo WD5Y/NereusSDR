@@ -3745,18 +3745,8 @@ QString requestedWaveNodePanelStyle()
                                             : QStringLiteral("classic");
 }
 
-// A WaveNode helper window keeps the layout's aspect while it changes style.
-// Classic is the imported Thetis face (1039x419); Modern is the WaveNode
-// 2026.12.11 face (1120x400).
-QRect fitWaveNodeWindow(const QRect& current, bool modern)
-{
-    const double aspect = modern ? 1120.0 / 400.0 : 1039.0 / 419.0;
-    QRect rect = current.isValid() ? current : QRect(240, 180, 840, 300);
-    if (rect.width() < 640) { rect.setWidth(640); }
-    rect.setHeight(qMax(240, qRound(rect.width() / aspect)));
-    return rect;
-}
-
+// A WaveNode helper keeps its window; only the item rects change with the
+// face (Classic: imported Thetis layout; Modern: 2026.12.11 layout).
 void setMeterRect(ContainerDocument& container, const QString& name, const QRectF& rect)
 {
     for (ContentEntry& entry : container.contents) {
@@ -4059,35 +4049,56 @@ void ContainerManager::setWaveNodePanelStyle(const QString& style)
     const QString wanted = style.compare(QLatin1String("modern"), Qt::CaseInsensitive) == 0
         ? QStringLiteral("modern") : QStringLiteral("classic");
     AppSettings::instance().setValue(QStringLiteral("Helpers/WaveNodePanel"), wanted);
-    // Applying it rebuilds the panel, so it waits for a quiet moment and for
-    // the helper to be on (nothing is shown while the helper is off).
+    // Applying it replaces the panel's contents, so it waits for a quiet
+    // moment and for the helper to be on (nothing is shown while it is off).
     if (!m_store || m_reconciling
         || !HelperApps::instance().enabled(HelperApps::Helper::WaveNode)) {
         return;
     }
 
-    QString oldId;
-    QRect geometry;
-    const WorkspaceDocument document = m_store->snapshot();
-    for (const ContainerDocument& c : document.containers) {
-        if (c.config.value(QStringLiteral("helperContainer")).toString()
+    WorkspaceDocument document = m_store->snapshot();
+    int index = -1;
+    for (int i = 0; i < document.containers.size(); ++i) {
+        if (document.containers[i].config.value(QStringLiteral("helperContainer")).toString()
             == QLatin1String("helper.wavenode")) {
-            oldId = c.id;
-            geometry = c.geometry;
+            index = i;
             break;
         }
     }
-    if (!oldId.isEmpty()) {
-        const QRect live = liveGeometry(oldId);
-        if (live.isValid()) { geometry = live; }
-        destroyContainer(oldId);
+    if (index < 0) {
+        ensureHelperContainer(QStringLiteral("helper.wavenode"), tr("WaveNode"), false, true,
+                              QCoreApplication::applicationDirPath()
+                                  + QStringLiteral("/Container Files/WaveNode-good.dat"));
+        return;
     }
-    ensureHelperContainer(QStringLiteral("helper.wavenode"), tr("WaveNode"), false, true,
-                          QCoreApplication::applicationDirPath()
-                              + QStringLiteral("/Container Files/WaveNode-good.dat"),
-                          geometry.isValid()
-                              ? fitWaveNodeWindow(geometry, wanted == QLatin1String("modern"))
-                              : QRect());
+
+    // Decode the shipped face and swap only its contents, so the container
+    // keeps its id, dock strip, geometry and place on screen.
+    ContainerDocument imported;
+    QFile file(QCoreApplication::applicationDirPath()
+               + QStringLiteral("/Container Files/WaveNode-good.dat"));
+    if (file.open(QIODevice::ReadOnly)) {
+        const DocumentResult decoded = ThetisContainerFile::decode(file.readAll());
+        if (decoded.ok && decoded.document.containers.size() == 1) {
+            imported = decoded.document.containers.first();
+        }
+    }
+    if (imported.contents.isEmpty()) {
+        return;
+    }
+    if (wanted == QLatin1String("modern")) {
+        applyModernWaveNodeLayout(imported);
+    } else {
+        imported.config[QStringLiteral("waveNodePanel")] = QStringLiteral("classic");
+    }
+
+    ContainerDocument& target = document.containers[index];
+    target.contents = imported.contents;
+    target.config[QStringLiteral("helperContainer")] = QStringLiteral("helper.wavenode");
+    target.config[QStringLiteral("waveNodePanel")] = wanted;
+    target.config[QStringLiteral("thetisLayoutVersion")] = kHelperThetisLayoutVersion;
+    target.linkedWaveNode = true;
+    commitWorkspace(document, document.revision);
 }
 
 void ContainerManager::showHelperContainer(const QString& id)

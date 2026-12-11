@@ -16595,6 +16595,30 @@ void MainWindow::buildMenuBar()
         connect(m_actHelperWaveNode, &QAction::toggled, this,
                 [toggleHelper](bool on) { toggleHelper(HelperApps::Helper::WaveNode, on); });
 
+        // Two faces for the WaveNode container. The menu and Setup > Options
+        // write the same Helpers/WaveNodePanel setting.
+        QMenu* panelMenu = containersMenu->addMenu(tr("WaveNode panel"));
+        auto* panelGroup = new QActionGroup(panelMenu);
+        panelGroup->setExclusive(true);
+        const QString panelStyle = AppSettings::instance()
+            .value(QStringLiteral("Helpers/WaveNodePanel"), QStringLiteral("classic"))
+            .toString();
+        const auto addPanelStyle = [this, panelMenu, panelGroup, panelStyle](
+                                       const QString& label, const QString& value) {
+            QAction* action = panelMenu->addAction(label);
+            action->setCheckable(true);
+            action->setChecked(panelStyle.compare(value, Qt::CaseInsensitive) == 0);
+            panelGroup->addAction(action);
+            connect(action, &QAction::triggered, this, [this, value] {
+                AppSettings::instance().setValue(QStringLiteral("Helpers/WaveNodePanel"), value);
+                if (m_containerManager) {
+                    m_containerManager->setWaveNodePanelStyle(value);
+                }
+            });
+        };
+        addPanelStyle(tr("Classic (Nereus container)"), QStringLiteral("classic"));
+        addPanelStyle(tr("Modern (WaveNode 2026.12.11)"), QStringLiteral("modern"));
+
         containersMenu->addAction(tr("Reset helper containers"), this, [this] {
             if (m_containerManager) { m_containerManager->resetHelperContainers(); }
         });
