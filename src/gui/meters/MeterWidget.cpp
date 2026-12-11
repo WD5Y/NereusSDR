@@ -1020,14 +1020,19 @@ void MeterWidget::mousePressEvent(QMouseEvent* event){
             m_legacyCycleLast = nullptr;
             m_legacyCyclePos = pos;
         }
-        // Lower-right corner: resize this block instead of moving it.
+        // Lower-right corner: resize this block instead of moving it. The
+        // grip is inset so a block sitting on the canvas edge (the bottom
+        // button set) can still be grabbed, and the scan uses every movable
+        // item so a button box's own hit test cannot swallow the grip.
+        constexpr double kCornerInset = 12.0;
         MeterItem* cornerItem = nullptr;
-        double cornerDistance = 14.0;
-        for (MeterItem* item : hits) {
+        double cornerDistance = 16.0;
+        for (MeterItem* item : m_items) {
+            if (!item || item->property("containerEntryId").toString().isEmpty()) { continue; }
             const QRectF r(item->x() * w, item->y() * h,
                            item->itemWidth() * w, item->itemHeight() * h);
-            const double dx = std::abs(pos.x() - r.right());
-            const double dy = std::abs(pos.y() - r.bottom());
+            const double dx = std::abs(pos.x() - (r.right() - kCornerInset));
+            const double dy = std::abs(pos.y() - (r.bottom() - kCornerInset));
             if (dx <= 12.0 && dy <= 12.0 && dx + dy < cornerDistance) {
                 cornerItem = item;
                 cornerDistance = dx + dy;
@@ -1221,12 +1226,17 @@ void MeterWidget::mouseMoveEvent(QMouseEvent* event)
     }
     m_hoverItem = hovered;
     if (m_legacyEdit && !m_legacyDragging && !m_legacyResizing) {
+        constexpr double kCornerInset = 12.0;
         bool corner = false;
-        if (hovered) {
-            const QRectF rect(hovered->x() * w, hovered->y() * h,
-                              hovered->itemWidth() * w, hovered->itemHeight() * h);
-            corner = std::abs(pos.x() - rect.right()) <= 12.0
-                  && std::abs(pos.y() - rect.bottom()) <= 12.0;
+        for (MeterItem* item : m_items) {
+            if (!item || item->property("containerEntryId").toString().isEmpty()) { continue; }
+            const QRectF rect(item->x() * w, item->y() * h,
+                              item->itemWidth() * w, item->itemHeight() * h);
+            if (std::abs(pos.x() - (rect.right() - kCornerInset)) <= 12.0
+                && std::abs(pos.y() - (rect.bottom() - kCornerInset)) <= 12.0) {
+                corner = true;
+                break;
+            }
         }
         setCursor(corner ? Qt::SizeFDiagCursor : Qt::OpenHandCursor);
     }
@@ -1294,7 +1304,8 @@ void MeterWidget::drawItems(QPainter& p)
         item->paint(p, w, h);
     }
     if (m_legacyEdit) {
-        // The arrange grip: a small lower-right square on every movable block.
+        // Arrange mode: outline every movable item and show its lower-right
+        // grip, then clear all of it when Arrange is turned off.
         p.save();
         p.setRenderHint(QPainter::Antialiasing, false);
         for (MeterItem* item : m_items) {
@@ -1304,10 +1315,17 @@ void MeterWidget::drawItems(QPainter& p)
                              static_cast<int>(item->y() * h),
                              static_cast<int>(item->itemWidth() * w),
                              static_cast<int>(item->itemHeight() * h));
-            if (rect.width() < 16 || rect.height() < 16) { continue; }
-            const QRect handle(rect.right() - 7, rect.bottom() - 7, 8, 8);
-            p.fillRect(handle, QColor(0xF2, 0xF2, 0xF2, 220));
-            p.setPen(QColor(0x20, 0x20, 0x20, 230));
+            if (rect.width() < 4 || rect.height() < 4) { continue; }
+            const bool hot = (item == m_hoverItem.data());
+            p.setBrush(Qt::NoBrush);
+            p.setPen(QPen(hot ? QColor(0x4f, 0xd0, 0xff) : QColor(0x9a, 0x9a, 0x9a, 190),
+                          hot ? 1.6 : 1.0, Qt::DashLine));
+            p.drawRect(rect.adjusted(0, 0, -1, -1));
+
+            // Grip inset 12 px so an item on the canvas edge is still grabbable.
+            const QRect handle(rect.right() - 17, rect.bottom() - 17, 10, 10);
+            p.fillRect(handle, QColor(0xF2, 0xF2, 0xF2, 235));
+            p.setPen(QPen(QColor(0x20, 0x20, 0x20, 235), 1));
             p.drawRect(handle.adjusted(0, 0, -1, -1));
         }
         p.restore();
