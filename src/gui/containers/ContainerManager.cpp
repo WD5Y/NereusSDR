@@ -263,21 +263,21 @@
 //                 header's title, source chip and lock request, and the
 //                 auto-height header extent by J.J. Boyd (KG4VCF),
 //                 AI-assisted via Anthropic Claude Code.
-//   2026-10-04 â€” Follow responsive content height in auto-height containers by
+//   2026-10-04 Ã¢â‚¬â€ Follow responsive content height in auto-height containers by
 //                 J.J. Boyd (KG4VCF), AI-assisted via OpenAI Codex.
-//   2026-10-04 â€” Preserve pending container placement and initialize overlay
+//   2026-10-04 Ã¢â‚¬â€ Preserve pending container placement and initialize overlay
 //                 anchor baselines by J.J. Boyd (KG4VCF), AI-assisted via OpenAI Codex.
-//   2026-10-04 â€” Suppress shutdown presentation reconciliation while retaining
+//   2026-10-04 Ã¢â‚¬â€ Suppress shutdown presentation reconciliation while retaining
 //                 persistence by J.J. Boyd (KG4VCF), AI-assisted via OpenAI Codex.
-//   2026-10-02 â€” Effective contextual draft properties and portable settings by
+//   2026-10-02 Ã¢â‚¬â€ Effective contextual draft properties and portable settings by
 //                 J.J. Boyd (KG4VCF), AI-assisted via OpenAI Codex.
-//   2026-10-02 â€” Draft-only edits and inert cached previews by J.J. Boyd
+//   2026-10-02 Ã¢â‚¬â€ Draft-only edits and inert cached previews by J.J. Boyd
 //                 (KG4VCF), AI-assisted via OpenAI Codex.
-//   2026-10-02 â€” Atomic container arrangement and reserved chrome by J.J. Boyd
+//   2026-10-02 Ã¢â‚¬â€ Atomic container arrangement and reserved chrome by J.J. Boyd
 //                 (KG4VCF), AI-assisted via OpenAI Codex.
-//   2026-10-02 â€” Mixed container ownership, persistence and source routing by
+//   2026-10-02 Ã¢â‚¬â€ Mixed container ownership, persistence and source routing by
 //                 J.J. Boyd (KG4VCF), AI-assisted via OpenAI Codex.
-//   2026-04-17 â€” Reimplemented in C++20/Qt6 for NereusSDR by J.J. Boyd
+//   2026-04-17 Ã¢â‚¬â€ Reimplemented in C++20/Qt6 for NereusSDR by J.J. Boyd
 //                 (KG4VCF), with AI-assisted transformation via Anthropic
 //                 Claude Code.
 //   2026-10-11 - Both looks: a deleted container drops only its own
@@ -451,7 +451,7 @@ WorkspaceDocument withoutQrzCollapsed(WorkspaceDocument document)
 // Locate the MeterWidget hosted inside a container's content widget.
 // Container shape varies: user-created containers use a bare MeterWidget
 // as content; the panel container wraps a MeterWidget inside an
-// AppletPanelWidget. findChild<MeterWidget*>() handles both cases â€” and
+// AppletPanelWidget. findChild<MeterWidget*>() handles both cases Ã¢â‚¬â€ and
 // returns the same pointer for the bare case since the search is
 // inclusive of the receiver. Returns nullptr for placeholder content.
 MeterWidget* innerMeterWidget(QWidget* content)
@@ -722,7 +722,7 @@ ContainerManager::~ContainerManager()
     for (auto* c : m_containers) { if (auto* host = contentHost(c->id())) { host->releaseViews(); } }
     const auto forms=m_floatingForms.values();
     for (auto* form : forms) { delete form; }
-    qCDebug(lcContainer) << "ContainerManager destroyed â€”" << m_containers.size() << "containers";
+    qCDebug(lcContainer) << "ContainerManager destroyed Ã¢â‚¬â€" << m_containers.size() << "containers";
 }
 
 // Nereus-origin structured route: commit first, project only committed snapshots.
@@ -3563,7 +3563,7 @@ void ContainerManager::wireContainer(ContainerWidget* container)
     // (createContainer + caller setContent) and the restore path
     // (ContainerManager itself calls setContent after wireContainer).
     // During restoreState() m_suppressMeterAnnouncements is set so
-    // the placeholder â†’ setMeterFloating â†’ fresh-meter cascade
+    // the placeholder Ã¢â€ â€™ setMeterFloating Ã¢â€ â€™ fresh-meter cascade
     // doesn't emit twice; restoreState emits one manual announcement
     // after the final content is in place.
     connect(container, &ContainerWidget::contentChanged, this,
@@ -3591,11 +3591,11 @@ QString ContainerManager::extractMeterItems(ContainerWidget* container)
     const QString payload = meter->serializeItems();
 
     if (qobject_cast<MeterWidget*>(content) == meter) {
-        // Bare MeterWidget as content â€” clear via setContent(nullptr) so
+        // Bare MeterWidget as content Ã¢â‚¬â€ clear via setContent(nullptr) so
         // the content holder layout is empty during the upcoming reparent.
         container->setContent(nullptr);
     } else if (auto* panel = qobject_cast<AppletPanelWidget*>(content)) {
-        // AppletPanelWidget header â€” detach the MeterWidget so the panel
+        // AppletPanelWidget header Ã¢â‚¬â€ detach the MeterWidget so the panel
         // can reparent with no native-window child.
         panel->clearHeaderWidget();
     }
@@ -3622,13 +3622,13 @@ void ContainerManager::installFreshMeter(ContainerWidget* container, const QStri
     if (auto* panel = qobject_cast<AppletPanelWidget*>(content)) {
         panel->setHeaderWidget(fresh, QStringLiteral("Meters"), 1.3f);
         // Same gate as the wireContainer contentChanged listener below
-        // â€” restoreState emits one manual announcement per container
+        // Ã¢â‚¬â€ restoreState emits one manual announcement per container
         // once the final content is in place.
         if (!m_suppressMeterAnnouncements) {
             emit meterReadyForPolling(fresh);
         }
     } else {
-        // Bare content path (user-created containers) â€” setContent emits
+        // Bare content path (user-created containers) Ã¢â‚¬â€ setContent emits
         // contentChanged which routes into meterReadyForPolling.
         container->setContent(fresh);
     }
@@ -4039,44 +4039,18 @@ QString ContainerManager::ensureWaveNodeModernContainer()
 {
     if (!m_store || m_reconciling) { return {}; }
     WorkspaceDocument document = m_store->snapshot();
-
-    // The Modern panel takes the Classic container's place: same strip/edge
-    // or the same floating rectangle, so switching does not move it out of
-    // the main console.
-    ContainerDocument classic;
-    bool haveClassic = false;
-    for (const ContainerDocument& c : document.containers) {
-        if (c.config.value(QStringLiteral("helperContainer")).toString()
-            == QLatin1String("helper.wavenode")) {
-            classic = c;
-            haveClassic = true;
-            break;
-        }
-    }
-    const auto adoptPlace = [&](ContainerDocument& c) {
-        if (!haveClassic) { return; }
-        c.dockMode = classic.dockMode;
-        c.edge = classic.edge;
-        c.anchor = classic.anchor;
-        c.geometry = classic.geometry;
-        c.screen = classic.screen;
-        c.geometryPane = classic.geometryPane;
-        c.home = classic.home;
-    };
-
     for (ContainerDocument& c : document.containers) {
         if (c.config.value(QStringLiteral("helperContainer")).toString()
             == QLatin1String("helper.wavenode_modern")) {
             c.visible = true;
             c.fillHeight = true;
-            adoptPlace(c);
-            if (!haveClassic
-                && (c.geometry.width() < 900 || c.geometry.height() < 320)) {
-                c.geometry = QRect(240, 140, 1120, 400);
+            if (c.geometry.width() < 900 || c.geometry.height() < 320) {
+                c.geometry = QRect(240, 120, 1120, 430);
             }
             c.config[QStringLiteral("hiddenByMacro")] = false;
             commitWorkspace(document, document.revision);
             showHelperContainer(c.id);
+            QTimer::singleShot(0, this, [this, id = c.id] { showHelperContainer(id); });
             return c.id;
         }
     }
@@ -4087,8 +4061,7 @@ QString ContainerManager::ensureWaveNodeModernContainer()
     container.layout = ContentLayout::VerticalStack;
     container.fillHeight = true;
     container.dockMode = DockMode::Floating;
-    container.geometry = QRect(240, 140, 1120, 400);
-    adoptPlace(container);
+    container.geometry = QRect(240, 120, 1120, 430);
     container.visible = true;
     container.linkedWaveNode = true;
     container.config[QStringLiteral("helperContainer")] = QStringLiteral("helper.wavenode_modern");
@@ -4109,7 +4082,6 @@ QString ContainerManager::ensureWaveNodeModernContainer()
     QTimer::singleShot(150, this, [this, id = container.id] { showHelperContainer(id); });
     return container.id;
 }
-
 void ContainerManager::setWaveNodePanelStyle(const QString& style)
 {
     const QString wanted = style.compare(QLatin1String("modern"), Qt::CaseInsensitive) == 0
@@ -4120,48 +4092,36 @@ void ContainerManager::setWaveNodePanelStyle(const QString& style)
         return;
     }
 
+    WorkspaceDocument document = m_store->snapshot();
     QString classicId;
     QString modernId;
-    const WorkspaceDocument snapshot = m_store->snapshot();
-    for (const ContainerDocument& c : snapshot.containers) {
+    for (const ContainerDocument& c : document.containers) {
         const QString marker = c.config.value(QStringLiteral("helperContainer")).toString();
         if (marker == QLatin1String("helper.wavenode")) { classicId = c.id; }
         else if (marker == QLatin1String("helper.wavenode_modern")) { modernId = c.id; }
     }
-
-    if (wanted == QLatin1String("classic")) {
-        if (classicId.isEmpty()) {
-            classicId = ensureHelperContainer(
-                QStringLiteral("helper.wavenode"), tr("WaveNode"), false, true,
-                QCoreApplication::applicationDirPath()
-                    + QStringLiteral("/Container Files/WaveNode-good.dat"));
-        }
-        if (!modernId.isEmpty()) { setContainerVisible(modernId, false); }
-        if (!classicId.isEmpty()) {
-            setContainerVisible(classicId, true);
-            showHelperContainer(classicId);
-        }
-    } else {
-        if (modernId.isEmpty()) { modernId = ensureWaveNodeModernContainer(); }
-        if (modernId.isEmpty()) {
-            // Modern could not be made: keep the shipped Classic panel up.
-            if (!classicId.isEmpty()) {
-                setContainerVisible(classicId, true);
-                showHelperContainer(classicId);
-            }
-            return;
-        }
-        if (!container(modernId)) {
-            // The container document exists but its widget is not built yet.
-            // Do not hide Classic; try again shortly.
-            QTimer::singleShot(200, this, [this] { setWaveNodePanelStyle(QStringLiteral("modern")); });
-            return;
-        }
-        if (!classicId.isEmpty()) { setContainerVisible(classicId, false); }
-        setContainerVisible(modernId, true);
-        showHelperContainer(modernId);
+    if (classicId.isEmpty()) {
+        classicId = ensureHelperContainer(
+            QStringLiteral("helper.wavenode"), tr("WaveNode"), false, true,
+            QCoreApplication::applicationDirPath()
+                + QStringLiteral("/Container Files/WaveNode-good.dat"));
     }
-
+    // Classic always stays as it is. Modern is a separate, correctly sized
+    // 1120x400 window; selecting Classic closes that extra window.
+    if (!classicId.isEmpty()) {
+        setContainerVisible(classicId, true);
+        showHelperContainer(classicId);
+    }
+    if (wanted == QLatin1String("modern")) {
+        if (modernId.isEmpty()) { modernId = ensureWaveNodeModernContainer(); }
+        if (!modernId.isEmpty()) {
+            setContainerVisible(modernId, true);
+            showHelperContainer(modernId);
+            QTimer::singleShot(0, this, [this, modernId] { showHelperContainer(modernId); });
+        }
+    } else if (!modernId.isEmpty()) {
+        setContainerVisible(modernId, false);
+    }
     if (ContainerWidget* w = container(classicId)) {
         w->setWaveNodePanelStyleName(wanted);
     }
@@ -4169,7 +4129,6 @@ void ContainerManager::setWaveNodePanelStyle(const QString& style)
         w->setWaveNodePanelStyleName(wanted);
     }
 }
-
 void ContainerManager::showHelperContainer(const QString& id)
 {
     auto* widget = container(id);
@@ -4936,7 +4895,7 @@ void ContainerManager::updateDockedPositions(int hDelta, int vDelta)
         placeFreeContainersIn(QSize(hDelta, vDelta));
         return;
     }
-    // From Thetis MeterManager.cs:5812-5865 â€” overlay-docked only
+    // From Thetis MeterManager.cs:5812-5865 Ã¢â‚¬â€ overlay-docked only
     for (auto it = m_containers.constBegin(); it != m_containers.constEnd(); ++it) {
         ContainerWidget* c = it.value();
         if (!c->isOverlayDocked()) {
@@ -5230,7 +5189,7 @@ void ContainerManager::updateWaveNodeSpectrumButtons()
 }
 
 // ---------------------------------------------------------------------------
-// forEachMeterItem â€” Task 3.2 unit-mode fan-out helper
+// forEachMeterItem Ã¢â‚¬â€ Task 3.2 unit-mode fan-out helper
 //
 // Walks every container, extracts its MeterWidget via innerMeterWidget(),
 // and invokes fn on each MeterItem in that widget.  Used by MultimeterPage
@@ -5360,7 +5319,7 @@ void ContainerManager::saveState()
         // Bare-MeterWidget and AppletPanelWidget content shapes both
         // resolve via innerMeterWidget(); placeholder content (the
         // QLabel installed by the constructor) returns nullptr and is
-        // skipped. Stored in a parallel key â€” items payload contains
+        // skipped. Stored in a parallel key Ã¢â‚¬â€ items payload contains
         // both '|' and '\n' separators that would corrupt the
         // field-tolerant container metadata format if appended.
         if (auto* meter = innerMeterWidget(c->content())) {
@@ -5434,7 +5393,7 @@ void ContainerManager::restoreState()
         }
 
         // Restore meter items into whichever MeterWidget the content
-        // shape exposes (bare or wrapped). Empty payload â†’ leave the
+        // shape exposes (bare or wrapped). Empty payload Ã¢â€ â€™ leave the
         // fresh meter empty so caller-side seeding can decide what to
         // do (Container #0's default presets, etc.).
         if (auto* meter = innerMeterWidget(content)) {
