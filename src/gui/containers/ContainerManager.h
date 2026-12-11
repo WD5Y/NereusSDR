@@ -351,11 +351,17 @@ public:
     // gets its own container, never a shared one.
     QString ensureHelperContainer(const QString& typeId, const QString& title,
                                   bool linkedHfAuto, bool linkedWaveNode,
-                                  const QString& thetisDatPath = {});
+                                  const QString& thetisDatPath = {},
+                                  const QRect& preferredGeometry = QRect());
     // Removes every helper container (the old combined panels and any imported
     // ones) and re-imports the Thetis layouts for the helpers that are on.
     // This is the "start over" action when a helper window cannot be removed.
     void resetHelperContainers();
+    // WaveNode panel style: "classic" keeps the imported Thetis layout;
+    // "modern" rearranges the same items into the WaveNode 2026.12.11 face.
+    // The setting survives restarts; changing it rebuilds the container in
+    // place, keeping its screen position and aspect.
+    void setWaveNodePanelStyle(const QString& style);
     void destroyContainer(const QString& id);
 
     // Create a new floating container that clones the user-editable

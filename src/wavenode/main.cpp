@@ -90,6 +90,27 @@ void fftInPlace(QVector<double>& re, QVector<double>& im)
 
 } // namespace
 
+// Output cleanliness for voice/CW/AM: the worst component outside the
+// transmit passband, relative to the strongest in-band component. Unlike
+// IMD3 this needs no two-tone test, so it works on speech.
+struct SpectrumQuality {
+    bool valid = false;
+    double shoulderDb = 0.0;
+    double worstHz = 0.0;
+    double inLowHz = 150.0;
+    double inHighHz = 2850.0;
+};
+
+// Two-tone third-order products, dBc relative to the stronger tone.
+struct SpectrumImd3 {
+    bool valid = false;
+    double worstDb = 0.0;
+    double lowHz = 0.0;
+    double highHz = 0.0;
+    bool lowVisible = false;
+    bool highVisible = false;
+};
+
 class WaveNodeFace : public QWidget {
     Q_OBJECT
 public:
@@ -125,8 +146,18 @@ public:
         m_status->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
         m_status->setText(tr("WaveNode not found"));
 
+        {
+            QSettings settings(QStringLiteral("WD5Y"), QStringLiteral("WaveNode"));
+            m_classic = settings.value(QStringLiteral("panel/style"),
+                                       QStringLiteral("modern"))
+                            .toString().compare(QLatin1String("classic"),
+                                                Qt::CaseInsensitive) == 0;
+        }
         buildItems();
         loadLayout();
+        if (m_classic) {
+            m_status->setStyleSheet(QStringLiteral("color:#ffd24a;font:600 10px 'Segoe UI';"));
+        }
 
         const QString toolStyle = QStringLiteral(
             "QPushButton{background:#1d2733;border:1px solid #4a5a68;color:#cfe0d6;"
@@ -150,6 +181,32 @@ public:
                 item.rect = item.def;
             }
             saveLayout();
+            update();
+        });
+
+        m_styleBox = new QComboBox(this);
+        m_styleBox->addItem(tr("Modern"), QStringLiteral("modern"));
+        m_styleBox->addItem(tr("Classic"), QStringLiteral("classic"));
+        m_styleBox->setCurrentIndex(m_classic ? 1 : 0);
+        m_styleBox->setStyleSheet(QStringLiteral(
+            "QComboBox{background:#1d2733;border:1px solid #4a5a68;color:#cfe0d6;"
+            "font:600 10px 'Segoe UI';padding:1px 6px;border-radius:2px;}"
+            "QComboBox QAbstractItemView{background:#1d2733;color:#cfe0d6;"
+            "selection-background-color:#1d5a2a;}"));
+        m_styleBox->setToolTip(tr("Modern is the WaveNode 2026.12.11 face; "
+                                  "Classic is the Nereus container face. "
+                                  "Each keeps its own item layout."));
+        connect(m_styleBox, &QComboBox::currentIndexChanged, this, [this](int index) {
+            const QString style = index == 1 ? QStringLiteral("classic")
+                                             : QStringLiteral("modern");
+            QSettings settings(QStringLiteral("WD5Y"), QStringLiteral("WaveNode"));
+            settings.setValue(QStringLiteral("panel/style"), style);
+            m_classic = index == 1;
+            m_status->setStyleSheet(m_classic
+                ? QStringLiteral("color:#ffd24a;font:600 10px 'Segoe UI';")
+                : QStringLiteral("color:#7fe07f;font:600 10px 'Segoe UI';"));
+            buildItems();
+            loadLayout();
             update();
         });
     }
@@ -198,6 +255,8 @@ public:
             m_accumDb = m_spectrumDb;
             m_accumCount = 1;
             m_peakHz = 0.0;
+            m_quality = SpectrumQuality{};
+            m_imd3 = SpectrumImd3{};
             m_haveSpectrum = true;
             update();
             return;
@@ -225,6 +284,7 @@ public:
         }
         const double binHz = m_sampleRate / double(fftSize);
         m_peakHz = peakBin <= fftSize / 2 ? peakBin * binHz : (peakBin - fftSize) * binHz;
+        analyzeSpectrum();
         m_haveSpectrum = true;
         update();
     }
@@ -241,7 +301,8 @@ protected:
     {
         QPainter p(this);
         p.setRenderHint(QPainter::Antialiasing);
-        p.fillRect(rect(), QColor(0x06, 0x0a, 0x08));
+        p.fillRect(rect(), m_classic ? QColor(0x11, 0x11, 0x11)
+                                     : QColor(0x06, 0x0a, 0x08));
 
         m_scale = std::min(width() / double(kPanelW), height() / double(kPanelH));
         m_origin = QPointF((width() - kPanelW * m_scale) / 2.0,
@@ -249,15 +310,22 @@ protected:
         p.translate(m_origin);
         p.scale(m_scale, m_scale);
 
-        p.fillRect(QRectF(0, 0, kPanelW, kPanelH), QColor(0x06, 0x0a, 0x08));
-        p.setPen(QPen(QColor(0x2f, 0x3f, 0x35), 1));
+        p.fillRect(QRectF(0, 0, kPanelW, kPanelH),
+                   m_classic ? QColor(0x1b, 0x1b, 0x1b)
+                             : QColor(0x06, 0x0a, 0x08));
+        p.setPen(QPen(m_classic ? QColor(0x40, 0x40, 0x40)
+                                : QColor(0x2f, 0x3f, 0x35), 1));
         p.drawRect(QRectF(0, 0, kPanelW, kPanelH).adjusted(0, 0, -1, -1));
 
-        p.fillRect(QRectF(0, 0, kPanelW, kHeaderH), QColor(0x10, 0x18, 0x14));
-        p.setPen(QColor(0x9f, 0xd0, 0xaf));
+        p.fillRect(QRectF(0, 0, kPanelW, kHeaderH),
+                   m_classic ? QColor(0x10, 0x10, 0x10)
+                             : QColor(0x10, 0x18, 0x14));
+        p.setPen(m_classic ? QColor(0xff, 0xd2, 0x4a)
+                           : QColor(0x9f, 0xd0, 0xaf));
         p.setFont(QFont(QStringLiteral("Segoe UI"), 9, QFont::DemiBold));
         p.drawText(QRectF(10, 0, 400, kHeaderH), Qt::AlignLeft | Qt::AlignVCenter,
-                   QStringLiteral("WAVENODE  2026.12.11"));
+                   m_classic ? QStringLiteral("WAVENODE  CLASSIC")
+                             : QStringLiteral("WAVENODE  2026.12.11"));
 
         const bool have = m_r.valid;
         for (const Item& item : m_items) {
@@ -410,15 +478,20 @@ private:
         };
         place(m_editButton, QRectF(kPanelW - 132, 2, 60, 20));
         place(m_resetButton, QRectF(kPanelW - 68, 2, 60, 20));
+        place(m_styleBox, QRectF(kPanelW - 300, 2, 150, 20));
         m_status->setGeometry(int(ox + 430 * scale), int(oy + 6 * scale),
-                              int((kPanelW - 580) * scale), int(16 * scale));
+                              int((kPanelW - 735) * scale), int(16 * scale));
     }
 
     void buildItems()
     {
+        const QRectF gaugeIn = m_classic ? QRectF(60, 32, 250, 250)
+                                         : QRectF(107, 107, 196, 196);
+        const QRectF gaugeOut = m_classic ? QRectF(810, 32, 250, 250)
+                                          : QRectF(817, 107, 196, 196);
         m_items = {
-            {QStringLiteral("gaugeIn"),  GaugeIn,  QRectF(107, 107, 196, 196), QRectF(), true},
-            {QStringLiteral("gaugeOut"), GaugeOut, QRectF(817, 107, 196, 196), QRectF(), true},
+            {QStringLiteral("gaugeIn"),  GaugeIn,  gaugeIn, QRectF(), true},
+            {QStringLiteral("gaugeOut"), GaugeOut, gaugeOut, QRectF(), true},
             {QStringLiteral("temp1c"),   Temp1C,   QRectF(60, 316, 112, 58),   QRectF(), true},
             {QStringLiteral("temp1f"),   Temp1F,   QRectF(180, 316, 112, 58),  QRectF(), true},
             {QStringLiteral("temp2c"),   Temp2C,   QRectF(640, 316, 112, 58),  QRectF(), true},
@@ -439,12 +512,19 @@ private:
             if (item.kind == GaugeIn) {
                 item.sensor = 0;
                 item.title = QStringLiteral("Amp-In");
+                item.autoScale = !m_classic;
+                item.maxWatts = 50.0;
             } else if (item.kind == GaugeOut) {
                 item.sensor = 1;
                 item.title = QStringLiteral("Amp-OuT");
+                item.autoScale = !m_classic;
+                item.maxWatts = 1500.0;
             }
         }
     }
+
+    QString styleKey() const { return m_classic ? QStringLiteral("classic")
+                                               : QStringLiteral("modern"); }
 
     double autoMaxWatts(int sensor) const
     {
@@ -504,7 +584,12 @@ private:
     {
         QSettings settings(QStringLiteral("WD5Y"), QStringLiteral("WaveNode"));
         for (Item& item : m_items) {
-            const QString value = settings.value(QStringLiteral("layout/") + item.id).toString();
+            QString value = settings.value(QStringLiteral("layout/") + styleKey()
+                                           + QLatin1Char('/') + item.id).toString();
+            if (value.isEmpty() && !m_classic) {
+                // Layouts saved before the style switch keep working in Modern.
+                value = settings.value(QStringLiteral("layout/") + item.id).toString();
+            }
             const QStringList parts = value.split(QLatin1Char(','));
             if (parts.size() >= 4) {
                 item.rect = QRectF(parts.at(0).toDouble(), parts.at(1).toDouble(),
@@ -527,7 +612,7 @@ private:
     {
         QSettings settings(QStringLiteral("WD5Y"), QStringLiteral("WaveNode"));
         for (const Item& item : m_items) {
-            settings.setValue(QStringLiteral("layout/") + item.id,
+            settings.setValue(QStringLiteral("layout/") + styleKey() + QLatin1Char('/') + item.id,
                               QStringLiteral("%1,%2,%3,%4,%5,%6,%7")
                                   .arg(item.rect.x()).arg(item.rect.y())
                                   .arg(item.rect.width()).arg(item.rect.height())
@@ -621,8 +706,8 @@ private:
                    double swr, double ref, bool have, double maxWatts,
                    const QString& title)
     {
-        p.setPen(QPen(QColor(0x3a, 0x4a, 0x40), 2));
-        p.setBrush(QColor(0x0b, 0x14, 0x10));
+        p.setPen(QPen(m_classic ? QColor(0x40, 0x40, 0x40) : QColor(0x3a, 0x4a, 0x40), 2));
+        p.setBrush(m_classic ? QColor(0x12, 0x12, 0x12) : QColor(0x0b, 0x14, 0x10));
         p.drawEllipse(c, radius, radius);
 
         const QRectF arcRect(c.x() - radius + 12, c.y() - radius + 12,
@@ -691,11 +776,13 @@ private:
         p.setPen(QPen(QColor(0x6a, 0x7a, 0x6e), 1));
         p.drawEllipse(c, 7, 7);
 
-        p.setPen(QColor(0xd6, 0xf0, 0xd8));
+        p.setPen(QColor(m_classic ? 0xff : 0xd6, m_classic ? 0xd2 : 0xf0,
+                        m_classic ? 0x4a : 0xd8));
         p.setFont(QFont(QStringLiteral("Segoe UI"), 11, QFont::DemiBold));
         p.drawText(QRectF(c.x() - 90, c.y() + 58, 180, 18), Qt::AlignCenter, title);
         p.setFont(QFont(QStringLiteral("Segoe UI"), 8));
-        p.setPen(QColor(0xc0, 0xd8, 0xc4));
+        p.setPen(QColor(m_classic ? 0xe0 : 0xc0, m_classic ? 0xe0 : 0xd8,
+                        m_classic ? 0xe0 : 0xc4));
         p.drawText(QRectF(c.x() - 92, c.y() + 76, 184, 14), Qt::AlignCenter,
                    QStringLiteral("RF %1W   SWR %2   REF %3W")
                        .arg(watts(fwd))
@@ -707,13 +794,13 @@ private:
                   double rangeMax, const QString& label)
     {
         const QRectF box = item.def;
-        p.setPen(QColor(0x4f, 0xbf, 0x5a));
+        p.setPen(m_classic ? QColor(0xff, 0xd2, 0x4a) : QColor(0x4f, 0xbf, 0x5a));
         p.setFont(QFont(QStringLiteral("Segoe UI"), 7));
         p.drawText(QRectF(box.left(), box.top() - 2, box.width(), 12),
                    Qt::AlignLeft | Qt::AlignVCenter, label);
         const double value = m_r.valid
             ? (fahrenheit ? m_r.tempF[aux] : m_r.tempC[aux]) : 0.0;
-        p.setPen(QColor(0xf0, 0x80, 0xb0));
+        p.setPen(m_classic ? QColor(0xff, 0x90, 0x90) : QColor(0xf0, 0x80, 0xb0));
         p.setFont(QFont(QStringLiteral("Segoe UI"), 8, QFont::DemiBold));
         p.drawText(QRectF(box.left(), box.top() + 12, box.width(), 14),
                    Qt::AlignLeft | Qt::AlignVCenter,
@@ -721,10 +808,12 @@ private:
                                    .arg(fahrenheit ? QStringLiteral("F") : QStringLiteral("C"))
                              : QStringLiteral("--"));
         const QRectF bar(box.left(), box.top() + 34, box.width() - 4, 6);
-        p.fillRect(bar, QColor(0x18, 0x20, 0x1c));
+        p.fillRect(bar, m_classic ? QColor(0x20, 0x20, 0x20) : QColor(0x18, 0x20, 0x1c));
         const double frac = rangeMax > 0 ? std::clamp(value / rangeMax, 0.0, 1.0) : 0.0;
         p.fillRect(QRectF(bar.left(), bar.top(), bar.width() * frac, bar.height()),
-                   QColor(0x40, 0xbf, 0x5a));
+                   m_classic ? (aux == 0 ? QColor(0xff, 0x40, 0x40)
+                                         : QColor(0xff, 0x99, 0xcc))
+                             : QColor(0x40, 0xbf, 0x5a));
         p.setFont(QFont(QStringLiteral("Segoe UI"), 7));
         p.setPen(QColor(0xb0, 0xb0, 0xb0));
         p.drawText(QRectF(bar.left() - 2, bar.bottom() + 2, 20, 12), Qt::AlignLeft,
@@ -737,18 +826,161 @@ private:
 
     void drawButton(QPainter& p, const QRectF& box, const QString& text, bool checked)
     {
-        p.setPen(QPen(checked ? QColor(0x3f, 0xbf, 0x5a) : QColor(0x55, 0x55, 0x55), 1));
-        p.setBrush(checked ? QColor(0x1d, 0x5a, 0x2a) : QColor(0x2a, 0x2a, 0x2a));
+        p.setPen(QPen(checked ? (m_classic ? QColor(0xff, 0xd2, 0x4a)
+                                          : QColor(0x3f, 0xbf, 0x5a))
+                               : QColor(0x55, 0x55, 0x55), 1));
+        p.setBrush(checked ? (m_classic ? QColor(0x5a, 0x4a, 0x1d)
+                                        : QColor(0x1d, 0x5a, 0x2a))
+                           : QColor(0x2a, 0x2a, 0x2a));
         p.drawRoundedRect(box, 2, 2);
         p.setPen(checked ? QColor(0xff, 0xff, 0xff) : QColor(0xdd, 0xdd, 0xdd));
         p.setFont(QFont(QStringLiteral("Segoe UI"), 9, QFont::DemiBold));
         p.drawText(box, Qt::AlignCenter, text);
     }
 
-    void drawSpectrum(QPainter& p, const QRectF& r)
+    double levelNear(const QVector<double>& db, double hz, double binHz) const
     {
-        p.fillRect(r, QColor(0x08, 0x12, 0x0d));
-        p.setPen(QPen(QColor(0x2a, 0x4a, 0x38), 1));
+        const int bins = db.size();
+        int bin = int(std::lround(std::abs(hz) / binHz));
+        bin = std::clamp(bin, 1, bins - 1);
+        double best = db[bin];
+        for (int k = -2; k <= 2; ++k) {
+            const int j = bin + k;
+            if (j >= 1 && j < bins) {
+                best = std::max(best, db[j]);
+            }
+        }
+        return best;
+    }
+
+    void analyzeSpectrum()
+    {
+        m_quality = SpectrumQuality{};
+        m_imd3 = SpectrumImd3{};
+        if (m_spectrumDb.size() < 16) {
+            return;
+        }
+        constexpr int fftSize = 2048;
+        const double binHz = m_sampleRate / double(fftSize);
+        if (!(binHz > 0.0)) {
+            return;
+        }
+        const QVector<double>& db = m_spectrumDb;
+        const int bins = db.size();
+        const double edge = std::max(1000.0, m_spanHz * 0.5);
+
+        // Voice/CW/AM shoulder: strongest in-band component, then the worst
+        // component outside the passband (with a guard either side).
+        double low = 150.0;
+        double high = 2850.0;
+        if (edge > high + 400.0) {
+            const int first = std::clamp(int(std::ceil(low / binHz)), 1, bins - 1);
+            const int last = std::clamp(int(std::floor(high / binHz)), first, bins - 1);
+            double reference = db[first];
+            for (int i = first + 1; i <= last; ++i) {
+                reference = std::max(reference, db[i]);
+            }
+            if (reference > m_floorDb + 3.0) {
+                const double guard = 200.0;
+                double worst = m_floorDb;
+                int worstBin = -1;
+                const auto scan = [&](double from, double to) {
+                    const int a = std::clamp(int(std::ceil(from / binHz)), 1, bins - 1);
+                    const int b = std::clamp(int(std::floor(to / binHz)), 1, bins - 1);
+                    for (int i = a; i <= b; ++i) {
+                        if (db[i] > worst) {
+                            worst = db[i];
+                            worstBin = i;
+                        }
+                    }
+                };
+                if (low - guard > 60.0) {
+                    scan(60.0, low - guard);
+                }
+                if (high + guard < edge) {
+                    scan(high + guard, edge);
+                }
+                if (worstBin >= 0) {
+                    m_quality.valid = true;
+                    m_quality.shoulderDb = worst - reference;
+                    m_quality.worstHz = worstBin * binHz;
+                    m_quality.inLowHz = low;
+                    m_quality.inHighHz = high;
+                }
+            }
+        }
+
+        // Two-tone IMD3: only when the frame contains a comparable pair well
+        // above the floor. Voice normally fails this and falls back to the
+        // shoulder reading above.
+        struct Peak { int bin; double db; };
+        QVector<Peak> peaks;
+        const int firstBin = std::clamp(int(std::lround(150.0 / binHz)), 3, bins - 1);
+        const int lastBin = std::clamp(int(std::floor(edge / binHz)), firstBin, bins - 1);
+        for (int i = firstBin; i < lastBin; ++i) {
+            if (db[i] >= db[i - 1] && db[i] > db[i + 1]
+                && db[i] > m_floorDb + 6.0) {
+                peaks.append({i, db[i]});
+            }
+        }
+        if (peaks.size() < 2) {
+            return;
+        }
+        std::sort(peaks.begin(), peaks.end(),
+                  [](const Peak& a, const Peak& b) { return a.db > b.db; });
+        const Peak& strongest = peaks.front();
+        const int minSep = std::max(3, int(std::lround(200.0 / binHz)));
+        const Peak* second = nullptr;
+        for (const Peak& candidate : peaks) {
+            if (std::abs(candidate.bin - strongest.bin) >= minSep) {
+                second = &candidate;
+                break;
+            }
+        }
+        if (!second || second->db < strongest.db - 6.0) {
+            return;
+        }
+        const int loud = int(std::count_if(peaks.begin(), peaks.end(), [&](const Peak& p) {
+            return p.db >= strongest.db - 10.0;
+        }));
+        if (loud > 4) {
+            return;
+        }
+        double a = strongest.bin * binHz;
+        double b = second->bin * binHz;
+        if (a > b) {
+            std::swap(a, b);
+        }
+        if (b - a < 80.0 || std::abs(b - 2.0 * a) < 2.0 * binHz) {
+            return;
+        }
+        const double reference = std::max(strongest.db, second->db);
+        const auto product = [&](double hz, bool& visible) {
+            visible = std::abs(hz) <= edge + binHz;
+            return levelNear(db, hz, binHz) - reference;
+        };
+        SpectrumImd3 out;
+        out.lowHz = std::abs(2.0 * a - b);
+        out.highHz = std::abs(2.0 * b - a);
+        out.lowVisible = out.lowHz <= edge + binHz;
+        out.highVisible = out.highHz <= edge + binHz;
+        const double guard = binHz;
+        out.worstDb = std::max(product(out.lowHz, out.lowVisible),
+                               product(out.highHz, out.highVisible));
+        out.valid = out.lowHz > 60.0 && out.highHz > 60.0
+            && std::abs(out.lowHz - a) > guard && std::abs(out.lowHz - b) > guard
+            && std::abs(out.highHz - a) > guard && std::abs(out.highHz - b) > guard
+            && out.worstDb < -6.0;
+        if (out.valid) {
+            m_imd3 = out;
+        }
+    }
+
+    void drawSpectrum(QPainter& p, const QRectF& r)
+    {        p.fillRect(r, m_classic ? QColor(0x10, 0x10, 0x10)
+                                : QColor(0x08, 0x12, 0x0d));
+        p.setPen(QPen(m_classic ? QColor(0x40, 0x40, 0x40)
+                                : QColor(0x2a, 0x4a, 0x38), 1));
         p.drawRect(r);
 
         const QRectF plot = r.adjusted(28, 18, -8, -16);
@@ -761,6 +993,22 @@ private:
                              .arg(m_peakHz / 1000.0, 0, 'f', 1)
                              .arg(m_spanHz / 1000.0, 0, 'f', 0)
                        : QStringLiteral("Output Spectrum  waiting for fast samples"));
+
+        // Voice/CW/AM cleanliness (shoulder) works on speech; IMD3 appears
+        // only when a comparable two-tone pair is present.
+        QString measure;
+        if (m_imd3.valid) {
+            measure += QStringLiteral("IMD3 %1 dBc").arg(m_imd3.worstDb, 0, 'f', 1);
+        }
+        if (m_quality.valid) {
+            if (!measure.isEmpty()) { measure += QStringLiteral("   "); }
+            measure += QStringLiteral("Shdr %1 dBc").arg(m_quality.shoulderDb, 0, 'f', 1);
+        }
+        if (!measure.isEmpty()) {
+            p.setPen(QColor(0xff, 0xd2, 0x4a));
+            p.drawText(QRectF(r.left() + 6, r.top() + 2, r.width() - 12, 14),
+                       Qt::AlignRight | Qt::AlignVCenter, measure);
+        }
 
         p.setPen(QColor(0x1f, 0x33, 0x28));
         for (int i = 0; i <= 4; ++i) {
@@ -804,6 +1052,8 @@ private:
     WaveNodeReadings m_r;
     QVector<double> m_spectrumDb;
     QVector<double> m_accumDb;
+    SpectrumQuality m_quality;
+    SpectrumImd3 m_imd3;
     int m_accumCount = 0;
     int m_averageFrames = 4;
     double m_floorDb = -100.0;
@@ -816,8 +1066,10 @@ private:
     QLabel* m_status = nullptr;
     QPushButton* m_editButton = nullptr;
     QPushButton* m_resetButton = nullptr;
+    QComboBox* m_styleBox = nullptr;
     QVector<Item> m_items;
     QString m_selected;
+    bool m_classic = false;
     int m_dragIndex = -1;
     bool m_resizing = false;
     bool m_edit = false;

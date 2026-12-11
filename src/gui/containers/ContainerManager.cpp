@@ -3734,9 +3734,113 @@ void ContainerManager::showDuplicate(ContainerDocument& copy, const ContainerDoc
     copy.screen = screenForNewWindow(copy.geometry);
 }
 
+namespace {
+
+QString requestedWaveNodePanelStyle()
+{
+    const QString value = AppSettings::instance()
+                              .value(QStringLiteral("Helpers/WaveNodePanel"))
+                              .toString().trimmed().toLower();
+    return value == QLatin1String("modern") ? QStringLiteral("modern")
+                                            : QStringLiteral("classic");
+}
+
+// A WaveNode helper window keeps the layout's aspect while it changes style.
+// Classic is the imported Thetis face (1039x419); Modern is the WaveNode
+// 2026.12.11 face (1120x400).
+QRect fitWaveNodeWindow(const QRect& current, bool modern)
+{
+    const double aspect = modern ? 1120.0 / 400.0 : 1039.0 / 419.0;
+    QRect rect = current.isValid() ? current : QRect(240, 180, 840, 300);
+    if (rect.width() < 640) { rect.setWidth(640); }
+    rect.setHeight(qMax(240, qRound(rect.width() / aspect)));
+    return rect;
+}
+
+void setMeterRect(ContainerDocument& container, const QString& name, const QRectF& rect)
+{
+    for (ContentEntry& entry : container.contents) {
+        if (entry.name != name) { continue; }
+        entry.canvasRect = rect;
+        QJsonObject properties = entry.config.value(QStringLiteral("properties")).toObject();
+        if (!properties.isEmpty()) {
+            properties[QStringLiteral("x")] = rect.x();
+            properties[QStringLiteral("y")] = rect.y();
+            properties[QStringLiteral("w")] = rect.width();
+            properties[QStringLiteral("h")] = rect.height();
+            entry.config[QStringLiteral("properties")] = properties;
+        }
+        return;
+    }
+}
+
+void setLegacyRect(ContainerDocument& container, const QString& name, const QRectF& rect)
+{
+    for (ContentEntry& entry : container.contents) {
+        if (entry.name != name) { continue; }
+        entry.canvasRect = rect;
+        QString raw = entry.config.value(QStringLiteral("legacyRecord")).toString();
+        QStringList fields = raw.split(QLatin1Char('|'));
+        if (fields.size() >= 5) {
+            fields[1] = QString::number(rect.x(), 'f', 6);
+            fields[2] = QString::number(rect.y(), 'f', 6);
+            fields[3] = QString::number(rect.width(), 'f', 6);
+            fields[4] = QString::number(rect.height(), 'f', 6);
+            entry.config[QStringLiteral("legacyRecord")] = fields.join(QLatin1Char('|'));
+        }
+        return;
+    }
+}
+
+// Rearrange the imported WaveNode items into the 2026.12.11 face. The item
+// types, bindings and button macros are unchanged, so every control keeps
+// working; only the placement (and the aspect of the window) changes.
+void applyModernWaveNodeLayout(ContainerDocument& container)
+{
+    // Gauges: left = amp in, right = amp out.
+    setMeterRect(container, QStringLiteral("RF Left"),  QRectF(0.0955, 0.2675, 0.1750, 0.4900));
+    setMeterRect(container, QStringLiteral("RF Right"), QRectF(0.7295, 0.2675, 0.1750, 0.4900));
+
+    // Four temperature bars along the bottom.
+    setMeterRect(container, QStringLiteral("Temp 1 C"), QRectF(0.0536, 0.7900, 0.1000, 0.1450));
+    setMeterRect(container, QStringLiteral("Temp 1 F"), QRectF(0.1607, 0.7900, 0.1000, 0.1450));
+    setMeterRect(container, QStringLiteral("Temp 2 C"), QRectF(0.5714, 0.7900, 0.1000, 0.1450));
+    setMeterRect(container, QStringLiteral("Temp 2 F"), QRectF(0.6786, 0.7900, 0.1000, 0.1450));
+
+    // Captions above the temperature bars.
+    setLegacyRect(container, QStringLiteral("Overlay Temp 1 C"), QRectF(0.0536, 0.7550, 0.1000, 0.0300));
+    setLegacyRect(container, QStringLiteral("Overlay Temp 1 F"), QRectF(0.1607, 0.7550, 0.1000, 0.0300));
+    setLegacyRect(container, QStringLiteral("Overlay Temp 2 C"), QRectF(0.5714, 0.7550, 0.1000, 0.0300));
+    setLegacyRect(container, QStringLiteral("Overlay Temp 2 F"), QRectF(0.6786, 0.7550, 0.1000, 0.0300));
+
+    // Centre column: status, SWR, power, band and DC volts.
+    setLegacyRect(container, QStringLiteral("Overlay 36,39"), QRectF(0.2679, 0.2350, 0.4640, 0.0500));
+    setLegacyRect(container, QStringLiteral("Overlay 37,30"), QRectF(0.2679, 0.2950, 0.4640, 0.0700));
+    setLegacyRect(container, QStringLiteral("Overlay 36,48"), QRectF(0.2679, 0.3700, 0.4640, 0.0550));
+    setLegacyRect(container, QStringLiteral("Overlay 36,58"), QRectF(0.2679, 0.4350, 0.4640, 0.0300));
+    setLegacyRect(container, QStringLiteral("Overlay 36,65"), QRectF(0.2679, 0.4650, 0.4640, 0.0500));
+
+    // Gauge captions under the dials.
+    setLegacyRect(container, QStringLiteral("Overlay 14,60"), QRectF(0.0450, 0.7000, 0.2600, 0.0800));
+    setLegacyRect(container, QStringLiteral("Overlay 68,60"), QRectF(0.6950, 0.7000, 0.2600, 0.0800));
+
+    // Amp switches across the lower centre.
+    setLegacyRect(container, QStringLiteral("OTHER_BUTTONS"), QRectF(0.2946, 0.7500, 0.4100, 0.0650));
+
+    // Housekeeping buttons stay reachable along the top right.
+    setLegacyRect(container, QStringLiteral("SWR Protect + Reset"), QRectF(0.9100, 0.0600, 0.0800, 0.0500));
+    setLegacyRect(container, QStringLiteral("Hold"), QRectF(0.7600, 0.0600, 0.0700, 0.0500));
+    setLegacyRect(container, QStringLiteral("PK / AVG"), QRectF(0.8350, 0.0600, 0.0700, 0.0500));
+
+    container.config[QStringLiteral("waveNodePanel")] = QStringLiteral("modern");
+}
+
+} // namespace
+
 QString ContainerManager::ensureHelperContainer(const QString& typeId, const QString& title,
                                                 bool linkedHfAuto, bool linkedWaveNode,
-                                                const QString& thetisDatPath)
+                                                const QString& thetisDatPath,
+                                                const QRect& preferredGeometry)
 {
     if (!m_store || m_reconciling) { return {}; }
     // A helper container imported by an older build is replaced, so its item
@@ -3797,6 +3901,12 @@ QString ContainerManager::ensureHelperContainer(const QString& typeId, const QSt
             staleImport = i;
             break;
         }
+        if (typeId == QLatin1String("helper.wavenode")
+            && c.config.value(QStringLiteral("waveNodePanel")).toString()
+                != requestedWaveNodePanelStyle()) {
+            staleImport = i;
+            break;
+        }
         bool renamed = false;
         if (typeId == QLatin1String("helper.wavenode_spectrum")
             && c.name == QLatin1String("Amp-Out Spectrum")) {
@@ -3843,7 +3953,31 @@ QString ContainerManager::ensureHelperContainer(const QString& typeId, const QSt
                 // The saved "minimises" flag also collapses the window to
                 // its minimum before it is shown.
                 container.config[QStringLiteral("containerMinimises")] = false;
-                if (!container.geometry.isValid() || container.geometry.width() <= 0
+                const bool modernWaveNode = typeId == QLatin1String("helper.wavenode")
+                    && requestedWaveNodePanelStyle() == QLatin1String("modern");
+                if (modernWaveNode) {
+                    applyModernWaveNodeLayout(container);
+                } else {
+                    container.config[QStringLiteral("waveNodePanel")] = QStringLiteral("classic");
+                }
+                if (preferredGeometry.isValid()) {
+                    container.geometry = preferredGeometry;
+                    const ScreenInfo screen = m_screens
+                        ? m_screens->screenFor(container.geometry) : ScreenInfo{};
+                    const QRect available = screen.available.isValid()
+                        ? screen.available : screen.geometry;
+                    if (available.isValid()) {
+                        container.geometry.moveTopLeft(QPoint(
+                            qBound(available.left(),
+                                   container.geometry.left(),
+                                   qMax(available.left(),
+                                        available.right() - container.geometry.width())),
+                            qBound(available.top(),
+                                   container.geometry.top(),
+                                   qMax(available.top(),
+                                        available.bottom() - container.geometry.height()))));
+                    }
+                } else if (!container.geometry.isValid() || container.geometry.width() <= 0
                     || container.geometry.height() <= 0) {
                     container.geometry = typeId.contains(QLatin1String("hfauto"))
                         ? QRect(940, 180, 520, 320) : QRect(240, 180, 660, 480);
@@ -3902,6 +4036,9 @@ QString ContainerManager::ensureHelperContainer(const QString& typeId, const QSt
     container.linkedWaveNode = linkedWaveNode;
     container.config[QStringLiteral("rxSource")] = 1;
     container.config[QStringLiteral("helperContainer")] = typeId;
+    if (typeId == QLatin1String("helper.wavenode")) {
+        container.config[QStringLiteral("waveNodePanel")] = requestedWaveNodePanelStyle();
+    }
     ContentEntry entry;
     entry.id = QUuid::createUuid().toString(QUuid::WithoutBraces);
     entry.typeId = typeId;
@@ -3915,6 +4052,42 @@ QString ContainerManager::ensureHelperContainer(const QString& typeId, const QSt
     keepNewWindowPlace(container.id);
     showHelperContainer(container.id);
     return container.id;
+}
+
+void ContainerManager::setWaveNodePanelStyle(const QString& style)
+{
+    const QString wanted = style.compare(QLatin1String("modern"), Qt::CaseInsensitive) == 0
+        ? QStringLiteral("modern") : QStringLiteral("classic");
+    AppSettings::instance().setValue(QStringLiteral("Helpers/WaveNodePanel"), wanted);
+    // Applying it rebuilds the panel, so it waits for a quiet moment and for
+    // the helper to be on (nothing is shown while the helper is off).
+    if (!m_store || m_reconciling
+        || !HelperApps::instance().enabled(HelperApps::Helper::WaveNode)) {
+        return;
+    }
+
+    QString oldId;
+    QRect geometry;
+    const WorkspaceDocument document = m_store->snapshot();
+    for (const ContainerDocument& c : document.containers) {
+        if (c.config.value(QStringLiteral("helperContainer")).toString()
+            == QLatin1String("helper.wavenode")) {
+            oldId = c.id;
+            geometry = c.geometry;
+            break;
+        }
+    }
+    if (!oldId.isEmpty()) {
+        const QRect live = liveGeometry(oldId);
+        if (live.isValid()) { geometry = live; }
+        destroyContainer(oldId);
+    }
+    ensureHelperContainer(QStringLiteral("helper.wavenode"), tr("WaveNode"), false, true,
+                          QCoreApplication::applicationDirPath()
+                              + QStringLiteral("/Container Files/WaveNode-good.dat"),
+                          geometry.isValid()
+                              ? fitWaveNodeWindow(geometry, wanted == QLatin1String("modern"))
+                              : QRect());
 }
 
 void ContainerManager::showHelperContainer(const QString& id)

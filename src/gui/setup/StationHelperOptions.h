@@ -6,6 +6,7 @@
 #include <QWidget>
 
 class QCheckBox;
+class QComboBox;
 class QLabel;
 class QLineEdit;
 class QSpinBox;
@@ -31,6 +32,7 @@ private:
     void openScriptFolder(QLineEdit* edit, const QString& fallback);
 
     QCheckBox* m_hfFollow = nullptr;
+    QComboBox* m_wavePanel = nullptr;
     QLabel* m_waveStatus = nullptr;
     QLabel* m_hfStatus = nullptr;
     QString m_waveFault;

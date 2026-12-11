@@ -6,6 +6,7 @@
 #include "gui/ScriptRunner.h"
 #include <QApplication>
 #include <QCheckBox>
+#include <QComboBox>
 #include <QDir>
 #include <QFile>
 #include <QFileDialog>
@@ -61,6 +62,30 @@ StationHelperOptions::StationHelperOptions(RadioModel* model, QWidget* parent)
     auto* waveNodeInfo = new QLabel(tr("WaveNode: enabled from Containers → Helpers."), helperGroup);
     waveNodeInfo->setWordWrap(true);
     helperForm->addRow(waveNodeInfo);
+
+    // Two faces for the same meters. Classic is the imported Thetis layout;
+    // Modern is the WaveNode 2026.12.11 arrangement. Switching rebuilds the
+    // WaveNode container where it stands, keeping its position and aspect.
+    m_wavePanel = new QComboBox(helperGroup);
+    m_wavePanel->addItem(tr("Classic (Nereus container)"), QStringLiteral("classic"));
+    m_wavePanel->addItem(tr("Modern (WaveNode 2026.12.11)"), QStringLiteral("modern"));
+    m_wavePanel->setToolTip(tr("Classic keeps the imported Thetis meter layout. "
+                               "Modern rearranges the same meters, temperatures, buttons "
+                               "and output-spectrum link into the WaveNode 2026.12.11 face."));
+    m_wavePanel->setCurrentIndex(
+        settings.value(QStringLiteral("Helpers/WaveNodePanel"), QStringLiteral("classic"))
+                .toString().compare(QLatin1String("modern"), Qt::CaseInsensitive) == 0
+            ? 1 : 0);
+    helperForm->addRow(tr("WaveNode panel"), m_wavePanel);
+    connect(m_wavePanel, &QComboBox::currentIndexChanged, this, [this](int index) {
+        if (!m_wavePanel) { return; }
+        const QString style = m_wavePanel->itemData(index).toString();
+        AppSettings::instance().setValue(QStringLiteral("Helpers/WaveNodePanel"), style);
+        if (auto* manager = qApp->findChild<ContainerManager*>()) {
+            manager->setWaveNodePanelStyle(style);
+        }
+    });
+
     m_waveStatus = new QLabel(helperGroup);
     m_waveStatus->setWordWrap(true);
     helperForm->addRow(tr("Status:"), m_waveStatus);
