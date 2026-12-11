@@ -1613,6 +1613,7 @@ public:
         : QWidget(parent), m_preview(preview)
     {
         setMinimumSize(480, 220);
+        setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
         setMouseTracking(true);
         m_spectrum = new WaveNodeSpectrumPanel(this, preview);
         m_spectrum->hide();

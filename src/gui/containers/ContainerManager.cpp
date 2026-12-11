@@ -4039,10 +4039,41 @@ QString ContainerManager::ensureWaveNodeModernContainer()
 {
     if (!m_store || m_reconciling) { return {}; }
     WorkspaceDocument document = m_store->snapshot();
+
+    // The Modern panel takes the Classic container's place: same strip/edge
+    // or the same floating rectangle, so switching does not move it out of
+    // the main console.
+    ContainerDocument classic;
+    bool haveClassic = false;
+    for (const ContainerDocument& c : document.containers) {
+        if (c.config.value(QStringLiteral("helperContainer")).toString()
+            == QLatin1String("helper.wavenode")) {
+            classic = c;
+            haveClassic = true;
+            break;
+        }
+    }
+    const auto adoptPlace = [&](ContainerDocument& c) {
+        if (!haveClassic) { return; }
+        c.dockMode = classic.dockMode;
+        c.edge = classic.edge;
+        c.anchor = classic.anchor;
+        c.geometry = classic.geometry;
+        c.screen = classic.screen;
+        c.geometryPane = classic.geometryPane;
+        c.home = classic.home;
+    };
+
     for (ContainerDocument& c : document.containers) {
         if (c.config.value(QStringLiteral("helperContainer")).toString()
             == QLatin1String("helper.wavenode_modern")) {
             c.visible = true;
+            c.fillHeight = true;
+            adoptPlace(c);
+            if (!haveClassic
+                && (c.geometry.width() < 900 || c.geometry.height() < 320)) {
+                c.geometry = QRect(240, 140, 1120, 400);
+            }
             c.config[QStringLiteral("hiddenByMacro")] = false;
             commitWorkspace(document, document.revision);
             showHelperContainer(c.id);
@@ -4054,8 +4085,10 @@ QString ContainerManager::ensureWaveNodeModernContainer()
     container.id = QUuid::createUuid().toString(QUuid::WithoutBraces);
     container.name = tr("WaveNode (Modern)");
     container.layout = ContentLayout::VerticalStack;
+    container.fillHeight = true;
     container.dockMode = DockMode::Floating;
-    container.geometry = QRect(280, 180, 840, 300);
+    container.geometry = QRect(240, 140, 1120, 400);
+    adoptPlace(container);
     container.visible = true;
     container.linkedWaveNode = true;
     container.config[QStringLiteral("helperContainer")] = QStringLiteral("helper.wavenode_modern");
@@ -4072,6 +4105,8 @@ QString ContainerManager::ensureWaveNodeModernContainer()
     }
     keepNewWindowPlace(container.id);
     showHelperContainer(container.id);
+    QTimer::singleShot(0, this, [this, id = container.id] { showHelperContainer(id); });
+    QTimer::singleShot(150, this, [this, id = container.id] { showHelperContainer(id); });
     return container.id;
 }
 
@@ -4085,32 +4120,54 @@ void ContainerManager::setWaveNodePanelStyle(const QString& style)
         return;
     }
 
-    // Classic and Modern are separate containers. Ensuring both keeps the
-    // shipped cross-meter face untouched and makes the switch a visibility
-    // change rather than a relayout.
-    const QString classicId = ensureHelperContainer(
-        QStringLiteral("helper.wavenode"), tr("WaveNode"), false, true,
-        QCoreApplication::applicationDirPath()
-            + QStringLiteral("/Container Files/WaveNode-good.dat"));
-    const QString modernId = ensureWaveNodeModernContainer();
+    QString classicId;
+    QString modernId;
+    const WorkspaceDocument snapshot = m_store->snapshot();
+    for (const ContainerDocument& c : snapshot.containers) {
+        const QString marker = c.config.value(QStringLiteral("helperContainer")).toString();
+        if (marker == QLatin1String("helper.wavenode")) { classicId = c.id; }
+        else if (marker == QLatin1String("helper.wavenode_modern")) { modernId = c.id; }
+    }
 
-    WorkspaceDocument document = m_store->snapshot();
-    for (ContainerDocument& c : document.containers) {
-        if (c.id == classicId) {
-            c.visible = wanted == QLatin1String("classic");
-            c.config[QStringLiteral("waveNodePanel")] = QStringLiteral("classic");
-        } else if (c.id == modernId) {
-            c.visible = wanted == QLatin1String("modern");
-            c.config[QStringLiteral("waveNodePanel")] = QStringLiteral("modern");
+    if (wanted == QLatin1String("classic")) {
+        if (classicId.isEmpty()) {
+            classicId = ensureHelperContainer(
+                QStringLiteral("helper.wavenode"), tr("WaveNode"), false, true,
+                QCoreApplication::applicationDirPath()
+                    + QStringLiteral("/Container Files/WaveNode-good.dat"));
         }
-    }
-    commitWorkspace(document, document.revision);
-    for (const QString& id : {classicId, modernId}) {
-        if (ContainerWidget* w = container(id)) {
-            w->setWaveNodePanelStyleName(wanted);
+        if (!modernId.isEmpty()) { setContainerVisible(modernId, false); }
+        if (!classicId.isEmpty()) {
+            setContainerVisible(classicId, true);
+            showHelperContainer(classicId);
         }
+    } else {
+        if (modernId.isEmpty()) { modernId = ensureWaveNodeModernContainer(); }
+        if (modernId.isEmpty()) {
+            // Modern could not be made: keep the shipped Classic panel up.
+            if (!classicId.isEmpty()) {
+                setContainerVisible(classicId, true);
+                showHelperContainer(classicId);
+            }
+            return;
+        }
+        if (!container(modernId)) {
+            // The container document exists but its widget is not built yet.
+            // Do not hide Classic; try again shortly.
+            QTimer::singleShot(200, this, [this] { setWaveNodePanelStyle(QStringLiteral("modern")); });
+            return;
+        }
+        if (!classicId.isEmpty()) { setContainerVisible(classicId, false); }
+        setContainerVisible(modernId, true);
+        showHelperContainer(modernId);
     }
-    showHelperContainer(wanted == QLatin1String("modern") ? modernId : classicId);
+
+    if (ContainerWidget* w = container(classicId)) {
+        w->setWaveNodePanelStyleName(wanted);
+    }
+    if (ContainerWidget* w = container(modernId)) {
+        w->setWaveNodePanelStyleName(wanted);
+    }
 }
 
 void ContainerManager::showHelperContainer(const QString& id)
