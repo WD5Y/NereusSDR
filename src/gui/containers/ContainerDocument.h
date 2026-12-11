@@ -1,4 +1,5 @@
 #pragma once
+#include <QMetaType>
 // no-port-check: NereusSDR-original GUI presentation value records.
 // Modification history (NereusSDR):
 //   2026-12-03 - qrzCollapsed: a Place Free or popped-out QRZ lookup was
@@ -187,3 +188,7 @@ struct CommitResult {
 };
 
 } // namespace NereusSDR
+
+// Declared where ContentEntry is defined: applet signals carry it, so every
+// translation unit that includes an applet header must see the metatype.
+Q_DECLARE_METATYPE(NereusSDR::ContentEntry)

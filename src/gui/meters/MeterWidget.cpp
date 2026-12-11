@@ -209,6 +209,7 @@ mw0lge@grange-lane.co.uk
 #include <QToolTip>
 #include <QResizeEvent>
 #include <algorithm>
+#include <cmath>
 #include <limits>
 #include <QMouseEvent>
 #include <QKeyEvent>
@@ -951,6 +952,8 @@ void MeterWidget::setLegacyEditEnabled(bool on)
         m_legacyDragging = false;
         m_legacyDragItem = nullptr;
         m_legacyDragGroup.clear();
+        m_legacyResizing = false;
+        m_legacyResizeItem = nullptr;
     }
     setCursor(on ? Qt::OpenHandCursor : Qt::ArrowCursor);
 }
@@ -1008,6 +1011,29 @@ void MeterWidget::mousePressEvent(QMouseEvent* event){
             m_legacyCycleLast = nullptr;
             m_legacyCyclePos = pos;
         }
+        // Lower-right corner: resize this block instead of moving it.
+        MeterItem* cornerItem = nullptr;
+        double cornerDistance = 14.0;
+        for (MeterItem* item : hits) {
+            const QRectF r(item->x() * w, item->y() * h,
+                           item->itemWidth() * w, item->itemHeight() * h);
+            const double dx = std::abs(pos.x() - r.right());
+            const double dy = std::abs(pos.y() - r.bottom());
+            if (dx <= 12.0 && dy <= 12.0 && dx + dy < cornerDistance) {
+                cornerItem = item;
+                cornerDistance = dx + dy;
+            }
+        }
+        if (cornerItem) {
+            cornerItem->clearStackMetadata();
+            m_legacyResizing = true;
+            m_legacyResizeItem = cornerItem;
+            m_legacyResizeStart = QRectF(cornerItem->x(), cornerItem->y(),
+                                         cornerItem->itemWidth(), cornerItem->itemHeight());
+            m_legacyResizeStartPos = pos;
+            setCursor(Qt::SizeFDiagCursor);
+            return;
+        }
         if (best) {
             MeterItem* item = best;
             // A manual move takes the block out of any stack row; otherwise a
@@ -1061,6 +1087,23 @@ void MeterWidget::mouseReleaseEvent(QMouseEvent* event)
     const int h = height();
     const QPointF pos = event->position();
 
+    if (m_legacyResizing && event->button() == Qt::LeftButton) {
+        m_legacyResizing = false;
+        if (m_legacyResizeItem) {
+            const QString id = m_legacyResizeItem->property("containerEntryId").toString();
+            if (!id.isEmpty()) {
+                emit legacyGeometryEdited(id,
+                    QRectF(m_legacyResizeItem->x(), m_legacyResizeItem->y(),
+                           m_legacyResizeItem->itemWidth(), m_legacyResizeItem->itemHeight()),
+                    m_legacyResizeItem->serialize());
+            }
+        }
+        m_legacyResizeItem = nullptr;
+        setCursor(Qt::OpenHandCursor);
+        invalidateGeometry();
+        return;
+    }
+
     if (m_legacyDragging && event->button() == Qt::LeftButton) {
         m_legacyDragging = false;
         const auto report = [this](MeterItem* item) {
@@ -1099,6 +1142,26 @@ void MeterWidget::mouseMoveEvent(QMouseEvent* event)
     const int w = width();
     const int h = height();
     const QPointF pos = event->position();
+
+    if (m_legacyResizing && m_legacyResizeItem && (event->buttons() & Qt::LeftButton)) {
+        const double dx = (pos.x() - m_legacyResizeStartPos.x()) / std::max(1, w);
+        const double dy = (pos.y() - m_legacyResizeStartPos.y()) / std::max(1, h);
+        const double x = m_legacyResizeStart.x();
+        const double y = m_legacyResizeStart.y();
+        const double minW = 24.0 / std::max(1, w);
+        const double minH = 24.0 / std::max(1, h);
+        const double width = std::clamp(m_legacyResizeStart.width() + dx, minW,
+                                        std::max(minW, 1.0 - x));
+        const double height = std::clamp(m_legacyResizeStart.height() + dy, minH,
+                                         std::max(minH, 1.0 - y));
+        m_legacyResizeItem->setRect(static_cast<float>(x), static_cast<float>(y),
+                                    static_cast<float>(width), static_cast<float>(height));
+        if (!m_legacyPaintClock.isValid() || m_legacyPaintClock.elapsed() >= 40) {
+            invalidateGeometry();
+            m_legacyPaintClock.restart();
+        }
+        return;
+    }
 
     if (m_legacyDragging && m_legacyDragItem && (event->buttons() & Qt::LeftButton)) {
         const QPointF delta = pos - m_legacyDragStart;
@@ -1148,6 +1211,16 @@ void MeterWidget::mouseMoveEvent(QMouseEvent* event)
         }
     }
     m_hoverItem = hovered;
+    if (m_legacyEdit && !m_legacyDragging && !m_legacyResizing) {
+        bool corner = false;
+        if (hovered) {
+            const QRectF rect(hovered->x() * w, hovered->y() * h,
+                              hovered->itemWidth() * w, hovered->itemHeight() * h);
+            corner = std::abs(pos.x() - rect.right()) <= 12.0
+                  && std::abs(pos.y() - rect.bottom()) <= 12.0;
+        }
+        setCursor(corner ? Qt::SizeFDiagCursor : Qt::OpenHandCursor);
+    }
 
     for (int i = m_items.size() - 1; i >= 0; --i) {
         MeterItem* item = m_items[i];
@@ -1210,6 +1283,25 @@ void MeterWidget::drawItems(QPainter& p)
     for (MeterItem* item : m_items) {
         if (!shouldRender(item)) { continue; }
         item->paint(p, w, h);
+    }
+    if (m_legacyEdit) {
+        // The arrange grip: a small lower-right square on every movable block.
+        p.save();
+        p.setRenderHint(QPainter::Antialiasing, false);
+        for (MeterItem* item : m_items) {
+            if (!item || !shouldRender(item)) { continue; }
+            if (item->property("containerEntryId").toString().isEmpty()) { continue; }
+            const QRect rect(static_cast<int>(item->x() * w),
+                             static_cast<int>(item->y() * h),
+                             static_cast<int>(item->itemWidth() * w),
+                             static_cast<int>(item->itemHeight() * h));
+            if (rect.width() < 16 || rect.height() < 16) { continue; }
+            const QRect handle(rect.right() - 7, rect.bottom() - 7, 8, 8);
+            p.fillRect(handle, QColor(0xF2, 0xF2, 0xF2, 220));
+            p.setPen(QColor(0x20, 0x20, 0x20, 230));
+            p.drawRect(handle.adjusted(0, 0, -1, -1));
+        }
+        p.restore();
     }
     drawUnavailableVeils(p);
     drawFadeVeils(p);

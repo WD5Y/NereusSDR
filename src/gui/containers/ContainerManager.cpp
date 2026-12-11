@@ -4407,15 +4407,13 @@ void ContainerManager::setWaveNodePanelStyle(const QString& style)
     // items and record the choice; there is no legacy canvas to re-import.
     if (auto* applet = qobject_cast<WaveNodeApplet*>(
             m_registry ? m_registry->singletonView(QStringLiteral("applet:wavenode")) : nullptr)) {
+        // Presentation-only: the applet swaps its meter items in place. Do
+        // not commit/re-show the container, which would reflow the pane and
+        // change the window size for no layout reason.
         applet->setPanelStyle(wanted);
-        target.config[QStringLiteral("waveNodePanel")] = wanted;
-        target.config[QStringLiteral("waveNodeLayoutVersion")] =
-            wanted == QLatin1String("modern") ? 2 : 1;
-        commitWorkspace(document, document.revision);
         if (ContainerWidget* w = container(classicId)) {
             w->setWaveNodePanelStyleName(wanted);
         }
-        showHelperContainer(classicId);
         return;
     }
 
@@ -4504,6 +4502,34 @@ void ContainerManager::repairWaveNodeLayout()
                     }
                 });
                 applet->setProperty("waveFacePersist", true);
+            }
+        }
+        if (auto* applet = qobject_cast<HfAutoApplet*>(
+                m_registry->singletonView(QStringLiteral("applet:hfauto")))) {
+            if (!applet->property("hfFacePersist").toBool()) {
+                connect(applet, &HfAutoApplet::faceChanged, this,
+                        [this](const QVector<ContentEntry>& face) {
+                    if (!m_store) { return; }
+                    WorkspaceDocument doc = m_store->snapshot();
+                    for (ContainerDocument& c : doc.containers) {
+                        if (c.config.value(QStringLiteral("helperContainer")).toString()
+                            != QLatin1String("helper.hfauto")) {
+                            continue;
+                        }
+                        if (c.contents.size() != 1
+                            || c.contents.first().typeId != QLatin1String("applet:hfauto")) {
+                            break;
+                        }
+                        QJsonArray array;
+                        for (const ContentEntry& entry : face) {
+                            array.append(faceEntryToJson(entry));
+                        }
+                        c.contents.first().extensions[QStringLiteral("hfAutoFace")] = array;
+                        commitWorkspace(doc, doc.revision);
+                        break;
+                    }
+                });
+                applet->setProperty("hfFacePersist", true);
             }
         }
         if (!changed) { return; }

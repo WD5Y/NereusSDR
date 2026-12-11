@@ -11,6 +11,9 @@
 
 #include <QVector>
 
+class QContextMenuEvent;
+class QEvent;
+class QShowEvent;
 class QVBoxLayout;
 
 namespace NereusSDR {
@@ -30,21 +33,32 @@ public:
     void syncFromModel() override {}
 
     void setFace(const QVector<ContentEntry>& contents);
-    QSize sizeHint() const override { return QSize(720, 220); }
-    QSize minimumSizeHint() const override { return QSize(560, 180); }
+    // Same arrange mode as the WaveNode panel.
+    void setItemEditEnabled(bool enabled);
+    QSize sizeHint() const override { return QSize(600, 220); }
+    QSize minimumSizeHint() const override { return QSize(420, 160); }
     MeterWidget* canvas() const { return m_canvas; }
 
 signals:
     void canvasChanged(MeterWidget* canvas);
+    void faceChanged(const QVector<ContentEntry>& face);
+
+protected:
+    void contextMenuEvent(QContextMenuEvent* event) override;
+    bool eventFilter(QObject* watched, QEvent* event) override;
+    void showEvent(QShowEvent* event) override;
 
 private:
     void rebuild();
+    void showContextMenu(QContextMenuEvent* event);
 
     QVBoxLayout* m_layout{nullptr};
     HfAutoControls* m_controls{nullptr};
     MeterWidget* m_canvas{nullptr};
     ContainerContentRegistry* m_registry{nullptr};
     QVector<ContentEntry> m_face;
+    bool m_editing{false};
+    bool m_helperStarted{false};
 };
 
 } // namespace NereusSDR

@@ -290,7 +290,7 @@ void WaveNodeApplet::rebuild()
 
     // The face was designed for a wide, shallow strip. Keep a sensible floor
     // so the native container does not squeeze the readouts into each other.
-    setMinimumSize(640, 240);
+    setMinimumSize(420, 220);
     m_canvas->show();
     emit canvasChanged(m_canvas);
 }
@@ -312,6 +312,9 @@ void WaveNodeApplet::contextMenuEvent(QContextMenuEvent* event)
 
 void WaveNodeApplet::showContextMenu(QContextMenuEvent* event)
 {
+    // The applet's flag is the source of truth; reconcile the canvas before
+    // showing the switch so a stale canvas cannot keep dragging enabled.
+    if (m_canvas) { m_canvas->setLegacyEditEnabled(m_editing); }
     QMenu menu(this);
     auto* meters = menu.addMenu(tr("WaveNode meters"));
     const auto addStyle = [&](const QString& text, const QString& value) {
@@ -334,11 +337,12 @@ void WaveNodeApplet::showContextMenu(QContextMenuEvent* event)
     addUnit(tr("Fahrenheit"), QStringLiteral("F"));
 
     menu.addSeparator();
-    QAction* arrange = menu.addAction(tr("Arrange items"));
-    arrange->setCheckable(true);
-    arrange->setChecked(m_editing);
+    // One clear switch. Use the applet's own state, never the action's
+    // checked argument: a stale checked flag must not leave arrange mode on.
+    QAction* arrange = menu.addAction(m_editing ? tr("Finish arranging")
+                                                : tr("Arrange items"));
     connect(arrange, &QAction::triggered, this,
-            [this](bool on) { setItemEditEnabled(on); });
+            [this] { setItemEditEnabled(!m_editing); });
 
     menu.exec(event->globalPos());
     event->accept();

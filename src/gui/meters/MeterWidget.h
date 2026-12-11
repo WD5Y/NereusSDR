@@ -339,6 +339,11 @@ private:
     QPointer<MeterItem> m_legacyDragItem;
     QPointF m_legacyDragStart;
     QRectF m_legacyStartRect;
+    // Lower-right corner drag: the same arrange mode also resizes the block.
+    bool m_legacyResizing{false};
+    QPointer<MeterItem> m_legacyResizeItem;
+    QPointF m_legacyResizeStartPos;
+    QRectF m_legacyResizeStart;
     // Members moving with the grabbed block: a move group (legacyMoveGroup)
     // or a single linked partner (legacyMovePartner, older workspaces).
     QVector<QPair<QPointer<MeterItem>, QRectF>> m_legacyDragGroup;

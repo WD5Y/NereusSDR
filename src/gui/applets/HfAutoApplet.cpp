@@ -3,11 +3,16 @@
 
 #include "HfAutoApplet.h"
 
+#include "gui/HelperApps.h"
 #include "gui/containers/ContainerContentRegistry.h"
 #include "gui/containers/HfAutoControls.h"
 #include "gui/meters/MeterItem.h"
 #include "gui/meters/MeterWidget.h"
 
+#include <QContextMenuEvent>
+#include <QEvent>
+#include <QMenu>
+#include <QShowEvent>
 #include <QVBoxLayout>
 
 namespace NereusSDR {
@@ -45,18 +50,75 @@ void HfAutoApplet::rebuild()
     m_canvas->setObjectName(QStringLiteral("hfAutoNativeCanvas"));
     m_canvas->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
     m_canvas->setMinimumHeight(160);
+    m_canvas->installEventFilter(this);
+    m_canvas->setLegacyEditEnabled(m_editing);
+    connect(m_canvas, &MeterWidget::legacyGeometryEdited, this,
+            [this](const QString& id, const QRectF& rect, const QString& record) {
+        for (ContentEntry& entry : m_face) {
+            if (entry.id != id) { continue; }
+            entry.canvasRect = rect;
+            entry.config[QStringLiteral("legacyRecord")] = record;
+            emit faceChanged(m_face);
+            break;
+        }
+    });
     m_layout->addWidget(m_canvas);
 
     for (const ContentEntry& entry : m_face) {
         if (!entry.visible) { continue; }
         if (MeterItem* item = m_registry->createMeterItem(entry, m_canvas)) {
+            item->setProperty("containerEntryId", entry.id);
             m_canvas->addItem(item);
         }
     }
 
-    setMinimumSize(560, 180);
+    setMinimumSize(420, 160);
     m_canvas->show();
     emit canvasChanged(m_canvas);
+}
+
+void HfAutoApplet::setItemEditEnabled(bool enabled)
+{
+    m_editing = enabled;
+    if (m_canvas) { m_canvas->setLegacyEditEnabled(enabled); }
+}
+
+bool HfAutoApplet::eventFilter(QObject* watched, QEvent* event)
+{
+    if (watched == m_canvas && event->type() == QEvent::ContextMenu) {
+        showContextMenu(static_cast<QContextMenuEvent*>(event));
+        return true;
+    }
+    return AppletWidget::eventFilter(watched, event);
+}
+
+void HfAutoApplet::contextMenuEvent(QContextMenuEvent* event)
+{
+    showContextMenu(event);
+    event->accept();
+}
+
+void HfAutoApplet::showEvent(QShowEvent* event)
+{
+    AppletWidget::showEvent(event);
+    if (m_helperStarted) { return; }
+    m_helperStarted = true;
+    // The MMIO helper still supplies QxG4.* and drives the tuner; its own
+    // window is redundant. It starts minimized (its config/--minimized).
+    QString error;
+    HelperApps::instance().start(HelperApps::Helper::HfAuto, &error);
+}
+
+void HfAutoApplet::showContextMenu(QContextMenuEvent* event)
+{
+    if (m_canvas) { m_canvas->setLegacyEditEnabled(m_editing); }
+    QMenu menu(this);
+    QAction* arrange = menu.addAction(m_editing ? tr("Finish arranging")
+                                                : tr("Arrange items"));
+    connect(arrange, &QAction::triggered, this,
+            [this] { setItemEditEnabled(!m_editing); });
+    menu.exec(event->globalPos());
+    event->accept();
 }
 
 } // namespace NereusSDR
