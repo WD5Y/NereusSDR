@@ -750,8 +750,8 @@ private:
                                            : QStringLiteral("Hold Off"), m_hold);
             break;
         case ButtonPeakAvg:
-            drawButton(p, item.def, m_peakAvg ? QStringLiteral("Avg")
-                                              : QStringLiteral("Peak"), m_peakAvg);
+            drawButton(p, item.def, m_peakAvg ? QStringLiteral("AVG")
+                                              : QStringLiteral("PK"), m_peakAvg);
             break;
         case ButtonProtect:
             drawButton(p, item.def, m_protect ? QStringLiteral("Protect On")
