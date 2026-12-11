@@ -841,11 +841,13 @@ private:
             p.drawLine(inner, outer);
             if (major) {
                 // Offset the label off the needle line so the SWR 1.0 reading
-                // does not sit under the needle at rest.
+                // does not sit under the needle at rest, and clear the face
+                // behind it so the value stays readable.
                 const QPointF label = at(angle + 7.0, swrRadius - 16);
+                const QRectF box(label.x() - 16, label.y() - 6, 32, 12);
+                p.fillRect(box, QColor(0x1e, 0x1e, 0x1e));
                 p.setPen(QColor(0x7f, 0xe0, 0x7f));
-                p.drawText(QRectF(label.x() - 16, label.y() - 6, 32, 12),
-                           Qt::AlignCenter, QString::number(value, 'f', 1));
+                p.drawText(box, Qt::AlignCenter, QString::number(value, 'f', 1));
             }
         }
 
