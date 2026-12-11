@@ -1059,6 +1059,16 @@ void ContainerWidget::contextMenuEvent(QContextMenuEvent *event)
         addUnit(tr("Celsius"), QStringLiteral("C"));
         addUnit(tr("Fahrenheit"), QStringLiteral("F"));
     }
+    if (m_helperKind == QLatin1String("helper.wavenode")
+        || m_helperKind == QLatin1String("helper.hfauto")) {
+        QAction* arrange = menu.addAction(tr("Arrange items"));
+        arrange->setCheckable(true);
+        arrange->setChecked(m_helperArrange);
+        connect(arrange, &QAction::triggered, this, [this](bool on) {
+            m_helperArrange = on;
+            emit helperArrangeRequested(on);
+        });
+    }
     addGroupMenu(menu);
     menu.addAction(tr("Hide container (retain placement)"), this,
                    [this] { emit hideContainerRequested(); });

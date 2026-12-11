@@ -77,7 +77,7 @@ void HfAutoApplet::rebuild()
         }
     }
 
-    setMinimumSize(420, 160);
+    setMinimumSize(380, 180);
     m_canvas->show();
     emit canvasChanged(m_canvas);
 }

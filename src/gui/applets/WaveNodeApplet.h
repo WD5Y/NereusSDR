@@ -50,8 +50,8 @@ public:
 
     // Both faces use the same presentation size, so switching meters never
     // changes the container/window size.
-    QSize sizeHint() const override { return QSize(900, 300); }
-    QSize minimumSizeHint() const override { return QSize(640, 240); }
+    QSize sizeHint() const override { return QSize(900, 320); }
+    QSize minimumSizeHint() const override { return QSize(560, 240); }
 
     MeterWidget* canvas() const { return m_canvas; }
 

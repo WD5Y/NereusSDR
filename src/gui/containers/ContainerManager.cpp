@@ -3792,6 +3792,22 @@ void ContainerManager::wireContainer(ContainerWidget* container)
             [this](const QString& style) { setWaveNodePanelStyle(style); });
     connect(container, &ContainerWidget::waveNodeTempUnitRequested, this,
             [this](const QString& unit) { setWaveNodeTempUnit(unit); });
+    connect(container, &ContainerWidget::helperArrangeRequested, this,
+            [this, container](bool on) {
+        if (!container) { return; }
+        const QString kind = container->helperKind();
+        if (kind == QLatin1String("helper.wavenode")) {
+            if (auto* applet = qobject_cast<WaveNodeApplet*>(
+                    m_registry ? m_registry->singletonView(QStringLiteral("applet:wavenode")) : nullptr)) {
+                applet->setItemEditEnabled(on);
+            }
+        } else if (kind == QLatin1String("helper.hfauto")) {
+            if (auto* applet = qobject_cast<HfAutoApplet*>(
+                    m_registry ? m_registry->singletonView(QStringLiteral("applet:hfauto")) : nullptr)) {
+                applet->setItemEditEnabled(on);
+            }
+        }
+    });
     connect(container, &ContainerWidget::settingsRequested, this,
             [this, container]() {
         // The dialog opens once the menu that asked for it has returned,

@@ -545,6 +545,8 @@ signals:
     // WaveNode container: Celsius or Fahrenheit for the single temperature
     // item per module.
     void waveNodeTempUnitRequested(const QString& unit);
+    // Native helper face: mirror the applet's Arrange items switch.
+    void helperArrangeRequested(bool enabled);
     void dockedMoved();
     void dockModeChanged(DockMode mode);
     void titleBarVisibilityChanged(bool visible);
@@ -729,6 +731,7 @@ private:
     QPushButton* m_waveNodeSpecButton{nullptr};
     QPushButton* m_waveNodeStyleButton{nullptr};
     QString m_waveNodePanelStyle{QStringLiteral("classic")};
+    bool m_helperArrange{false};
     QWidget* m_resizeGrip{nullptr};
     QLabel* m_titleLabel{nullptr};
     QPushButton* m_btnFloat{nullptr};

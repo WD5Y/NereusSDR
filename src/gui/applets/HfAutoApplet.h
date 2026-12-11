@@ -36,8 +36,8 @@ public:
     void setBackgroundColor(const QString& colour);
     // Same arrange mode as the WaveNode panel.
     void setItemEditEnabled(bool enabled);
-    QSize sizeHint() const override { return QSize(600, 220); }
-    QSize minimumSizeHint() const override { return QSize(420, 160); }
+    QSize sizeHint() const override { return QSize(620, 240); }
+    QSize minimumSizeHint() const override { return QSize(380, 180); }
     MeterWidget* canvas() const { return m_canvas; }
 
 signals:

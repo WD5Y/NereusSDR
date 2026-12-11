@@ -290,7 +290,7 @@ void WaveNodeApplet::rebuild()
 
     // The face was designed for a wide, shallow strip. Keep a sensible floor
     // so the native container does not squeeze the readouts into each other.
-    setMinimumSize(420, 220);
+    setMinimumSize(560, 240);
     m_canvas->show();
     emit canvasChanged(m_canvas);
 }
