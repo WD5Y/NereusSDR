@@ -511,41 +511,41 @@ private:
 
     void buildItems()
     {
-        const QRectF gaugeIn = m_classic ? QRectF(60, 32, 250, 250)
+        const QRectF gaugeIn = m_classic ? QRectF(40, 10, 270, 270)
                                          : QRectF(107, 107, 196, 196);
-        const QRectF gaugeOut = m_classic ? QRectF(810, 32, 250, 250)
+        const QRectF gaugeOut = m_classic ? QRectF(810, 10, 270, 270)
                                           : QRectF(817, 107, 196, 196);
         // The housekeeping buttons are the same set on both faces; only the
         // row moves (top centre in Classic, under the amp row in Modern).
-        const QRectF hold = m_classic ? QRectF(410, 36, 90, 24)
-                                      : QRectF(330, 40, 92, 24);
-        const QRectF peakAvg = m_classic ? QRectF(508, 36, 90, 24)
-                                         : QRectF(430, 40, 92, 24);
-        const QRectF protect = m_classic ? QRectF(606, 36, 100, 24)
-                                         : QRectF(530, 40, 92, 24);
-        const QRectF reset = m_classic ? QRectF(714, 36, 86, 24)
-                                       : QRectF(630, 40, 92, 24);
+        const QRectF hold = m_classic ? QRectF(365, 36, 90, 24)
+                                      : QRectF(364, 40, 92, 24);
+        const QRectF peakAvg = m_classic ? QRectF(463, 36, 90, 24)
+                                         : QRectF(464, 40, 92, 24);
+        const QRectF protect = m_classic ? QRectF(561, 36, 100, 24)
+                                         : QRectF(564, 40, 92, 24);
+        const QRectF reset = m_classic ? QRectF(669, 36, 86, 24)
+                                       : QRectF(664, 40, 92, 24);
         m_items = {
             {QStringLiteral("gaugeIn"),  GaugeIn,  gaugeIn, QRectF(), true},
             {QStringLiteral("gaugeOut"), GaugeOut, gaugeOut, QRectF(), true},
             {QStringLiteral("temp1c"),   Temp1C,   QRectF(60, 316, 112, 58),   QRectF(), true},
             {QStringLiteral("temp1f"),   Temp1F,   QRectF(180, 316, 112, 58),  QRectF(), true},
-            {QStringLiteral("temp2c"),   Temp2C,   QRectF(640, 316, 112, 58),  QRectF(), true},
-            {QStringLiteral("temp2f"),   Temp2F,   QRectF(760, 316, 112, 58),  QRectF(), true},
-            {QStringLiteral("textSwr"),  TextSwr,  QRectF(300, 120, 520, 26),  QRectF(), true},
-            {QStringLiteral("textPwr"),  TextPwr,  QRectF(300, 148, 520, 20),  QRectF(), true},
-            {QStringLiteral("textBand"), TextBand, QRectF(300, 174, 520, 20),  QRectF(), true},
-            {QStringLiteral("textInfo"), TextInfo, QRectF(300, 212, 520, 16),  QRectF(), true},
-            {QStringLiteral("amp"),      ButtonAmp,  QRectF(330, 300, 92, 24), QRectF(), true},
-            {QStringLiteral("stby"),     ButtonStby, QRectF(430, 300, 92, 24), QRectF(), true},
-            {QStringLiteral("lo"),       ButtonLo,   QRectF(530, 300, 92, 24), QRectF(), true},
-            {QStringLiteral("pwr"),      ButtonPwr,  QRectF(630, 300, 92, 24), QRectF(), true},
+            {QStringLiteral("temp2c"),   Temp2C,   QRectF(828, 316, 112, 58),  QRectF(), true},
+            {QStringLiteral("temp2f"),   Temp2F,   QRectF(948, 316, 112, 58),  QRectF(), true},
+            {QStringLiteral("textSwr"),  TextSwr,  QRectF(310, 120, 500, 26),  QRectF(), true},
+            {QStringLiteral("textPwr"),  TextPwr,  QRectF(310, 148, 500, 20),  QRectF(), true},
+            {QStringLiteral("textBand"), TextBand, QRectF(310, 174, 500, 20),  QRectF(), true},
+            {QStringLiteral("textInfo"), TextInfo, QRectF(310, 212, 500, 16),  QRectF(), true},
+            {QStringLiteral("amp"),      ButtonAmp,  QRectF(364, 300, 92, 24), QRectF(), true},
+            {QStringLiteral("stby"),     ButtonStby, QRectF(464, 300, 92, 24), QRectF(), true},
+            {QStringLiteral("lo"),       ButtonLo,   QRectF(564, 300, 92, 24), QRectF(), true},
+            {QStringLiteral("pwr"),      ButtonPwr,  QRectF(664, 300, 92, 24), QRectF(), true},
             {QStringLiteral("hold"),     ButtonHold, hold, QRectF(), true},
             {QStringLiteral("peakAvg"),  ButtonPeakAvg, peakAvg, QRectF(), true},
             {QStringLiteral("protect"),  ButtonProtect, protect, QRectF(), true},
             {QStringLiteral("swrReset"), ButtonReset, reset, QRectF(), true},
-            {QStringLiteral("spectrumButton"), SpectrumButton, QRectF(300, 88, 520, 24), QRectF(), true},
-            {QStringLiteral("spectrumPanel"),  SpectrumPanel,  QRectF(300, 118, 520, 150), QRectF(), true},
+            {QStringLiteral("spectrumButton"), SpectrumButton, QRectF(310, 88, 500, 24), QRectF(), true},
+            {QStringLiteral("spectrumPanel"),  SpectrumPanel,  QRectF(310, 118, 500, 150), QRectF(), true},
         };
         for (Item& item : m_items) {
             item.rect = item.def;
@@ -693,8 +693,12 @@ private:
             const QString title = item.title.isEmpty()
                 ? (item.kind == GaugeOut ? QStringLiteral("Amp-OuT") : QStringLiteral("Amp-In"))
                 : item.title;
-            drawGauge(p, item.def.center(), item.def.width() / 2, fwd, swr, ref, have,
-                      maxWatts, title);
+            if (m_classic) {
+                drawCrossGauge(p, item.def, fwd, swr, ref, have, maxWatts, title);
+            } else {
+                drawGauge(p, item.def.center(), item.def.width() / 2, fwd, swr, ref, have,
+                          maxWatts, title);
+            }
             break;
         }
         case Temp1C: drawTemp(p, item, 0, false, 100, QStringLiteral("Temp 1 C")); break;
@@ -767,6 +771,112 @@ private:
             drawSpectrum(p, item.def);
             break;
         }
+    }
+
+    void drawCrossGauge(QPainter& p, const QRectF& face, double fwd, double swr,
+                        double ref, bool have, double maxWatts, const QString& title)
+    {
+        // Nereus cross-needle geometry: one pivot at the bottom centre, the
+        // forward-power arc sweeping up from the lower left and the SWR arc
+        // from the lower right; both meet at 12 o'clock.
+        p.fillRect(face, m_classic ? QColor(0x1e, 0x1e, 0x1e)
+                                   : QColor(0x0b, 0x14, 0x10));
+        const QPointF pivot(face.center().x(), face.top() + face.height() * 0.62);
+        const double radius = std::min(face.width() * 0.40, face.height() * 0.36);
+        const double powerStart = 200.0;
+        const double powerEnd = 90.0;
+        const double swrStart = -20.0;
+        const double swrEnd = 90.0;
+        const auto at = [&](double angle, double r) {
+            const double a = qDegreesToRadians(angle);
+            return QPointF(pivot.x() + std::cos(a) * r,
+                           pivot.y() - std::sin(a) * r);
+        };
+        const auto arc = [&](QPainter& painter, double from, double to, double r,
+                             const QColor& colour, double width) {
+            QPainterPath path;
+            constexpr int steps = 48;
+            for (int i = 0; i <= steps; ++i) {
+                const double angle = from + (to - from) * double(i) / steps;
+                const QPointF point = at(angle, r);
+                if (i == 0) { path.moveTo(point); } else { path.lineTo(point); }
+            }
+            painter.setPen(QPen(colour, width));
+            painter.drawPath(path);
+        };
+
+        const double swrRadius = radius - 12.0;
+        arc(p, powerStart, powerEnd, radius, QColor(0xd0, 0x40, 0x40), 2.6);
+        arc(p, swrStart, swrEnd, swrRadius, QColor(0x28, 0xa0, 0x3a), 2.6);
+
+        p.setFont(QFont(QStringLiteral("Segoe UI"), 7, QFont::DemiBold));
+        const auto powerT = [&](double t) { return powerStart + (powerEnd - powerStart) * t; };
+        const auto swrT = [&](double t) { return swrStart + (swrEnd - swrStart) * t; };
+        // Nereus inks a tick at every calibration point and labels only the
+        // sparse set (0/quarter/full, 1.0/1.5/2.0/2.5). Do the same.
+        for (int i = 0; i <= 40; ++i) {
+            const double t = double(i) / 40.0;
+            const double angle = powerT(t);
+            const bool major = (i % 10) == 0;
+            const QPointF outer = at(angle, radius + 2);
+            const QPointF inner = at(angle, radius - (major ? 7.0 : 3.0));
+            p.setPen(QPen(QColor(0xe0, 0x50, 0x40), major ? 1.6 : 1.0));
+            p.drawLine(inner, outer);
+            if (major) {
+                const QPointF label = at(angle, radius + 14);
+                p.setPen(QColor(0xf0, 0x90, 0x80));
+                p.drawText(QRectF(label.x() - 18, label.y() - 6, 36, 12),
+                           Qt::AlignCenter,
+                           QString::number(t * maxWatts, 'f', maxWatts < 100.0 ? 1 : 0));
+            }
+        }
+        for (int i = 0; i <= 30; ++i) {
+            const double value = 1.0 + i * 0.05;
+            const double t = double(i) / 30.0;
+            const double angle = swrT(t);
+            const bool major = (i % 10) == 0;
+            const QPointF outer = at(angle, swrRadius + 2);
+            const QPointF inner = at(angle, swrRadius - (major ? 7.0 : 3.0));
+            p.setPen(QPen(QColor(0x3a, 0xd0, 0x5a), major ? 1.6 : 1.0));
+            p.drawLine(inner, outer);
+            if (major) {
+                // Offset the label off the needle line so the SWR 1.0 reading
+                // does not sit under the needle at rest.
+                const QPointF label = at(angle + 7.0, swrRadius - 16);
+                p.setPen(QColor(0x7f, 0xe0, 0x7f));
+                p.drawText(QRectF(label.x() - 16, label.y() - 6, 32, 12),
+                           Qt::AlignCenter, QString::number(value, 'f', 1));
+            }
+        }
+
+        const double powerTValue = have && maxWatts > 0.0
+            ? std::clamp(fwd / maxWatts, 0.0, 1.0) : 0.0;
+        const double swrValue = have ? std::clamp((std::max(1.0, swr) - 1.0) / 1.5, 0.0, 1.0)
+                                     : 0.0;
+        p.setPen(QPen(QColor(0xe0, 0x50, 0x40), 2.4));
+        p.drawLine(pivot, at(powerT(powerTValue), radius - 4));
+        p.setPen(QPen(QColor(0x3a, 0xd0, 0x5a), 2.4));
+        p.drawLine(pivot, at(swrT(swrValue), swrRadius - 4));
+
+        p.setBrush(QColor(0x20, 0x24, 0x22));
+        p.setPen(QPen(QColor(0x6a, 0x7a, 0x6e), 1));
+        p.drawEllipse(pivot, 6, 6);
+
+        p.setFont(QFont(QStringLiteral("Segoe UI"), 7));
+        p.setPen(QColor(0xc8, 0xc8, 0xc8));
+        p.drawText(QRectF(face.left() + 6, face.bottom() - 58, face.width() - 12, 12),
+                   Qt::AlignCenter,
+                   QStringLiteral("RF %1W    REF %2W").arg(watts(fwd), watts(ref)));
+        p.setPen(QColor(0x9f, 0xe0, 0x9f));
+        p.drawText(QRectF(face.left() + 6, face.bottom() - 45, face.width() - 12, 12),
+                   Qt::AlignCenter,
+                   QStringLiteral("SWR %1")
+                       .arg(have && swr > 0.0 ? QString::number(swr, 'f', 2)
+                                              : QStringLiteral("--")));
+        p.setPen(QColor(0xf0, 0xf0, 0xf0));
+        p.setFont(QFont(QStringLiteral("Segoe UI"), 15, QFont::DemiBold));
+        p.drawText(QRectF(face.left() + 6, face.bottom() - 28, face.width() - 12, 22),
+                   Qt::AlignCenter, title);
     }
 
     void drawGauge(QPainter& p, const QPointF& c, double radius, double fwd,

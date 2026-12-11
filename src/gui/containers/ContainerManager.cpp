@@ -3794,25 +3794,25 @@ void applyModernWaveNodeLayout(ContainerDocument& container)
     // Four temperature bars along the bottom.
     setMeterRect(container, QStringLiteral("Temp 1 C"), QRectF(0.0536, 0.7900, 0.1000, 0.1450));
     setMeterRect(container, QStringLiteral("Temp 1 F"), QRectF(0.1607, 0.7900, 0.1000, 0.1450));
-    setMeterRect(container, QStringLiteral("Temp 2 C"), QRectF(0.5714, 0.7900, 0.1000, 0.1450));
-    setMeterRect(container, QStringLiteral("Temp 2 F"), QRectF(0.6786, 0.7900, 0.1000, 0.1450));
+    setMeterRect(container, QStringLiteral("Temp 2 C"), QRectF(0.7393, 0.7900, 0.1000, 0.1450));
+    setMeterRect(container, QStringLiteral("Temp 2 F"), QRectF(0.8464, 0.7900, 0.1000, 0.1450));
 
     // Captions above the temperature bars.
     setLegacyRect(container, QStringLiteral("Overlay Temp 1 C"), QRectF(0.0536, 0.7550, 0.1000, 0.0300));
     setLegacyRect(container, QStringLiteral("Overlay Temp 1 F"), QRectF(0.1607, 0.7550, 0.1000, 0.0300));
-    setLegacyRect(container, QStringLiteral("Overlay Temp 2 C"), QRectF(0.5714, 0.7550, 0.1000, 0.0300));
-    setLegacyRect(container, QStringLiteral("Overlay Temp 2 F"), QRectF(0.6786, 0.7550, 0.1000, 0.0300));
+    setLegacyRect(container, QStringLiteral("Overlay Temp 2 C"), QRectF(0.7393, 0.7550, 0.1000, 0.0300));
+    setLegacyRect(container, QStringLiteral("Overlay Temp 2 F"), QRectF(0.8464, 0.7550, 0.1000, 0.0300));
 
     // Centre column: status, SWR, power, band and DC volts.
-    setLegacyRect(container, QStringLiteral("Overlay 36,39"), QRectF(0.2679, 0.2350, 0.4640, 0.0500));
-    setLegacyRect(container, QStringLiteral("Overlay 37,30"), QRectF(0.2679, 0.2950, 0.4640, 0.0700));
-    setLegacyRect(container, QStringLiteral("Overlay 36,48"), QRectF(0.2679, 0.3700, 0.4640, 0.0550));
-    setLegacyRect(container, QStringLiteral("Overlay 36,58"), QRectF(0.2679, 0.4350, 0.4640, 0.0300));
-    setLegacyRect(container, QStringLiteral("Overlay 36,65"), QRectF(0.2679, 0.4650, 0.4640, 0.0500));
+    setLegacyRect(container, QStringLiteral("Overlay 36,39"), QRectF(0.2720, 0.2350, 0.4560, 0.0500));
+    setLegacyRect(container, QStringLiteral("Overlay 37,30"), QRectF(0.2720, 0.2950, 0.4560, 0.0700));
+    setLegacyRect(container, QStringLiteral("Overlay 36,48"), QRectF(0.2720, 0.3700, 0.4560, 0.0550));
+    setLegacyRect(container, QStringLiteral("Overlay 36,58"), QRectF(0.2720, 0.4350, 0.4560, 0.0300));
+    setLegacyRect(container, QStringLiteral("Overlay 36,65"), QRectF(0.2720, 0.4650, 0.4560, 0.0500));
 
-    // Gauge captions under the dials.
-    setLegacyRect(container, QStringLiteral("Overlay 14,60"), QRectF(0.0450, 0.7000, 0.2600, 0.0800));
-    setLegacyRect(container, QStringLiteral("Overlay 68,60"), QRectF(0.6950, 0.7000, 0.2600, 0.0800));
+    // Gauge captions under the dials, clear of the amp row.
+    setLegacyRect(container, QStringLiteral("Overlay 14,60"), QRectF(0.0600, 0.7000, 0.2200, 0.0800));
+    setLegacyRect(container, QStringLiteral("Overlay 68,60"), QRectF(0.7200, 0.7000, 0.2200, 0.0800));
 
     // Amp switches across the lower centre.
     setLegacyRect(container, QStringLiteral("OTHER_BUTTONS"), QRectF(0.2946, 0.7500, 0.4100, 0.0650));
