@@ -953,6 +953,14 @@ void MeterWidget::contextMenuEvent(QContextMenuEvent* event)
     MeterWidget::contextMenuEvent(event);
 }
 
+void MeterWidget::setSelectedEntry(const QString& id)
+{
+    if (m_selectedEntry == id) { return; }
+    m_selectedEntry = id;
+    markOverlayDirty();
+    update();
+}
+
 void MeterWidget::setBackgroundTransparent(bool on)
 {
     if (m_backgroundTransparent == on) { return; }
@@ -977,6 +985,7 @@ void MeterWidget::setLegacyEditEnabled(bool on)
         m_legacyDragGroup.clear();
         m_legacyResizing = false;
         m_legacyResizeItem = nullptr;
+        m_selectedEntry.clear();
     }
     setCursor(on ? Qt::OpenHandCursor : Qt::ArrowCursor);
     markOverlayDirty();
@@ -1001,10 +1010,12 @@ void MeterWidget::mousePressEvent(QMouseEvent* event){
             hits.append(item);
         }
         std::sort(hits.begin(), hits.end(), [](MeterItem* a, MeterItem* b) {
+            // The topmost item wins: a movable numeric block or caption sits
+            // over the meter, so clicking it must not grab the larger dial.
+            if (a->zOrder() != b->zOrder()) { return a->zOrder() > b->zOrder(); }
             const double areaA = double(a->itemWidth()) * double(a->itemHeight());
             const double areaB = double(b->itemWidth()) * double(b->itemHeight());
-            if (areaA != areaB) { return areaA > areaB; }
-            return a->zOrder() > b->zOrder();
+            return areaA > areaB;
         });
         MeterItem* overlay = nullptr;
         for (MeterItem* item : hits) {
@@ -1035,6 +1046,15 @@ void MeterWidget::mousePressEvent(QMouseEvent* event){
         } else {
             m_legacyCycleLast = nullptr;
             m_legacyCyclePos = pos;
+        }
+        // A menu-selected item wins over the overlapping dial/caption.
+        if (!m_selectedEntry.isEmpty()) {
+            for (MeterItem* item : hits) {
+                if (item->property("containerEntryId").toString() == m_selectedEntry) {
+                    best = item;
+                    break;
+                }
+            }
         }
         // Lower-right corner: resize this block instead of moving it. The
         // grip is inset so a block sitting on the canvas edge (the bottom
@@ -1332,10 +1352,14 @@ void MeterWidget::drawArrangeChrome(QPainter& p, int w, int h)
                          static_cast<int>(item->itemWidth() * w),
                          static_cast<int>(item->itemHeight() * h));
         if (rect.width() < 4 || rect.height() < 4) { continue; }
-        const bool hot = (item == m_hoverItem.data());
+        const bool selected =
+            (item->property("containerEntryId").toString() == m_selectedEntry);
+        const bool hot = selected || (item == m_hoverItem.data());
         p.setBrush(Qt::NoBrush);
-        p.setPen(QPen(hot ? QColor(0x4f, 0xd0, 0xff) : QColor(0x9a, 0x9a, 0x9a, 190),
-                      hot ? 1.6 : 1.0, Qt::DashLine));
+        p.setPen(QPen(selected ? QColor(0x4f, 0xd0, 0xff)
+                               : hot ? QColor(0x4f, 0xd0, 0xff)
+                                     : QColor(0x9a, 0x9a, 0x9a, 190),
+                      hot ? 1.8 : 1.0, Qt::DashLine));
         p.drawRect(rect.adjusted(0, 0, -1, -1));
 
         // Grip inset 12 px so an item on the canvas edge is still grabbable.

@@ -784,7 +784,7 @@ bool applyWaveNodePanelLayout(ContainerDocument& target, const QString& style)
 
 // Keep the two WaveNode round meters tied to the correct side even when an
 // older workspace saved both as sensor 2. Left half = sensor 1 (Amp-In),
-// right half = sensor 2 (Amp-OuT).
+// right half = sensor 2 (Amp-Out).
 bool repairWaveNodeRoundMeters(WorkspaceDocument& document)
 {
     const QString style = AppSettings::instance()
@@ -4327,53 +4327,6 @@ QString ContainerManager::ensureHelperContainer(const QString& typeId, const QSt
     return container.id;
 }
 
-QString ContainerManager::ensureWaveNodeModernContainer()
-{
-    if (!m_store || m_reconciling) { return {}; }
-    WorkspaceDocument document = m_store->snapshot();
-    for (ContainerDocument& c : document.containers) {
-        if (c.config.value(QStringLiteral("helperContainer")).toString()
-            == QLatin1String("helper.wavenode_modern")) {
-            c.visible = true;
-            c.fillHeight = true;
-            if (c.geometry.width() < 900 || c.geometry.height() < 320) {
-                c.geometry = QRect(240, 120, 1120, 430);
-            }
-            c.config[QStringLiteral("hiddenByMacro")] = false;
-            commitWorkspace(document, document.revision);
-            showHelperContainer(c.id);
-            QTimer::singleShot(0, this, [this, id = c.id] { showHelperContainer(id); });
-            return c.id;
-        }
-    }
-
-    ContainerDocument container;
-    container.id = QUuid::createUuid().toString(QUuid::WithoutBraces);
-    container.name = tr("WaveNode (Modern)");
-    container.layout = ContentLayout::VerticalStack;
-    container.fillHeight = true;
-    container.dockMode = DockMode::Floating;
-    container.geometry = QRect(240, 120, 1120, 430);
-    container.visible = true;
-    container.linkedWaveNode = true;
-    container.config[QStringLiteral("helperContainer")] = QStringLiteral("helper.wavenode_modern");
-    container.config[QStringLiteral("waveNodePanel")] = QStringLiteral("modern");
-    ContentEntry entry;
-    entry.id = QUuid::createUuid().toString(QUuid::WithoutBraces);
-    entry.typeId = QStringLiteral("helper.wavenode_modern");
-    entry.name = tr("WaveNode (Modern)");
-    entry.visible = true;
-    container.contents.append(entry);
-    document.containers.append(container);
-    if (commitWorkspace(document, document.revision).status != CommitStatus::Saved) {
-        return {};
-    }
-    keepNewWindowPlace(container.id);
-    showHelperContainer(container.id);
-    QTimer::singleShot(0, this, [this, id = container.id] { showHelperContainer(id); });
-    QTimer::singleShot(150, this, [this, id = container.id] { showHelperContainer(id); });
-    return container.id;
-}
 void ContainerManager::setWaveNodePanelStyle(const QString& style)
 {
     const QString wanted = style.compare(QLatin1String("modern"), Qt::CaseInsensitive) == 0

@@ -101,7 +101,7 @@ QVector<ContentEntry> loadShippedFace()
     if (!decoded.ok || decoded.document.containers.size() != 1) { return entries; }
     entries = decoded.document.containers.first().contents;
 
-    // The two oversized imported Amp-In/Amp-OuT captions are anonymous text
+    // The two oversized imported Amp-In/Amp-Out captions are anonymous text
     // overlays in the .dat; the native meter draws its own caption.
     for (ContentEntry& entry : entries) {
         if (entry.typeId == QLatin1String("TEXTOVERLAY")
@@ -523,6 +523,30 @@ void WaveNodeApplet::showContextMenu(QContextMenuEvent* event)
                                                 : tr("Arrange items"));
     connect(arrange, &QAction::triggered, this,
             [this] { setItemEditEnabled(!m_editing); });
+
+    if (m_editing && m_canvas) {
+        auto* select = menu.addMenu(tr("Select item"));
+        for (MeterItem* item : m_canvas->items()) {
+            const QString id = item->property("containerEntryId").toString();
+            if (id.isEmpty()) { continue; }
+            QString name = id;
+            for (const ContentEntry& entry : m_face) {
+                if (entry.id == id) { name = entry.name; break; }
+            }
+            if (name == QLatin1String("Overlay 14,60")) { name = tr("Amp-In caption"); }
+            else if (name == QLatin1String("Overlay 68,60")) { name = tr("Amp-Out caption"); }
+            else if (name == QLatin1String("Readout Left")) { name = tr("Numeric Left"); }
+            else if (name == QLatin1String("Readout Right")) { name = tr("Numeric Right"); }
+            else if (name == QLatin1String("RF Left")) { name = tr("Meter Left"); }
+            else if (name == QLatin1String("RF Right")) { name = tr("Meter Right"); }
+            QAction* action = select->addAction(name);
+            action->setCheckable(true);
+            action->setChecked(m_canvas->selectedEntry() == id);
+            connect(action, &QAction::triggered, this, [this, id] {
+                if (m_canvas) { m_canvas->setSelectedEntry(id); }
+            });
+        }
+    }
 
     menu.exec(event->globalPos());
     event->accept();

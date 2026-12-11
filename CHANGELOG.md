@@ -14,6 +14,27 @@ WD5Y release merging upstream `boydsoftprez/NereusSDR` main at `9cf603d51`
 - Version, MSI, tree, title, solutions and shortcuts move to
   `2026.12.11-wd5y`.
 
+### Native WaveNode and HF-Auto panels
+
+- **Native helper panels.** WaveNode and HF-Auto are ordinary Nereus containers
+  hosting native applets. Their faces are captured once from the shipped
+  `.dat`; startup no longer re-imports and overwrites the operator's layout.
+- **Classic / Modern meters.** Selecting a face swaps only the two meter items.
+  The rest of the face does not move, resize, or change the pane size.
+- **Movable readouts and captions.** RF/SWR/REF is a separate item per side;
+  Amp-In/Amp-Out are separate text items at the meter bottom. Right-click the
+  face → **Arrange items**, then use **Select item** to pick an item directly;
+  drag it, use the lower-right grip to resize, and double-click text to edit
+  the text and font.
+- **One temperature per module.** Celsius and Fahrenheit share the same
+  rectangle; only the selected unit is shown.
+- **HF-Auto background helper.** The MMIO bridge and tuner controller keep
+  running minimized; the native panel is the only visible HF-Auto UI. The
+  legacy `helper.wavenode_modern` / `meter.wavenodeModern` content is no longer
+  registered.
+- **Thetis `.dat` bridge.** `thetis-dat-bridge.exe` is built beside the
+  executable so a clean build can decode the shipped faces.
+
 ## [2026.12.8] - 2026-12-08
 
 WD5Y release merging upstream `boydsoftprez/NereusSDR` main at `0ce18110d`

@@ -355,7 +355,7 @@ public:
                                   const QRect& preferredGeometry = QRect());
     // The optional Modern WaveNode panel is its own container, so the shipped
     // Classic cross-meter container is never altered.
-    QString ensureWaveNodeModernContainer();
+
     // Removes every helper container (the old combined panels and any imported
     // ones) and re-imports the Thetis layouts for the helpers that are on.
     // This is the "start over" action when a helper window cannot be removed.

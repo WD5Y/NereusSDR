@@ -1439,8 +1439,7 @@ void ContainerWidget::setHelperKind(const QString& kind)
         updateGeometry();
     }
     if (m_waveNodeControls) {
-        const bool wave = kind == QLatin1String("helper.wavenode")
-            || kind == QLatin1String("helper.wavenode_modern");
+        const bool wave = kind == QLatin1String("helper.wavenode");
         m_waveNodeControls->setVisible(wave);
         if (m_waveNodeSpecButton) {
             m_waveNodeSpecButton->setVisible(kind == QLatin1String("helper.wavenode"));

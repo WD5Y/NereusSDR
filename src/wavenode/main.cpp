@@ -591,7 +591,7 @@ private:
                 item.maxWatts = 50.0;
             } else if (item.kind == GaugeOut) {
                 item.sensor = 1;
-                item.title = QStringLiteral("Amp-OuT");
+                item.title = QStringLiteral("Amp-Out");
                 item.autoScale = !m_classic;
                 item.maxWatts = 1500.0;
             }
@@ -726,7 +726,7 @@ private:
         case GaugeOut: {
             const double maxWatts = item.autoScale ? autoMaxWatts(sensor) : item.maxWatts;
             const QString title = item.title.isEmpty()
-                ? (item.kind == GaugeOut ? QStringLiteral("Amp-OuT") : QStringLiteral("Amp-In"))
+                ? (item.kind == GaugeOut ? QStringLiteral("Amp-Out") : QStringLiteral("Amp-In"))
                 : item.title;
             if (m_meterClassic) {
                 drawCrossGauge(p, item.def, fwd, swr, ref, have, maxWatts, title);

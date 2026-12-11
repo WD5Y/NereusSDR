@@ -154,6 +154,9 @@ public:
     void replaceItems(const QVector<MeterItem*>& items);
     QVector<MeterItem*> items() const { return m_items; }
 MeterItem* itemAt(const QPoint& pos) const;
+// Arrange mode: pick one item from the menu; clicks then prefer it.
+void setSelectedEntry(const QString& id);
+QString selectedEntry() const { return m_selectedEntry; }
     // Legacy-canvas editing: while enabled, a drag on an item moves it (and
     // its linked partner) in normalized canvas space and reports the result.
     void setLegacyEditEnabled(bool on);
@@ -338,6 +341,7 @@ private:
     // Legacy-canvas drag state (see setLegacyEditEnabled).
     bool m_legacyEdit{false};
 bool m_backgroundTransparent{false};
+QString m_selectedEntry;
     // Hold: see setReadingHold. A property of the surface, not an item, so
     // the power/reflected/SWR faces hold together.
     bool m_readingHold{false};
