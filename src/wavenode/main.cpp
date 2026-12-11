@@ -119,6 +119,7 @@ public:
         Temp1C, Temp1F, Temp2C, Temp2F,
         TextSwr, TextPwr, TextBand, TextInfo,
         ButtonAmp, ButtonStby, ButtonLo, ButtonPwr,
+        ButtonHold, ButtonPeakAvg, ButtonProtect, ButtonReset,
         SpectrumButton, SpectrumPanel
     };
     struct Item {
@@ -213,7 +214,12 @@ public:
 
     void setReadings(const WaveNodeReadings& r)
     {
-        m_r = r;
+        m_live = r;
+        if (!m_hold) { m_r = r; }
+        if (!m_protectInit) {
+            m_protect = r.swrProtect;
+            m_protectInit = true;
+        }
         update();
     }
     void setStatusText(const QString& text) { m_status->setText(text); }
@@ -294,6 +300,8 @@ public:
 
 signals:
     void outputsChanged(int mask);
+    void protectChanged(bool on);
+    void swrResetRequested();
     void spectrumToggled(bool on);
 
 protected:
@@ -410,6 +418,24 @@ protected:
                 update();
                 return;
             }
+            case ButtonHold:
+                m_hold = !m_hold;
+                if (!m_hold) { m_r = m_live; }
+                update();
+                return;
+            case ButtonPeakAvg:
+                m_peakAvg = !m_peakAvg;
+                update();
+                return;
+            case ButtonProtect:
+                m_protect = !m_protect;
+                emit protectChanged(m_protect);
+                update();
+                return;
+            case ButtonReset:
+                emit swrResetRequested();
+                update();
+                return;
             case SpectrumButton:
                 m_spectrumOn = !m_spectrumOn;
                 emit spectrumToggled(m_spectrumOn);
@@ -489,6 +515,16 @@ private:
                                          : QRectF(107, 107, 196, 196);
         const QRectF gaugeOut = m_classic ? QRectF(810, 32, 250, 250)
                                           : QRectF(817, 107, 196, 196);
+        // The housekeeping buttons are the same set on both faces; only the
+        // row moves (top centre in Classic, under the amp row in Modern).
+        const QRectF hold = m_classic ? QRectF(410, 36, 90, 24)
+                                      : QRectF(330, 40, 92, 24);
+        const QRectF peakAvg = m_classic ? QRectF(508, 36, 90, 24)
+                                         : QRectF(430, 40, 92, 24);
+        const QRectF protect = m_classic ? QRectF(606, 36, 100, 24)
+                                         : QRectF(530, 40, 92, 24);
+        const QRectF reset = m_classic ? QRectF(714, 36, 86, 24)
+                                       : QRectF(630, 40, 92, 24);
         m_items = {
             {QStringLiteral("gaugeIn"),  GaugeIn,  gaugeIn, QRectF(), true},
             {QStringLiteral("gaugeOut"), GaugeOut, gaugeOut, QRectF(), true},
@@ -504,6 +540,10 @@ private:
             {QStringLiteral("stby"),     ButtonStby, QRectF(430, 300, 92, 24), QRectF(), true},
             {QStringLiteral("lo"),       ButtonLo,   QRectF(530, 300, 92, 24), QRectF(), true},
             {QStringLiteral("pwr"),      ButtonPwr,  QRectF(630, 300, 92, 24), QRectF(), true},
+            {QStringLiteral("hold"),     ButtonHold, hold, QRectF(), true},
+            {QStringLiteral("peakAvg"),  ButtonPeakAvg, peakAvg, QRectF(), true},
+            {QStringLiteral("protect"),  ButtonProtect, protect, QRectF(), true},
+            {QStringLiteral("swrReset"), ButtonReset, reset, QRectF(), true},
             {QStringLiteral("spectrumButton"), SpectrumButton, QRectF(300, 88, 520, 24), QRectF(), true},
             {QStringLiteral("spectrumPanel"),  SpectrumPanel,  QRectF(300, 118, 520, 150), QRectF(), true},
         };
@@ -636,9 +676,15 @@ private:
         } else {
             sensor = 0;
         }
-        const double fwd = have ? m_r.fwdPeakW[sensor] : 0.0;
-        const double ref = have ? m_r.refPeakW[sensor] : 0.0;
-        const double swr = have ? m_r.swr[sensor] : 0.0;
+        const double fwd = have ? (m_peakAvg ? m_r.fwdAvgW[sensor]
+                                             : m_r.fwdPeakW[sensor]) : 0.0;
+        const double ref = have ? (m_peakAvg ? m_r.refAvgW[sensor]
+                                             : m_r.refPeakW[sensor]) : 0.0;
+        double swr = have ? m_r.swr[sensor] : 0.0;
+        if (have && m_peakAvg && fwd > 1.0 && ref > 0.0) {
+            const double rho = std::min(1.0, std::sqrt(ref / fwd));
+            swr = (1.0 + rho) / std::max(1e-6, 1.0 - rho);
+        }
 
         switch (item.kind) {
         case GaugeIn:
@@ -657,7 +703,7 @@ private:
         case Temp2F: drawTemp(p, item, 1, true, 200, QStringLiteral("Temp 2 F")); break;
         case TextSwr:
             p.setFont(QFont(QStringLiteral("Segoe UI"), 15, QFont::Bold));
-            p.setPen(m_r.valid && m_r.swrProtect ? QColor(0xff, 0x8a, 0x20) : QColor(0xff, 0xa0, 0x30));
+            p.setPen(have && m_protect ? QColor(0xff, 0x8a, 0x20) : QColor(0xff, 0xa0, 0x30));
             p.drawText(item.def, Qt::AlignCenter,
                        have ? QStringLiteral("SWR OK %1").arg(QString::number(std::max(1.0, swr), 'f', 2))
                             : QStringLiteral("SWR --"));
@@ -666,12 +712,17 @@ private:
             p.setFont(QFont(QStringLiteral("Segoe UI"), 11, QFont::Bold));
             p.setPen(QColor(0xff, 0xd0, 0x40));
             p.drawText(item.def, Qt::AlignCenter,
-                       QStringLiteral("WN2 Pwr: %1").arg(watts(fwd)));
+                       QStringLiteral("WN2 %1: %2")
+                           .arg(m_peakAvg ? QStringLiteral("Avg Pwr") : QStringLiteral("Pk Pwr"),
+                                watts(fwd)));
             break;
         case TextBand:
             p.setFont(QFont(QStringLiteral("Segoe UI"), 11, QFont::Bold));
             p.setPen(QColor(0xc8, 0xd8, 0x44));
-            p.drawText(item.def, Qt::AlignCenter, QStringLiteral("Amp Band  OFF"));
+            p.drawText(item.def, Qt::AlignCenter,
+                       QStringLiteral("Amp Band  %1")
+                           .arg(have && !m_r.bandName.isEmpty() ? m_r.bandName
+                                                                : QStringLiteral("OFF")));
             break;
         case TextInfo: {
             p.setFont(QFont(QStringLiteral("Segoe UI"), 8));
@@ -688,11 +739,27 @@ private:
         }
         case ButtonAmp: case ButtonStby: case ButtonLo: case ButtonPwr: {
             const int bit = int(item.kind) - int(ButtonAmp);
-            const char* labels[] = {"Amp-Off", "Stby", "Lo-Pwr", "Pwr-Off"};
-            drawButton(p, item.def, QString::fromLatin1(labels[bit]),
-                       (m_outputMask & (1 << bit)) != 0);
+            const bool on = (m_outputMask & (1 << bit)) != 0;
+            const char* off[] = {"Amp-Off", "Stby", "Lo-Pwr", "Pwr-Off"};
+            const char* onText[] = {"Amp-On", "Rdy", "Hi-Pwr", "Pwr-On"};
+            drawButton(p, item.def, QString::fromLatin1(on ? onText[bit] : off[bit]), on);
             break;
         }
+        case ButtonHold:
+            drawButton(p, item.def, m_hold ? QStringLiteral("Hold On")
+                                           : QStringLiteral("Hold Off"), m_hold);
+            break;
+        case ButtonPeakAvg:
+            drawButton(p, item.def, m_peakAvg ? QStringLiteral("Avg")
+                                              : QStringLiteral("Peak"), m_peakAvg);
+            break;
+        case ButtonProtect:
+            drawButton(p, item.def, m_protect ? QStringLiteral("Protect On")
+                                              : QStringLiteral("Protect Off"), m_protect);
+            break;
+        case ButtonReset:
+            drawButton(p, item.def, QStringLiteral("SWR Reset"), false);
+            break;
         case SpectrumButton:
             drawButton(p, item.def, QStringLiteral("Output Spectrum"), m_spectrumOn);
             break;
@@ -1050,6 +1117,11 @@ private:
     }
 
     WaveNodeReadings m_r;
+    WaveNodeReadings m_live;
+    bool m_hold = false;
+    bool m_peakAvg = false;
+    bool m_protect = true;
+    bool m_protectInit = false;
     QVector<double> m_spectrumDb;
     QVector<double> m_accumDb;
     SpectrumQuality m_quality;
@@ -1097,6 +1169,10 @@ public:
                 [this](const QString& s) { m_face->setStatusText(s); });
         connect(m_face, &WaveNodeFace::outputsChanged,
                 &m_usb, &WaveNodeUsb::setOutputs);
+        connect(m_face, &WaveNodeFace::protectChanged,
+                &m_usb, &WaveNodeUsb::setSwrProtect);
+        connect(m_face, &WaveNodeFace::swrResetRequested,
+                &m_usb, &WaveNodeUsb::resetSwr);
         connect(m_face, &WaveNodeFace::spectrumToggled,
                 &m_usb, &WaveNodeUsb::setScopeEnabled);
         connect(&m_usb, &WaveNodeUsb::fastSamples,
