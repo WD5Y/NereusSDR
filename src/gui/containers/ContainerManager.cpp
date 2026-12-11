@@ -591,12 +591,48 @@ bool repairHelperContainerBindings(WorkspaceDocument& document)
 // right half = sensor 2 (Amp-OuT).
 bool repairWaveNodeRoundMeters(WorkspaceDocument& document)
 {
+    const QString style = AppSettings::instance()
+                              .value(QStringLiteral("Helpers/WaveNodePanel"),
+                                     QStringLiteral("classic"))
+                              .toString();
+    bool changed = false;
+    if (style.compare(QLatin1String("classic"), Qt::CaseInsensitive) == 0) {
+        // A workspace left on the round meters while Classic is selected is
+        // restored to the shipped cross-needle contents.
+        ContainerDocument imported;
+        QFile file(QCoreApplication::applicationDirPath()
+                   + QStringLiteral("/Container Files/WaveNode-good.dat"));
+        if (file.open(QIODevice::ReadOnly)) {
+            const DocumentResult decoded = ThetisContainerFile::decode(file.readAll());
+            if (decoded.ok && decoded.document.containers.size() == 1) {
+                imported = decoded.document.containers.first();
+            }
+        }
+        if (!imported.contents.isEmpty()) {
+            for (ContainerDocument& container : document.containers) {
+                if (container.config.value(QStringLiteral("helperContainer")).toString()
+                    != QLatin1String("helper.wavenode")) {
+                    continue;
+                }
+                const bool hasRound = std::any_of(
+                    container.contents.cbegin(), container.contents.cend(),
+                    [](const ContentEntry& e) {
+                        return e.typeId == QLatin1String("WAVENODEROUND");
+                    });
+                if (!hasRound) { continue; }
+                container.contents = imported.contents;
+                container.layout = imported.layout;
+                container.fillHeight = imported.fillHeight;
+                container.config[QStringLiteral("waveNodePanel")] = QStringLiteral("classic");
+                changed = true;
+            }
+        }
+    }
     QString guid;
     if (MmioEndpoint* ep = ExternalVariableEngine::instance()
                                .endpointByFourChar(QStringLiteral("Zjjg"))) {
         guid = ep->guid().toString(QUuid::WithoutBraces);
     }
-    bool changed = false;
     for (ContainerDocument& container : document.containers) {
         const bool waveNode = container.config.value(QStringLiteral("helperContainer")).toString()
             == QLatin1String("helper.wavenode");
@@ -624,6 +660,40 @@ bool repairWaveNodeRoundMeters(WorkspaceDocument& document)
                     changed = true;
                 }
             }
+        }
+    }
+
+    // One-time modest enlargement of the two meters in the current layout.
+    // Everything else keeps its exact position and size.
+    for (ContainerDocument& container : document.containers) {
+        if (container.config.value(QStringLiteral("helperContainer")).toString()
+            != QLatin1String("helper.wavenode")) {
+            continue;
+        }
+        if (container.config.value(QStringLiteral("waveNodeMeterBumped")).toBool()) {
+            continue;
+        }
+        bool bumped = false;
+        for (ContentEntry& entry : container.contents) {
+            if (entry.typeId != QLatin1String("meter.crossNeedle")
+                && entry.typeId != QLatin1String("WAVENODEROUND")) {
+                continue;
+            }
+            QRectF r = entry.canvasRect;
+            if (r.isNull() || r.width() <= 0.0 || r.height() <= 0.0) { continue; }
+            const double growX = r.width() * 0.06;
+            const double growY = r.height() * 0.06;
+            r.adjust(-growX, -growY, growX, growY);
+            if (r.left() < 0.0) { r.moveLeft(0.0); }
+            if (r.top() < 0.0) { r.moveTop(0.0); }
+            if (r.right() > 1.0) { r.moveRight(1.0); }
+            if (r.bottom() > 1.0) { r.moveBottom(1.0); }
+            entry.canvasRect = r;
+            bumped = true;
+        }
+        if (bumped) {
+            container.config[QStringLiteral("waveNodeMeterBumped")] = true;
+            changed = true;
         }
     }
     return changed;
@@ -4136,6 +4206,7 @@ void ContainerManager::setWaveNodePanelStyle(const QString& style)
     }
     if (m_reconciling) {
         QTimer::singleShot(400, this, [this, style] { setWaveNodePanelStyle(style); });
+        QTimer::singleShot(1200, this, [this, style] { setWaveNodePanelStyle(style); });
         return;
     }
 
@@ -4230,6 +4301,55 @@ void ContainerManager::setWaveNodePanelStyle(const QString& style)
                 entry.visible = false;
             }
         }
+
+        // Modern two-column layout: both meters use the left/centre, and the
+        // right column holds one temperature per module, the readouts and
+        // smaller buttons. Classic keeps the shipped layout untouched.
+        const auto setRect = [&target](const QString& name, const QRectF& rect) {
+            for (ContentEntry& entry : target.contents) {
+                if (entry.name == name) { entry.canvasRect = rect; return; }
+            }
+        };
+        setRect(QStringLiteral("RF Left"),  QRectF(0.005, 0.020, 0.325, 0.960));
+        setRect(QStringLiteral("RF Right"), QRectF(0.335, 0.020, 0.325, 0.960));
+
+        const QString unit = AppSettings::instance()
+            .value(QStringLiteral("Helpers/WaveNodeTempUnit"), QStringLiteral("C"))
+            .toString();
+        const bool celsius = unit.compare(QLatin1String("F"), Qt::CaseInsensitive) != 0;
+        setRect(QStringLiteral("Temp 1 C"), QRectF(0.680, 0.020, 0.145, 0.300));
+        setRect(QStringLiteral("Temp 2 C"), QRectF(0.835, 0.020, 0.145, 0.300));
+        setRect(QStringLiteral("Temp 1 F"), QRectF(0.680, 0.020, 0.145, 0.300));
+        setRect(QStringLiteral("Temp 2 F"), QRectF(0.835, 0.020, 0.145, 0.300));
+        setRect(QStringLiteral("Overlay Temp 1 C"), QRectF(0.680, 0.000, 0.145, 0.030));
+        setRect(QStringLiteral("Overlay Temp 2 C"), QRectF(0.835, 0.000, 0.145, 0.030));
+        setRect(QStringLiteral("Overlay Temp 1 F"), QRectF(0.680, 0.000, 0.145, 0.030));
+        setRect(QStringLiteral("Overlay Temp 2 F"), QRectF(0.835, 0.000, 0.145, 0.030));
+        for (ContentEntry& entry : target.contents) {
+            if (entry.name == QLatin1String("Temp 1 C")
+                || entry.name == QLatin1String("Temp 2 C")
+                || entry.name == QLatin1String("Overlay Temp 1 C")
+                || entry.name == QLatin1String("Overlay Temp 2 C")) {
+                entry.visible = celsius;
+            } else if (entry.name == QLatin1String("Temp 1 F")
+                       || entry.name == QLatin1String("Temp 2 F")
+                       || entry.name == QLatin1String("Overlay Temp 1 F")
+                       || entry.name == QLatin1String("Overlay Temp 2 F")) {
+                entry.visible = !celsius;
+            }
+        }
+
+        setRect(QStringLiteral("Overlay 36,39"), QRectF(0.680, 0.340, 0.310, 0.050));
+        setRect(QStringLiteral("Overlay 37,30"), QRectF(0.680, 0.390, 0.310, 0.070));
+        setRect(QStringLiteral("Overlay 36,48"), QRectF(0.680, 0.460, 0.310, 0.050));
+        setRect(QStringLiteral("Overlay 36,65"), QRectF(0.680, 0.510, 0.310, 0.050));
+        for (ContentEntry& entry : target.contents) {
+            if (entry.name == QLatin1String("Overlay 36,58")) { entry.visible = false; }
+        }
+        setRect(QStringLiteral("OTHER_BUTTONS"), QRectF(0.680, 0.570, 0.310, 0.180));
+        setRect(QStringLiteral("Hold"), QRectF(0.680, 0.780, 0.070, 0.120));
+        setRect(QStringLiteral("PK / AVG"), QRectF(0.755, 0.780, 0.070, 0.120));
+        setRect(QStringLiteral("SWR Protect + Reset"), QRectF(0.830, 0.780, 0.160, 0.120));
     }
     target.config[QStringLiteral("waveNodePanel")] = wanted;
     target.config[QStringLiteral("thetisLayoutVersion")] = kHelperThetisLayoutVersion;
