@@ -331,6 +331,18 @@ MeterWidget::~MeterWidget()
 // Item Management
 // ============================================================================
 
+MeterItem* MeterWidget::itemAt(const QPoint& pos) const
+{
+    for (int i = m_items.size() - 1; i >= 0; --i) {
+        MeterItem* item = m_items.at(i);
+        if (item && item->hitTest(pos, width(), height())
+            && !item->property("containerEntryId").toString().isEmpty()) {
+            return item;
+        }
+    }
+    return nullptr;
+}
+
 void MeterWidget::addItem(MeterItem* item)
 {
     if (!item || m_items.contains(item)) { return; }
@@ -954,6 +966,8 @@ void MeterWidget::setLegacyEditEnabled(bool on)
         // Keep the cursor truthful even when the state did not change (a
         // stale hand from an earlier unlock must not survive a lock).
         setCursor(on ? Qt::OpenHandCursor : Qt::ArrowCursor);
+        markOverlayDirty();
+        update();
         return;
     }
     m_legacyEdit = on;
@@ -965,6 +979,8 @@ void MeterWidget::setLegacyEditEnabled(bool on)
         m_legacyResizeItem = nullptr;
     }
     setCursor(on ? Qt::OpenHandCursor : Qt::ArrowCursor);
+    markOverlayDirty();
+    update();
 }
 
 void MeterWidget::mousePressEvent(QMouseEvent* event){
@@ -1224,7 +1240,12 @@ void MeterWidget::mouseMoveEvent(QMouseEvent* event)
             invalidatePresentation(m_hoverItem);
         }
     }
+    const bool hoverChanged = (m_hoverItem.data() != hovered);
     m_hoverItem = hovered;
+    if (m_legacyEdit && hoverChanged) {
+        markOverlayDirty();
+        update();
+    }
     if (m_legacyEdit && !m_legacyDragging && !m_legacyResizing) {
         constexpr double kCornerInset = 12.0;
         bool corner = false;
@@ -1295,6 +1316,37 @@ void MeterWidget::wheelEvent(QWheelEvent* event)
     MeterBaseClass::wheelEvent(event);
 }
 
+void MeterWidget::drawArrangeChrome(QPainter& p, int w, int h)
+{
+    // Arrange mode: outline every movable item and show its lower-right grip,
+    // then clear all of it when Arrange is turned off. Shared by the CPU and
+    // GPU paths so the grips are visible in both.
+    if (!m_legacyEdit) { return; }
+    p.save();
+    p.setRenderHint(QPainter::Antialiasing, false);
+    for (MeterItem* item : m_items) {
+        if (!item || !shouldRender(item)) { continue; }
+        if (item->property("containerEntryId").toString().isEmpty()) { continue; }
+        const QRect rect(static_cast<int>(item->x() * w),
+                         static_cast<int>(item->y() * h),
+                         static_cast<int>(item->itemWidth() * w),
+                         static_cast<int>(item->itemHeight() * h));
+        if (rect.width() < 4 || rect.height() < 4) { continue; }
+        const bool hot = (item == m_hoverItem.data());
+        p.setBrush(Qt::NoBrush);
+        p.setPen(QPen(hot ? QColor(0x4f, 0xd0, 0xff) : QColor(0x9a, 0x9a, 0x9a, 190),
+                      hot ? 1.6 : 1.0, Qt::DashLine));
+        p.drawRect(rect.adjusted(0, 0, -1, -1));
+
+        // Grip inset 12 px so an item on the canvas edge is still grabbable.
+        const QRect handle(rect.right() - 17, rect.bottom() - 17, 10, 10);
+        p.fillRect(handle, QColor(0xF2, 0xF2, 0xF2, 235));
+        p.setPen(QPen(QColor(0x20, 0x20, 0x20, 235), 1));
+        p.drawRect(handle.adjusted(0, 0, -1, -1));
+    }
+    p.restore();
+}
+
 void MeterWidget::drawItems(QPainter& p)
 {
     const int w = width();
@@ -1303,33 +1355,7 @@ void MeterWidget::drawItems(QPainter& p)
         if (!shouldRender(item)) { continue; }
         item->paint(p, w, h);
     }
-    if (m_legacyEdit) {
-        // Arrange mode: outline every movable item and show its lower-right
-        // grip, then clear all of it when Arrange is turned off.
-        p.save();
-        p.setRenderHint(QPainter::Antialiasing, false);
-        for (MeterItem* item : m_items) {
-            if (!item || !shouldRender(item)) { continue; }
-            if (item->property("containerEntryId").toString().isEmpty()) { continue; }
-            const QRect rect(static_cast<int>(item->x() * w),
-                             static_cast<int>(item->y() * h),
-                             static_cast<int>(item->itemWidth() * w),
-                             static_cast<int>(item->itemHeight() * h));
-            if (rect.width() < 4 || rect.height() < 4) { continue; }
-            const bool hot = (item == m_hoverItem.data());
-            p.setBrush(Qt::NoBrush);
-            p.setPen(QPen(hot ? QColor(0x4f, 0xd0, 0xff) : QColor(0x9a, 0x9a, 0x9a, 190),
-                          hot ? 1.6 : 1.0, Qt::DashLine));
-            p.drawRect(rect.adjusted(0, 0, -1, -1));
-
-            // Grip inset 12 px so an item on the canvas edge is still grabbable.
-            const QRect handle(rect.right() - 17, rect.bottom() - 17, 10, 10);
-            p.fillRect(handle, QColor(0xF2, 0xF2, 0xF2, 235));
-            p.setPen(QPen(QColor(0x20, 0x20, 0x20, 235), 1));
-            p.drawRect(handle.adjusted(0, 0, -1, -1));
-        }
-        p.restore();
-    }
+    drawArrangeChrome(p, w, h);
     drawUnavailableVeils(p);
     drawFadeVeils(p);
 }
@@ -1905,6 +1931,7 @@ void MeterWidget::renderGpuFrame(QRhiCommandBuffer* cb)
             // layer), so an unavailable item's bar is dimmed too.
             drawUnavailableVeils(p);
             drawFadeVeils(p);
+            drawArrangeChrome(p, w, h);
             m_overlayDynamicDirty = false;
             m_overlayNeedsUpload = true;
         }

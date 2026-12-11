@@ -1829,6 +1829,25 @@ void CompositePresetItem::paintForLayer(QPainter& p,int width,int height,Layer l
     } else if(layer==Layer::OverlayDynamic) {
         if(m_face==Face::PowerSwr) { for(int i=0;i<2;++i) { paintBar(p,QRectF(r.left(),r.top()+r.height()*i/2,r.width(),r.height()/2),i); } }
         if(m_face==Face::Anan || m_face==Face::Cross) { paintNeedles(p,r,false); }
+        if (m_face == Face::Cross) {
+            // Amp-In / Amp-Out belongs to the meter so it moves and resizes
+            // with the dial, exactly like the Modern round meter's caption.
+            const QString caption = property("waveNodeCaption").toString();
+            if (!caption.isEmpty()) {
+                QFont captionFont = p.font();
+                captionFont.setFamily(QStringLiteral("Segoe UI"));
+                captionFont.setPixelSize(qMax(9, int(r.height() * 0.055)));
+                captionFont.setBold(true);
+                p.setFont(captionFont);
+                p.setPen(QColor(0xd6, 0xf0, 0xd8));
+                // The cross face reserves its bottom 12 px for this caption,
+                // under the RF/SWR/REF readout strip.
+                const double captionHeight = qMax(10.0, r.height() * 0.045);
+                p.drawText(QRectF(r.left(), r.bottom() - captionHeight,
+                                  r.width(), captionHeight),
+                           Qt::AlignCenter, caption);
+            }
+        }
         if(m_face==Face::Eye) { paintEye(p,r); }
         if(m_face==Face::History) { paintHistory(p,r); }
         if(m_face==Face::SignalText) {

@@ -15,8 +15,12 @@
 #include <QCoreApplication>
 #include <QEvent>
 #include <QFile>
+#include <QInputDialog>
+#include <QLineEdit>
+#include <QMouseEvent>
 #include <QHash>
 #include <QJsonArray>
+#include <QJsonDocument>
 #include <QJsonObject>
 #include <QMenu>
 #include <QUuid>
@@ -201,6 +205,34 @@ void WaveNodeApplet::setTempUnit(const QString& unit)
 void WaveNodeApplet::rebuild()
 {
     if (m_face.isEmpty()) { m_face = loadShippedFace(); }
+    // Repair cross meters whose JSON face was overwritten by an older
+    // geometry save. The shipped .dat supplies the full face again; the
+    // operator's position stays in canvasRect.
+    const QVector<ContentEntry> defaults = loadShippedFace();
+    for (ContentEntry& entry : m_face) {
+        if (entry.typeId != QLatin1String("meter.crossNeedle")) { continue; }
+        if (QJsonDocument::fromJson(
+                entry.config.value(QStringLiteral("legacyRecord")).toString().toUtf8()).isObject()) {
+            continue;
+        }
+        const bool left = entry.canvasRect.center().x() < 0.5;
+        for (const ContentEntry& source : defaults) {
+            if (source.typeId != QLatin1String("meter.crossNeedle")) { continue; }
+            if ((source.canvasRect.center().x() < 0.5) != left) { continue; }
+            entry.config[QStringLiteral("legacyRecord")] =
+                source.config.value(QStringLiteral("legacyRecord"));
+            break;
+        }
+    }
+    // Amp-In / Amp-Out are drawn by the meter item itself now (Classic and
+    // Modern), below the numeric readout. Hide the old separate overlays.
+    for (ContentEntry& entry : m_face) {
+        if (entry.name == QLatin1String("Overlay 14,60")
+            || entry.name == QLatin1String("Overlay 68,60")) {
+            entry.visible = false;
+        }
+    }
+
     if (m_canvas) {
         m_layout->removeWidget(m_canvas);
         delete m_canvas;
@@ -219,7 +251,14 @@ void WaveNodeApplet::rebuild()
         for (ContentEntry& entry : m_face) {
             if (entry.id != id) { continue; }
             entry.canvasRect = rect;
-            entry.config[QStringLiteral("legacyRecord")] = record;
+            // A composite face (the cross meter) stores its whole face as a
+            // JSON record. A move must not replace that with the short pipe
+            // geometry record; canvasRect carries the new position instead.
+            const QString existing =
+                entry.config.value(QStringLiteral("legacyRecord")).toString();
+            if (!QJsonDocument::fromJson(existing.toUtf8()).isObject()) {
+                entry.config[QStringLiteral("legacyRecord")] = record;
+            }
             emit faceChanged(m_face);
             break;
         }
@@ -273,10 +312,6 @@ void WaveNodeApplet::rebuild()
                    || entry.name == QLatin1String("Overlay Temp 1 F")
                    || entry.name == QLatin1String("Overlay Temp 2 F")) {
             entry.visible = !celsius;
-        } else if (entry.typeId == QLatin1String("TEXTOVERLAY")
-                   && (entry.name == QLatin1String("Overlay 14,60")
-                       || entry.name == QLatin1String("Overlay 68,60"))) {
-            entry.visible = false;
         }
         if (!entry.visible) { continue; }
 
@@ -284,6 +319,11 @@ void WaveNodeApplet::rebuild()
             // The legacy canvas uses this property to identify the item whose
             // geometry the operator drags; without it an item cannot be moved.
             item->setProperty("containerEntryId", entry.id);
+            if (entry.typeId == QLatin1String("meter.crossNeedle")) {
+                item->setProperty("waveNodeCaption",
+                    entry.canvasRect.center().x() < 0.5
+                        ? QStringLiteral("Amp-In") : QStringLiteral("Amp-Out"));
+            }
             m_canvas->addItem(item);
         }
     }
@@ -301,7 +341,55 @@ bool WaveNodeApplet::eventFilter(QObject* watched, QEvent* event)
         showContextMenu(static_cast<QContextMenuEvent*>(event));
         return true;
     }
+    if (watched == m_canvas && event->type() == QEvent::MouseButtonDblClick && m_editing) {
+        auto* mouse = static_cast<QMouseEvent*>(event);
+        if (MeterItem* item = m_canvas->itemAt(mouse->position().toPoint())) {
+            const QString id = item->property("containerEntryId").toString();
+            for (ContentEntry& entry : m_face) {
+                if (entry.id == id && entry.typeId == QLatin1String("TEXTOVERLAY")) {
+                    editTextEntry(entry);
+                    return true;
+                }
+            }
+        }
+    }
     return AppletWidget::eventFilter(watched, event);
+}
+
+void WaveNodeApplet::editTextEntry(ContentEntry& entry)
+{
+    QStringList parts = entry.config.value(QStringLiteral("legacyRecord")).toString()
+                            .split(QLatin1Char('|'));
+    if (parts.size() < 22) { return; }
+    const QString oldText = QString::fromUtf8(
+        QByteArray::fromBase64(parts.at(20).toLatin1()));
+    bool ok = false;
+    const QString text = QInputDialog::getText(
+        this, tr("Edit text"), tr("Text:"), QLineEdit::Normal, oldText, &ok);
+    if (!ok) { return; }
+    const int oldSize = parts.at(13).toInt();
+    const int size = QInputDialog::getInt(
+        this, tr("Edit text"), tr("Font size:"),
+        oldSize > 0 ? oldSize : 18, 6, 96, 1, &ok);
+    if (!ok) { return; }
+    const QString encoded = QString::fromLatin1(text.toUtf8().toBase64());
+    parts[20] = encoded;
+    parts[21] = encoded;
+    parts[13] = QString::number(size);
+    parts[16] = QString::number(size);
+    entry.config[QStringLiteral("legacyRecord")] = parts.join(QLatin1Char('|'));
+    QJsonObject overrides = entry.config.value(QStringLiteral("overrides")).toObject();
+    for (const QString& key : {QStringLiteral("13"), QStringLiteral("16"),
+                               QStringLiteral("20"), QStringLiteral("21")}) {
+        overrides.remove(key);
+    }
+    if (overrides.isEmpty()) {
+        entry.config.remove(QStringLiteral("overrides"));
+    } else {
+        entry.config[QStringLiteral("overrides")] = overrides;
+    }
+    emit faceChanged(m_face);
+    rebuild();
 }
 
 void WaveNodeApplet::contextMenuEvent(QContextMenuEvent* event)

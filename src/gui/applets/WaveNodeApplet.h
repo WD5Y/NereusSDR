@@ -70,6 +70,7 @@ protected:
 private:
     void rebuild();
     void showContextMenu(QContextMenuEvent* event);
+    void editTextEntry(ContentEntry& entry);
 
     QVBoxLayout* m_layout{nullptr};
     MeterWidget* m_canvas{nullptr};

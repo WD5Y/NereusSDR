@@ -153,6 +153,7 @@ public:
     // Replace live items while retaining inert legacy siblings and source order.
     void replaceItems(const QVector<MeterItem*>& items);
     QVector<MeterItem*> items() const { return m_items; }
+MeterItem* itemAt(const QPoint& pos) const;
     // Legacy-canvas editing: while enabled, a drag on an item moves it (and
     // its linked partner) in normalized canvas space and reports the result.
     void setLegacyEditEnabled(bool on);
@@ -322,6 +323,7 @@ protected:
 private:
     friend class ItemGroup; // Legacy preset transfer retains inert serialized siblings.
     void drawItems(QPainter& p);
+    void drawArrangeChrome(QPainter& p, int w, int h);
     static bool applyItemTxState(MeterItem* item, bool tx);
     // Task 39: dims each drawn item whose binding is unavailable.
     void drawUnavailableVeils(QPainter& p) const;

@@ -120,19 +120,21 @@ void WaveNodeRoundMeterItem::paint(QPainter& p, int widgetW, int widgetH)
     p.setBrush(QColor(0x20, 0x24, 0x22));
     p.setPen(QPen(QColor(0x6a, 0x7a, 0x6e), 1));
     p.drawEllipse(c, 7.0 * s, 7.0 * s);
-    p.setPen(QColor(0xd6, 0xf0, 0xd8));
-    p.setFont(QFont(QStringLiteral("Segoe UI"), 9, QFont::DemiBold));
-    p.drawText(QRectF(rect.left(), rect.bottom() - 30, rect.width(), 14),
-               Qt::AlignCenter,
-               m_sensor == 0 ? QStringLiteral("Amp-In") : QStringLiteral("Amp-OuT"));
+    // The caption belongs to the meter, below the numeric readout, so it
+    // moves/resizes with the dial and is present in Classic and Modern.
     p.setFont(QFont(QStringLiteral("Segoe UI"), qMax(4, qRound(8.0 * s))));
     p.setPen(QColor(0xc0, 0xd8, 0xc4));
-    p.drawText(QRectF(rect.left(), rect.bottom() - 16, rect.width(), 12),
+    p.drawText(QRectF(rect.left(), rect.bottom() - 30, rect.width(), 14),
                Qt::AlignCenter,
                QStringLiteral("RF %1W  SWR %2  REF %3W")
                    .arg(QString::number(fwd, 'f', fwd >= 100.0 ? 0 : 2))
                    .arg(QString::number(swr, 'f', 2))
                    .arg(QString::number(ref, 'f', ref >= 100.0 ? 0 : 2)));
+    p.setPen(QColor(0xd6, 0xf0, 0xd8));
+    p.setFont(QFont(QStringLiteral("Segoe UI"), 9, QFont::DemiBold));
+    p.drawText(QRectF(rect.left(), rect.bottom() - 14, rect.width(), 12),
+               Qt::AlignCenter,
+               m_sensor == 0 ? QStringLiteral("Amp-In") : QStringLiteral("Amp-Out"));
     p.restore();
 }
 
