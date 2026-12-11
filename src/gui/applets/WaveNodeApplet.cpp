@@ -13,6 +13,7 @@
 
 #include <QContextMenuEvent>
 #include <QCoreApplication>
+#include <QEvent>
 #include <QFile>
 #include <QHash>
 #include <QJsonArray>
@@ -201,6 +202,9 @@ void WaveNodeApplet::rebuild()
     }
     m_canvas = new MeterWidget(this);
     m_canvas->setObjectName(QStringLiteral("waveNodeNativeCanvas"));
+    // The face's own items handle their context menus; on empty face space
+    // the applet offers the meter/unit menu instead of losing the click.
+    m_canvas->installEventFilter(this);
     m_canvas->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
     m_canvas->setMinimumHeight(220);
     m_layout->addWidget(m_canvas);
@@ -271,7 +275,22 @@ void WaveNodeApplet::rebuild()
     emit canvasChanged(m_canvas);
 }
 
+bool WaveNodeApplet::eventFilter(QObject* watched, QEvent* event)
+{
+    if (watched == m_canvas && event->type() == QEvent::ContextMenu) {
+        showContextMenu(static_cast<QContextMenuEvent*>(event));
+        return true;
+    }
+    return AppletWidget::eventFilter(watched, event);
+}
+
 void WaveNodeApplet::contextMenuEvent(QContextMenuEvent* event)
+{
+    showContextMenu(event);
+    event->accept();
+}
+
+void WaveNodeApplet::showContextMenu(QContextMenuEvent* event)
 {
     QMenu menu(this);
     auto* meters = menu.addMenu(tr("WaveNode meters"));

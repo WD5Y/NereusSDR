@@ -2785,11 +2785,15 @@ if(WIN32)
     find_program(NEREUS_CSC_EXE NAMES csc.exe
         HINTS "C:/Windows/Microsoft.NET/Framework64/v4.0.30319")
     if(NEREUS_CSC_EXE)
+        # csc.exe treats forward slashes in source paths as option prefixes.
+        file(TO_NATIVE_PATH
+             "${CMAKE_SOURCE_DIR}/tools/thetis-dat-bridge/ThetisDatBridge.cs"
+             NEREUS_BRIDGE_SOURCE)
         add_custom_command(TARGET NereusSDR POST_BUILD
             COMMAND "${NEREUS_CSC_EXE}" /nologo /target:exe
                     /out:"$<TARGET_FILE_DIR:NereusSDR>/thetis-dat-bridge.exe"
                     /r:System.Drawing.dll
-                    "${CMAKE_SOURCE_DIR}/tools/thetis-dat-bridge/ThetisDatBridge.cs"
+                    "${NEREUS_BRIDGE_SOURCE}"
             COMMENT "Building thetis-dat-bridge.exe")
     endif()
 endif()

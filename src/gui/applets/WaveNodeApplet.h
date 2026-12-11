@@ -17,6 +17,7 @@
 #include <QVector>
 
 class QContextMenuEvent;
+class QEvent;
 class QVBoxLayout;
 
 namespace NereusSDR {
@@ -58,9 +59,11 @@ signals:
 
 protected:
     void contextMenuEvent(QContextMenuEvent* event) override;
+    bool eventFilter(QObject* watched, QEvent* event) override;
 
 private:
     void rebuild();
+    void showContextMenu(QContextMenuEvent* event);
 
     QVBoxLayout* m_layout{nullptr};
     MeterWidget* m_canvas{nullptr};
