@@ -1,0 +1,301 @@
+// NereusSDR-original: the native WaveNode panel.
+// See WaveNodeApplet.h for why this replaced the imported Thetis canvas.
+
+#include "WaveNodeApplet.h"
+
+#include "core/AppSettings.h"
+#include "core/mmio/ExternalVariableEngine.h"
+#include "core/mmio/MmioEndpoint.h"
+#include "gui/containers/ContainerContentRegistry.h"
+#include "gui/containers/ThetisContainerFile.h"
+#include "gui/meters/MeterItem.h"
+#include "gui/meters/MeterWidget.h"
+
+#include <QContextMenuEvent>
+#include <QCoreApplication>
+#include <QFile>
+#include <QHash>
+#include <QJsonArray>
+#include <QJsonObject>
+#include <QMenu>
+#include <QUuid>
+#include <QVBoxLayout>
+
+#include <algorithm>
+
+namespace NereusSDR {
+namespace {
+
+QString normalizedStyle(const QString& value)
+{
+    return value.compare(QLatin1String("modern"), Qt::CaseInsensitive) == 0
+        ? QStringLiteral("modern") : QStringLiteral("classic");
+}
+
+QString normalizedUnit(const QString& value)
+{
+    return value.compare(QLatin1String("F"), Qt::CaseInsensitive) == 0
+        ? QStringLiteral("F") : QStringLiteral("C");
+}
+
+// Classic cross-needle -> Modern round dial, keeping the exact canvas rect.
+// The complete cross record is parked in the entry so Classic restores the
+// same face, calibration and bindings.
+void applyRoundFace(ContentEntry& entry, const QString& guid)
+{
+    entry.config[QStringLiteral("waveNodeCrossRecord")] =
+        entry.config.value(QStringLiteral("legacyRecord"));
+    entry.config[QStringLiteral("waveNodeCrossContext")] = entry.context;
+    entry.config[QStringLiteral("waveNodeCrossExtensions")] = entry.extensions;
+
+    const int sensor = entry.canvasRect.center().x() < 0.5 ? 0 : 1;
+    const int n = sensor + 1;
+    entry.typeId = QStringLiteral("WAVENODEROUND");
+    entry.config[QStringLiteral("legacyRecord")] =
+        QStringLiteral("WAVENODEROUND|%1|%2|%3|%4|%5|%6|%7")
+            .arg(entry.canvasRect.x()).arg(entry.canvasRect.y())
+            .arg(entry.canvasRect.width()).arg(entry.canvasRect.height())
+            .arg(-1).arg(entry.paintOrder).arg(sensor);
+    entry.context = QJsonObject{
+        {QStringLiteral("mmioGuid"), guid},
+        {QStringLiteral("mmioVariable"), QStringLiteral("fwdpwr%1").arg(n)}};
+    if (!guid.isEmpty()) {
+        entry.context[QStringLiteral("mmioVariables")] = QJsonArray{
+            QJsonObject{{QStringLiteral("guid"), guid},
+                        {QStringLiteral("variable"), QStringLiteral("refpwr%1").arg(n)}},
+            QJsonObject{{QStringLiteral("guid"), guid},
+                        {QStringLiteral("variable"), QStringLiteral("swr%1").arg(n)}}};
+    }
+    entry.extensions = QJsonObject{};
+}
+
+void restoreCrossFace(ContentEntry& entry)
+{
+    if (!entry.config.contains(QStringLiteral("waveNodeCrossRecord"))) { return; }
+    entry.typeId = QStringLiteral("meter.crossNeedle");
+    entry.config[QStringLiteral("legacyRecord")] =
+        entry.config.value(QStringLiteral("waveNodeCrossRecord"));
+    entry.config.remove(QStringLiteral("waveNodeCrossRecord"));
+    entry.context = entry.config.value(QStringLiteral("waveNodeCrossContext")).toObject();
+    entry.config.remove(QStringLiteral("waveNodeCrossContext"));
+    entry.extensions = entry.config.value(QStringLiteral("waveNodeCrossExtensions")).toObject();
+    entry.config.remove(QStringLiteral("waveNodeCrossExtensions"));
+}
+
+// Fallback for a face that was never captured (fresh install, or a workspace
+// migrated before the face was stored). The bridge is shipped, so the shipped
+// Thetis face can be decoded once and normalized to the same naming the
+// Classic/Modern and Celsius/Fahrenheit logic uses.
+QVector<ContentEntry> loadShippedFace()
+{
+    QVector<ContentEntry> entries;
+    QFile file(QCoreApplication::applicationDirPath()
+               + QStringLiteral("/Container Files/WaveNode-good.dat"));
+    if (!file.open(QIODevice::ReadOnly)) { return entries; }
+    const DocumentResult decoded = ThetisContainerFile::decode(file.readAll());
+    if (!decoded.ok || decoded.document.containers.size() != 1) { return entries; }
+    entries = decoded.document.containers.first().contents;
+
+    // The two oversized imported Amp-In/Amp-OuT captions are anonymous text
+    // overlays in the .dat; the native meter draws its own caption.
+    for (ContentEntry& entry : entries) {
+        if (entry.typeId == QLatin1String("TEXTOVERLAY")
+            && entry.canvasRect.width() > 0.28 && entry.canvasRect.height() > 0.20) {
+            entry.visible = false;
+        }
+    }
+
+    // The four temperature labels are anonymous too. Sort them by x and name
+    // them C1, F1, C2, F2.
+    QVector<int> labels;
+    for (int i = 0; i < entries.size(); ++i) {
+        const ContentEntry& entry = entries.at(i);
+        if (entry.typeId == QLatin1String("TEXTOVERLAY")
+            && entry.canvasRect.y() > 0.68 && entry.canvasRect.y() < 0.78
+            && entry.canvasRect.height() > 0.10 && entry.canvasRect.width() < 0.15) {
+            labels.append(i);
+        }
+    }
+    std::sort(labels.begin(), labels.end(), [&entries](int a, int b) {
+        return entries.at(a).canvasRect.x() < entries.at(b).canvasRect.x();
+    });
+    static const char* const names[4] = {
+        "Overlay Temp 1 C", "Overlay Temp 1 F",
+        "Overlay Temp 2 C", "Overlay Temp 2 F"};
+    for (int i = 0; i < labels.size() && i < 4; ++i) {
+        entries[labels.at(i)].name = QString::fromLatin1(names[i]);
+    }
+
+    // Celsius and Fahrenheit share one rectangle.
+    QHash<QString, QRectF> rects;
+    for (const ContentEntry& entry : entries) {
+        if (entry.name.endsWith(QLatin1String(" C"))) { rects.insert(entry.name, entry.canvasRect); }
+    }
+    for (ContentEntry& entry : entries) {
+        if (entry.name == QLatin1String("Temp 1 F")) {
+            entry.canvasRect = rects.value(QStringLiteral("Temp 1 C"), entry.canvasRect);
+        } else if (entry.name == QLatin1String("Temp 2 F")) {
+            entry.canvasRect = rects.value(QStringLiteral("Temp 2 C"), entry.canvasRect);
+        } else if (entry.name == QLatin1String("Overlay Temp 1 F")) {
+            entry.canvasRect = rects.value(QStringLiteral("Overlay Temp 1 C"), entry.canvasRect);
+        } else if (entry.name == QLatin1String("Overlay Temp 2 F")) {
+            entry.canvasRect = rects.value(QStringLiteral("Overlay Temp 2 C"), entry.canvasRect);
+        }
+    }
+    return entries;
+}
+
+} // namespace
+
+WaveNodeApplet::WaveNodeApplet(RadioModel* model, QWidget* parent)
+    : AppletWidget(model, parent)
+    , m_registry(new ContainerContentRegistry(this))
+{
+    m_style = normalizedStyle(AppSettings::instance()
+                                  .value(QStringLiteral("Helpers/WaveNodePanel"),
+                                         QStringLiteral("classic"))
+                                  .toString());
+    m_unit = normalizedUnit(AppSettings::instance()
+                                .value(QStringLiteral("Helpers/WaveNodeTempUnit"),
+                                       QStringLiteral("C"))
+                                .toString());
+
+    m_layout = new QVBoxLayout(this);
+    m_layout->setContentsMargins(0, 0, 0, 0);
+    m_layout->setSpacing(0);
+    setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
+    rebuild();
+}
+
+void WaveNodeApplet::setFace(const QVector<ContentEntry>& contents)
+{
+    m_face = contents;
+    rebuild();
+}
+
+void WaveNodeApplet::setPanelStyle(const QString& style)
+{
+    const QString wanted = normalizedStyle(style);
+    if (wanted == m_style && m_canvas) { return; }
+    m_style = wanted;
+    AppSettings::instance().setValue(QStringLiteral("Helpers/WaveNodePanel"), m_style);
+    rebuild();
+}
+
+void WaveNodeApplet::setTempUnit(const QString& unit)
+{
+    const QString wanted = normalizedUnit(unit);
+    if (wanted == m_unit && m_canvas) { return; }
+    m_unit = wanted;
+    AppSettings::instance().setValue(QStringLiteral("Helpers/WaveNodeTempUnit"), m_unit);
+    rebuild();
+}
+
+void WaveNodeApplet::rebuild()
+{
+    if (m_face.isEmpty()) { m_face = loadShippedFace(); }
+    if (m_canvas) {
+        m_layout->removeWidget(m_canvas);
+        delete m_canvas;
+        m_canvas = nullptr;
+    }
+    m_canvas = new MeterWidget(this);
+    m_canvas->setObjectName(QStringLiteral("waveNodeNativeCanvas"));
+    m_canvas->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
+    m_canvas->setMinimumHeight(220);
+    m_layout->addWidget(m_canvas);
+
+    // Celsius and Fahrenheit are one temperature in one place: the selected
+    // unit is drawn where the other would be, never beside it.
+    QHash<QString, QRectF> unitRects;
+    for (const ContentEntry& entry : m_face) {
+        if (entry.name == QLatin1String("Temp 1 C")
+            || entry.name == QLatin1String("Temp 2 C")
+            || entry.name == QLatin1String("Overlay Temp 1 C")
+            || entry.name == QLatin1String("Overlay Temp 2 C")) {
+            unitRects.insert(entry.name, entry.canvasRect);
+        }
+    }
+
+    const bool modern = m_style == QLatin1String("modern");
+    const bool celsius = m_unit != QLatin1String("F");
+    QString guid;
+    if (MmioEndpoint* endpoint = ExternalVariableEngine::instance()
+                                     .endpointByFourChar(QStringLiteral("Zjjg"))) {
+        guid = endpoint->guid().toString(QUuid::WithoutBraces);
+    }
+
+    for (ContentEntry entry : m_face) {
+        if (entry.name == QLatin1String("Temp 1 F")) {
+            entry.canvasRect = unitRects.value(QStringLiteral("Temp 1 C"), entry.canvasRect);
+        } else if (entry.name == QLatin1String("Temp 2 F")) {
+            entry.canvasRect = unitRects.value(QStringLiteral("Temp 2 C"), entry.canvasRect);
+        } else if (entry.name == QLatin1String("Overlay Temp 1 F")) {
+            entry.canvasRect = unitRects.value(QStringLiteral("Overlay Temp 1 C"), entry.canvasRect);
+        } else if (entry.name == QLatin1String("Overlay Temp 2 F")) {
+            entry.canvasRect = unitRects.value(QStringLiteral("Overlay Temp 2 C"), entry.canvasRect);
+        }
+
+        if (modern && entry.typeId == QLatin1String("meter.crossNeedle")) {
+            applyRoundFace(entry, guid);
+        } else if (!modern && entry.typeId == QLatin1String("WAVENODEROUND")) {
+            restoreCrossFace(entry);
+        }
+
+        if (entry.name == QLatin1String("Temp 1 C")
+            || entry.name == QLatin1String("Temp 2 C")
+            || entry.name == QLatin1String("Overlay Temp 1 C")
+            || entry.name == QLatin1String("Overlay Temp 2 C")) {
+            entry.visible = celsius;
+        } else if (entry.name == QLatin1String("Temp 1 F")
+                   || entry.name == QLatin1String("Temp 2 F")
+                   || entry.name == QLatin1String("Overlay Temp 1 F")
+                   || entry.name == QLatin1String("Overlay Temp 2 F")) {
+            entry.visible = !celsius;
+        } else if (entry.typeId == QLatin1String("TEXTOVERLAY")
+                   && (entry.name == QLatin1String("Overlay 14,60")
+                       || entry.name == QLatin1String("Overlay 68,60"))) {
+            entry.visible = false;
+        }
+        if (!entry.visible) { continue; }
+
+        if (MeterItem* item = m_registry->createMeterItem(entry, m_canvas)) {
+            m_canvas->addItem(item);
+        }
+    }
+
+    // The face was designed for a wide, shallow strip. Keep a sensible floor
+    // so the native container does not squeeze the readouts into each other.
+    setMinimumSize(640, 240);
+    m_canvas->show();
+    emit canvasChanged(m_canvas);
+}
+
+void WaveNodeApplet::contextMenuEvent(QContextMenuEvent* event)
+{
+    QMenu menu(this);
+    auto* meters = menu.addMenu(tr("WaveNode meters"));
+    const auto addStyle = [&](const QString& text, const QString& value) {
+        QAction* action = meters->addAction(text);
+        action->setCheckable(true);
+        action->setChecked(m_style == value);
+        connect(action, &QAction::triggered, this, [this, value] { setPanelStyle(value); });
+    };
+    addStyle(tr("Classic cross-needle"), QStringLiteral("classic"));
+    addStyle(tr("Modern round dial"), QStringLiteral("modern"));
+
+    auto* units = menu.addMenu(tr("Temperature units"));
+    const auto addUnit = [&](const QString& text, const QString& value) {
+        QAction* action = units->addAction(text);
+        action->setCheckable(true);
+        action->setChecked(m_unit == value);
+        connect(action, &QAction::triggered, this, [this, value] { setTempUnit(value); });
+    };
+    addUnit(tr("Celsius"), QStringLiteral("C"));
+    addUnit(tr("Fahrenheit"), QStringLiteral("F"));
+
+    menu.exec(event->globalPos());
+    event->accept();
+}
+
+} // namespace NereusSDR

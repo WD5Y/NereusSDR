@@ -542,6 +542,9 @@ signals:
     // WaveNode container: switch between the shipped cross-meter panel and
     // the WaveNode 2026.12.11 panel.
     void waveNodePanelStyleRequested(const QString& style);
+    // WaveNode container: Celsius or Fahrenheit for the single temperature
+    // item per module.
+    void waveNodeTempUnitRequested(const QString& unit);
     void dockedMoved();
     void dockModeChanged(DockMode mode);
     void titleBarVisibilityChanged(bool visible);

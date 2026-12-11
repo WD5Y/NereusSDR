@@ -2537,6 +2537,8 @@ set(GUI_SOURCES
     src/gui/applets/AccessoryReadouts.cpp
     src/gui/applets/TunerApplet.cpp
     src/gui/applets/RotorApplet.cpp
+    src/gui/applets/WaveNodeApplet.cpp
+    src/gui/applets/HfAutoApplet.cpp
     src/gui/applets/RoundtableApplet.cpp
     src/gui/applets/RoundtableControlsApplet.cpp
     src/gui/applets/AmpApplet.cpp
@@ -2774,6 +2776,22 @@ if(NEREUSSDR_LTO_AVAILABLE)
         INTERPROCEDURAL_OPTIMIZATION_RELWITHDEBINFO TRUE)
 else()
     target_link_libraries(NereusSDR PRIVATE NereusSDRLib)
+endif()
+
+# The Thetis .dat bridge. The native WaveNode/HF-Auto panels fall back to the
+# shipped face when no captured layout exists, and Container Settings can still
+# import a .dat. Build it beside the executable so a clean build is complete.
+if(WIN32)
+    find_program(NEREUS_CSC_EXE NAMES csc.exe
+        HINTS "C:/Windows/Microsoft.NET/Framework64/v4.0.30319")
+    if(NEREUS_CSC_EXE)
+        add_custom_command(TARGET NereusSDR POST_BUILD
+            COMMAND "${NEREUS_CSC_EXE}" /nologo /target:exe
+                    /out:"$<TARGET_FILE_DIR:NereusSDR>/thetis-dat-bridge.exe"
+                    /r:System.Drawing.dll
+                    "${CMAKE_SOURCE_DIR}/tools/thetis-dat-bridge/ThetisDatBridge.cs"
+            COMMENT "Building thetis-dat-bridge.exe")
+    endif()
 endif()
 
 if(APPLE)

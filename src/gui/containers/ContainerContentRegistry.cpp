@@ -537,6 +537,8 @@ QVector<ContentDescriptor> ContainerContentRegistry::descriptors() const {
     add(QStringLiteral("applet:qrz"), QStringLiteral("QRZ"), ContentGroup::Panels, true);
     add(QStringLiteral("applet:RfKit"), QStringLiteral("RF-Kit RF2K-S"), ContentGroup::Panels, true);
     add(QStringLiteral("applet:s_meter"), QStringLiteral("S-Meter"), ContentGroup::Panels, true);
+    add(QStringLiteral("applet:wavenode"), QStringLiteral("WaveNode"), ContentGroup::Panels, true);
+    add(QStringLiteral("applet:hfauto"), QStringLiteral("HF-Auto"), ContentGroup::Panels, true);
     for (auto& descriptor : result) {
         std::optional<UnbuiltFeature> feature;
         if (descriptor.typeId == QLatin1String("FILTERDISPLAY")) { feature = UnbuiltFeature::ContainerFilterDisplay; }

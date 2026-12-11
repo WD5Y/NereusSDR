@@ -1043,6 +1043,21 @@ void ContainerWidget::contextMenuEvent(QContextMenuEvent *event)
         };
         addStyle(tr("Classic cross-needle"), QStringLiteral("classic"));
         addStyle(tr("Modern round dial"), QStringLiteral("modern"));
+
+        auto* temp = menu.addMenu(tr("Temperature units"));
+        const QString unit = AppSettings::instance()
+                                 .value(QStringLiteral("Helpers/WaveNodeTempUnit"),
+                                        QStringLiteral("C"))
+                                 .toString();
+        const auto addUnit = [this, temp, unit](const QString& text, const QString& value) {
+            QAction* action = temp->addAction(text);
+            action->setCheckable(true);
+            action->setChecked(unit.compare(value, Qt::CaseInsensitive) == 0);
+            connect(action, &QAction::triggered, this,
+                    [this, value] { emit waveNodeTempUnitRequested(value); });
+        };
+        addUnit(tr("Celsius"), QStringLiteral("C"));
+        addUnit(tr("Fahrenheit"), QStringLiteral("F"));
     }
     addGroupMenu(menu);
     menu.addAction(tr("Hide container (retain placement)"), this,

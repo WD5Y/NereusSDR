@@ -365,6 +365,11 @@ public:
     // The setting survives restarts; changing it rebuilds the container in
     // place, keeping its screen position and aspect.
     void setWaveNodePanelStyle(const QString& style);
+    // Celsius or Fahrenheit for the single temperature item per module.
+    void setWaveNodeTempUnit(const QString& unit);
+    // Re-apply the saved Classic/Modern layout and temperature unit after the
+    // startup reconcile has finished.
+    void repairWaveNodeLayout();
     void destroyContainer(const QString& id);
 
     // Create a new floating container that clones the user-editable

@@ -2736,6 +2736,8 @@ private:
     QPointer<class CatLogWindow> m_catLogWindow;
     class TunerApplet*      m_tunerApplet{nullptr};
     class RotorApplet*      m_rotorApplet{nullptr};
+    class WaveNodeApplet*   m_waveNodeApplet{nullptr};
+    class HfAutoApplet*     m_hfAutoApplet{nullptr};
     class RoundtableApplet* m_roundtableApplet{nullptr};  // Roundtable plan Task 13
     class RoundtableControlsApplet* m_roundtableControlsApplet{nullptr};
     class RecordingsPanel*  m_recordingsApplet{nullptr};  // Recording plan Task 7

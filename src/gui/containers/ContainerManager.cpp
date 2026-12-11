@@ -263,21 +263,21 @@
 //                 header's title, source chip and lock request, and the
 //                 auto-height header extent by J.J. Boyd (KG4VCF),
 //                 AI-assisted via Anthropic Claude Code.
-//   2026-10-04 Ã¢â‚¬â€ Follow responsive content height in auto-height containers by
+//   2026-10-04 ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â Follow responsive content height in auto-height containers by
 //                 J.J. Boyd (KG4VCF), AI-assisted via OpenAI Codex.
-//   2026-10-04 Ã¢â‚¬â€ Preserve pending container placement and initialize overlay
+//   2026-10-04 ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â Preserve pending container placement and initialize overlay
 //                 anchor baselines by J.J. Boyd (KG4VCF), AI-assisted via OpenAI Codex.
-//   2026-10-04 Ã¢â‚¬â€ Suppress shutdown presentation reconciliation while retaining
+//   2026-10-04 ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â Suppress shutdown presentation reconciliation while retaining
 //                 persistence by J.J. Boyd (KG4VCF), AI-assisted via OpenAI Codex.
-//   2026-10-02 Ã¢â‚¬â€ Effective contextual draft properties and portable settings by
+//   2026-10-02 ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â Effective contextual draft properties and portable settings by
 //                 J.J. Boyd (KG4VCF), AI-assisted via OpenAI Codex.
-//   2026-10-02 Ã¢â‚¬â€ Draft-only edits and inert cached previews by J.J. Boyd
+//   2026-10-02 ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â Draft-only edits and inert cached previews by J.J. Boyd
 //                 (KG4VCF), AI-assisted via OpenAI Codex.
-//   2026-10-02 Ã¢â‚¬â€ Atomic container arrangement and reserved chrome by J.J. Boyd
+//   2026-10-02 ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â Atomic container arrangement and reserved chrome by J.J. Boyd
 //                 (KG4VCF), AI-assisted via OpenAI Codex.
-//   2026-10-02 Ã¢â‚¬â€ Mixed container ownership, persistence and source routing by
+//   2026-10-02 ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â Mixed container ownership, persistence and source routing by
 //                 J.J. Boyd (KG4VCF), AI-assisted via OpenAI Codex.
-//   2026-04-17 Ã¢â‚¬â€ Reimplemented in C++20/Qt6 for NereusSDR by J.J. Boyd
+//   2026-04-17 ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â Reimplemented in C++20/Qt6 for NereusSDR by J.J. Boyd
 //                 (KG4VCF), with AI-assisted transformation via Anthropic
 //                 Claude Code.
 //   2026-10-11 - Both looks: a deleted container drops only its own
@@ -385,6 +385,8 @@ mw0lge@grange-lane.co.uk
 #include "gui/GuiApplication.h"
 #include "ContainerDocumentCodec.h"
 #include "ThetisContainerFile.h"
+#include "gui/applets/HfAutoApplet.h"
+#include "gui/applets/WaveNodeApplet.h"
 #include "gui/HelperApps.h"
 #include "core/ControlRanges.h"
 #include "core/mmio/ExternalVariableEngine.h"
@@ -451,7 +453,7 @@ WorkspaceDocument withoutQrzCollapsed(WorkspaceDocument document)
 // Locate the MeterWidget hosted inside a container's content widget.
 // Container shape varies: user-created containers use a bare MeterWidget
 // as content; the panel container wraps a MeterWidget inside an
-// AppletPanelWidget. findChild<MeterWidget*>() handles both cases Ã¢â‚¬â€ and
+// AppletPanelWidget. findChild<MeterWidget*>() handles both cases ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â and
 // returns the same pointer for the bare case since the search is
 // inclusive of the receiver. Returns nullptr for placeholder content.
 MeterWidget* innerMeterWidget(QWidget* content)
@@ -586,6 +588,193 @@ bool repairHelperContainerBindings(WorkspaceDocument& document)
     return changed;
 }
 
+QJsonObject faceEntryToJson(const ContentEntry& entry)
+{
+    return QJsonObject{
+        {QStringLiteral("id"), entry.id},
+        {QStringLiteral("typeId"), entry.typeId},
+        {QStringLiteral("name"), entry.name},
+        {QStringLiteral("context"), entry.context},
+        {QStringLiteral("config"), entry.config},
+        {QStringLiteral("extensions"), entry.extensions},
+        {QStringLiteral("canvasRect"), QJsonArray{entry.canvasRect.x(), entry.canvasRect.y(),
+                                                  entry.canvasRect.width(), entry.canvasRect.height()}},
+        {QStringLiteral("paintOrder"), entry.paintOrder},
+        {QStringLiteral("visible"), entry.visible}};
+}
+
+ContentEntry faceEntryFromJson(const QJsonObject& object)
+{
+    ContentEntry entry;
+    entry.id = object.value(QStringLiteral("id")).toString();
+    entry.typeId = object.value(QStringLiteral("typeId")).toString();
+    entry.name = object.value(QStringLiteral("name")).toString();
+    entry.context = object.value(QStringLiteral("context")).toObject();
+    entry.config = object.value(QStringLiteral("config")).toObject();
+    entry.extensions = object.value(QStringLiteral("extensions")).toObject();
+    const QJsonArray rect = object.value(QStringLiteral("canvasRect")).toArray();
+    if (rect.size() == 4) {
+        entry.canvasRect = QRectF(rect.at(0).toDouble(), rect.at(1).toDouble(),
+                                  rect.at(2).toDouble(), rect.at(3).toDouble());
+    }
+    entry.paintOrder = object.value(QStringLiteral("paintOrder")).toInt();
+    entry.visible = object.value(QStringLiteral("visible")).toBool(true);
+    return entry;
+}
+
+// Replace a helper container's imported Thetis items with one native applet
+// entry. The face layout travels in the container's extensions, so restarting
+// rebuilds the same face without a .dat import and without the legacy canvas
+// reflow. Returns true when the document needs a commit.
+bool migrateHelperToApplet(WorkspaceDocument& document, ContainerContentRegistry* registry,
+                           const QString& helper, const QString& appletType,
+                           const QString& faceKey)
+{
+    if (!registry) { return false; }
+    QWidget* view = registry->singletonView(appletType);
+    auto* wave = qobject_cast<WaveNodeApplet*>(view);
+    auto* hf = qobject_cast<HfAutoApplet*>(view);
+    if (!wave && !hf) { return false; }
+
+    for (ContainerDocument& container : document.containers) {
+        if (container.config.value(QStringLiteral("helperContainer")).toString() != helper) {
+            continue;
+        }
+        const bool native = container.contents.size() == 1
+            && container.contents.first().typeId == appletType;
+        bool changed = false;
+        // The face lives on the applet entry's extensions, which the document
+        // codec persists. (Container extensions are not written by the codec.)
+        QJsonArray face;
+        if (native) {
+            face = container.contents.first().extensions.value(faceKey).toArray();
+        }
+        if (face.isEmpty() && !native) {
+            for (const ContentEntry& entry : container.contents) {
+                if (entry.typeId.startsWith(QLatin1String("applet:"))) { continue; }
+                face.append(faceEntryToJson(entry));
+            }
+        }
+        QVector<ContentEntry> entries;
+        entries.reserve(face.size());
+        for (int i = 0; i < face.size(); ++i) {
+            entries.append(faceEntryFromJson(face.at(i).toObject()));
+        }
+        if (!entries.isEmpty()) {
+            if (wave) { wave->setFace(entries); }
+            else { hf->setFace(entries); }
+        }
+        if (!native) {
+            ContentEntry entry;
+            entry.id = QUuid::createUuid().toString(QUuid::WithoutBraces);
+            entry.typeId = appletType;
+            entry.name = wave ? QStringLiteral("WaveNode") : QStringLiteral("HF-Auto");
+            entry.canvasRect = QRectF(0.0, 0.0, 1.0, 1.0);
+            entry.visible = true;
+            entry.extensions[faceKey] = face;
+            container.contents = { entry };
+            container.layout = ContentLayout::LegacyCanvas;
+            changed = true;
+        } else if (!face.isEmpty()
+                   && container.contents.first().extensions.value(faceKey).toArray().isEmpty()) {
+            container.contents.first().extensions[faceKey] = face;
+            changed = true;
+        }
+        return changed;
+    }
+    return false;
+}
+
+// Swap only the two meter items between the shipped cross-needle face and the
+// native round dial. Every other item, position, size and z-order stays exactly
+// as the operator has it, so selecting a meter style cannot move or overlap the
+// rest of the container.
+bool applyWaveNodePanelLayout(ContainerDocument& target, const QString& style)
+{
+    const bool modern = style.compare(QLatin1String("modern"), Qt::CaseInsensitive) == 0;
+    const bool celsius = AppSettings::instance()
+                             .value(QStringLiteral("Helpers/WaveNodeTempUnit"),
+                                    QStringLiteral("C"))
+                             .toString()
+                             .compare(QLatin1String("F"), Qt::CaseInsensitive) != 0;
+
+    QString guid;
+    if (MmioEndpoint* ep = ExternalVariableEngine::instance()
+                               .endpointByFourChar(QStringLiteral("Zjjg"))) {
+        guid = ep->guid().toString(QUuid::WithoutBraces);
+    }
+
+    for (ContentEntry& entry : target.contents) {
+        if (modern && entry.typeId == QLatin1String("meter.crossNeedle")) {
+            // Keep the complete cross-needle record so Classic can restore the
+            // exact face, calibration and bindings without re-importing
+            // anything (and without touching any other item).
+            entry.config[QStringLiteral("waveNodeCrossRecord")] =
+                entry.config.value(QStringLiteral("legacyRecord"));
+            entry.config[QStringLiteral("waveNodeCrossContext")] = entry.context;
+            entry.config[QStringLiteral("waveNodeCrossExtensions")] = entry.extensions;
+
+            const int sensor = entry.canvasRect.center().x() < 0.5 ? 0 : 1;
+            const int n = sensor + 1;
+            entry.typeId = QStringLiteral("WAVENODEROUND");
+            entry.config[QStringLiteral("legacyRecord")] =
+                QStringLiteral("WAVENODEROUND|%1|%2|%3|%4|%5|%6|%7")
+                    .arg(entry.canvasRect.x()).arg(entry.canvasRect.y())
+                    .arg(entry.canvasRect.width()).arg(entry.canvasRect.height())
+                    .arg(-1).arg(entry.paintOrder).arg(sensor);
+            entry.context = QJsonObject{
+                {QStringLiteral("mmioGuid"), guid},
+                {QStringLiteral("mmioVariable"), QStringLiteral("fwdpwr%1").arg(n)}};
+            if (!guid.isEmpty()) {
+                entry.context[QStringLiteral("mmioVariables")] = QJsonArray{
+                    QJsonObject{{QStringLiteral("guid"), guid},
+                                {QStringLiteral("variable"), QStringLiteral("refpwr%1").arg(n)}},
+                    QJsonObject{{QStringLiteral("guid"), guid},
+                                {QStringLiteral("variable"), QStringLiteral("swr%1").arg(n)}}};
+            }
+            entry.extensions = QJsonObject{};
+        } else if (!modern && entry.typeId == QLatin1String("WAVENODEROUND")
+                   && entry.config.contains(QStringLiteral("waveNodeCrossRecord"))) {
+            entry.typeId = QStringLiteral("meter.crossNeedle");
+            entry.config[QStringLiteral("legacyRecord")] =
+                entry.config.value(QStringLiteral("waveNodeCrossRecord"));
+            entry.config.remove(QStringLiteral("waveNodeCrossRecord"));
+            entry.context = entry.config.value(QStringLiteral("waveNodeCrossContext")).toObject();
+            entry.config.remove(QStringLiteral("waveNodeCrossContext"));
+            entry.extensions = entry.config.value(QStringLiteral("waveNodeCrossExtensions")).toObject();
+            entry.config.remove(QStringLiteral("waveNodeCrossExtensions"));
+        }
+    }
+
+    // One temperature item per module: show only the selected unit pair.
+    // The large imported Amp-In/OuT captions stay hidden because both meter
+    // faces draw their own caption.
+    for (ContentEntry& entry : target.contents) {
+        if (entry.name == QLatin1String("Temp 1 C")
+            || entry.name == QLatin1String("Temp 2 C")
+            || entry.name == QLatin1String("Overlay Temp 1 C")
+            || entry.name == QLatin1String("Overlay Temp 2 C")) {
+            entry.visible = celsius;
+        } else if (entry.name == QLatin1String("Temp 1 F")
+                   || entry.name == QLatin1String("Temp 2 F")
+                   || entry.name == QLatin1String("Overlay Temp 1 F")
+                   || entry.name == QLatin1String("Overlay Temp 2 F")) {
+            entry.visible = !celsius;
+        } else if (entry.typeId == QLatin1String("TEXTOVERLAY")
+                   && (entry.name == QLatin1String("Overlay 14,60")
+                       || entry.name == QLatin1String("Overlay 68,60"))) {
+            entry.visible = false;
+        }
+    }
+
+    target.config[QStringLiteral("waveNodePanel")] =
+        modern ? QStringLiteral("modern") : QStringLiteral("classic");
+    target.config[QStringLiteral("waveNodeLayoutVersion")] = modern ? 2 : 1;
+    // Report success even when the meters were already the requested face, so
+    // the caller still commits the unit choice and caption visibility.
+    return true;
+}
+
 // Keep the two WaveNode round meters tied to the correct side even when an
 // older workspace saved both as sensor 2. Left half = sensor 1 (Amp-In),
 // right half = sensor 2 (Amp-OuT).
@@ -599,31 +788,20 @@ bool repairWaveNodeRoundMeters(WorkspaceDocument& document)
     if (style.compare(QLatin1String("classic"), Qt::CaseInsensitive) == 0) {
         // A workspace left on the round meters while Classic is selected is
         // restored to the shipped cross-needle contents.
-        ContainerDocument imported;
-        QFile file(QCoreApplication::applicationDirPath()
-                   + QStringLiteral("/Container Files/WaveNode-good.dat"));
-        if (file.open(QIODevice::ReadOnly)) {
-            const DocumentResult decoded = ThetisContainerFile::decode(file.readAll());
-            if (decoded.ok && decoded.document.containers.size() == 1) {
-                imported = decoded.document.containers.first();
+        for (ContainerDocument& container : document.containers) {
+            if (container.config.value(QStringLiteral("helperContainer")).toString()
+                != QLatin1String("helper.wavenode")) {
+                continue;
             }
-        }
-        if (!imported.contents.isEmpty()) {
-            for (ContainerDocument& container : document.containers) {
-                if (container.config.value(QStringLiteral("helperContainer")).toString()
-                    != QLatin1String("helper.wavenode")) {
-                    continue;
-                }
-                const bool hasRound = std::any_of(
-                    container.contents.cbegin(), container.contents.cend(),
-                    [](const ContentEntry& e) {
-                        return e.typeId == QLatin1String("WAVENODEROUND");
-                    });
-                if (!hasRound) { continue; }
-                container.contents = imported.contents;
-                container.layout = imported.layout;
-                container.fillHeight = imported.fillHeight;
-                container.config[QStringLiteral("waveNodePanel")] = QStringLiteral("classic");
+            const bool hasRound = std::any_of(
+                container.contents.cbegin(), container.contents.cend(),
+                [](const ContentEntry& e) {
+                    return e.typeId == QLatin1String("WAVENODEROUND");
+                });
+            // A cross-needle container is already the classic face. Rebuilding
+            // it here only resets a layout the operator may have adjusted.
+            if (!hasRound) { continue; }
+            if (applyWaveNodePanelLayout(container, QStringLiteral("classic"))) {
                 changed = true;
             }
         }
@@ -663,39 +841,6 @@ bool repairWaveNodeRoundMeters(WorkspaceDocument& document)
         }
     }
 
-    // One-time modest enlargement of the two meters in the current layout.
-    // Everything else keeps its exact position and size.
-    for (ContainerDocument& container : document.containers) {
-        if (container.config.value(QStringLiteral("helperContainer")).toString()
-            != QLatin1String("helper.wavenode")) {
-            continue;
-        }
-        if (container.config.value(QStringLiteral("waveNodeMeterBumped")).toBool()) {
-            continue;
-        }
-        bool bumped = false;
-        for (ContentEntry& entry : container.contents) {
-            if (entry.typeId != QLatin1String("meter.crossNeedle")
-                && entry.typeId != QLatin1String("WAVENODEROUND")) {
-                continue;
-            }
-            QRectF r = entry.canvasRect;
-            if (r.isNull() || r.width() <= 0.0 || r.height() <= 0.0) { continue; }
-            const double growX = r.width() * 0.06;
-            const double growY = r.height() * 0.06;
-            r.adjust(-growX, -growY, growX, growY);
-            if (r.left() < 0.0) { r.moveLeft(0.0); }
-            if (r.top() < 0.0) { r.moveTop(0.0); }
-            if (r.right() > 1.0) { r.moveRight(1.0); }
-            if (r.bottom() > 1.0) { r.moveBottom(1.0); }
-            entry.canvasRect = r;
-            bumped = true;
-        }
-        if (bumped) {
-            container.config[QStringLiteral("waveNodeMeterBumped")] = true;
-            changed = true;
-        }
-    }
     return changed;
 }
 
@@ -835,7 +980,7 @@ ContainerManager::~ContainerManager()
     for (auto* c : m_containers) { if (auto* host = contentHost(c->id())) { host->releaseViews(); } }
     const auto forms=m_floatingForms.values();
     for (auto* form : forms) { delete form; }
-    qCDebug(lcContainer) << "ContainerManager destroyed Ã¢â‚¬â€" << m_containers.size() << "containers";
+    qCDebug(lcContainer) << "ContainerManager destroyed ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â" << m_containers.size() << "containers";
 }
 
 // Nereus-origin structured route: commit first, project only committed snapshots.
@@ -3638,6 +3783,8 @@ void ContainerManager::wireContainer(ContainerWidget* container)
     });
     connect(container, &ContainerWidget::waveNodePanelStyleRequested, this,
             [this](const QString& style) { setWaveNodePanelStyle(style); });
+    connect(container, &ContainerWidget::waveNodeTempUnitRequested, this,
+            [this](const QString& unit) { setWaveNodeTempUnit(unit); });
     connect(container, &ContainerWidget::settingsRequested, this,
             [this, container]() {
         // The dialog opens once the menu that asked for it has returned,
@@ -3676,7 +3823,7 @@ void ContainerManager::wireContainer(ContainerWidget* container)
     // (createContainer + caller setContent) and the restore path
     // (ContainerManager itself calls setContent after wireContainer).
     // During restoreState() m_suppressMeterAnnouncements is set so
-    // the placeholder Ã¢â€ â€™ setMeterFloating Ã¢â€ â€™ fresh-meter cascade
+    // the placeholder ÃƒÂ¢Ã¢â‚¬Â Ã¢â‚¬â„¢ setMeterFloating ÃƒÂ¢Ã¢â‚¬Â Ã¢â‚¬â„¢ fresh-meter cascade
     // doesn't emit twice; restoreState emits one manual announcement
     // after the final content is in place.
     connect(container, &ContainerWidget::contentChanged, this,
@@ -3704,11 +3851,11 @@ QString ContainerManager::extractMeterItems(ContainerWidget* container)
     const QString payload = meter->serializeItems();
 
     if (qobject_cast<MeterWidget*>(content) == meter) {
-        // Bare MeterWidget as content Ã¢â‚¬â€ clear via setContent(nullptr) so
+        // Bare MeterWidget as content ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â clear via setContent(nullptr) so
         // the content holder layout is empty during the upcoming reparent.
         container->setContent(nullptr);
     } else if (auto* panel = qobject_cast<AppletPanelWidget*>(content)) {
-        // AppletPanelWidget header Ã¢â‚¬â€ detach the MeterWidget so the panel
+        // AppletPanelWidget header ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â detach the MeterWidget so the panel
         // can reparent with no native-window child.
         panel->clearHeaderWidget();
     }
@@ -3735,13 +3882,13 @@ void ContainerManager::installFreshMeter(ContainerWidget* container, const QStri
     if (auto* panel = qobject_cast<AppletPanelWidget*>(content)) {
         panel->setHeaderWidget(fresh, QStringLiteral("Meters"), 1.3f);
         // Same gate as the wireContainer contentChanged listener below
-        // Ã¢â‚¬â€ restoreState emits one manual announcement per container
+        // ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â restoreState emits one manual announcement per container
         // once the final content is in place.
         if (!m_suppressMeterAnnouncements) {
             emit meterReadyForPolling(fresh);
         }
     } else {
-        // Bare content path (user-created containers) Ã¢â‚¬â€ setContent emits
+        // Bare content path (user-created containers) ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â setContent emits
         // contentChanged which routes into meterReadyForPolling.
         container->setContent(fresh);
     }
@@ -4001,7 +4148,12 @@ QString ContainerManager::ensureHelperContainer(const QString& typeId, const QSt
         }
         if (!dedicated && (!hasPanel || hasOtherHelper)) { continue; }
         if (dedicated && hasOtherHelper) { continue; }
+        // Only a dedicated container that has no items at all needs the
+        // shipped .dat import. An existing container is the operator's layout:
+        // keep it and merely record the current import version. Re-importing
+        // here overwrote every manual position and face change on startup.
         if (dedicated && !thetisDatPath.isEmpty() && QFile::exists(thetisDatPath)
+            && c.contents.isEmpty()
             && c.config.value(QStringLiteral("thetisLayoutVersion")).toInt() != kThetisLayoutVersion) {
             staleImport = i;
             break;
@@ -4012,10 +4164,14 @@ QString ContainerManager::ensureHelperContainer(const QString& typeId, const QSt
             c.name = title;
             renamed = true;
         }
+        // Recording the version in memory is enough: the empty-content guard
+        // above already prevents a re-import. Committing just to bump the
+        // number rebuilt the live canvas on every start for no visual gain.
         const bool changed = renamed || !c.visible
             || c.config.value(QStringLiteral("hiddenByMacro")).toBool(false);
         c.visible = true;
         c.config[QStringLiteral("hiddenByMacro")] = false;
+        c.config[QStringLiteral("thetisLayoutVersion")] = kThetisLayoutVersion;
         if (changed) { commitWorkspace(document, document.revision); }
         if (typeId == QLatin1String("helper.wavenode_spectrum")) {
             m_waveNodeSpectrumId = c.id;
@@ -4244,114 +4400,26 @@ void ContainerManager::setWaveNodePanelStyle(const QString& style)
     target.visible = true;
     target.linkedWaveNode = true;
 
-    // Start from the shipped face, so every switch restores the original
-    // text, temperatures, buttons and spacing. Only the two meter items are
-    // exchanged for the Modern round-dial renderer.
-    ContainerDocument imported;
-    QFile file(QCoreApplication::applicationDirPath()
-               + QStringLiteral("/Container Files/WaveNode-good.dat"));
-    if (file.open(QIODevice::ReadOnly)) {
-        const DocumentResult decoded = ThetisContainerFile::decode(file.readAll());
-        if (decoded.ok && decoded.document.containers.size() == 1) {
-            imported = decoded.document.containers.first();
+    // Native panel: the face is already in the applet. Only swap its meter
+    // items and record the choice; there is no legacy canvas to re-import.
+    if (auto* applet = qobject_cast<WaveNodeApplet*>(
+            m_registry ? m_registry->singletonView(QStringLiteral("applet:wavenode")) : nullptr)) {
+        applet->setPanelStyle(wanted);
+        target.config[QStringLiteral("waveNodePanel")] = wanted;
+        target.config[QStringLiteral("waveNodeLayoutVersion")] =
+            wanted == QLatin1String("modern") ? 2 : 1;
+        commitWorkspace(document, document.revision);
+        if (ContainerWidget* w = container(classicId)) {
+            w->setWaveNodePanelStyleName(wanted);
         }
+        showHelperContainer(classicId);
+        return;
     }
-    if (!imported.contents.isEmpty()) {
-        target.contents = imported.contents;
-        target.layout = imported.layout;
-        target.fillHeight = imported.fillHeight;
-    }
-    if (wanted == QLatin1String("modern")) {
-        QString guid;
-        if (MmioEndpoint* ep = ExternalVariableEngine::instance()
-                                   .endpointByFourChar(QStringLiteral("Zjjg"))) {
-            guid = ep->guid().toString(QUuid::WithoutBraces);
-        }
-        int gauge = 0;
-        for (ContentEntry& entry : target.contents) {
-            if (entry.typeId != QLatin1String("meter.crossNeedle")) { continue; }
-            const int sensor = entry.canvasRect.center().x() < 0.5 ? 0 : 1;
-            const int n = sensor + 1;
-            const QRectF r = entry.canvasRect;
-            entry.typeId = QStringLiteral("WAVENODEROUND");
-            entry.config = QJsonObject{{
-                QStringLiteral("legacyRecord"),
-                QStringLiteral("WAVENODEROUND|%1|%2|%3|%4|%5|%6|%7")
-                    .arg(r.x()).arg(r.y()).arg(r.width()).arg(r.height())
-                    .arg(-1).arg(entry.paintOrder).arg(sensor)}};
-            entry.context = QJsonObject{
-                {QStringLiteral("mmioGuid"), guid},
-                {QStringLiteral("mmioVariable"), QStringLiteral("fwdpwr%1").arg(n)}};
-            if (!guid.isEmpty()) {
-                entry.context[QStringLiteral("mmioVariables")] = QJsonArray{
-                    QJsonObject{{QStringLiteral("guid"), guid},
-                                {QStringLiteral("variable"), QStringLiteral("refpwr%1").arg(n)}},
-                    QJsonObject{{QStringLiteral("guid"), guid},
-                                {QStringLiteral("variable"), QStringLiteral("swr%1").arg(n)}}};
-            }
-            entry.extensions = QJsonObject{};
-            ++gauge;
-        }
-        // The native meter draws its own Amp-In / Amp-OuT caption, so the
-        // imported Thetis captions are hidden to avoid a duplicate.
-        for (ContentEntry& entry : target.contents) {
-            if (entry.typeId == QLatin1String("TEXTOVERLAY")
-                && (entry.name == QLatin1String("Overlay 14,60")
-                    || entry.name == QLatin1String("Overlay 68,60"))) {
-                entry.visible = false;
-            }
-        }
 
-        // Modern two-column layout: both meters use the left/centre, and the
-        // right column holds one temperature per module, the readouts and
-        // smaller buttons. Classic keeps the shipped layout untouched.
-        const auto setRect = [&target](const QString& name, const QRectF& rect) {
-            for (ContentEntry& entry : target.contents) {
-                if (entry.name == name) { entry.canvasRect = rect; return; }
-            }
-        };
-        setRect(QStringLiteral("RF Left"),  QRectF(0.005, 0.020, 0.325, 0.960));
-        setRect(QStringLiteral("RF Right"), QRectF(0.335, 0.020, 0.325, 0.960));
-
-        const QString unit = AppSettings::instance()
-            .value(QStringLiteral("Helpers/WaveNodeTempUnit"), QStringLiteral("C"))
-            .toString();
-        const bool celsius = unit.compare(QLatin1String("F"), Qt::CaseInsensitive) != 0;
-        setRect(QStringLiteral("Temp 1 C"), QRectF(0.680, 0.020, 0.145, 0.300));
-        setRect(QStringLiteral("Temp 2 C"), QRectF(0.835, 0.020, 0.145, 0.300));
-        setRect(QStringLiteral("Temp 1 F"), QRectF(0.680, 0.020, 0.145, 0.300));
-        setRect(QStringLiteral("Temp 2 F"), QRectF(0.835, 0.020, 0.145, 0.300));
-        setRect(QStringLiteral("Overlay Temp 1 C"), QRectF(0.680, 0.000, 0.145, 0.030));
-        setRect(QStringLiteral("Overlay Temp 2 C"), QRectF(0.835, 0.000, 0.145, 0.030));
-        setRect(QStringLiteral("Overlay Temp 1 F"), QRectF(0.680, 0.000, 0.145, 0.030));
-        setRect(QStringLiteral("Overlay Temp 2 F"), QRectF(0.835, 0.000, 0.145, 0.030));
-        for (ContentEntry& entry : target.contents) {
-            if (entry.name == QLatin1String("Temp 1 C")
-                || entry.name == QLatin1String("Temp 2 C")
-                || entry.name == QLatin1String("Overlay Temp 1 C")
-                || entry.name == QLatin1String("Overlay Temp 2 C")) {
-                entry.visible = celsius;
-            } else if (entry.name == QLatin1String("Temp 1 F")
-                       || entry.name == QLatin1String("Temp 2 F")
-                       || entry.name == QLatin1String("Overlay Temp 1 F")
-                       || entry.name == QLatin1String("Overlay Temp 2 F")) {
-                entry.visible = !celsius;
-            }
-        }
-
-        setRect(QStringLiteral("Overlay 36,39"), QRectF(0.680, 0.340, 0.310, 0.050));
-        setRect(QStringLiteral("Overlay 37,30"), QRectF(0.680, 0.390, 0.310, 0.070));
-        setRect(QStringLiteral("Overlay 36,48"), QRectF(0.680, 0.460, 0.310, 0.050));
-        setRect(QStringLiteral("Overlay 36,65"), QRectF(0.680, 0.510, 0.310, 0.050));
-        for (ContentEntry& entry : target.contents) {
-            if (entry.name == QLatin1String("Overlay 36,58")) { entry.visible = false; }
-        }
-        setRect(QStringLiteral("OTHER_BUTTONS"), QRectF(0.680, 0.570, 0.310, 0.180));
-        setRect(QStringLiteral("Hold"), QRectF(0.680, 0.780, 0.070, 0.120));
-        setRect(QStringLiteral("PK / AVG"), QRectF(0.755, 0.780, 0.070, 0.120));
-        setRect(QStringLiteral("SWR Protect + Reset"), QRectF(0.830, 0.780, 0.160, 0.120));
-    }
+    if (!applyWaveNodePanelLayout(target, wanted)) { return; }
     target.config[QStringLiteral("waveNodePanel")] = wanted;
+    target.config[QStringLiteral("waveNodeLayoutVersion")] =
+        wanted == QLatin1String("modern") ? 2 : 1;
     target.config[QStringLiteral("thetisLayoutVersion")] = kHelperThetisLayoutVersion;
 
     commitWorkspace(document, document.revision);
@@ -4360,6 +4428,149 @@ void ContainerManager::setWaveNodePanelStyle(const QString& style)
     }
     showHelperContainer(classicId);
 }
+void ContainerManager::setWaveNodeTempUnit(const QString& unit)
+{
+    const QString value = unit.compare(QLatin1String("F"), Qt::CaseInsensitive) == 0
+        ? QStringLiteral("F") : QStringLiteral("C");
+    AppSettings::instance().setValue(QStringLiteral("Helpers/WaveNodeTempUnit"), value);
+    if (auto* applet = qobject_cast<WaveNodeApplet*>(
+            m_registry ? m_registry->singletonView(QStringLiteral("applet:wavenode")) : nullptr)) {
+        applet->setTempUnit(value);
+        return;
+    }
+    setWaveNodePanelStyle(AppSettings::instance()
+                              .value(QStringLiteral("Helpers/WaveNodePanel"),
+                                     QStringLiteral("classic"))
+                              .toString());
+}
+
+void ContainerManager::repairWaveNodeLayout()
+{
+    if (!m_store) { return; }
+    if (m_reconciling) {
+        QTimer::singleShot(500, this, [this] { repairWaveNodeLayout(); });
+        return;
+    }
+    if (!m_registry) { return; }
+
+    // Native WaveNode/HF-Auto panels: move any legacy helper face into the
+    // applet's own canvas and replace the container contents with one applet
+    // entry. From then on the container is an ordinary Nereus container.
+    const bool waveApplet = m_registry->singletonView(QStringLiteral("applet:wavenode")) != nullptr;
+    const bool hfApplet = m_registry->singletonView(QStringLiteral("applet:hfauto")) != nullptr;
+    if (waveApplet || hfApplet) {
+        WorkspaceDocument document = m_store->snapshot();
+        bool changed = false;
+        if (waveApplet) {
+            changed = migrateHelperToApplet(document, m_registry,
+                                            QStringLiteral("helper.wavenode"),
+                                            QStringLiteral("applet:wavenode"),
+                                            QStringLiteral("waveNodeFace")) || changed;
+        }
+        if (hfApplet) {
+            changed = migrateHelperToApplet(document, m_registry,
+                                            QStringLiteral("helper.hfauto"),
+                                            QStringLiteral("applet:hfauto"),
+                                            QStringLiteral("hfAutoFace")) || changed;
+        }
+        if (!changed) { return; }
+        if (commitWorkspace(document, document.revision).status != CommitStatus::Saved) {
+            return;
+        }
+        for (const ContainerDocument& c : document.containers) {
+            if (c.contents.size() == 1
+                && (c.contents.first().typeId == QLatin1String("applet:wavenode")
+                    || c.contents.first().typeId == QLatin1String("applet:hfauto"))) {
+                showHelperContainer(c.id);
+            }
+        }
+        return;
+    }
+
+    const QString style = AppSettings::instance()
+                              .value(QStringLiteral("Helpers/WaveNodePanel"),
+                                     QStringLiteral("classic"))
+                              .toString()
+                              .compare(QLatin1String("modern"), Qt::CaseInsensitive) == 0
+        ? QStringLiteral("modern") : QStringLiteral("classic");
+
+    WorkspaceDocument document = m_store->snapshot();
+    bool needsApply = false;
+    bool found = false;
+    bool hasRound = false;
+    int version = -1;
+    for (const ContainerDocument& c : document.containers) {
+        if (c.config.value(QStringLiteral("helperContainer")).toString()
+            != QLatin1String("helper.wavenode")) {
+            continue;
+        }
+        found = true;
+        hasRound = std::any_of(
+            c.contents.cbegin(), c.contents.cend(),
+            [](const ContentEntry& e) {
+                return e.typeId == QLatin1String("WAVENODEROUND");
+            });
+        version = c.config.value(QStringLiteral("waveNodeLayoutVersion")).toInt();
+        // Classic only needs work when round meters are still present. A
+        // clean cross-needle container is already in the requested face; a
+        // commit here would rebuild the live canvas and disturb its layout
+        // for no visible change.
+        needsApply = style == QLatin1String("modern")
+            ? (version != 2 || !hasRound)
+            : hasRound;
+        break;
+    }
+    qCInfo(lcContainerTiming).noquote()
+        << QStringLiteral("waveNode repair: style=%1 found=%2 version=%3 round=%4 needsApply=%5")
+               .arg(style).arg(found).arg(version).arg(hasRound).arg(needsApply);
+    if (needsApply) {
+        // Apply the layout directly: this runs before the external helper is
+        // necessarily reported as running, and the workspace must be clean
+        // even if the operator never opens the helper's own window.
+        bool applied = false;
+        for (ContainerDocument& c : document.containers) {
+            if (c.config.value(QStringLiteral("helperContainer")).toString()
+                != QLatin1String("helper.wavenode")) {
+                continue;
+            }
+            applied = applyWaveNodePanelLayout(c, style);
+            c.config[QStringLiteral("thetisLayoutVersion")] = kHelperThetisLayoutVersion;
+            break;
+        }
+        const CommitResult result = applied
+            ? commitWorkspace(document, document.revision)
+            : CommitResult{CommitStatus::Invalid, document.revision, QStringLiteral("apply failed")};
+        qCInfo(lcContainerTiming).noquote()
+            << QStringLiteral("waveNode repair commit: applied=%1 status=%2 error=%3")
+                   .arg(applied).arg(int(result.status)).arg(result.error);
+        if (result.status == CommitStatus::Saved) {
+            for (const ContainerDocument& c : document.containers) {
+                if (c.config.value(QStringLiteral("helperContainer")).toString()
+                    == QLatin1String("helper.wavenode")) {
+                    if (ContainerWidget* w = container(c.id)) {
+                        w->setWaveNodePanelStyleName(style);
+                    }
+                    showHelperContainer(c.id);
+                    break;
+                }
+            }
+        }
+        return;
+    }
+
+    if (!repairWaveNodeRoundMeters(document)) { return; }
+    if (commitWorkspace(document, document.revision).status != CommitStatus::Saved) {
+        return;
+    }
+    for (const ContainerDocument& c : document.containers) {
+        if (c.config.value(QStringLiteral("helperContainer")).toString()
+            == QLatin1String("helper.wavenode")) {
+            showHelperContainer(c.id);
+            break;
+        }
+    }
+}
+
 void ContainerManager::showHelperContainer(const QString& id)
 {
     auto* widget = container(id);
@@ -5126,7 +5337,7 @@ void ContainerManager::updateDockedPositions(int hDelta, int vDelta)
         placeFreeContainersIn(QSize(hDelta, vDelta));
         return;
     }
-    // From Thetis MeterManager.cs:5812-5865 Ã¢â‚¬â€ overlay-docked only
+    // From Thetis MeterManager.cs:5812-5865 ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â overlay-docked only
     for (auto it = m_containers.constBegin(); it != m_containers.constEnd(); ++it) {
         ContainerWidget* c = it.value();
         if (!c->isOverlayDocked()) {
@@ -5420,7 +5631,7 @@ void ContainerManager::updateWaveNodeSpectrumButtons()
 }
 
 // ---------------------------------------------------------------------------
-// forEachMeterItem Ã¢â‚¬â€ Task 3.2 unit-mode fan-out helper
+// forEachMeterItem ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â Task 3.2 unit-mode fan-out helper
 //
 // Walks every container, extracts its MeterWidget via innerMeterWidget(),
 // and invokes fn on each MeterItem in that widget.  Used by MultimeterPage
@@ -5550,7 +5761,7 @@ void ContainerManager::saveState()
         // Bare-MeterWidget and AppletPanelWidget content shapes both
         // resolve via innerMeterWidget(); placeholder content (the
         // QLabel installed by the constructor) returns nullptr and is
-        // skipped. Stored in a parallel key Ã¢â‚¬â€ items payload contains
+        // skipped. Stored in a parallel key ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â items payload contains
         // both '|' and '\n' separators that would corrupt the
         // field-tolerant container metadata format if appended.
         if (auto* meter = innerMeterWidget(c->content())) {
@@ -5624,7 +5835,7 @@ void ContainerManager::restoreState()
         }
 
         // Restore meter items into whichever MeterWidget the content
-        // shape exposes (bare or wrapped). Empty payload Ã¢â€ â€™ leave the
+        // shape exposes (bare or wrapped). Empty payload ÃƒÂ¢Ã¢â‚¬Â Ã¢â‚¬â„¢ leave the
         // fresh meter empty so caller-side seeding can decide what to
         // do (Container #0's default presets, etc.).
         if (auto* meter = innerMeterWidget(content)) {

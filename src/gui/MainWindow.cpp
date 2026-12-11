@@ -1764,6 +1764,8 @@ warren@wpratt.com
 #include "setup/CatLogWindow.h"
 #include "applets/TunerApplet.h"
 #include "applets/RotorApplet.h"
+#include "applets/WaveNodeApplet.h"
+#include "applets/HfAutoApplet.h"
 #include "applets/RoundtableApplet.h"
 #include "applets/RoundtableControlsApplet.h"
 // Phase 23: TCI server + applets (guarded so non-WebSocket builds still compile)
@@ -11764,6 +11766,14 @@ void MainWindow::buildUI()
             }
         });
     }
+    // The workspace can finish loading after the first delay, so reconcile the
+    // WaveNode face a few times. Every call is a no-op once the saved style
+    // and the item layout already agree.
+    for (const int delay : {1800, 6000, 12000}) {
+        QTimer::singleShot(delay, this, [this] {
+            if (m_containerManager) { m_containerManager->repairWaveNodeLayout(); }
+        });
+    }
     if (m_edgeDockArea) {
         m_containerManager->setEdgeDockArea(m_edgeDockArea);
     }
@@ -14590,6 +14600,14 @@ void MainWindow::populateDefaultMeter()
     m_rotorApplet->setQrzLookup(qrzPositionLookup());
     panel->addApplet(m_rotorApplet);
 
+    // Native WaveNode / HF-Auto faces. They are not Main Panel applets: their
+    // dedicated bottom-dock containers place them as singleton content, so the
+    // containers behave like every other Nereus pallet.
+    m_waveNodeApplet = new WaveNodeApplet(m_radioModel, this);
+    m_waveNodeApplet->hide();
+    m_hfAutoApplet = new HfAutoApplet(m_radioModel, this);
+    m_hfAutoApplet->hide();
+
     // Roundtable plan Task 13 (design 11.2 Panel): the Roundtable applet,
     // following the active slice. Its Settings open the Spot Hub on the
     // Roundtable tab.
@@ -15227,6 +15245,29 @@ void MainWindow::populateDefaultMeter()
         if (type == QLatin1String("applet:s_meter")) { continue; }
         registry->setAvailable(type, m_appletVis->isAvailable(id));
         registry->attachSingleton(type, m_appletsById.value(id));
+    }
+    // Native helper faces: singleton views for their dedicated containers.
+    if (m_waveNodeApplet) {
+        registry->setAvailable(QStringLiteral("applet:wavenode"), true);
+        registry->attachSingleton(QStringLiteral("applet:wavenode"), m_waveNodeApplet);
+        connect(m_waveNodeApplet, &WaveNodeApplet::canvasChanged, this,
+                [this](MeterWidget* meter) {
+                    if (meter && m_meterPoller) { m_meterPoller->addTarget(meter); }
+                });
+        if (m_waveNodeApplet->canvas() && m_meterPoller) {
+            m_meterPoller->addTarget(m_waveNodeApplet->canvas());
+        }
+    }
+    if (m_hfAutoApplet) {
+        registry->setAvailable(QStringLiteral("applet:hfauto"), true);
+        registry->attachSingleton(QStringLiteral("applet:hfauto"), m_hfAutoApplet);
+        connect(m_hfAutoApplet, &HfAutoApplet::canvasChanged, this,
+                [this](MeterWidget* meter) {
+                    if (meter && m_meterPoller) { m_meterPoller->addTarget(meter); }
+                });
+        if (m_hfAutoApplet->canvas() && m_meterPoller) {
+            m_meterPoller->addTarget(m_hfAutoApplet->canvas());
+        }
     }
     m_meterPoller->setMainPowerMeter(m_radioModel->mainPowerMeter());
     if (WorkspacePreview::enabled()) {
