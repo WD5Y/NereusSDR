@@ -529,6 +529,7 @@ void ContainerWidget::buildUI()
     m_waveNodeStyleButton = new QPushButton(tr("Modern"), m_waveNodeControls);
     m_waveNodeStyleButton->setMinimumHeight(20);
     m_waveNodeStyleButton->setToolTip(tr("Switch between the shipped cross-meter panel (Classic) and the WaveNode 2026.12.11 panel (Modern)."));
+    m_waveNodeStyleButton->hide();
     m_waveNodeSpecButton = new QPushButton(tr("Output-Spectrum"), m_waveNodeControls);
     m_waveNodeSpecButton->setCheckable(true);
     m_waveNodeSpecButton->setMinimumHeight(20);

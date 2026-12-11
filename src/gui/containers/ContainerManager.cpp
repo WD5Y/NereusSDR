@@ -4084,8 +4084,11 @@ QString ContainerManager::ensureWaveNodeModernContainer()
 }
 void ContainerManager::setWaveNodePanelStyle(const QString& style)
 {
-    const QString wanted = style.compare(QLatin1String("modern"), Qt::CaseInsensitive) == 0
-        ? QStringLiteral("modern") : QStringLiteral("classic");
+    // The embedded Modern face is not stable inside the dock strip yet.
+    // Keep Nereus on the shipped cross-meter container; the independent
+    // WaveNode app carries the Modern face.
+    Q_UNUSED(style)
+    const QString wanted = QStringLiteral("classic");
     AppSettings::instance().setValue(QStringLiteral("Helpers/WaveNodePanel"), wanted);
     if (!m_store || m_reconciling
         || !HelperApps::instance().enabled(HelperApps::Helper::WaveNode)) {
@@ -4094,40 +4097,74 @@ void ContainerManager::setWaveNodePanelStyle(const QString& style)
 
     WorkspaceDocument document = m_store->snapshot();
     QString classicId;
-    QString modernId;
     for (const ContainerDocument& c : document.containers) {
-        const QString marker = c.config.value(QStringLiteral("helperContainer")).toString();
-        if (marker == QLatin1String("helper.wavenode")) { classicId = c.id; }
-        else if (marker == QLatin1String("helper.wavenode_modern")) { modernId = c.id; }
+        if (c.config.value(QStringLiteral("helperContainer")).toString()
+            == QLatin1String("helper.wavenode")) {
+            classicId = c.id;
+            break;
+        }
     }
     if (classicId.isEmpty()) {
         classicId = ensureHelperContainer(
             QStringLiteral("helper.wavenode"), tr("WaveNode"), false, true,
             QCoreApplication::applicationDirPath()
                 + QStringLiteral("/Container Files/WaveNode-good.dat"));
+        document = m_store->snapshot();
     }
-    // Classic always stays as it is. Modern is a separate, correctly sized
-    // 1120x400 window; selecting Classic closes that extra window.
-    if (!classicId.isEmpty()) {
-        setContainerVisible(classicId, true);
-        showHelperContainer(classicId);
-    }
-    if (wanted == QLatin1String("modern")) {
-        if (modernId.isEmpty()) { modernId = ensureWaveNodeModernContainer(); }
-        if (!modernId.isEmpty()) {
-            setContainerVisible(modernId, true);
-            showHelperContainer(modernId);
-            QTimer::singleShot(0, this, [this, modernId] { showHelperContainer(modernId); });
+    if (classicId.isEmpty()) { return; }
+
+    // A separate Modern window from earlier is removed. One container swaps
+    // its content, so the view changes in place and the size/place never move.
+    for (int i = document.containers.size() - 1; i >= 0; --i) {
+        if (document.containers[i].config.value(QStringLiteral("helperContainer")).toString()
+            == QLatin1String("helper.wavenode_modern")) {
+            document.containers.removeAt(i);
         }
-    } else if (!modernId.isEmpty()) {
-        setContainerVisible(modernId, false);
     }
+
+    int index = -1;
+    for (int i = 0; i < document.containers.size(); ++i) {
+        if (document.containers[i].id == classicId) { index = i; break; }
+    }
+    if (index < 0) { return; }
+    ContainerDocument& target = document.containers[index];
+    target.visible = true;
+    target.linkedWaveNode = true;
+
+    if (wanted == QLatin1String("modern")) {
+        ContentEntry entry;
+        entry.id = QUuid::createUuid().toString(QUuid::WithoutBraces);
+        entry.typeId = QStringLiteral("helper.wavenode_modern");
+        entry.name = tr("WaveNode (Modern)");
+        entry.visible = true;
+        target.contents = {entry};
+        target.layout = ContentLayout::VerticalStack;
+        target.fillHeight = true;
+        target.config[QStringLiteral("waveNodePanel")] = QStringLiteral("modern");
+    } else {
+        ContainerDocument imported;
+        QFile file(QCoreApplication::applicationDirPath()
+                   + QStringLiteral("/Container Files/WaveNode-good.dat"));
+        if (file.open(QIODevice::ReadOnly)) {
+            const DocumentResult decoded = ThetisContainerFile::decode(file.readAll());
+            if (decoded.ok && decoded.document.containers.size() == 1) {
+                imported = decoded.document.containers.first();
+            }
+        }
+        if (!imported.contents.isEmpty()) {
+            target.contents = imported.contents;
+            target.layout = imported.layout;
+            target.fillHeight = imported.fillHeight;
+        }
+        target.config[QStringLiteral("waveNodePanel")] = QStringLiteral("classic");
+        target.config[QStringLiteral("thetisLayoutVersion")] = kHelperThetisLayoutVersion;
+    }
+
+    commitWorkspace(document, document.revision);
     if (ContainerWidget* w = container(classicId)) {
         w->setWaveNodePanelStyleName(wanted);
     }
-    if (ContainerWidget* w = container(modernId)) {
-        w->setWaveNodePanelStyleName(wanted);
-    }
+    showHelperContainer(classicId);
 }
 void ContainerManager::showHelperContainer(const QString& id)
 {
