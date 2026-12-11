@@ -586,6 +586,49 @@ bool repairHelperContainerBindings(WorkspaceDocument& document)
     return changed;
 }
 
+// Keep the two WaveNode round meters tied to the correct side even when an
+// older workspace saved both as sensor 2. Left half = sensor 1 (Amp-In),
+// right half = sensor 2 (Amp-OuT).
+bool repairWaveNodeRoundMeters(WorkspaceDocument& document)
+{
+    QString guid;
+    if (MmioEndpoint* ep = ExternalVariableEngine::instance()
+                               .endpointByFourChar(QStringLiteral("Zjjg"))) {
+        guid = ep->guid().toString(QUuid::WithoutBraces);
+    }
+    bool changed = false;
+    for (ContainerDocument& container : document.containers) {
+        const bool waveNode = container.config.value(QStringLiteral("helperContainer")).toString()
+            == QLatin1String("helper.wavenode");
+        if (!waveNode) { continue; }
+        for (ContentEntry& entry : container.contents) {
+            if (entry.typeId != QLatin1String("WAVENODEROUND")) { continue; }
+            const int sensor = entry.canvasRect.center().x() < 0.5 ? 0 : 1;
+            const int n = sensor + 1;
+            QStringList parts = entry.config.value(QStringLiteral("legacyRecord")).toString()
+                                    .split(QLatin1Char('|'));
+            if (parts.size() >= 8 && parts[7].toInt() != sensor) {
+                parts[7] = QString::number(sensor);
+                entry.config[QStringLiteral("legacyRecord")] = parts.join(QLatin1Char('|'));
+                changed = true;
+            }
+            if (!guid.isEmpty()) {
+                const QString primary = QStringLiteral("fwdpwr%1").arg(n);
+                if (entry.context.value(QStringLiteral("mmioVariable")).toString() != primary) {
+                    entry.context[QStringLiteral("mmioVariable")] = primary;
+                    entry.context[QStringLiteral("mmioVariables")] = QJsonArray{
+                        QJsonObject{{QStringLiteral("guid"), guid},
+                                    {QStringLiteral("variable"), QStringLiteral("refpwr%1").arg(n)}},
+                        QJsonObject{{QStringLiteral("guid"), guid},
+                                    {QStringLiteral("variable"), QStringLiteral("swr%1").arg(n)}}};
+                    changed = true;
+                }
+            }
+        }
+    }
+    return changed;
+}
+
 // Where a free container remembered at `at` shows once its pane has grown
 // by `grown` since: the axis rule of updateDockedPositions below.
 // From Thetis MeterManager.cs:5812-5865 [v2.10.3.15]
@@ -3841,7 +3884,7 @@ QString ContainerManager::ensureHelperContainer(const QString& typeId, const QSt
     // a helper container is not replaced at the next start.
     static constexpr int kThetisLayoutVersion = kHelperThetisLayoutVersion;
     WorkspaceDocument document = m_store->snapshot();
-    if (repairHelperContainerBindings(document)) {
+    if (repairWaveNodeRoundMeters(document) || repairHelperContainerBindings(document)) {
         if (commitWorkspace(document, document.revision).status == CommitStatus::Saved) {
             document = m_store->snapshot();
         }
@@ -4156,13 +4199,7 @@ void ContainerManager::setWaveNodePanelStyle(const QString& style)
         int gauge = 0;
         for (ContentEntry& entry : target.contents) {
             if (entry.typeId != QLatin1String("meter.crossNeedle")) { continue; }
-            const int sensor = entry.name.contains(QLatin1String("Right"),
-                                                   Qt::CaseInsensitive)
-                ? 1
-                : entry.name.contains(QLatin1String("Left"),
-                                      Qt::CaseInsensitive)
-                    ? 0
-                    : (gauge == 0 ? 0 : 1);
+            const int sensor = entry.canvasRect.center().x() < 0.5 ? 0 : 1;
             const int n = sensor + 1;
             const QRectF r = entry.canvasRect;
             entry.typeId = QStringLiteral("WAVENODEROUND");

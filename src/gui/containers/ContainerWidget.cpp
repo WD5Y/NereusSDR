@@ -1032,6 +1032,18 @@ void ContainerWidget::contextMenuEvent(QContextMenuEvent *event)
         menu.addAction(isFloating() ? tr("Return") : tr("Pop Out"), this, [this] { m_btnFloat->click(); });
     }
     menu.addAction(tr("Container Settings…"), this, [this] { emit settingsRequested(); });
+    if (m_helperKind == QLatin1String("helper.wavenode")) {
+        auto* meters = menu.addMenu(tr("WaveNode meters"));
+        const auto addStyle = [this, meters](const QString& text, const QString& style) {
+            QAction* action = meters->addAction(text);
+            action->setCheckable(true);
+            action->setChecked(m_waveNodePanelStyle == style);
+            connect(action, &QAction::triggered, this,
+                    [this, style] { emit waveNodePanelStyleRequested(style); });
+        };
+        addStyle(tr("Classic cross-needle"), QStringLiteral("classic"));
+        addStyle(tr("Modern round dial"), QStringLiteral("modern"));
+    }
     addGroupMenu(menu);
     menu.addAction(tr("Hide container (retain placement)"), this,
                    [this] { emit hideContainerRequested(); });
