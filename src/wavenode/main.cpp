@@ -153,6 +153,15 @@ public:
                                        QStringLiteral("modern"))
                             .toString().compare(QLatin1String("classic"),
                                                 Qt::CaseInsensitive) == 0;
+            // The balanced Classic/Modern geometry replaced the earlier
+            // single-layout positions. Drop those once so every installed
+            // copy opens with the current geometry.
+            constexpr int kLayoutVersion = 2;
+            if (settings.value(QStringLiteral("panel/layoutVersion"), 1).toInt()
+                < kLayoutVersion) {
+                settings.remove(QStringLiteral("layout"));
+                settings.setValue(QStringLiteral("panel/layoutVersion"), kLayoutVersion);
+            }
         }
         buildItems();
         loadLayout();
@@ -511,9 +520,9 @@ private:
 
     void buildItems()
     {
-        const QRectF gaugeIn = m_classic ? QRectF(40, 10, 270, 270)
+        const QRectF gaugeIn = m_classic ? QRectF(40, 30, 270, 270)
                                          : QRectF(107, 107, 196, 196);
-        const QRectF gaugeOut = m_classic ? QRectF(810, 10, 270, 270)
+        const QRectF gaugeOut = m_classic ? QRectF(810, 30, 270, 270)
                                           : QRectF(817, 107, 196, 196);
         // The housekeeping buttons are the same set on both faces; only the
         // row moves (top centre in Classic, under the amp row in Modern).
