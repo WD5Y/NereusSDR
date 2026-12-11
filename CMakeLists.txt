@@ -4282,11 +4282,13 @@ target_sources(NereusSDRLib PRIVATE
     src/gui/widgets/LimitSlider.h
 )
 # --------------------------------------------------------------------------
-# WaveNode 2026.12.11 (WD5Y)
+# WaveNode 2026.12.11 (WD5Y) - OPTIONAL, off by default
 # Independent WaveNode WN-2 monitor: direct FTDI/USB reader + the container
-# face. Its own executable and installer; it does not link or run Nereus.
+# face, with its own executable. It is not part of the Nereus build, install
+# or release; enable explicitly with -DNEREUS_BUILD_WAVENODE=ON.
 # --------------------------------------------------------------------------
-if(TARGET Qt6::Widgets AND TARGET Qt6::SerialPort)
+option(NEREUS_BUILD_WAVENODE "Build the optional standalone WaveNode app" OFF)
+if(NEREUS_BUILD_WAVENODE AND TARGET Qt6::Widgets AND TARGET Qt6::SerialPort)
     add_executable(WaveNode WIN32
         src/wavenode/main.cpp
         src/wavenode/WaveNodeUsb.cpp
