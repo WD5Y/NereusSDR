@@ -153,6 +153,11 @@ public:
                                        QStringLiteral("modern"))
                             .toString().compare(QLatin1String("classic"),
                                                 Qt::CaseInsensitive) == 0;
+            m_meterClassic = settings.value(QStringLiteral("panel/meters"),
+                                            m_classic ? QStringLiteral("classic")
+                                                      : QStringLiteral("modern"))
+                                 .toString().compare(QLatin1String("classic"),
+                                                     Qt::CaseInsensitive) == 0;
             // The balanced Classic/Modern geometry replaced the earlier
             // single-layout positions. Drop those once so every installed
             // copy opens with the current geometry.
@@ -217,6 +222,26 @@ public:
                 : QStringLiteral("color:#7fe07f;font:600 10px 'Segoe UI';"));
             buildItems();
             loadLayout();
+            update();
+        });
+
+        m_meterBox = new QComboBox(this);
+        m_meterBox->addItem(tr("Round meters"), QStringLiteral("modern"));
+        m_meterBox->addItem(tr("Cross meters"), QStringLiteral("classic"));
+        m_meterBox->setCurrentIndex(m_meterClassic ? 1 : 0);
+        m_meterBox->setStyleSheet(QStringLiteral(
+            "QComboBox{background:#1d2733;border:1px solid #4a5a68;color:#cfe0d6;"
+            "font:600 10px 'Segoe UI';padding:1px 6px;border-radius:2px;}"
+            "QComboBox QAbstractItemView{background:#1d2733;color:#cfe0d6;"
+            "selection-background-color:#1d5a2a;}"));
+        m_meterBox->setToolTip(tr("Change only the meter faces. The panel layout, "
+                                  "temperature bars, text and buttons stay put."));
+        connect(m_meterBox, &QComboBox::currentIndexChanged, this, [this](int index) {
+            const QString meters = index == 1 ? QStringLiteral("classic")
+                                              : QStringLiteral("modern");
+            QSettings settings(QStringLiteral("WD5Y"), QStringLiteral("WaveNode"));
+            settings.setValue(QStringLiteral("panel/meters"), meters);
+            m_meterClassic = index == 1;
             update();
         });
     }
@@ -514,8 +539,9 @@ private:
         place(m_editButton, QRectF(kPanelW - 132, 2, 60, 20));
         place(m_resetButton, QRectF(kPanelW - 68, 2, 60, 20));
         place(m_styleBox, QRectF(kPanelW - 300, 2, 150, 20));
+        place(m_meterBox, QRectF(kPanelW - 440, 2, 132, 20));
         m_status->setGeometry(int(ox + 430 * scale), int(oy + 6 * scale),
-                              int((kPanelW - 735) * scale), int(16 * scale));
+                              int((kPanelW - 880) * scale), int(16 * scale));
     }
 
     void buildItems()
@@ -702,7 +728,7 @@ private:
             const QString title = item.title.isEmpty()
                 ? (item.kind == GaugeOut ? QStringLiteral("Amp-OuT") : QStringLiteral("Amp-In"))
                 : item.title;
-            if (m_classic) {
+            if (m_meterClassic) {
                 drawCrossGauge(p, item.def, fwd, swr, ref, have, maxWatts, title);
             } else {
                 drawGauge(p, item.def.center(), item.def.width() / 2, fwd, swr, ref, have,
@@ -1260,9 +1286,11 @@ private:
     QPushButton* m_editButton = nullptr;
     QPushButton* m_resetButton = nullptr;
     QComboBox* m_styleBox = nullptr;
+    QComboBox* m_meterBox = nullptr;
     QVector<Item> m_items;
     QString m_selected;
     bool m_classic = false;
+    bool m_meterClassic = false;
     int m_dragIndex = -1;
     bool m_resizing = false;
     bool m_edit = false;
