@@ -1,5 +1,19 @@
 # Changelog
 
+## [2026.12.11] - 2026-12-11
+
+WD5Y release merging upstream `boydsoftprez/NereusSDR` main at `9cf603d51`
+(2026-12-11). All 2026.12.8 changes are kept.
+
+### Upstream merge
+
+- **Windows CI FFTW unpack (#871).** The Windows runner image dropped `unzip`
+  from Git Bash; the FFTW3 download now falls back to PowerShell
+  `Expand-Archive` and checks that `fftw3.h` was extracted. CI only, no runtime
+  change.
+- Version, MSI, tree, title, solutions and shortcuts move to
+  `2026.12.11-wd5y`.
+
 ## [2026.12.8] - 2026-12-08
 
 WD5Y release merging upstream `boydsoftprez/NereusSDR` main at `0ce18110d`

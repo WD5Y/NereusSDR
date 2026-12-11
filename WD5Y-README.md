@@ -20,6 +20,19 @@ The Thetis work is older still, starting 2023-01-14.
 
 ---
 
+## 2026.12.11-wd5y (upstream 2026.12.11 merge)
+
+- Merged `boydsoftprez/NereusSDR` `main` at `9cf603d51` (2026-12-11):
+  Windows CI now falls back to PowerShell `Expand-Archive` when the runner
+  image has no `unzip`, and verifies the FFTW header was extracted (#871).
+  CI only; no application change.
+- Keeps every 2026.12.8 change, including the QRZ collapsed-card merge and the
+  12.8.1 right-click **Scale label size...** option for custom bars.
+- Version, MSI, tree, title, solutions and desktop shortcuts move to
+  `2026.12.11-wd5y` (MSI 1.12.11.0).
+
+---
+
 ## 2026.12.8-wd5y (upstream 2026.12.8 merge)
 
 - Merged `boydsoftprez/NereusSDR` `main` at `0ce18110d` (2026-12-08) while
