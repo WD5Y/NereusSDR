@@ -674,6 +674,9 @@ bool migrateHelperToApplet(WorkspaceDocument& document, ContainerContentRegistry
             entry.extensions[faceKey] = face;
             container.contents = { entry };
             container.layout = ContentLayout::LegacyCanvas;
+            // The shipped helper containers arrive with Lock items on. The
+            // native face starts arrangeable, like an unlocked legacy canvas.
+            container.lockItemPositions = false;
             changed = true;
         } else if (!face.isEmpty()
                    && container.contents.first().extensions.value(faceKey).toArray().isEmpty()) {
@@ -4472,6 +4475,36 @@ void ContainerManager::repairWaveNodeLayout()
                                             QStringLiteral("helper.hfauto"),
                                             QStringLiteral("applet:hfauto"),
                                             QStringLiteral("hfAutoFace")) || changed;
+        }
+        // Arrange support: save dragged geometry back into the applet entry and
+        // mirror the container's "Lock items" switch onto the native face.
+        if (auto* applet = qobject_cast<WaveNodeApplet*>(
+                m_registry->singletonView(QStringLiteral("applet:wavenode")))) {
+            if (!applet->property("waveFacePersist").toBool()) {
+                connect(applet, &WaveNodeApplet::faceChanged, this,
+                        [this](const QVector<ContentEntry>& face) {
+                    if (!m_store) { return; }
+                    WorkspaceDocument doc = m_store->snapshot();
+                    for (ContainerDocument& c : doc.containers) {
+                        if (c.config.value(QStringLiteral("helperContainer")).toString()
+                            != QLatin1String("helper.wavenode")) {
+                            continue;
+                        }
+                        if (c.contents.size() != 1
+                            || c.contents.first().typeId != QLatin1String("applet:wavenode")) {
+                            break;
+                        }
+                        QJsonArray array;
+                        for (const ContentEntry& entry : face) {
+                            array.append(faceEntryToJson(entry));
+                        }
+                        c.contents.first().extensions[QStringLiteral("waveNodeFace")] = array;
+                        commitWorkspace(doc, doc.revision);
+                        break;
+                    }
+                });
+                applet->setProperty("waveFacePersist", true);
+            }
         }
         if (!changed) { return; }
         if (commitWorkspace(document, document.revision).status != CommitStatus::Saved) {

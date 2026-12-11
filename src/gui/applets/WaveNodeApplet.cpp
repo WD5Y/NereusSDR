@@ -183,6 +183,12 @@ void WaveNodeApplet::setPanelStyle(const QString& style)
     rebuild();
 }
 
+void WaveNodeApplet::setItemEditEnabled(bool enabled)
+{
+    m_editing = enabled;
+    if (m_canvas) { m_canvas->setLegacyEditEnabled(enabled); }
+}
+
 void WaveNodeApplet::setTempUnit(const QString& unit)
 {
     const QString wanted = normalizedUnit(unit);
@@ -207,6 +213,17 @@ void WaveNodeApplet::rebuild()
     m_canvas->installEventFilter(this);
     m_canvas->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
     m_canvas->setMinimumHeight(220);
+    m_canvas->setLegacyEditEnabled(m_editing);
+    connect(m_canvas, &MeterWidget::legacyGeometryEdited, this,
+            [this](const QString& id, const QRectF& rect, const QString& record) {
+        for (ContentEntry& entry : m_face) {
+            if (entry.id != id) { continue; }
+            entry.canvasRect = rect;
+            entry.config[QStringLiteral("legacyRecord")] = record;
+            emit faceChanged(m_face);
+            break;
+        }
+    });
     m_layout->addWidget(m_canvas);
 
     // Celsius and Fahrenheit are one temperature in one place: the selected
@@ -264,6 +281,9 @@ void WaveNodeApplet::rebuild()
         if (!entry.visible) { continue; }
 
         if (MeterItem* item = m_registry->createMeterItem(entry, m_canvas)) {
+            // The legacy canvas uses this property to identify the item whose
+            // geometry the operator drags; without it an item cannot be moved.
+            item->setProperty("containerEntryId", entry.id);
             m_canvas->addItem(item);
         }
     }
@@ -312,6 +332,13 @@ void WaveNodeApplet::showContextMenu(QContextMenuEvent* event)
     };
     addUnit(tr("Celsius"), QStringLiteral("C"));
     addUnit(tr("Fahrenheit"), QStringLiteral("F"));
+
+    menu.addSeparator();
+    QAction* arrange = menu.addAction(tr("Arrange items"));
+    arrange->setCheckable(true);
+    arrange->setChecked(m_editing);
+    connect(arrange, &QAction::triggered, this,
+            [this](bool on) { setItemEditEnabled(on); });
 
     menu.exec(event->globalPos());
     event->accept();

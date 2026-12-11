@@ -42,6 +42,9 @@ public:
 
     void setPanelStyle(const QString& style);
     void setTempUnit(const QString& unit);
+    // Mirrors the container's "Lock items" switch: off lets the face items be
+    // dragged, exactly like a legacy container's canvas.
+    void setItemEditEnabled(bool enabled);
     QString panelStyle() const { return m_style; }
     QString tempUnit() const { return m_unit; }
 
@@ -56,6 +59,9 @@ signals:
     // A rebuilt canvas needs the meter poller, exactly like a container's
     // legacy canvas does.
     void canvasChanged(MeterWidget* canvas);
+    // An arranged item changed its saved geometry; the container stores the
+    // new face so a restart keeps the operator's placement.
+    void faceChanged(const QVector<ContentEntry>& face);
 
 protected:
     void contextMenuEvent(QContextMenuEvent* event) override;
@@ -71,6 +77,7 @@ private:
     QVector<ContentEntry> m_face;
     QString m_style;
     QString m_unit;
+    bool m_editing{false};
 };
 
 } // namespace NereusSDR
