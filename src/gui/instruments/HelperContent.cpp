@@ -1612,7 +1612,7 @@ public:
     WaveNodeModernPanel(QWidget* parent, bool preview)
         : QWidget(parent), m_preview(preview)
     {
-        setMinimumSize(480, 220);
+        setMinimumSize(120, 60);
         setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
         setMouseTracking(true);
         m_spectrum = new WaveNodeSpectrumPanel(this, preview);
@@ -1624,9 +1624,6 @@ public:
     }
 
 protected:
-    QSize sizeHint() const override { return QSize(840, 300); }
-    QSize minimumSizeHint() const override { return QSize(480, 220); }
-
     void paintEvent(QPaintEvent*) override
     {
         QPainter p(this);
