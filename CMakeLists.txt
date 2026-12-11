@@ -4281,3 +4281,21 @@ target_sources(NereusSDRLib PRIVATE
     src/gui/widgets/LimitSlider.cpp
     src/gui/widgets/LimitSlider.h
 )
+# --------------------------------------------------------------------------
+# WaveNode 2026.12.11 (WD5Y)
+# Independent WaveNode WN-2 monitor: direct FTDI/USB reader + the container
+# face. Its own executable and installer; it does not link or run Nereus.
+# --------------------------------------------------------------------------
+if(TARGET Qt6::Widgets AND TARGET Qt6::SerialPort)
+    add_executable(WaveNode WIN32
+        src/wavenode/main.cpp
+        src/wavenode/WaveNodeUsb.cpp
+        src/wavenode/WaveNodeUsb.h)
+    set_target_properties(WaveNode PROPERTIES AUTOMOC ON AUTOUIC OFF AUTORCC OFF)
+    target_include_directories(WaveNode PRIVATE src)
+    target_link_libraries(WaveNode PRIVATE Qt6::Widgets Qt6::SerialPort)
+    add_custom_command(TARGET WaveNode POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E make_directory "${CMAKE_SOURCE_DIR}/bin/WaveNode"
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different "$<TARGET_FILE:WaveNode>"
+                "${CMAKE_SOURCE_DIR}/bin/WaveNode/WaveNode.exe")
+endif()
