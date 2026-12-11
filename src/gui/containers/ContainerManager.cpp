@@ -3523,6 +3523,8 @@ void ContainerManager::wireContainer(ContainerWidget* container)
             QTimer::singleShot(100, this, hide);
         }
     });
+    connect(container, &ContainerWidget::waveNodePanelStyleRequested, this,
+            [this](const QString& style) { setWaveNodePanelStyle(style); });
     connect(container, &ContainerWidget::settingsRequested, this,
             [this, container]() {
         // The dialog opens once the menu that asked for it has returned,
@@ -3891,12 +3893,6 @@ QString ContainerManager::ensureHelperContainer(const QString& typeId, const QSt
             staleImport = i;
             break;
         }
-        if (typeId == QLatin1String("helper.wavenode")
-            && c.config.value(QStringLiteral("waveNodePanel")).toString()
-                != requestedWaveNodePanelStyle()) {
-            staleImport = i;
-            break;
-        }
         bool renamed = false;
         if (typeId == QLatin1String("helper.wavenode_spectrum")
             && c.name == QLatin1String("Amp-Out Spectrum")) {
@@ -3943,13 +3939,8 @@ QString ContainerManager::ensureHelperContainer(const QString& typeId, const QSt
                 // The saved "minimises" flag also collapses the window to
                 // its minimum before it is shown.
                 container.config[QStringLiteral("containerMinimises")] = false;
-                const bool modernWaveNode = typeId == QLatin1String("helper.wavenode")
-                    && requestedWaveNodePanelStyle() == QLatin1String("modern");
-                if (modernWaveNode) {
-                    applyModernWaveNodeLayout(container);
-                } else {
-                    container.config[QStringLiteral("waveNodePanel")] = QStringLiteral("classic");
-                }
+                container.config[QStringLiteral("waveNodePanel")] = QStringLiteral("classic");
+                container.config[QStringLiteral("helperContainer")] = typeId;
                 if (preferredGeometry.isValid()) {
                     container.geometry = preferredGeometry;
                     const ScreenInfo screen = m_screens
@@ -4027,7 +4018,7 @@ QString ContainerManager::ensureHelperContainer(const QString& typeId, const QSt
     container.config[QStringLiteral("rxSource")] = 1;
     container.config[QStringLiteral("helperContainer")] = typeId;
     if (typeId == QLatin1String("helper.wavenode")) {
-        container.config[QStringLiteral("waveNodePanel")] = requestedWaveNodePanelStyle();
+        container.config[QStringLiteral("waveNodePanel")] = QStringLiteral("classic");
     }
     ContentEntry entry;
     entry.id = QUuid::createUuid().toString(QUuid::WithoutBraces);
@@ -4044,67 +4035,94 @@ QString ContainerManager::ensureHelperContainer(const QString& typeId, const QSt
     return container.id;
 }
 
+QString ContainerManager::ensureWaveNodeModernContainer()
+{
+    if (!m_store || m_reconciling) { return {}; }
+    WorkspaceDocument document = m_store->snapshot();
+    for (ContainerDocument& c : document.containers) {
+        if (c.config.value(QStringLiteral("helperContainer")).toString()
+            == QLatin1String("helper.wavenode_modern")) {
+            c.visible = true;
+            c.config[QStringLiteral("hiddenByMacro")] = false;
+            commitWorkspace(document, document.revision);
+            showHelperContainer(c.id);
+            return c.id;
+        }
+    }
+
+    ContainerDocument container;
+    container.id = QUuid::createUuid().toString(QUuid::WithoutBraces);
+    container.name = tr("WaveNode (Modern)");
+    container.layout = ContentLayout::VerticalStack;
+    container.dockMode = DockMode::Floating;
+    container.geometry = QRect(280, 180, 840, 300);
+    container.visible = true;
+    container.linkedWaveNode = true;
+    container.config[QStringLiteral("helperContainer")] = QStringLiteral("helper.wavenode_modern");
+    container.config[QStringLiteral("waveNodePanel")] = QStringLiteral("modern");
+    ContentEntry entry;
+    entry.id = QUuid::createUuid().toString(QUuid::WithoutBraces);
+    entry.typeId = QStringLiteral("helper.wavenode_modern");
+    entry.name = tr("WaveNode (Modern)");
+    entry.visible = true;
+    container.contents.append(entry);
+    document.containers.append(container);
+    if (commitWorkspace(document, document.revision).status != CommitStatus::Saved) {
+        return {};
+    }
+    keepNewWindowPlace(container.id);
+    showHelperContainer(container.id);
+    return container.id;
+}
+
 void ContainerManager::setWaveNodePanelStyle(const QString& style)
 {
     const QString wanted = style.compare(QLatin1String("modern"), Qt::CaseInsensitive) == 0
         ? QStringLiteral("modern") : QStringLiteral("classic");
     AppSettings::instance().setValue(QStringLiteral("Helpers/WaveNodePanel"), wanted);
-    // Applying it replaces the panel's contents, so it waits for a quiet
-    // moment and for the helper to be on (nothing is shown while it is off).
     if (!m_store || m_reconciling
         || !HelperApps::instance().enabled(HelperApps::Helper::WaveNode)) {
         return;
     }
 
+    // Classic and Modern are separate containers. Ensuring both keeps the
+    // shipped cross-meter face untouched and makes the switch a visibility
+    // change rather than a relayout.
+    const QString classicId = ensureHelperContainer(
+        QStringLiteral("helper.wavenode"), tr("WaveNode"), false, true,
+        QCoreApplication::applicationDirPath()
+            + QStringLiteral("/Container Files/WaveNode-good.dat"));
+    const QString modernId = ensureWaveNodeModernContainer();
+
     WorkspaceDocument document = m_store->snapshot();
-    int index = -1;
-    for (int i = 0; i < document.containers.size(); ++i) {
-        if (document.containers[i].config.value(QStringLiteral("helperContainer")).toString()
-            == QLatin1String("helper.wavenode")) {
-            index = i;
-            break;
+    for (ContainerDocument& c : document.containers) {
+        if (c.id == classicId) {
+            c.visible = wanted == QLatin1String("classic");
+            c.config[QStringLiteral("waveNodePanel")] = QStringLiteral("classic");
+        } else if (c.id == modernId) {
+            c.visible = wanted == QLatin1String("modern");
+            c.config[QStringLiteral("waveNodePanel")] = QStringLiteral("modern");
         }
     }
-    if (index < 0) {
-        ensureHelperContainer(QStringLiteral("helper.wavenode"), tr("WaveNode"), false, true,
-                              QCoreApplication::applicationDirPath()
-                                  + QStringLiteral("/Container Files/WaveNode-good.dat"));
-        return;
-    }
-
-    // Decode the shipped face and swap only its contents, so the container
-    // keeps its id, dock strip, geometry and place on screen.
-    ContainerDocument imported;
-    QFile file(QCoreApplication::applicationDirPath()
-               + QStringLiteral("/Container Files/WaveNode-good.dat"));
-    if (file.open(QIODevice::ReadOnly)) {
-        const DocumentResult decoded = ThetisContainerFile::decode(file.readAll());
-        if (decoded.ok && decoded.document.containers.size() == 1) {
-            imported = decoded.document.containers.first();
-        }
-    }
-    if (imported.contents.isEmpty()) {
-        return;
-    }
-    if (wanted == QLatin1String("modern")) {
-        applyModernWaveNodeLayout(imported);
-    } else {
-        imported.config[QStringLiteral("waveNodePanel")] = QStringLiteral("classic");
-    }
-
-    ContainerDocument& target = document.containers[index];
-    target.contents = imported.contents;
-    target.config[QStringLiteral("helperContainer")] = QStringLiteral("helper.wavenode");
-    target.config[QStringLiteral("waveNodePanel")] = wanted;
-    target.config[QStringLiteral("thetisLayoutVersion")] = kHelperThetisLayoutVersion;
-    target.linkedWaveNode = true;
     commitWorkspace(document, document.revision);
+    for (const QString& id : {classicId, modernId}) {
+        if (ContainerWidget* w = container(id)) {
+            w->setWaveNodePanelStyleName(wanted);
+        }
+    }
+    showHelperContainer(wanted == QLatin1String("modern") ? modernId : classicId);
 }
 
 void ContainerManager::showHelperContainer(const QString& id)
 {
     auto* widget = container(id);
-    if (widget) { widget->setVisible(true); }
+    if (widget) {
+        widget->setWaveNodePanelStyleName(
+            AppSettings::instance()
+                .value(QStringLiteral("Helpers/WaveNodePanel"), QStringLiteral("classic"))
+                .toString());
+        widget->setVisible(true);
+    }
     // Only a floating helper has a window of its own. A docked helper's shell
     // is empty, and showing it put a blank frame on the desktop.
     if (widget && widget->dockMode() == DockMode::Floating) {
@@ -4142,6 +4160,9 @@ void ContainerManager::resetHelperContainers()
     if (helpers.enabled(HelperApps::Helper::WaveNode)) {
         ensureHelperContainer(QStringLiteral("helper.wavenode"), tr("WaveNode"), false, true,
                               files + QStringLiteral("WaveNode-good.dat"));
+        setWaveNodePanelStyle(AppSettings::instance()
+                                  .value(QStringLiteral("Helpers/WaveNodePanel"),
+                                         QStringLiteral("classic")).toString());
     }
     if (helpers.enabled(HelperApps::Helper::HfAuto)) {
         ensureHelperContainer(QStringLiteral("helper.hfauto"), tr("HF-Auto"), true, false,

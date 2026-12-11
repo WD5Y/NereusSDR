@@ -334,6 +334,8 @@ public:
     QString helperKind() const { return m_helperKind; }
     // WaveNode's Output-Spectrum button: checked while the panel is shown.
     void setWaveNodeSpectrumOpen(bool open);
+    // Label the Classic/Modern switch with the panel it will open.
+    void setWaveNodePanelStyleName(const QString& style);
     bool noControls() const { return m_noControls; }
     void setNoControls(bool noControls);
     bool autoHeight() const { return m_autoHeight; }
@@ -537,6 +539,9 @@ signals:
     void settingsRequested();
     // WaveNode container: open or reveal the centred output spectrum panel.
     void waveNodeSpectrumRequested(bool open);
+    // WaveNode container: switch between the shipped cross-meter panel and
+    // the WaveNode 2026.12.11 panel.
+    void waveNodePanelStyleRequested(const QString& style);
     void dockedMoved();
     void dockModeChanged(DockMode mode);
     void titleBarVisibilityChanged(bool visible);
@@ -719,6 +724,8 @@ private:
     HfAutoControls* m_hfAutoControls{nullptr};
     QWidget* m_waveNodeControls{nullptr};
     QPushButton* m_waveNodeSpecButton{nullptr};
+    QPushButton* m_waveNodeStyleButton{nullptr};
+    QString m_waveNodePanelStyle{QStringLiteral("classic")};
     QWidget* m_resizeGrip{nullptr};
     QLabel* m_titleLabel{nullptr};
     QPushButton* m_btnFloat{nullptr};

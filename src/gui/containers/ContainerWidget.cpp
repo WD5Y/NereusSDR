@@ -526,6 +526,9 @@ void ContainerWidget::buildUI()
     auto* waveRow = new QHBoxLayout(m_waveNodeControls);
     waveRow->setContentsMargins(4, 2, 4, 2);
     waveRow->setSpacing(4);
+    m_waveNodeStyleButton = new QPushButton(tr("Modern"), m_waveNodeControls);
+    m_waveNodeStyleButton->setMinimumHeight(20);
+    m_waveNodeStyleButton->setToolTip(tr("Switch between the shipped cross-meter panel (Classic) and the WaveNode 2026.12.11 panel (Modern)."));
     m_waveNodeSpecButton = new QPushButton(tr("Output-Spectrum"), m_waveNodeControls);
     m_waveNodeSpecButton->setCheckable(true);
     m_waveNodeSpecButton->setMinimumHeight(20);
@@ -536,13 +539,20 @@ void ContainerWidget::buildUI()
         style += QStringLiteral(
             "QPushButton:checked { background: %1; border-color: %1; color: #0f0f1a; }")
             .arg(Workspace::role("accent", Style::kAccent));
+        m_waveNodeStyleButton->setStyleSheet(style);
         m_waveNodeSpecButton->setStyleSheet(style);
     }
     waveRow->addStretch(1);
+    waveRow->addWidget(m_waveNodeStyleButton);
     waveRow->addWidget(m_waveNodeSpecButton);
     waveRow->addStretch(1);
     m_waveNodeControls->hide();
     m_contentHolder->layout()->addWidget(m_waveNodeControls);
+    connect(m_waveNodeStyleButton, &QPushButton::clicked, this, [this] {
+        emit waveNodePanelStyleRequested(
+            m_waveNodePanelStyle == QLatin1String("modern")
+                ? QStringLiteral("classic") : QStringLiteral("modern"));
+    });
     connect(m_waveNodeSpecButton, &QPushButton::toggled, this,
             [this](bool checked) { emit waveNodeSpectrumRequested(checked); });
     mainLayout->addWidget(m_contentHolder, 1);
@@ -1391,7 +1401,12 @@ void ContainerWidget::setHelperKind(const QString& kind)
         updateGeometry();
     }
     if (m_waveNodeControls) {
-        m_waveNodeControls->setVisible(kind == QLatin1String("helper.wavenode"));
+        const bool wave = kind == QLatin1String("helper.wavenode")
+            || kind == QLatin1String("helper.wavenode_modern");
+        m_waveNodeControls->setVisible(wave);
+        if (m_waveNodeSpecButton) {
+            m_waveNodeSpecButton->setVisible(kind == QLatin1String("helper.wavenode"));
+        }
         updateGeometry();
     }
     if (m_btnFollow) {
@@ -1409,6 +1424,18 @@ void ContainerWidget::setWaveNodeSpectrumOpen(bool open)
     m_waveNodeSpecButton->setToolTip(open
         ? tr("Hide the centred output spectrum.")
         : tr("Open the centred output spectrum (WaveNode high-speed input)."));
+}
+
+void ContainerWidget::setWaveNodePanelStyleName(const QString& style)
+{
+    m_waveNodePanelStyle = style.compare(QLatin1String("modern"), Qt::CaseInsensitive) == 0
+        ? QStringLiteral("modern") : QStringLiteral("classic");
+    if (!m_waveNodeStyleButton) { return; }
+    const bool modern = m_waveNodePanelStyle == QLatin1String("modern");
+    m_waveNodeStyleButton->setText(modern ? tr("Classic") : tr("Modern"));
+    m_waveNodeStyleButton->setToolTip(modern
+        ? tr("Show the shipped cross-meter WaveNode panel (Classic).")
+        : tr("Show the WaveNode 2026.12.11 panel (Modern)."));
 }
 
 void ContainerWidget::setBackgroundColor(const QColor& color)
