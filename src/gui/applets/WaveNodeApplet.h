@@ -69,6 +69,7 @@ protected:
 
 private:
     void rebuild();
+    void ensureReadoutItems();
     void showContextMenu(QContextMenuEvent* event);
     void editTextEntry(ContentEntry& entry);
 

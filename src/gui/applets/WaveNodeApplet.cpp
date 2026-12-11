@@ -202,9 +202,58 @@ void WaveNodeApplet::setTempUnit(const QString& unit)
     rebuild();
 }
 
+void WaveNodeApplet::ensureReadoutItems()
+{
+    auto has = [this](const QString& name) {
+        return std::any_of(m_face.cbegin(), m_face.cend(),
+                           [&name](const ContentEntry& entry) { return entry.name == name; });
+    };
+    QString guid;
+    if (MmioEndpoint* endpoint = ExternalVariableEngine::instance()
+                                     .endpointByFourChar(QStringLiteral("Zjjg"))) {
+        guid = endpoint->guid().toString(QUuid::WithoutBraces);
+    }
+    bool changed = false;
+    const auto add = [&](const QString& name, bool left) {
+        if (has(name)) { return; }
+        ContentEntry entry;
+        entry.id = QUuid::createUuid().toString(QUuid::WithoutBraces);
+        entry.typeId = QStringLiteral("WAVENODEREADOUT");
+        entry.name = name;
+        entry.canvasRect = left ? QRectF(0.043, 0.455, 0.298, 0.100)
+                                : QRectF(0.656, 0.455, 0.298, 0.100);
+        entry.paintOrder = 250;
+        entry.visible = true;
+        const int n = left ? 1 : 2;
+        entry.context = QJsonObject{
+            {QStringLiteral("mmioGuid"), guid},
+            {QStringLiteral("mmioVariable"), QStringLiteral("fwdpwr%1").arg(n)}};
+        if (!guid.isEmpty()) {
+            entry.context[QStringLiteral("mmioVariables")] = QJsonArray{
+                QJsonObject{{QStringLiteral("guid"), guid},
+                            {QStringLiteral("variable"), QStringLiteral("refpwr%1").arg(n)}},
+                QJsonObject{{QStringLiteral("guid"), guid},
+                            {QStringLiteral("variable"), QStringLiteral("swr%1").arg(n)}}};
+        }
+        entry.config = QJsonObject{{
+            QStringLiteral("legacyRecord"),
+            QStringLiteral("WAVENODEREADOUT|%1|%2|%3|%4|%5|%6|%7")
+                .arg(entry.canvasRect.x()).arg(entry.canvasRect.y())
+                .arg(entry.canvasRect.width()).arg(entry.canvasRect.height())
+                .arg(-1).arg(entry.paintOrder).arg(left ? 0 : 1)}};
+        entry.config[QStringLiteral("waveNodeReadoutItem")] = true;
+        m_face.append(entry);
+        changed = true;
+    };
+    add(QStringLiteral("Readout Left"), true);
+    add(QStringLiteral("Readout Right"), false);
+    if (changed) { emit faceChanged(m_face); }
+}
+
 void WaveNodeApplet::rebuild()
 {
     if (m_face.isEmpty()) { m_face = loadShippedFace(); }
+    ensureReadoutItems();
     // Repair cross meters whose JSON face was overwritten by an older
     // geometry save. The shipped .dat supplies the full face again; the
     // operator's position stays in canvasRect.
@@ -224,14 +273,45 @@ void WaveNodeApplet::rebuild()
             break;
         }
     }
-    // Amp-In / Amp-Out are drawn by the meter item itself now (Classic and
-    // Modern), below the numeric readout. Hide the old separate overlays.
+    // Amp-In / Amp-Out are real text items, so they can be moved, resized and
+    // edited independently, but they sit at the bottom of the meter and are
+    // linked to it so moving the meter carries the caption.
+    bool captionChanged = false;
     for (ContentEntry& entry : m_face) {
-        if (entry.name == QLatin1String("Overlay 14,60")
-            || entry.name == QLatin1String("Overlay 68,60")) {
-            entry.visible = false;
+        if (entry.name != QLatin1String("Overlay 14,60")
+            && entry.name != QLatin1String("Overlay 68,60")) {
+            continue;
         }
+        entry.visible = true;
+        const bool left = entry.name == QLatin1String("Overlay 14,60");
+        const int wantedZ = left ? 300 : 301;
+        if (entry.paintOrder != wantedZ) {
+            entry.paintOrder = wantedZ;
+            captionChanged = true;
+        }
+        if (entry.config.value(QStringLiteral("waveNodeCaptionBoxV4")).toBool()) { continue; }
+        // Below the RF/SWR/REF strip: the cross face reserves its bottom
+        // 12 px, and the round readout ends above this box.
+        entry.canvasRect = left
+            ? QRectF(0.043, 0.568, 0.298, 0.045)
+            : QRectF(0.656, 0.568, 0.298, 0.045);
+        QStringList parts = entry.config.value(QStringLiteral("legacyRecord")).toString()
+                                .split(QLatin1Char('|'));
+        if (parts.size() >= 24) {
+            parts[7] = QStringLiteral("#ffd6f0d8");
+            parts[8] = QStringLiteral("#ffd6f0d8");
+            parts[9] = QStringLiteral("#00000000");
+            parts[10] = QStringLiteral("#00000000");
+            parts[12] = QStringLiteral("Segoe UI");
+            parts[13] = QStringLiteral("9");
+            parts[15] = QStringLiteral("Segoe UI");
+            parts[16] = QStringLiteral("9");
+            entry.config[QStringLiteral("legacyRecord")] = parts.join(QLatin1Char('|'));
+        }
+        entry.config[QStringLiteral("waveNodeCaptionBoxV4")] = true;
+        captionChanged = true;
     }
+    if (captionChanged) { emit faceChanged(m_face); }
 
     if (m_canvas) {
         m_layout->removeWidget(m_canvas);
@@ -320,9 +400,21 @@ void WaveNodeApplet::rebuild()
             // geometry the operator drags; without it an item cannot be moved.
             item->setProperty("containerEntryId", entry.id);
             if (entry.typeId == QLatin1String("meter.crossNeedle")) {
-                item->setProperty("waveNodeCaption",
-                    entry.canvasRect.center().x() < 0.5
-                        ? QStringLiteral("Amp-In") : QStringLiteral("Amp-Out"));
+                item->setProperty("waveNodeReadoutSeparate", true);
+                const bool left = entry.canvasRect.center().x() < 0.5;
+                QString captionId;
+                for (const ContentEntry& caption : m_face) {
+                    if (caption.name == (left ? QLatin1String("Overlay 14,60")
+                                              : QLatin1String("Overlay 68,60"))) {
+                        captionId = caption.id;
+                        break;
+                    }
+                }
+                if (!captionId.isEmpty()) {
+                    // Moving the meter carries its caption; the caption itself
+                    // can still be dragged independently.
+                    item->setProperty("legacyMovePartner", captionId);
+                }
             }
             m_canvas->addItem(item);
         }

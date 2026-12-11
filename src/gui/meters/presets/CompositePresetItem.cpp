@@ -1325,7 +1325,7 @@ void CompositePresetItem::paintNeedles(QPainter& p,const QRectF& outer,bool back
             p.setPen(QPen(lookColor(m_config,"lowColor"),1.5));
             const double y=outer.bottom()-44*scale-(m_face==Face::Anan && i==1 ? 16*scale : 0)
                 + (WorkspacePreview::enabled() ? 2*scale : 0);
-            if(m_config["showReadout"].toBool()) { const QString capt=channel.units.isEmpty()?channel.name:channel.name+" ("+channel.units+")"; drawObjectText(p,QRectF(outer.left()+outer.width()*i/m_channels.size()+4*scale,y,outer.width()/m_channels.size()-8*scale,18*scale),capt,size); }
+            if(m_config["showReadout"].toBool() && !property("waveNodeReadoutSeparate").toBool()) { const QString capt=channel.units.isEmpty()?channel.name:channel.name+" ("+channel.units+")"; drawObjectText(p,QRectF(outer.left()+outer.width()*i/m_channels.size()+4*scale,y,outer.width()/m_channels.size()-8*scale,18*scale),capt,size); }
             continue;
         }
         if(!channel.dynamics.hasReading()) { continue; }
@@ -1346,7 +1346,7 @@ void CompositePresetItem::paintNeedles(QPainter& p,const QRectF& outer,bool back
         if(c["peakHold"].toBool()) { draw(channel.dynamics.maxHistory(),optionalColor("peakHoldColor",lookColor(m_config,"highColor"))); } draw(channel.dynamics.value(),lookColor(c,"color"));
         p.restore();
     }
-    if(!background && m_config["showReadout"].toBool()) {
+    if(!background && m_config["showReadout"].toBool() && !property("waveNodeReadoutSeparate").toBool()) {
         // Small power readings (a well-matched reflected line is a few
         // milliwatts) would read 0.0 W at one decimal, so show watts below
         // 1 W in milliwatts instead. The cell is narrow, so the line is kept
@@ -1697,7 +1697,7 @@ void CompositePresetItem::paintAnan(QPainter& p,const QRectF& outer,bool backgro
         // Restore the approved lower metal lip after needle stems and hubs.
         p.drawImage(QRectF(skin.left(),skin.top()+754*scale,skin.width(),(kHeight-754)*scale),art,QRectF(0,754,kWidth,kHeight-754));
     }
-    if(!background && m_config["showReadout"].toBool()) {
+    if(!background && m_config["showReadout"].toBool() && !property("waveNodeReadoutSeparate").toBool()) {
         const int count=ananReadoutCount();
         const int columns=qMin(geometry.columns,qMax(1,count)),rows=qMax(1,(count+columns-1)/columns);
         const double width=geometry.readout.width()/columns,height=geometry.readout.height()/rows;
@@ -1829,25 +1829,7 @@ void CompositePresetItem::paintForLayer(QPainter& p,int width,int height,Layer l
     } else if(layer==Layer::OverlayDynamic) {
         if(m_face==Face::PowerSwr) { for(int i=0;i<2;++i) { paintBar(p,QRectF(r.left(),r.top()+r.height()*i/2,r.width(),r.height()/2),i); } }
         if(m_face==Face::Anan || m_face==Face::Cross) { paintNeedles(p,r,false); }
-        if (m_face == Face::Cross) {
-            // Amp-In / Amp-Out belongs to the meter so it moves and resizes
-            // with the dial, exactly like the Modern round meter's caption.
-            const QString caption = property("waveNodeCaption").toString();
-            if (!caption.isEmpty()) {
-                QFont captionFont = p.font();
-                captionFont.setFamily(QStringLiteral("Segoe UI"));
-                captionFont.setPixelSize(qMax(9, int(r.height() * 0.055)));
-                captionFont.setBold(true);
-                p.setFont(captionFont);
-                p.setPen(QColor(0xd6, 0xf0, 0xd8));
-                // The cross face reserves its bottom 12 px for this caption,
-                // under the RF/SWR/REF readout strip.
-                const double captionHeight = qMax(10.0, r.height() * 0.045);
-                p.drawText(QRectF(r.left(), r.bottom() - captionHeight,
-                                  r.width(), captionHeight),
-                           Qt::AlignCenter, caption);
-            }
-        }
+
         if(m_face==Face::Eye) { paintEye(p,r); }
         if(m_face==Face::History) { paintHistory(p,r); }
         if(m_face==Face::SignalText) {

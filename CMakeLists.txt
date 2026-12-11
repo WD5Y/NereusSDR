@@ -2352,6 +2352,8 @@ set(GUI_SOURCES
     src/gui/meters/MeterWidget.cpp
     src/gui/meters/WaveNodeRoundMeterItem.cpp
     src/gui/meters/WaveNodeRoundMeterItem.h
+    src/gui/meters/WaveNodeReadoutItem.cpp
+    src/gui/meters/WaveNodeReadoutItem.h
     src/gui/meters/presets/BarPresetItem.cpp
     src/gui/meters/presets/BarPresetItem.h
     src/gui/meters/presets/CompositePresetItem.cpp
