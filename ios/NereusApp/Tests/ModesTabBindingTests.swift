@@ -1176,15 +1176,13 @@ struct ModesTabBindingTests {
     func nnrAdditionalModels() async throws {
         let (model, station) = try await connected(catalogue: Self.anan, frontEnd: false)
         let rx = model.main.rx
-        var schema = try FakeStation.schema(ofClass: "SliceModel")
-        let next = (schema.fields.map(\.ordinal).max() ?? 0) + 1
-        schema.fields.append(.init(ordinal: next, name: "nnrModel2Available", kind: .bool))
-        schema.fields.append(.init(ordinal: next + 1, name: "nnrModel3Available", kind: .bool))
-        await station.deliver(.schema(schema))
+        // The connected station already supplies the two availability
+        // fields. Exercise their actual wire ordinals from the Core fixture
+        // (WD5Y's extra slice properties place them at 168 and 169).
         await station.deliver(.delta(.init(key: "slice:0", properties: [
-            .init(ordinal: 60, name: "nnrModelSlot", value: .i64(2)),
-            .init(ordinal: next, name: "nnrModel2Available", value: .bool(true)),
-            .init(ordinal: next + 1, name: "nnrModel3Available", value: .bool(false)),
+            .init(ordinal: 61, name: "nnrModelSlot", value: .i64(2)),
+            .init(ordinal: 168, name: "nnrModel2Available", value: .bool(true)),
+            .init(ordinal: 169, name: "nnrModel3Available", value: .bool(false)),
         ])))
         #expect(await settle { rx.nnr?.modelSlot == 2 && rx.nnr?.isReady(2) == true })
         #expect(rx.nnr?.isReady(3) == false)

@@ -127,7 +127,7 @@ import Testing
         // Core trunk b26112687: sliceAccessVersion reads 3 (the Core's own
         // slice can be taken); nothing moved.
         #expect((capabilities[102]["value"] as? NSNumber)?.intValue == 3)
-        #expect((capabilities[91]["value"] as? NSNumber)?.intValue == 1)
+        #expect((capabilities[91]["value"] as? NSNumber)?.intValue == 2)
         #expect((capabilities[106]["value"] as? NSNumber)?.intValue == 2)
         #expect((capabilities[85]["value"] as? NSNumber)?.intValue == 1)
         #expect((capabilities[109]["value"] as? NSNumber)?.intValue == 1)
@@ -367,46 +367,70 @@ import Testing
     /// `SliceModel`, so the RADE frequency offset the phone reads keeps its
     /// ordinal. The RX meter stamp (hello `rxMeterStamps` 1, which the
     /// phone does not declare) is appended after it and moves neither.
-    /// The NNR warning follows at 155 and also leaves the prior ordinals unchanged.
+    /// The NNR warning follows at 156 and also leaves the prior ordinals
+    /// unchanged; WD5Y's `autoAgcFloorCalDb` and `nnrDspLoadPercent` sit in
+    /// the middle of the table at 51 and 157, so later entries follow them.
     @Test func sliceRadeReasonAndNnrWarningKeepTheirAppendedOrdinals() throws {
         let classes = try #require(try Self.surface()["mirrorClasses"] as? [String: Any])
         let slice = try #require(classes["SliceModel"] as? [String: Any])
         let properties = try #require(slice["properties"] as? [[String: Any]])
         let warning = try #require(properties.first { $0["name"] as? String == "nnrLoadWarning" })
-        #expect((warning["ordinal"] as? NSNumber)?.intValue == 155)
+        #expect((warning["ordinal"] as? NSNumber)?.intValue == 156)
         #expect(warning["kind"] as? String == "utf8")
         #expect(warning["direction"] as? String == "outbound")
         let stamp = try #require(properties.first { $0["name"] as? String == "meterReadingNs" })
-        #expect((stamp["ordinal"] as? NSNumber)?.intValue == 154)
+        #expect((stamp["ordinal"] as? NSNumber)?.intValue == 155)
         #expect(stamp["kind"] as? String == "i64")
         #expect(stamp["direction"] as? String == "outbound")
         let offset = try #require(properties.first { $0["name"] as? String == "radeFreqOffsetHz" })
-        #expect((offset["ordinal"] as? NSNumber)?.intValue == 152)
+        #expect((offset["ordinal"] as? NSNumber)?.intValue == 153)
         #expect(offset["kind"] as? String == "f64")
         let reason = try #require(properties.first { $0["name"] as? String == "radeReason" })
-        #expect((reason["ordinal"] as? NSNumber)?.intValue == 153)
+        #expect((reason["ordinal"] as? NSNumber)?.intValue == 154)
         #expect(reason["kind"] as? String == "utf8")
         #expect(reason["direction"] as? String == "outbound")
     }
 
+    /// WD5Y's two additional slice properties keep their pinned places in
+    /// the shared surface: Auto AGC floor calibration after `autoAgcOffset`,
+    /// and the measured NNR DSP load after `nnrLoadWarning`.
+    @Test func wd5yOverlaySlicePropertiesKeepTheirOrdinals() throws {
+        let classes = try #require(try Self.surface()["mirrorClasses"] as? [String: Any])
+        let slice = try #require(classes["SliceModel"] as? [String: Any])
+        let properties = try #require(slice["properties"] as? [[String: Any]])
+        let expected: [(ordinal: Int, name: String, kind: String, direction: String)] = [
+            (51, "autoAgcFloorCalDb", "f64", "bidirectional"),
+            (157, "nnrDspLoadPercent", "i64", "outbound"),
+        ]
+        for entry in expected {
+            let property = try #require(properties.first { $0["name"] as? String == entry.name }, "\(entry.name)")
+            #expect((property["ordinal"] as? NSNumber)?.intValue == entry.ordinal, "\(entry.name)")
+            #expect(property["kind"] as? String == entry.kind, "\(entry.name)")
+            #expect(property["direction"] as? String == entry.direction, "\(entry.name)")
+        }
+    }
+
     /// The receive leveler's six settings and its live gain are appended
-    /// after the NNR warning, 156 to 162, so no earlier ordinal moves.
-    /// The RADE version hint and Auto fields follow it at 163 to 165.
+    /// after the NNR warning, 158 to 164, so no earlier ordinal moves.
+    /// The RADE version hint and Auto fields follow it at 165 to 167.
+    /// The two CW model availability flags are appended at 168 and 169.
     @Test func sliceReceiveLevelerAndRadePropertiesFollowNnrWarning() throws {
         let classes = try #require(try Self.surface()["mirrorClasses"] as? [String: Any])
         let slice = try #require(classes["SliceModel"] as? [String: Any])
         let properties = try #require(slice["properties"] as? [[String: Any]])
         let expected: [(String, Int, String, String)] = [
-            ("rxLevelerMode", 156, "enum", "bidirectional"),
-            ("rxLevelerTargetDb", 157, "i64", "bidirectional"),
-            ("rxLevelerMaxBoostDb", 158, "i64", "bidirectional"),
-            ("rxLevelerAttackMs", 159, "i64", "bidirectional"),
-            ("rxLevelerReleaseMs", 160, "i64", "bidirectional"),
-            ("rxLevelerMaxCutDb", 161, "i64", "bidirectional"),
-            ("rxLevelerGainDb", 162, "f64", "outbound"),
-            ("radeVersionHint", 163, "utf8", "outbound"),
-            ("radeReceivePolicy", 164, "i64", "bidirectional"),
-            ("radeDetectedMode", 165, "utf8", "outbound"),
+            ("rxLevelerMode", 158, "enum", "bidirectional"),
+            ("rxLevelerTargetDb", 159, "i64", "bidirectional"),
+            ("rxLevelerMaxBoostDb", 160, "i64", "bidirectional"),
+            ("rxLevelerAttackMs", 161, "i64", "bidirectional"),
+            ("rxLevelerReleaseMs", 162, "i64", "bidirectional"),
+            ("rxLevelerMaxCutDb", 163, "i64", "bidirectional"),
+            ("rxLevelerGainDb", 164, "f64", "outbound"),
+            ("radeVersionHint", 165, "utf8", "outbound"),
+            ("radeReceivePolicy", 166, "i64", "bidirectional"),
+            ("radeDetectedMode", 167, "utf8", "outbound"),
+            ("nnrModel2Available", 168, "bool", "outbound"),
+            ("nnrModel3Available", 169, "bool", "outbound"),
         ]
         for (name, ordinal, kind, direction) in expected {
             let entry = try #require(properties.first { $0["name"] as? String == name }, "\(name)")
@@ -415,20 +439,33 @@ import Testing
             #expect(entry["direction"] as? String == direction, "\(name)")
         }
         let ordinals = properties.compactMap { ($0["ordinal"] as? NSNumber)?.intValue }
-        #expect(properties.count == 166)
-        #expect(ordinals.sorted() == Array(0...165))
+        #expect(properties.count == 170)
+        #expect(ordinals.sorted() == Array(0...169))
+    }
+
+    /// WD5Y's TX audio check state keeps its pinned place on TransmitModel.
+    @Test func wd5yTxAudioCheckPropertyKeepsItsOrdinal() throws {
+        let classes = try #require(try Self.surface()["mirrorClasses"] as? [String: Any])
+        let transmit = try #require(classes["TransmitModel"] as? [String: Any])
+        let properties = try #require(transmit["properties"] as? [[String: Any]])
+        let property = try #require(properties.first { $0["name"] as? String == "txAudioCheckEnabled" })
+        #expect((property["ordinal"] as? NSNumber)?.intValue == 19)
+        #expect(property["kind"] as? String == "bool")
+        #expect(property["direction"] as? String == "outbound")
     }
 
     /// The CFC profile the band editor reads (`cfcProfile` 1): the Core's
     /// alone, written only through cfc.setProfile, after the TX EQ curve.
+    /// WD5Y's `txAudioCheckEnabled` at 19 moves the later properties one
+    /// place, so the TX EQ curve is at 88 and the CFC profile at 89.
     @Test func theCfcProfileSitsAfterTheTxEqCurve() throws {
         let classes = try #require(try Self.surface()["mirrorClasses"] as? [String: Any])
         let transmit = try #require(classes["TransmitModel"] as? [String: Any])
         let properties = try #require(transmit["properties"] as? [[String: Any]])
         let curve = try #require(properties.first { $0["name"] as? String == "txEqCurve" })
-        #expect((curve["ordinal"] as? NSNumber)?.intValue == 87)
+        #expect((curve["ordinal"] as? NSNumber)?.intValue == 88)
         let profile = try #require(properties.first { $0["name"] as? String == "cfcProfile" })
-        #expect((profile["ordinal"] as? NSNumber)?.intValue == 88)
+        #expect((profile["ordinal"] as? NSNumber)?.intValue == 89)
         #expect(profile["kind"] as? String == "utf8")
         #expect(profile["direction"] as? String == "outbound")
     }
@@ -441,11 +478,11 @@ import Testing
         let transmit = try #require(classes["TransmitModel"] as? [String: Any])
         let properties = try #require(transmit["properties"] as? [[String: Any]])
         let speed = try #require(properties.first { $0["name"] as? String == "cwKeyerSpeed" })
-        #expect((speed["ordinal"] as? NSNumber)?.intValue == 89)
+        #expect((speed["ordinal"] as? NSNumber)?.intValue == 90)
         let last = try #require(properties.first { $0["name"] as? String == "cwxMemory8" })
-        #expect((last["ordinal"] as? NSNumber)?.intValue == 118)
+        #expect((last["ordinal"] as? NSNumber)?.intValue == 119)
         let reason = try #require(properties.first { $0["name"] as? String == "cwQskUnavailableReason" })
-        #expect((reason["ordinal"] as? NSNumber)?.intValue == 119)
+        #expect((reason["ordinal"] as? NSNumber)?.intValue == 120)
         #expect(reason["kind"] as? String == "utf8")
         #expect(reason["direction"] as? String == "outbound")
     }
