@@ -165,6 +165,12 @@ target_compile_definitions(wdsp_static PRIVATE
     "WDSP_BUILD"
 )
 
+# Only the Linux ARM64 receiver has been profiled for this specialization.
+# No changes to floating-point flags, other targets or the WDSP ABI.
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND CMAKE_SYSTEM_PROCESSOR MATCHES "^(aarch64|arm64)$")
+    target_compile_definitions(wdsp_static PRIVATE NEREUS_NNR_ARM64_CONV)
+endif()
+
 # Platform-specific configuration
 if(WIN32)
     target_link_libraries(wdsp_static PRIVATE avrt)
