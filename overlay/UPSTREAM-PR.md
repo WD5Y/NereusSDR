@@ -47,13 +47,16 @@ helper payload stays.
   smoothing/pacing (`src/gui/widgets/PaReadingSmoother.h`, `PaRowDisplay.h`,
   group `0015`), keeping `RadioModel` telemetry raw and removing the
   core-wide smoother (`src/core/PaReadingSmoother.h`).
-- **PR #916 (`codex/wdsp-2.2.0-integration`):** adopted the WD5Y-adapted
-  WDSP 2.2.0 safety fixes — exit publication order in `main.c`, partial
-  PureSignal teardown guard in `calcc.c`, interrupted-save impulse-cache
-  validation/recovery in `impulse_cache.c` (group `0013`). Its separate
-  four-NNR / broadband-nulling / PureSignal-feedback / station-iOS contract
-  integration was not merged into the WD5Y overlay tree. A separate follow-up
-  task is recorded in
+- **PR #916 (`codex/wdsp-2.2.0-integration`):** integrated in separate WD5Y
+  feature-block commits on `wd5y/2026.12.21` — TAPR WDSP 2.2.0 integration
+  and four bundled NNR models with Voice/CW choices; broadband/floor nulling
+  controls, PureSignal feedback, true-peak ALC and four CFC sizes;
+  paired-desktop broadband nulling via diversity control v2 (live pair
+  ownership, estimator state, v1 compatibility); WD5Y-adapted safety fixes
+  in `main.c`, `calcc.c`, `impulse_cache.c` (group `0013`); source
+  manifest/license census; and station/iOS fixture, remote-nulling,
+  PureSignal-pause, playback-backlog and live-bit-at-exit verification. All
+  WD5Y WDSP extensions remain in place; the task record is
   `docs/architecture/2026-12-21-wdsp-2.2.0-upstream-integration-task.md`.
 - **`codex/wdsp-2.2.0`:** opt-in backend over a 2.10 default; redundant
   because WD5Y already vendors full WDSP 2.2.0 with its extensions.
@@ -209,8 +212,13 @@ For the new 2026.12.19 changes (PA smoothing moved per-window in 2026.12.21):
 For the 2026.12.21 reviewed-branch updates:
 
 - Recalled waterfall palette hoist and PA tile widgets: `0015`
-- S9 rounding test, PA smoothing tests and WDSP recovery test: `0012`
-- WD5Y-adapted WDSP 2.2.0 fixes (`main.c`, `calcc.c`, `impulse_cache.c`): `0013`
+- S9 rounding test, PA smoothing tests and the PR #916 test suites: `0012`
+- PR #916 WDSP 2.2.0 feature integration and safety fixes (`RXA.c`, `TXA.c`,
+  NNR/anull/CFC/ALC/AGC hooks, `main.c`, `calcc.c`, `impulse_cache.c`,
+  `source-manifest.csv` and related WDSP files): `0013`
+- PR #916 Core/model/station/iOS wiring (NNR choices, nulling controls,
+  diversity control v2, link surface/fixtures, source scripts): `0001`,
+  `0007`, `0009`, `0011`, `0012`, `0015`
 - Version, packaging, release notes and overlay docs: `0001`
 
 Apply one group (with `--3way` to resolve context against a newer branch):

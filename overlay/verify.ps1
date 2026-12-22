@@ -239,6 +239,23 @@ Check-Contains "tests/tst_pa_reading_smoother.cpp" "burstPaintsLatestAndKeepsThe
 Check-Exists "docs/architecture/2026-12-21-wdsp-2.2.0-upstream-integration-task.md" "separate task for upstream WDSP 2.2.0 integration features"
 Check-Contains "docs/architecture/2026-12-21-wdsp-2.2.0-upstream-integration-task.md" "All four bundled NNR models" "separate task covers four NNR models"
 Check-Contains "docs/architecture/2026-12-21-wdsp-2.2.0-upstream-integration-task.md" "Adaptive broadband / floor nulling controls" "separate task covers nulling controls"
+Check-Contains "docs/architecture/2026-12-21-wdsp-2.2.0-upstream-integration-task.md" "Status: **Complete**" "PR #916 integration task complete"
+Check-Contains "src/core/ControlRanges.h" "Voice Standard" "PR #916 voice/CW NNR model choices"
+Check-Contains "src/core/ControlRanges.h" "CW Standard" "PR #916 CW NNR model choices"
+Check-Contains "src/models/SliceModel.h" "autoAgcFloorCalDb" "WD5Y Auto AGC floor calibration retained"
+Check-Contains "src/models/SliceModel.h" "nnrDspLoadPercent" "WD5Y measured NNR DSP load retained"
+Check-Contains "src/models/TransmitModel.h" "txAudioCheckEnabled" "WD5Y TX audio check state retained"
+Check-Contains "third_party/wdsp/src/nnr.c" "SetRXANNRPosition" "PR #916 NNR position setter"
+Check-Contains "third_party/wdsp/src/cfcomp.c" "NereusCopyCfcProfile" "PR #916 CFC profile probe"
+Check-Contains "third_party/wdsp/src/wcpAGC.c" "NereusAlcTruePeak" "PR #916 true-peak ALC probe"
+Check-Contains "src/core/WdspEngine.cpp" "configureAutoNull" "PR #916 broadband nulling control"
+Check-Contains "src/core/session/SessionCommandDispatcher.cpp" "diversity.setAutoNull" "PR #916 diversity control v2 command"
+Check-Contains "src/core/session/MirrorPolicy.cpp" "nnrDspLoadPercent" "WD5Y NNR DSP load mirror entry"
+Check-Contains "src/core/session/MirrorPolicy.cpp" "txAudioCheckEnabled" "WD5Y TX audio check mirror entry"
+Check-Contains "tests/tst_wdsp_nnr.cpp" "slowCallsNameTheNnrModelThatRan" "PR #916 NNR model slow-call test"
+Check-Contains "tests/tst_diversity_control.cpp" "remoteAutoNullNegotiatesAndRestoresManualMix" "PR #916 remote auto-null test"
+Check-Contains "tests/tst_wdsp_channel_shutdown.cpp" "WDSPGetTestLiveAtExit" "PR #916 live-bit-at-exit test"
+Check-Exists "docs/architecture/wdsp220-verification/source-manifest.csv" "PR #916 WDSP 2.2.0 source manifest"
 Check-Exists "RELEASE-2026.12.20-wd5y.md" "2026.12.20 release note kept"
 Check-Contains "RELEASE-2026.12.20-wd5y.md" "WDSP 2.2.0" "2026.12.20 release note WDSP 2.2.0 upgrade"
 Check-Contains "RELEASE-2026.12.20-wd5y.md" "Adaptive/Automatic Nulling" "2026.12.20 release note adaptive nulling"
@@ -343,6 +360,11 @@ if (-not $patches) {
                           "kHybridPeakDecayDbPerSec", "outside-passband",
                           "getMp_nbp", "getMp_bandpass",
                           "wfRowColorMap", "roundingAtS9", "load_impulse_buckets",
+                          "SetRXANNRPosition", "NereusCopyCfcProfile", "NereusAlcTruePeak",
+                          "configureAutoNull", "diversity.setAutoNull",
+                          "autoAgcFloorCalDb", "nnrDspLoadPercent", "txAudioCheckEnabled",
+                          "Voice Standard", "CW Standard", "WDSPGetTestLiveAtExit",
+                          "remoteAutoNullNegotiatesAndRestoresManualMix", "source-manifest.csv",
                           "49005f8ae", "placeNewCanvasPanel", "setTabGroups",
                           "m_fitDock", "applyHeldPowerValues", "restoreFitted")) {
         $checks++
@@ -390,6 +412,17 @@ if (-not $patches) {
     Check-Contains "overlay\patches\0007-audio-and-dsp.patch" "getMp_nbp(rxa" "WDSP 2.2.0 test-build RX getter in group 0007"
     Check-Contains "overlay\patches\0007-audio-and-dsp.patch" "getMp_bandpass(txa" "WDSP 2.2.0 test-build TX getter in group 0007"
     Check-Contains "overlay\patches\0013-third-party.patch" "getMp_nbp" "WDSP 2.2.0 test-build getter in group 0013"
+    Check-Contains "overlay\patches\0013-third-party.patch" "SetRXANNRPosition" "PR #916 NNR position setter in group 0013"
+    Check-Contains "overlay\patches\0013-third-party.patch" "NereusCopyCfcProfile" "PR #916 CFC probe in group 0013"
+    Check-Contains "overlay\patches\0013-third-party.patch" "NereusAlcTruePeak" "PR #916 true-peak ALC probe in group 0013"
+    Check-Contains "overlay\patches\0013-third-party.patch" "WDSPGetTestLiveAtExit" "PR #916 live-bit-at-exit helper in group 0013"
+    Check-Contains "overlay\patches\0009-models-and-core.patch" "configureAutoNull" "PR #916 broadband nulling in group 0009"
+    Check-Contains "overlay\patches\0009-models-and-core.patch" "diversity.setAutoNull" "PR #916 diversity control v2 command in group 0009"
+    Check-Contains "overlay\patches\0009-models-and-core.patch" "autoAgcFloorCalDb" "WD5Y Auto AGC floor calibration in group 0009"
+    Check-Contains "overlay\patches\0009-models-and-core.patch" "txAudioCheckEnabled" "WD5Y TX audio check state in group 0009"
+    Check-Contains "overlay\patches\0012-tests.patch" "remoteAutoNullNegotiatesAndRestoresManualMix" "PR #916 remote auto-null test in group 0012"
+    Check-Contains "overlay\patches\0012-tests.patch" "slowCallsNameTheNnrModelThatRan" "PR #916 NNR model slow-call test in group 0012"
+    Check-Contains "overlay\patches\0014-docs.patch" "source-manifest.csv" "PR #916 source manifest in group 0014"
 }
 
 if ($failures.Count -eq 0) {

@@ -29,15 +29,25 @@ history. This inventory is the feature map used by the overlay.
   rounding regression test (PR #917); per-window status-bar PA tile smoothing
   and 10 Hz pacing via `src/gui/widgets/PaReadingSmoother.h` and
   `PaRowDisplay.h` with raw model telemetry (PR #918; core
-  `PaReadingSmoother.h` removed); WD5Y-adapted WDSP 2.2.0 safety fixes in
-  `main.c` (exit publication order), `calcc.c` (partial PureSignal teardown
-  guard) and `impulse_cache.c` (interrupted-save validation/recovery) from PR
-  #916. The separate four-NNR / broadband-nulling WDSP integration is not
-  merged; `codex/wdsp-2.2.0` is redundant. The **Signal / Max Bin** fifth
-  S-meter RX mode is not in J.J. Boyd's PRs and is retained in 12.21.
-  Version/title/package: `2026.12.21-wd5y`, MSI `1.12.21.0`; release note
-  `RELEASE-2026.12.21-wd5y.md`; overlay groups `0001`, `0008`, `0009`,
-  `0012`, `0013`, `0015`.
+  `PaReadingSmoother.h` removed); and the complete PR #916 WDSP 2.2.0
+  integration in separate feature-block commits: all four bundled NNR models
+  with remembered Voice/CW choices, broadband/floor nulling controls,
+  PureSignal feedback, true-peak ALC and four CFC sizes, paired-desktop
+  broadband nulling through diversity control v2 (live pair ownership,
+  estimator state, v1 compatibility), WD5Y-adapted safety fixes in `main.c`
+  (exit publication order), `calcc.c` (partial PureSignal teardown guard) and
+  `impulse_cache.c` (interrupted-save validation/recovery), WDSP source
+  manifest/license census, and station/iOS contract, fixture, remote-nulling,
+  PureSignal-pause, playback-backlog and live-bit-at-exit verification. WD5Y
+  mirror policy now carries `autoAgcFloorCalDb`, `nnrDspLoadPercent` and
+  `txAudioCheckEnabled`, and the link surface/session fixtures pin WD5Y's
+  wire ordinals and defaults. `codex/wdsp-2.2.0` is redundant. The **Signal /
+  Max Bin** fifth S-meter RX mode is not in J.J. Boyd's PRs and is retained in
+  12.21. Version/title/package: `2026.12.21-wd5y`, MSI `1.12.21.0`; release
+  note `RELEASE-2026.12.21-wd5y.md`; task record
+  `docs/architecture/2026-12-21-wdsp-2.2.0-upstream-integration-task.md`;
+  overlay groups `0001`, `0007`, `0008`, `0009`, `0011`, `0012`, `0013`,
+  `0014`, `0015`.
 - **Post-2026.12.20 WD5Y overlay addition - Signal / Max Bin S-meter mode.**
   Fifth S-meter RX mode selected by right-click on the S-meter (and in the
   VFO-flag S-meter menu). A WD5Y-original hybrid: quiet-band reading follows

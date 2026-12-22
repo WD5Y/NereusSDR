@@ -1,11 +1,12 @@
-# WD5Y Nereus overlay — 2026.12.20
+# WD5Y Nereus overlay — 2026.12.21
 
 This folder is the complete **WD5Y Nereus overlay**: the WD5Y delta organised
 as an ordered patch series against a clean upstream NereusSDR checkout. It is
-the WD5Y 2026.12.20 tree (the full 2026.12.19 WD5Y overlay updated to
-Dr. Warren Pratt's WDSP 2.2.0, release 2026-12-15, version 220), with
-`upstream/main` `49005f8ae` (upstream 2026.12.2) merged in, split into feature
-groups so it can be replayed onto a future upstream pull. See `GROUPS.md`, `INVENTORY.md` and `UPSTREAM-PR.md`.
+the WD5Y 2026.12.21 tree (the 2026.12.20 tree with official WDSP 2.2.0,
+release 2026-12-15, version 220, and the complete WD5Y overlay, updated with
+the reviewed upstream branch work), split into feature groups so it can be
+replayed onto a future upstream pull. See `GROUPS.md`, `INVENTORY.md` and
+`UPSTREAM-PR.md`.
 
 ## Terms
 
@@ -28,7 +29,7 @@ groups so it can be replayed onto a future upstream pull. See `GROUPS.md`, `INVE
 | WD5Y source | `wd5y/2026.12.14` (`2d3556d01`) + 2026.12.17 merges + 2026.12.19 upstream merge + 2026-12-18 PA reading smoothing + 2026-12-19 text/box items |
 | Re-versioned tree | `wd5y/2026.12.20` (`2026.12.20-wd5y`) |
 | Current tree (2026.12.21) | `wd5y/2026.12.21` (`2026.12.21-wd5y`): reviewed upstream branch updates; keeps `wd5y-2026.12.20` tag/release intact |
-| WDSP upgraded in 2026.12.20 | Official WDSP 2.2.0 (release 2026-12-15, version 220) with the retained Nereus/WD5Y extensions; 2026.12.21 adds WD5Y-adapted safety fixes from upstream PR #916 |
+| WDSP upgraded in 2026.12.20 | Official WDSP 2.2.0 (release 2026-12-15, version 220) with the retained Nereus/WD5Y extensions; 2026.12.21 integrates the remaining PR #916 WDSP 2.2.0 product features and verification |
 | Post-2026.12.20 WD5Y overlay addition | **Signal / Max Bin** fifth S-meter mode (linear, peak-responding in-filter channel-power + Max Bin hybrid, true -73 dBm S9 reference, S9 = -73 dBm), carried by overlay groups `0001`, `0008`, `0009`, `0010`, `0012`, `0015` |
 | Patch series | `overlay/patches/0001…0015` |
 | Verification | all patches apply to `9cf603d51`; the resulting code tree matches the WD5Y tree (the `overlay/` documentation folder is the series itself and is not part of the delta) |
@@ -55,11 +56,16 @@ The 2026.12.21 WD5Y tree also adopts from J.J. Boyd's reviewed upstream
 branches: recalled/DSR waterfall rows resolving the palette map once per row
 (PR #917), per-window status-bar PA tile smoothing and 10 Hz pacing in
 `src/gui/widgets/PaReadingSmoother.h` and `PaRowDisplay.h` (PR #918; model
-telemetry stays raw), and the WD5Y-adapted WDSP 2.2.0 safety fixes in
-`main.c`, `calcc.c` and `impulse_cache.c` (PR #916). Its separate four-NNR /
-broadband-nulling WDSP integration is not merged, and the opt-in
-`codex/wdsp-2.2.0` backend is redundant because WD5Y already vendors WDSP
-2.2.0.
+telemetry stays raw), and the complete PR #916 WDSP 2.2.0 integration in
+separate feature-block commits: four bundled NNR models and trained
+Voice/CW choices, broadband/floor nulling controls, PureSignal feedback,
+true-peak ALC and four CFC sizes, paired-desktop broadband nulling via
+diversity control v2 (live pair ownership, estimator state, v1
+compatibility), WD5Y-adapted safety fixes (`main.c`, `calcc.c`,
+`impulse_cache.c`), source manifest/license census, and the associated
+station/iOS contract, fixture, remote-nulling and playback verification.
+All WD5Y WDSP extensions remain in place; the opt-in `codex/wdsp-2.2.0`
+backend is redundant because WD5Y already vendors WDSP 2.2.0.
 
 ## Apply it
 

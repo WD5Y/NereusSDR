@@ -37,13 +37,16 @@ The Thetis work is older still, starting 2023-01-14.
     and calibration changes. `RadioModel`, Core telemetry, logs, calibration
     and protection now keep raw PA samples; `src/core/PaReadingSmoother.h`
     was removed.
-  - **PR #916 (`codex/wdsp-2.2.0-integration`):** adopted WD5Y-adapted WDSP
-    2.2.0 safety fixes: worker exit publication order (`main.c`), partial
-    PureSignal teardown guard (`calcc.c`) and impulse-cache validation/
-    recovery on interrupted saves (`impulse_cache.c`). Its separate upstream
-    WDSP 2.2.0 feature integration (four NNR models, broadband/floor nulling,
-    PureSignal feedback, station/iOS contract) was not merged, to avoid
-    disturbing the WD5Y WDSP extension set.
+  - **PR #916 (`codex/wdsp-2.2.0-integration`):** integrated in separate
+    WD5Y feature-block commits: four bundled NNR models with Voice/CW choices,
+    TAPR 2.2.0 channel/API integration and linked version/model publication;
+    WDSP broadband/floor nulling controls, PureSignal feedback, true-peak ALC
+    and four CFC sizes; paired-desktop broadband nulling via diversity
+    control v2 with live pair ownership and v1 compatibility; plus the
+    WD5Y-adapted safety fixes, source manifest/license census, iOS/station
+    contract alignment and remote nulling/playback verification. All WD5Y
+    WDSP extensions and overlay behaviour are preserved; see
+    `docs/architecture/2026-12-21-wdsp-2.2.0-upstream-integration-task.md`.
   - `codex/wdsp-2.2.0` (opt-in backend over a 2.10 default) is redundant;
     WD5Y already carries full WDSP 2.2.0.
 - **New RX meter selection retained:** **Signal / Max Bin** is not in

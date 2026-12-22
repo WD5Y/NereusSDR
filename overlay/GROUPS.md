@@ -1,4 +1,4 @@
-# WD5Y Nereus overlay groups (2026.12.20)
+# WD5Y Nereus overlay groups (2026.12.21)
 
 Base anchor: upstream `9cf603d51`.
 WD5Y source: WD5Y 2026.12.14 (`2d3556d01`) plus the 2026.12.17 upstream merges
@@ -59,13 +59,17 @@ in order.
   (group `0012`); the status-bar PA tile uses the per-window
   `src/gui/widgets/PaReadingSmoother.h` and `PaRowDisplay.h` (group `0015`,
   `MainWindow` wiring in group `0008`), `RadioModel` keeps raw PA telemetry
-  (group `0009`; `src/core/PaReadingSmoother.h` removed); WD5Y-adapted WDSP
-  2.2.0 fixes touch `third_party/wdsp/src/main.c`, `calcc.c` and
-  `impulse_cache.c` (group `0013`); tests updated in group `0012`; version,
-  packaging and `RELEASE-2026.12.21-wd5y.md` in group `0001`. The fifth
-  **Signal / Max Bin** S-meter mode (`SMeter_RxSelect = 4`) is not in
-  J.J. Boyd's PRs and stays in the WD5Y series (groups `0008`, `0009`,
-  `0010`, `0012`, `0015`).
+  (group `0009`; `src/core/PaReadingSmoother.h` removed); the complete PR
+  #916 WDSP 2.2.0 integration lands in separate feature-block commits:
+  four bundled NNR models with Voice/CW choices, broadband/floor nulling,
+  PureSignal feedback, true-peak ALC and all four CFC sizes, diversity
+  control v2 broadband nulling from paired desktops, WD5Y-adapted safety
+  fixes in `third_party/wdsp/src/main.c`, `calcc.c` and `impulse_cache.c`
+  (group `0013`), source manifest/license census, and station/iOS/fixture/
+  playback verification. Tests updated in group `0012`; version, packaging
+  and `RELEASE-2026.12.21-wd5y.md` in group `0001`. The fifth **Signal / Max
+  Bin** S-meter mode (`SMeter_RxSelect = 4`) is not in J.J. Boyd's PRs and
+  stays in the WD5Y series (groups `0008`, `0009`, `0010`, `0012`, `0015`).
 - **PA Gain settings** (WD5Y): `src/gui/setup/PaSetupPages.cpp/.h` is in group
   `0011`; `CalibrationController.*` is in group `0009`; the RF Power/Tune Power
   LimitSlider rows are in groups `0006` and `0015`. The inventory lists the

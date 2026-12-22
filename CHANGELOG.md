@@ -20,17 +20,26 @@
     Core telemetry, logs, calibration and protection keep raw readings;
     `src/core/PaReadingSmoother.h` is removed. `tst_pa_reading_smoother`
     covers the GUI smoother, `PaRowDisplay` pacing and raw model telemetry.
-  - **PR #916 (`codex/wdsp-2.2.0-integration`):** WD5Y-adapted WDSP 2.2.0
-    fixes: exit publication order in `main.c`, partial PureSignal teardown
-    guard in `calcc.c`, and interrupted-save impulse-cache validation/recovery
-    in `impulse_cache.c` (with the impulse cache compiled and `fir.c` caching
-    restored). Its separate TAPR integration features (four NNR
-    models, broadband/floor nulling, PureSignal feedback, station/iOS
-    contract) remain upstream and were not merged, preserving the WD5Y WDSP
-    extension set; the separate follow-up task is recorded in
+  - **PR #916 (`codex/wdsp-2.2.0-integration`): integrated in separate
+    WD5Y feature-block commits.** Block 1 (`aa6a45c11`, `20f9e9265`) brings
+    TAPR WDSP 2.2.0 integration and all four bundled NNR models (Voice
+    Standard/Premium, CW Standard/Premium), training-band boundary handling,
+    linked version/model publication and the Windows `NereusCore` WDSP export
+    hook; Block 2 (`d2a4649e5`) remembers CW/voice NNR choices and adds WDSP
+    broadband/floor nulling controls, PureSignal feedback, true-peak ALC and
+    all four CFC sizes; Block 3 (`3d43e02f2`) exposes broadband nulling to
+    paired desktops (diversity control v2, live pair ownership, estimator
+    state, v1 compatibility) and aligns the station-link fixtures/surface
+    with WD5Y's extra properties and defaults. Verification/follow-ups add
+    remote-nulling/PureSignal-pause checks (`0a7753daf`), Pi 5 NNR timings
+    and offline Core smoke check (`8ad77e523`), iOS station-contract tests
+    adapted to the WD5Y surface and PureSignal wording (`a81e16ed3`), WDSP
+    channel/station fixture alignment (`cf14a5deb`), remote playback backlog
+    tracking (`ec2fff153`), the WDSP source manifest/license census
+    (`bfa89cc92`) and live-bit-at-exit test coverage (`ae2fcd4b2`). All WD5Y
+    WDSP extensions and overlay behaviour are preserved; the task record is
     `docs/architecture/2026-12-21-wdsp-2.2.0-upstream-integration-task.md`.
-    `codex/wdsp-2.2.0` is redundant (WD5Y already on WDSP
-    2.2.0).
+    `codex/wdsp-2.2.0` is redundant (WD5Y already on WDSP 2.2.0).
   - **Signal / Max Bin retained:** the fifth S-meter RX mode is not in
     J.J. Boyd's PRs; it stays in 2026.12.21 with its true -73 dBm S9
     reference, linear peak-responding algorithm and reference-signal tests.
