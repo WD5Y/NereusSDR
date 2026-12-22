@@ -1930,6 +1930,10 @@ warren@wpratt.com
 #include "widgets/AdcOverloadBadge.h"
 #include "widgets/OverflowChip.h"
 #include "widgets/SystemTile.h"
+// 2026-12-21 - WD5Y 2026.12.21: adapted from J.J. Boyd's PR #918
+// (codex/wd5y-pa-tile): per-window PA tile smoothing/pacing using WD5Y's
+// PaReadingSmoother, keeping the model's telemetry raw.
+#include "widgets/PaRowDisplay.h"
 #include "gui/chrome/ChromeBarController.h"
 #include "gui/chrome/ChromeBarItems.h"
 #include "gui/recordings/FlagRecordPlay.h"
@@ -18623,11 +18627,10 @@ void MainWindow::buildStatusBar()
     // a listener bound late. paReadings() reads the connection's cached
     // values, and RadioModel re-announces them on every connection state
     // change, so the first reading is never missed.
-    auto refreshPaRow = [this, refreshChromeBarForSystemTile]() {
+    auto paintPaRow = [this, refreshChromeBarForSystemTile](const PaRowDisplay::Sample& row) {
         // R-R3-32: a remote window's readings are the Core's, and say so.
         m_systemTile->setPaSourceNote(m_radioModel->paReadingsFromCore()
                                           ? tr("From the Core") : QString());
-        const RadioModel::PaRowVolts row = m_radioModel->paRowVolts();
         // Task 3.6: ANAN-8000DLE user preference gate. For ANAN-8000D
         // radios, consult the "Show volts/amps in title bar" AppSettings key
         // (default true). Other MKII-class boards (7000DLE, AnvelinaPro3)
@@ -18646,16 +18649,14 @@ void MainWindow::buildStatusBar()
         // PA temperature (HL2 publishes it via the handlePaTelemetry HL2
         // branch). The label formatting respects
         // PaTempUnitNotifier::currentUnit().
-        const RadioModel::PaReadings readings = m_radioModel->paReadings();
         // Show the available native or calibrated DIY current alongside voltage.
-        const std::optional<double> amps = m_radioModel->paRowAmps();
-        if (amps && showVolts && !row.supply) {
-            m_systemTile->setPaCurrent(*amps);
+        if (row.amps && showVolts && !row.supply) {
+            m_systemTile->setPaCurrent(*row.amps);
         } else {
             m_systemTile->clearPaCurrent();
         }
-        if (readings.paTemperatureCelsius) {
-            m_systemTile->setPaTempCelsius(*readings.paTemperatureCelsius);
+        if (row.celsius) {
+            m_systemTile->setPaTempCelsius(*row.celsius);
         } else {
             m_systemTile->clearPaTemp();
         }
@@ -18663,19 +18664,27 @@ void MainWindow::buildStatusBar()
     };
     // Refresh the status-bar PA tile at most 10 Hz while telemetry is dense
     // (the radio emits a high-priority status frame every 1 ms keyed). The
-    // model's PaReadingSmoother keeps the value smooth; the paced paint
-    // keeps the 1-decimal volts / 2-decimal amps text from flickering on
-    // every frame. The first change after an idle gap paints immediately.
-    auto* paTileRefreshTimer = new QTimer(this);
-    paTileRefreshTimer->setSingleShot(true);
-    paTileRefreshTimer->setInterval(100);
-    connect(paTileRefreshTimer, &QTimer::timeout, this, refreshPaRow);
-    connect(m_radioModel, &RadioModel::paReadingsChanged, this,
-            [refreshPaRow, paTileRefreshTimer]() {
-        if (paTileRefreshTimer->isActive()) { return; }
-        refreshPaRow();
-        paTileRefreshTimer->start();
-    });
+    // per-window PaRowDisplay keeps the value smooth and paces the paint;
+    // the model, Core telemetry, logs and other instruments stay raw.
+    auto* display = new PaRowDisplay(m_systemTile, paintPaRow);
+    const auto paSample = [this]() {
+        const RadioModel::PaRowVolts row = m_radioModel->paRowVolts();
+        return PaRowDisplay::Sample{row.volts, m_radioModel->paRowAmps(),
+                                    m_radioModel->paReadings().paTemperatureCelsius, row.supply};
+    };
+    const auto refreshPaRow = [display, paSample]() { display->submit(paSample()); };
+    const auto restartPaRow = [display, paSample, paintPaRow]() {
+        // DIY calibration can change the cached reading immediately.
+        // Native current uses the new calibration on the next frame.
+        // Show what is available now without seeding the next average.
+        display->reset();
+        paintPaRow(paSample());
+    };
+    connect(m_radioModel, &RadioModel::paReadingsChanged, display, refreshPaRow);
+    connect(m_radioModel, &RadioModel::connectionStateChanged, display, restartPaRow);
+    connect(m_radioModel, &RadioModel::currentRadioChanged, display, restartPaRow);
+    connect(&m_radioModel->calibrationController(), &CalibrationController::changed,
+            display, restartPaRow);
     refreshPaRow();
 
     // Live re-format on Ã‚Â°C / Ã‚Â°F toggle without waiting for the next

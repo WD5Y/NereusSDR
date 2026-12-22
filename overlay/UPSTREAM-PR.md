@@ -1,13 +1,14 @@
-# WD5Y overlay — upstream PR notes (2026.12.20)
+# WD5Y overlay — upstream PR notes (2026.12.21)
 
 This branch is the **WD5Y Nereus overlay**: the complete WD5Y tree
-(`2026.12.20-wd5y`) organised as 15 ordered feature groups so J.J. Boyd can
+(`2026.12.21-wd5y`) organised as 15 ordered feature groups so J.J. Boyd can
 review the overlay, or take only the groups that are useful, without sorting
 through one large change.
 
-- Release: `2026.12.20-wd5y`
-- Windows release assets: `NereusSDR-2026.12.20-wd5y-Windows-x64.msi` and
-  `NereusSDR-2026.12.20-wd5y-portable.zip`
+- Current release: `2026.12.21-wd5y`
+- Previous release kept intact: `2026.12.20-wd5y` (`wd5y-2026.12.20` tag)
+- Windows release assets: `NereusSDR-2026.12.21-wd5y-Windows-x64.msi` and
+  `NereusSDR-2026.12.21-wd5y-portable.zip`
 - Complete feature inventory: `overlay/INVENTORY.md`
 - Group map: `overlay/GROUPS.md`
 - Patch series: `overlay/patches/0001-version-and-packaging.patch` …
@@ -22,7 +23,8 @@ through one large change.
 | Upstream merged in 2026.12.19 (upstream 2026.12.2) | `main` `49005f8ae` |
 | WD5Y source | 2026.12.14 WD5Y tree (`2d3556d01`) + 2026.12.17 merges + 2026.12.19 upstream merge + 2026-12-18 PA reading smoothing + 2026-12-19 text/text-box items |
 | WDSP upgraded in 2026.12.20 | Official WDSP 2.2.0 (release 2026-12-15, version 220), full WD5Y/Nereus extension set retained |
-| Release commit | `wd5y/2026.12.20` (`2026.12.20-wd5y`, tag `wd5y-2026.12.20`) |
+| Release commit | `wd5y/2026.12.21` (`2026.12.21-wd5y`); previous `wd5y/2026.12.20` tag/release intact |
+| Reviewed upstream branches (2026-12-21) | PR #917 `codex/wd5y-display-build`, PR #918 `codex/wd5y-pa-tile`, PR #916 `codex/wdsp-2.2.0-integration`, `codex/wdsp-2.2.0` |
 
 The patch series applies cleanly to `9cf603d51` and reconstructs the
 2026.12.20 WD5Y tree. The 2026.12.17 and 2026.12.19 upstream merges are
@@ -34,6 +36,30 @@ wins and the duplicate is dropped; upstream changes are taken only where they
 are a strict improvement and keep WD5Y behaviour; complementary features are
 kept from both sides. Every WD5Y marker, member, function, settings key and
 helper payload stays.
+
+## Reviewed upstream branches (2026.12.21-wd5y)
+
+- **PR #917 (`codex/wd5y-display-build`):** adopted the recalled/DSR waterfall
+  row palette-map hoist and the S9 rounding regression test; its FFTW
+  both-precision import-library fix, S9 rounding fix and docked edge-splitter
+  guard were already in the WD5Y tree (redundant).
+- **PR #918 (`codex/wd5y-pa-tile`):** adopted per-window status-bar PA tile
+  smoothing/pacing (`src/gui/widgets/PaReadingSmoother.h`, `PaRowDisplay.h`,
+  group `0015`), keeping `RadioModel` telemetry raw and removing the
+  core-wide smoother (`src/core/PaReadingSmoother.h`).
+- **PR #916 (`codex/wdsp-2.2.0-integration`):** adopted the WD5Y-adapted
+  WDSP 2.2.0 safety fixes — exit publication order in `main.c`, partial
+  PureSignal teardown guard in `calcc.c`, interrupted-save impulse-cache
+  validation/recovery in `impulse_cache.c` (group `0013`). Its separate
+  four-NNR / broadband-nulling / PureSignal-feedback / station-iOS contract
+  integration was not merged into the WD5Y overlay tree. A separate follow-up
+  task is recorded in
+  `docs/architecture/2026-12-21-wdsp-2.2.0-upstream-integration-task.md`.
+- **`codex/wdsp-2.2.0`:** opt-in backend over a 2.10 default; redundant
+  because WD5Y already vendors full WDSP 2.2.0 with its extensions.
+- **Signal / Max Bin RX meter selection:** not in J.J. Boyd's PRs; retained
+  in WD5Y 2026.12.21 as the fifth S-meter RX mode (`SMeter_RxSelect = 4`) with
+  its true calibrated -73 dBm reference and `tst_smeter_signal_maxbin` tests.
 
 ## Upstream 2026.12.2 adopted in this update
 
@@ -171,13 +197,21 @@ The small, independent groups can be reviewed or applied on their own:
 - Setup pages: `0011-setup-and-dialogs`
 - Tests: `0012-tests`
 
-For the new 2026.12.19 changes:
+For the new 2026.12.19 changes (PA smoothing moved per-window in 2026.12.21):
 
-- PA reading smoothing: `0008` (paced tile) + `0009` (`PaReadingSmoother` and
-  `RadioModel`) + `0012` (tests)
+- PA reading smoothing: `0008` (tile listener/pacing) + `0015` (`PaReadingSmoother`
+  and `PaRowDisplay` GUI widgets) + `0009` (raw `RadioModel` telemetry) +
+  `0012` (tests)
 - Text / text boxes: `0002` (container menu/edit) + `0003` (WaveNode catalog
   and editor) + `0014` (manual)
 - Release/packaging only: `0001`
+
+For the 2026.12.21 reviewed-branch updates:
+
+- Recalled waterfall palette hoist and PA tile widgets: `0015`
+- S9 rounding test, PA smoothing tests and WDSP recovery test: `0012`
+- WD5Y-adapted WDSP 2.2.0 fixes (`main.c`, `calcc.c`, `impulse_cache.c`): `0013`
+- Version, packaging, release notes and overlay docs: `0001`
 
 Apply one group (with `--3way` to resolve context against a newer branch):
 

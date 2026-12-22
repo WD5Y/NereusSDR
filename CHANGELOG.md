@@ -1,9 +1,39 @@
 # Changelog
 
-## [Unreleased]
+## [2026.12.21] - 2026-12-21
 
 ### WD5Y overlay
 
+- **2026.12.21-wd5y: reviewed J.J. Boyd upstream branches and retained the
+  fifth S-meter RX mode.** New version on branch `wd5y/2026.12.21`, keeping
+  the published `wd5y-2026.12.20` tag/release and branch intact; see
+  `RELEASE-2026.12.21-wd5y.md`.
+  - **PR #917 (`codex/wd5y-display-build`):** recalled/DSR waterfall rows
+    resolve the palette map once per row (`wfRowColorMap` /
+    `dbmToRgbWithMap`), and `tst_smeter_widget_face` gains the `roundingAtS9`
+    regression test. The FFTW both-precision import-library fix, S9 rounding
+    fix and docked edge-splitter guard were already present.
+  - **PR #918 (`codex/wd5y-pa-tile`):** per-window status-bar PA tile
+    smoothing/pacing via `src/gui/widgets/PaReadingSmoother.h` and
+    `PaRowDisplay.h` (group `0015`), with resets on source/connection/
+    calibration changes and latest-sample paint after a burst. The model,
+    Core telemetry, logs, calibration and protection keep raw readings;
+    `src/core/PaReadingSmoother.h` is removed. `tst_pa_reading_smoother`
+    covers the GUI smoother, `PaRowDisplay` pacing and raw model telemetry.
+  - **PR #916 (`codex/wdsp-2.2.0-integration`):** WD5Y-adapted WDSP 2.2.0
+    fixes: exit publication order in `main.c`, partial PureSignal teardown
+    guard in `calcc.c`, and interrupted-save impulse-cache validation/recovery
+    in `impulse_cache.c` (with the impulse cache compiled and `fir.c` caching
+    restored). Its separate TAPR integration features (four NNR
+    models, broadband/floor nulling, PureSignal feedback, station/iOS
+    contract) remain upstream and were not merged, preserving the WD5Y WDSP
+    extension set; the separate follow-up task is recorded in
+    `docs/architecture/2026-12-21-wdsp-2.2.0-upstream-integration-task.md`.
+    `codex/wdsp-2.2.0` is redundant (WD5Y already on WDSP
+    2.2.0).
+  - **Signal / Max Bin retained:** the fifth S-meter RX mode is not in
+    J.J. Boyd's PRs; it stays in 2026.12.21 with its true -73 dBm S9
+    reference, linear peak-responding algorithm and reference-signal tests.
 - **S-meter Signal / Max Bin mode (WD5Y overlay/patch feature).** The S-meter
   right-click menu (and the VFO-flag S-meter menu) gains **Signal / Max Bin**,
   a fifth RX mode beside Signal, Sig Avg, Signal Peak and Max Bin. It keeps

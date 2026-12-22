@@ -61,8 +61,12 @@ void wdspmain (void *pargs)
 		WdspWorkerLeave (channel);
 	}
 	if (hTask != 0) AvRevertMmThreadCharacteristics (hTask);
-	InterlockedBitTestAndReset (&ch[channel].main_alive, 0);
+	// WD5Y 2026.12.21: following Joe Torrey's exit publication order adapted
+	// by J.J. Boyd (PR #916): wake the exit event first, then release the
+	// live bit and only then publish the counted exit. Teardown may retire
+	// the I/O buffers as soon as the counted exit is visible.
 	SetEvent (ch[channel].iob.p->Evt_MainExited);
+	InterlockedBitTestAndReset (&ch[channel].main_alive, 0);
 	WdspWorkerExited (channel);
 }
 

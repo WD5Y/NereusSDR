@@ -54,6 +54,7 @@ set(WDSP_SOURCES
     src/gaussian.c
     src/gen.c
     src/icfir.c
+    src/impulse_cache.c
     src/iir.c
     src/iobuffs.c
     src/iqc.c

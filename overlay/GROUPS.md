@@ -31,7 +31,8 @@ in order.
 
 - **Signal / Max Bin S-meter mode (post-2026.12.20 WD5Y overlay addition):**
   `SMeterWidget` adds the fifth RX mode **Signal / Max Bin** (right-click
-  menu, legend, `SMeter_RxSelect` value 4). `SpectrumWidget::hybridDbmInPassband`
+  menu, legend, `SMeter_RxSelect` value 4). Verified against a true calibrated
+  -73 dBm reference carrier; retained in 2026.12.21. `SpectrumWidget::hybridDbmInPassband`
   computes total FFT channel power inside the active filter width, estimates
   the noise PSD from bins outside the passband with a window-mainlobe guard,
   subtracts it linearly with a 4-sigma significance gate, peak-detects the
@@ -52,6 +53,19 @@ in order.
   the WDSP 2.2.0 test-build fix that keeps `-DNEREUS_BUILD_TESTS=ON`
   compiling after 2.2.0 moved the `_nbp`/`_bandpass` structs into `.c`
   files. `overlay/verify.ps1` guards the feature markers and patch contents.
+- **2026.12.21 reviewed upstream branch updates (WD5Y overlay):**
+  `SpectrumWidget` recalled/DSR waterfall rows resolve `wfRowColorMap()` once
+  per row (group `0015`); `tests/tst_smeter_widget_face` gains `roundingAtS9`
+  (group `0012`); the status-bar PA tile uses the per-window
+  `src/gui/widgets/PaReadingSmoother.h` and `PaRowDisplay.h` (group `0015`,
+  `MainWindow` wiring in group `0008`), `RadioModel` keeps raw PA telemetry
+  (group `0009`; `src/core/PaReadingSmoother.h` removed); WD5Y-adapted WDSP
+  2.2.0 fixes touch `third_party/wdsp/src/main.c`, `calcc.c` and
+  `impulse_cache.c` (group `0013`); tests updated in group `0012`; version,
+  packaging and `RELEASE-2026.12.21-wd5y.md` in group `0001`. The fifth
+  **Signal / Max Bin** S-meter mode (`SMeter_RxSelect = 4`) is not in
+  J.J. Boyd's PRs and stays in the WD5Y series (groups `0008`, `0009`,
+  `0010`, `0012`, `0015`).
 - **PA Gain settings** (WD5Y): `src/gui/setup/PaSetupPages.cpp/.h` is in group
   `0011`; `CalibrationController.*` is in group `0009`; the RF Power/Tune Power
   LimitSlider rows are in groups `0006` and `0015`. The inventory lists the
@@ -176,16 +190,17 @@ in order.
   the item right-click menu offers **Edit text / box…** to open its existing
   properties. Delete remains the existing Remove object action. No new
   settings keys or wire fields.
-- **PA voltage/current reading smoothing (WD5Y, 2026-12-18):**
-  `src/core/PaReadingSmoother.h` (new header), `src/models/RadioModel.h/.cpp`
-  (`m_paVoltsSmoother`, `m_paCurrentSmoother`, `m_paVoltsSmoothed`,
-  `paReadings`, `handlePaTelemetry`) are group `0009`; the paced 10 Hz
-  SystemTile refresh in `src/gui/MainWindow.cpp` is group `0008`;
-  `tests/tst_pa_reading_smoother.cpp` and `tests/CMakeLists.txt` are group
-  `0012`. The 250 ms time-weighted EMA passes the first sample and sparse
-  (>50 ms gap) frames straight through, resets on disconnect and calibration
-  edits, and leaves no settings or radio wire changes. It is what keeps the
-  status-bar PA volts/amps steady without biasing the true reading.
+- **PA voltage/current reading smoothing (WD5Y, 2026-12-18; per-window
+  2026-12-21):** `src/gui/widgets/PaReadingSmoother.h` and `PaRowDisplay.h`
+  are group `0015`; the `PaRowDisplay` listener and restart wiring in
+  `src/gui/MainWindow.cpp` is group `0008`; raw `RadioModel` telemetry is
+  group `0009` (the old `src/core/PaReadingSmoother.h` core-wide smoother was
+  removed); `tests/tst_pa_reading_smoother.cpp` and `tests/CMakeLists.txt`
+  are group `0012`. The 250 ms time-weighted EMA passes the first sample and
+  sparse (>50 ms gap) frames straight through, resets on source, connection
+  and calibration changes, and the tile paints at most 10 Hz with the latest
+  sample after a burst. Core telemetry, logs, calibration and protection keep
+  raw samples; no settings or radio wire changes.
 - 0003 and 0004 are the two native helper panels; they can be applied alone to
   add just those pallets.
 - 0009 is large because `RadioModel`, `AudioEngine` and `TxChannel` carry many

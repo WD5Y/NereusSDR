@@ -2181,7 +2181,12 @@ static void __cdecl doPSCorrChange(void* arg)
 
 			case 4:
 				b = txa[a->channel].iqc.p;
-				clearBusy_iqc(b);
+				// WD5Y 2026.12.21: partial TX setup may have no IQC
+				// (guard adapted from J.J. Boyd PR #916, following WD5Y).
+				if (b)
+				{
+					clearBusy_iqc(b);
+				}
 				SetEvent(a->hCorrChangeExited);
 				return;
 

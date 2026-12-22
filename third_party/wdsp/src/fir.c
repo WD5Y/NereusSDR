@@ -82,6 +82,34 @@ static double* get_fsamp_window(int N, int wintype)
 
 double* fir_bandpass (int N, double f_low, double f_high, double samplerate, int wintype, int rtype, double scale)
 {
+	// WD5Y 2026.12.21: impulse cache restored from the Nereus/TAPR 2.10
+	// implementation (adapted from upstream PR #916 fir.c), keyed by 2.2.0
+	// coefficients via the included impulse_cache.c.
+	struct Params
+	{
+		int version;
+		int N;
+		int wintype;
+		int rtype;
+		double f_low;
+		double f_high;
+		double samplerate;
+		double scale;
+	};
+	struct Params params;
+	memset(&params, 0, sizeof (params));
+	params.version = 220;
+	params.N = N;
+	params.wintype = wintype;
+	params.rtype = rtype;
+	params.f_low = f_low;
+	params.f_high = f_high;
+	params.samplerate = samplerate;
+	params.scale = scale;
+	HASH_T h = fnv1a_hash(&params, sizeof(params));
+	double* imp = get_impulse_cache_entry(FIR_CACHE, h, N);
+	if (imp) return imp;
+
 	double *c_impulse = (double *) malloc0 (N * sizeof (complex));
 	double ft = (f_high - f_low) / (2.0 * samplerate);
 	double ft_rad = TWOPI * ft;
@@ -139,38 +167,9 @@ double* fir_bandpass (int N, double f_low, double f_high, double samplerate, int
 		}
 	}
 
+	// store in cache
+	add_impulse_to_cache(FIR_CACHE, h, N, c_impulse);
 	return c_impulse;
-}
-
-PORT
-void init_impulse_cache (int use)
-{
-	(void) use;
-}
-
-PORT
-void use_impulse_cache (int use)
-{
-	(void) use;
-}
-
-PORT
-int read_impulse_cache (const char* path)
-{
-	(void) path;
-	return 0;
-}
-
-PORT
-int save_impulse_cache (const char* path)
-{
-	(void) path;
-	return 0;
-}
-
-PORT
-void destroy_impulse_cache (void)
-{
 }
 
 typedef struct _minphase
@@ -239,6 +238,29 @@ void mp_imp_exec (MINPHASE a, double* fir, double* mpfir)
     double inv_size = a->inv_size;
     double two_inv_size = 2.0 * inv_size;
     double mmax = 0.0, mfloor;
+	// WD5Y 2026.12.21: minimum-phase impulse cache (adapted from PR #916).
+	struct Params
+	{
+		int N;
+		int pfactor;
+		int version;
+	};
+	struct Params params;
+	memset(&params, 0, sizeof(params));
+	params.N = N;
+	params.pfactor = a->pfactor;
+	params.version = 220;
+	HASH_T h = fnv1a_hash(&params, sizeof(params));
+	size_t arr_len = N * sizeof(complex);
+	HASH_T hf = fnv1a_hash((uint8_t*)fir, arr_len);
+	h ^= hf + GOLDEN_RATIO + (h << 6) + (h >> 2);
+	double* imp = get_impulse_cache_entry(MP_CACHE, h, N);
+	if (imp)
+	{
+		memcpy(mpfir, imp, N * sizeof(complex));
+		_aligned_free (imp);
+		return;
+	}
     memcpy (a->firpad, fir, N * sizeof (complex));
     fftw_execute (a->p_fir);
     for (i = 0; i < size; i++)
@@ -276,6 +298,8 @@ void mp_imp_exec (MINPHASE a, double* fir, double* mpfir)
     }
     fftw_execute (a->p_imp);
     memcpy (mpfir,  a->impulse, N * sizeof (complex));
+	// store in cache
+	add_impulse_to_cache(MP_CACHE, h, N, mpfir);
 }
 
 typedef struct _fsamp

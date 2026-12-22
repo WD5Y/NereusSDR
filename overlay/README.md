@@ -27,7 +27,8 @@ groups so it can be replayed onto a future upstream pull. See `GROUPS.md`, `INVE
 | Upstream merged in 2026.12.19 (upstream 2026.12.2) | `main` `49005f8ae` (RADE Auto/FreeDV RADE 2.5 refresh, Roundtable chat read/clear, dock Fit to dock/tabbed applets, Blank Canvas placement fixes, Andromeda/TCI fixes) |
 | WD5Y source | `wd5y/2026.12.14` (`2d3556d01`) + 2026.12.17 merges + 2026.12.19 upstream merge + 2026-12-18 PA reading smoothing + 2026-12-19 text/box items |
 | Re-versioned tree | `wd5y/2026.12.20` (`2026.12.20-wd5y`) |
-| WDSP upgraded in 2026.12.20 | Official WDSP 2.2.0 (release 2026-12-15, version 220) with the retained Nereus/WD5Y extensions |
+| Current tree (2026.12.21) | `wd5y/2026.12.21` (`2026.12.21-wd5y`): reviewed upstream branch updates; keeps `wd5y-2026.12.20` tag/release intact |
+| WDSP upgraded in 2026.12.20 | Official WDSP 2.2.0 (release 2026-12-15, version 220) with the retained Nereus/WD5Y extensions; 2026.12.21 adds WD5Y-adapted safety fixes from upstream PR #916 |
 | Post-2026.12.20 WD5Y overlay addition | **Signal / Max Bin** fifth S-meter mode (linear, peak-responding in-filter channel-power + Max Bin hybrid, true -73 dBm S9 reference, S9 = -73 dBm), carried by overlay groups `0001`, `0008`, `0009`, `0010`, `0012`, `0015` |
 | Patch series | `overlay/patches/0001…0015` |
 | Verification | all patches apply to `9cf603d51`; the resulting code tree matches the WD5Y tree (the `overlay/` documentation folder is the series itself and is not part of the delta) |
@@ -46,7 +47,19 @@ signal in the active filter width reads true in-filter channel power (noise
 PSD estimated from bins outside the passband, subtracted linearly, never
 below the strongest bin), peak-detected with fast attack and 10 dB/s release
 so it reaches true peaks instead of an average; S9 stays -73 dBm, S0 -127 dBm,
-6 dB per S-unit, with the slice RX offset applied once.
+6 dB per S-unit, with the slice RX offset applied once. The Signal / Max Bin
+selection is not in J.J. Boyd's upstream PRs and remains a WD5Y overlay mode
+in 2026.12.21.
+
+The 2026.12.21 WD5Y tree also adopts from J.J. Boyd's reviewed upstream
+branches: recalled/DSR waterfall rows resolving the palette map once per row
+(PR #917), per-window status-bar PA tile smoothing and 10 Hz pacing in
+`src/gui/widgets/PaReadingSmoother.h` and `PaRowDisplay.h` (PR #918; model
+telemetry stays raw), and the WD5Y-adapted WDSP 2.2.0 safety fixes in
+`main.c`, `calcc.c` and `impulse_cache.c` (PR #916). Its separate four-NNR /
+broadband-nulling WDSP integration is not merged, and the opt-in
+`codex/wdsp-2.2.0` backend is redundant because WD5Y already vendors WDSP
+2.2.0.
 
 ## Apply it
 

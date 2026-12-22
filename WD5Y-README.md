@@ -20,7 +20,44 @@ The Thetis work is older still, starting 2023-01-14.
 
 ---
 
-## Post-2026.12.20 WD5Y overlay addition — Signal / Max Bin S-meter mode
+## 2026.12.21-wd5y (reviewed upstream branch update)
+
+- Builds on **2026.12.20-wd5y** (WDSP 2.2.0 + complete WD5Y overlay) and keeps
+  the published `wd5y-2026.12.20` tag/release and branch history intact. See
+  `RELEASE-2026.12.21-wd5y.md`.
+- Reviewed J.J. Boyd's `boydsoftprez/NereusSDR` branches/PRs:
+  - **PR #917 (`codex/wd5y-display-build`):** adopted resolving the waterfall
+    palette map once per recalled/DSR row and the S9 rounding regression test.
+    Its FFTW both-precision import-library fix, S9 rounding fix and docked
+    edge-splitter fix were already in WD5Y (redundant).
+  - **PR #918 (`codex/wd5y-pa-tile`):** adopted per-window status-bar PA tile
+    smoothing and 10 Hz pacing (`src/gui/widgets/PaReadingSmoother.h`,
+    `PaRowDisplay.h`, group `0015`). The tile keeps WD5Y's 250 ms filter,
+    paints the latest sample after a burst, and resets on source, connection
+    and calibration changes. `RadioModel`, Core telemetry, logs, calibration
+    and protection now keep raw PA samples; `src/core/PaReadingSmoother.h`
+    was removed.
+  - **PR #916 (`codex/wdsp-2.2.0-integration`):** adopted WD5Y-adapted WDSP
+    2.2.0 safety fixes: worker exit publication order (`main.c`), partial
+    PureSignal teardown guard (`calcc.c`) and impulse-cache validation/
+    recovery on interrupted saves (`impulse_cache.c`). Its separate upstream
+    WDSP 2.2.0 feature integration (four NNR models, broadband/floor nulling,
+    PureSignal feedback, station/iOS contract) was not merged, to avoid
+    disturbing the WD5Y WDSP extension set.
+  - `codex/wdsp-2.2.0` (opt-in backend over a 2.10 default) is redundant;
+    WD5Y already carries full WDSP 2.2.0.
+- **New RX meter selection retained:** **Signal / Max Bin** is not in
+  J.J. Boyd's PRs and stays in place in 2026.12.21 as the fifth RX mode
+  (`SMeter_RxSelect` value 4), with its true -73 dBm S9 reference, linear
+  in-filter channel-power/peak algorithm, exact Max Bin quiet floor and
+  `tests/tst_smeter_signal_maxbin.cpp` coverage.
+- Version, title, MSI (1.12.21.0), portable ZIP, docs and overlay patch series
+  move to `2026.12.21-wd5y`.
+
+## Post-2026.12.20 WD5Y overlay addition - Signal / Max Bin S-meter mode
+
+This feature was added after the published 2026.12.20 tag and is included in
+**2026.12.21-wd5y**:
 
 - **Signal / Max Bin S-meter mode (WD5Y overlay/patch feature):** the S-meter
   right-click menu and the VFO flag S-meter menu now offer a fifth RX mode,

@@ -164,13 +164,13 @@ Check-Contains "src/gui/containers/ContainerSettingsDialog.cpp" "Text box" "Cont
 Check-Contains "src/gui/containers/ContainerSettingsDialog.cpp" "styleOverlay" "Container Text/Text box preset"
 Check-Contains "src/gui/containers/ContainerContentHost.cpp" "Edit text / box" "Container quick text/box edit action"
 
-# --- PA voltage/current display smoothing (2026-12-18) ----------------------
-Check-Exists "src/core/PaReadingSmoother.h" "PA reading smoother header"
-Check-Contains "src/models/RadioModel.cpp" "m_paVoltsSmoother" "PA voltage smoothing state"
-Check-Contains "src/models/RadioModel.cpp" "m_paCurrentSmoother" "PA current smoothing state"
-Check-Contains "src/models/RadioModel.cpp" "paVoltsChanged" "PA voltage change announcement"
-Check-Contains "src/models/RadioModel.cpp" "m_paCurrentSmoother.reset()" "PA current smoother calibration reset"
-Check-Contains "src/gui/MainWindow.cpp" "paTileRefreshTimer" "PA tile 10 Hz refresh pacing"
+# --- PA voltage/current display smoothing (2026-12-18; per-window 2026-12-21) -
+Check-Exists "src/gui/widgets/PaReadingSmoother.h" "PA reading smoother header (GUI display copy)"
+Check-Exists "src/gui/widgets/PaRowDisplay.h" "PA tile display smoother/pacer header"
+Check-Contains "src/gui/MainWindow.cpp" "PaRowDisplay" "PA tile per-window display smoother/pacer"
+Check-Contains "src/gui/MainWindow.cpp" "restartPaRow" "PA tile reset on source/connection/calibration"
+Check-Contains "src/models/RadioModel.cpp" "The status-bar PA tile smooths its own display copy" "PA model telemetry stays raw"
+Check-Contains "src/gui/widgets/PaRowDisplay.h" "kPaintInterval{100}" "PA tile 10 Hz refresh pacing"
 Check-Exists "tests/tst_pa_reading_smoother.cpp" "PA reading smoothing tests"
 
 # --- Anvelina Pro 3 DX open collector outputs (DX OUT 7..10) ----------------
@@ -219,13 +219,27 @@ Check-Contains "src/models/RadioModel.cpp" "m_txAudioCheckMuteSaved" "TX/N RX mu
 Check-Contains "src/gui/MainWindow.cpp" "scheduleAutoConnectRetry" "auto-connect retry"
 Check-Contains "src/models/RadioModel.cpp" "withDiscoveredWireFacts" "Anvelina wire facts"
 
-# --- 2026.12.20 release version and packaging ------------------------------
-Check-Contains "CMakeLists.txt" "VERSION 2026.12.20" "CMake project version 2026.12.20"
-Check-Contains "CMakeLists.txt" "2026.12.20-wd5y" "Display version 2026.12.20-wd5y"
-Check-Contains "packaging/windows/build-msi.ps1" '"2026.12.20"' "MSI release version 2026.12.20"
-Check-Contains "packaging/windows/build-msi.ps1" '"1.12.20.0"' "MSI product version 1.12.20.0"
-Check-Contains "packaging/windows/build-msi.ps1" "RELEASE-2026.12.20-wd5y.md" "MSI docs stage 2026.12.20 release note"
-Check-Contains "packaging/windows/build-portable.ps1" '"2026.12.20"' "Portable release version 2026.12.20"
+# --- 2026.12.21 release version and packaging ------------------------------
+Check-Contains "CMakeLists.txt" "VERSION 2026.12.21" "CMake project version 2026.12.21"
+Check-Contains "CMakeLists.txt" "2026.12.21-wd5y" "Display version 2026.12.21-wd5y"
+Check-Contains "packaging/windows/build-msi.ps1" '"2026.12.21"' "MSI release version 2026.12.21"
+Check-Contains "packaging/windows/build-msi.ps1" '"1.12.21.0"' "MSI product version 1.12.21.0"
+Check-Contains "packaging/windows/build-msi.ps1" "RELEASE-2026.12.21-wd5y.md" "MSI docs stage 2026.12.21 release note"
+Check-Contains "packaging/windows/build-portable.ps1" '"2026.12.21"' "Portable release version 2026.12.21"
+Check-Contains "RELEASE-2026.12.21-wd5y.md" "Reviewed J.J. Boyd upstream branches" "2026.12.21 release note upstream branch review"
+Check-Contains "RELEASE-2026.12.21-wd5y.md" "Signal / Max Bin RX meter selection retained" "2026.12.21 release note Signal / Max Bin retained"
+Check-Contains "RELEASE-2026.12.21-wd5y.md" "wd5y-2026.12.20" "2026.12.21 release note keeps 12.20 intact"
+Check-Contains "src/gui/SpectrumWidget.cpp" "const WfRowColorMap rowColorMap = wfRowColorMap();" "recalled waterfall rows resolve palette once per row"
+Check-Contains "tests/tst_smeter_widget_face.cpp" "roundingAtS9" "S9 rounding regression test"
+Check-Contains "third_party/wdsp/src/main.c" "SetEvent (ch[channel].iob.p->Evt_MainExited);" "WDSP exit publication order fix"
+Check-Contains "third_party/wdsp/src/calcc.c" "partial TX setup may have no IQC" "WDSP partial PureSignal teardown guard"
+Check-Contains "third_party/wdsp/src/impulse_cache.c" "load_impulse_buckets" "WDSP interrupted-save impulse cache recovery"
+Check-Contains "tests/tst_pa_reading_smoother.cpp" "radioModelKeepsRawTelemetry" "PA model raw telemetry test"
+Check-Contains "tests/tst_pa_reading_smoother.cpp" "burstPaintsLatestAndKeepsTheMinimumInterval" "PA row display pacing test"
+Check-Exists "docs/architecture/2026-12-21-wdsp-2.2.0-upstream-integration-task.md" "separate task for upstream WDSP 2.2.0 integration features"
+Check-Contains "docs/architecture/2026-12-21-wdsp-2.2.0-upstream-integration-task.md" "All four bundled NNR models" "separate task covers four NNR models"
+Check-Contains "docs/architecture/2026-12-21-wdsp-2.2.0-upstream-integration-task.md" "Adaptive broadband / floor nulling controls" "separate task covers nulling controls"
+Check-Exists "RELEASE-2026.12.20-wd5y.md" "2026.12.20 release note kept"
 Check-Contains "RELEASE-2026.12.20-wd5y.md" "WDSP 2.2.0" "2026.12.20 release note WDSP 2.2.0 upgrade"
 Check-Contains "RELEASE-2026.12.20-wd5y.md" "Adaptive/Automatic Nulling" "2026.12.20 release note adaptive nulling"
 Check-Contains "RELEASE-2026.12.20-wd5y.md" "PureSignal" "2026.12.20 release note PureSignal improvements"
@@ -318,16 +332,17 @@ if (-not $patches) {
                           "Extended OC pins", "ocAnvelinaDxModeExtended",
                           "setAnvelinaDxPinsVisible", "composedOcExtrasByte",
                           "setOcExtrasExtended", "bandOutputsExtras",
-                          "PaReadingSmoother", "m_paVoltsSmoother",
-                          "m_paCurrentSmoother", "paTileRefreshTimer",
+                          "PaReadingSmoother", "PaRowDisplay", "restartPaRow",
+                          "kPaintInterval{100}",
                           "tst_pa_reading_smoother", "Text box",
                           "waveNodeItemsEdit", "editFaceEntryText",
                           "styleOverlay", "Edit text / box",
-                          "VERSION 2026.12.20", "RELEASE-2026.12.20-wd5y.md", "WDSP 2.2.0",
+                          "VERSION 2026.12.21", "RELEASE-2026.12.21-wd5y.md", "WDSP 2.2.0",
                           "Signal / Max Bin", "hybridDbmInPassband",
                           "tst_smeter_signal_maxbin", "measureHybridSignal",
                           "kHybridPeakDecayDbPerSec", "outside-passband",
                           "getMp_nbp", "getMp_bandpass",
+                          "wfRowColorMap", "roundingAtS9", "load_impulse_buckets",
                           "49005f8ae", "placeNewCanvasPanel", "setTabGroups",
                           "m_fitDock", "applyHeldPowerValues", "restoreFitted")) {
         $checks++
@@ -349,15 +364,20 @@ if (-not $patches) {
     Check-Contains "overlay\patches\0003-wavenode.patch" "WaveNodeItemsDialog" "WaveNode items dialog in group 0003"
     Check-Contains "overlay\patches\0003-wavenode.patch" "addFaceEntry" "WaveNode add item in group 0003"
     Check-Contains "overlay\patches\0002-containers-and-workspace.patch" "waveNodeItemsRequested" "WaveNode items menu action in group 0002"
-    Check-Contains "overlay\patches\0008-chrome-and-status.patch" "paTileRefreshTimer" "PA tile pacing in group 0008"
-    Check-Contains "overlay\patches\0009-models-and-core.patch" "PaReadingSmoother" "PA reading smoother in group 0009"
+    Check-Contains "overlay\patches\0008-chrome-and-status.patch" "PaRowDisplay" "PA tile per-window listener in group 0008"
+    Check-Contains "overlay\patches\0015-misc-gui-and-root.patch" "PaRowDisplay" "PA tile display pacer in group 0015"
+    Check-Contains "overlay\patches\0015-misc-gui-and-root.patch" "class PaReadingSmoother" "PA reading smoother in group 0015"
     Check-Contains "overlay\patches\0012-tests.patch" "tst_pa_reading_smoother" "PA reading smoother test in group 0012"
+    Check-Contains "overlay\patches\0012-tests.patch" "roundingAtS9" "S9 rounding test in group 0012"
+    Check-Contains "overlay\patches\0013-third-party.patch" "load_impulse_buckets" "WDSP impulse cache recovery in group 0013"
+    Check-Contains "overlay\patches\0013-third-party.patch" "partial TX setup may have no IQC" "WDSP PureSignal teardown guard in group 0013"
     Check-Contains "overlay\patches\0003-wavenode.patch" "editFaceEntryText" "WaveNode text/box edit in group 0003"
     Check-Contains "overlay\patches\0003-wavenode.patch" "Text box" "WaveNode Text box catalog in group 0003"
     Check-Contains "overlay\patches\0002-containers-and-workspace.patch" "styleOverlay" "Container Text/Text box preset in group 0002"
     Check-Contains "overlay\patches\0002-containers-and-workspace.patch" "Edit text / box" "Container quick text/box edit in group 0002"
-    Check-Contains "overlay\patches\0001-version-and-packaging.patch" "VERSION 2026.12.20" "2026.12.20 version in group 0001"
-    Check-Contains "overlay\patches\0001-version-and-packaging.patch" "RELEASE-2026.12.20-wd5y.md" "2026.12.20 release note in group 0001"
+    Check-Contains "overlay\patches\0001-version-and-packaging.patch" "VERSION 2026.12.21" "2026.12.21 version in group 0001"
+    Check-Contains "overlay\patches\0001-version-and-packaging.patch" "RELEASE-2026.12.21-wd5y.md" "2026.12.21 release note in group 0001"
+    Check-Contains "overlay\patches\0001-version-and-packaging.patch" "RELEASE-2026.12.20-wd5y.md" "2026.12.20 release note kept in group 0001"
     Check-Contains "overlay\patches\0001-version-and-packaging.patch" "49005f8ae" "2026.12.2 merge recorded in group 0001"
     Check-Contains "overlay\patches\0002-containers-and-workspace.patch" "placeNewCanvasPanel" "upstream placeNewCanvasPanel in group 0002"
     Check-Contains "overlay\patches\0002-containers-and-workspace.patch" "setTabGroups" "upstream tab groups in group 0002"

@@ -3272,21 +3272,12 @@ RadioModel::RadioModel(Role role, std::unique_ptr<CwxSender> senderForTest, QObj
     // change with them.
     connect(&m_calController, &CalibrationController::diySensorsChanged,
             this, &RadioModel::paReadingsChanged);
-    // A calibration edit changes the current conversion; drop the old EMA
-    // state so the next telemetry sample shows the newly calibrated value
-    // at once instead of drifting from the previous calibration.
-    connect(&m_calController, &CalibrationController::changed, this, [this]() {
-        m_paCurrentSmoother.reset();
-    });
     connect(this, &RadioModel::connectionStateChanged, this,
             [this](ConnectionState state) {
         if (m_role != Role::Remote && state != ConnectionState::Connected) {
             m_paCurrentReported = false;
             m_diyVoltageRaw = m_diyCurrentRaw = 0xffff;
             m_paTemperatureReported = false;
-            m_paVoltsSmoother.reset();
-            m_paCurrentSmoother.reset();
-            m_paVoltsSmoothed = 0.0;
         }
         // The HL2 temperature average starts fresh on the next connection,
         // so a reconnect (perhaps to another radio) never averages in the
@@ -10945,13 +10936,11 @@ RadioModel::PaReadings RadioModel::paReadings() const
     if (m_role == Role::Remote) { return m_corePaReadings; }
     PaReadings readings;
     if (!isConnected()) { return readings; }
-    // The connection's cached volts, -1 until a status frame reported them
-    // (RadioConnection::lastUserAdc0Volts / lastSupplyVolts). The user ADC0
-    // volts are reported only by the boards that sense their PA drain.
+    // R-R3-32 (parity Task 6): the connection's cached PA drain voltage.
+    // The status-bar PA tile smooths its own display copy (PaRowDisplay);
+    // telemetry, logs, calibration and protection keep the raw sample.
     const bool nativePaSensors = m_hardwareProfile.model != HPSDRModel::REDPITAYA;
-    if (nativePaSensors && m_paVoltsSmoother.initialized()) {
-        readings.paVolts = m_paVoltsSmoothed;
-    } else if (m_connection != nullptr && nativePaSensors) {
+    if (m_connection != nullptr && nativePaSensors) {
         const float paVolts = m_connection->lastUserAdc0Volts();
         if (paVolts >= 0.0f) {
             readings.paVolts = static_cast<double>(paVolts);
@@ -25877,25 +25866,10 @@ void RadioModel::handlePaTelemetry(quint16 fwdRaw, quint16 revRaw,
     // own public surface.
     const double fwdW   = NereusSDR::scaleFwdPowerWatts(model, fwdRaw);
     const double revW   = scaleRevPowerWatts(revRaw, model);
-    // Native PA drain voltage (AIN3): smooth the displayed reading with a
-    // time-weighted EMA that snaps on sparse frames (see PaReadingSmoother).
-    // Steady input passes unchanged; keyed 1 ms jitter is damped. Boards
-    // outside the MkII PA-sense list keep paV at 0 as scalePaVolts does.
-    const bool nativePaVolts =
-        model == HPSDRModel::ORIONMKII || model == HPSDRModel::ANAN8000D
-        || model == HPSDRModel::ANAN7000D || model == HPSDRModel::ANAN_G2E
-        || model == HPSDRModel::ANAN_G2 || model == HPSDRModel::ANAN_G2_1K
-        || model == HPSDRModel::ANVELINAPRO3;
-    const bool paVoltsHadValue = m_paVoltsSmoother.initialized();
-    const double paVoltsBefore = m_paVoltsSmoothed;
-    const double paV = nativePaVolts
-        ? m_paVoltsSmoother.smooth(scalePaVolts(userAdc0Raw, model), nowNs)
-        : 0.0;
-    if (nativePaVolts) {
-        m_paVoltsSmoothed = paV;
-    }
-    const bool paVoltsChanged = nativePaVolts
-        && (!paVoltsHadValue || qAbs(paV - paVoltsBefore) > 0.0005);
+    // Native PA drain voltage (AIN3), raw for telemetry, logs, calibration
+    // and protection. The status-bar PA tile smooths its own display copy
+    // in PaRowDisplay / widgets/PaReadingSmoother.h.
+    const double paV    = scalePaVolts(userAdc0Raw, model);
     // PA current: mi0bot convertToAmps (PaTelemetryScaling), with the
     // operator's volt calibration (AmpVoff / AmpSens) on the boards that
     // sense it. The HL2 reports its current on user ADC0:
@@ -25904,17 +25878,11 @@ void RadioModel::handlePaTelemetry(quint16 fwdRaw, quint16 revRaw,
     //   { _ampsQueue.Enqueue(NetworkIO.getUserADC0()); ... }
     //   else { ... _ampsQueue.Enqueue(adc1); }
     // Only boards with a current sensor (HasAmps) report it.
-    // Smooth the calibrated current the same way as voltage; calibration
-    // edits reset the EMA so the true new value lands on the next sample.
-    const bool hasPaAmps = boardCapabilities().hasPaAmpsTelemetry;
     const quint16 ampsRaw = (model == HPSDRModel::HERMESLITE) ? userAdc0Raw : userAdc1Raw;
-    const double rawPaA = hasPaAmps
+    const double paA = boardCapabilities().hasPaAmpsTelemetry
         ? NereusSDR::convertToAmps(model, static_cast<double>(ampsRaw),
                                    m_calController.paCurrentOffset(),
                                    m_calController.paCurrentSensitivity())
-        : 0.0;
-    const double paA = hasPaAmps
-        ? m_paCurrentSmoother.smooth(rawPaA, nowNs)
         : 0.0;
     const bool diyRawChanged = m_diyVoltageRaw != userAdc0Raw || m_diyCurrentRaw != userAdc1Raw;
     m_diyVoltageRaw = userAdc0Raw;
@@ -26023,7 +25991,8 @@ void RadioModel::handlePaTelemetry(quint16 fwdRaw, quint16 revRaw,
         hl2TempC = NereusSDR::scaleHermesLiteTempCelsius(avgQuantised);
         hl2TempValid = true;
     }
-    // paV is now part of the smoothed PA reading / Volts-Amps log.
+    // paV is part of the PA reading / Volts-Amps log; the status tile
+    // smooths its own display copy (PaRowDisplay).
     Q_UNUSED(supplyRaw); // supply_volts surfaced via RadioConnection::supplyVoltsChanged signal (sub-PR-2 B.3)
 
     // From Thetis console.cs:6691-6724 CalibratedPAPower [v2.10.3.13] â€”
@@ -26094,7 +26063,7 @@ void RadioModel::handlePaTelemetry(quint16 fwdRaw, quint16 revRaw,
     // starting value, which emits nothing, so announce the flip here.
     const bool temperatureNow = m_paTemperatureReported || paTemp > 0.0 || hl2TempValid;
     if (!m_paCurrentReported || temperatureNow != m_paTemperatureReported
-        || paVoltsChanged || (diyRawChanged && diySensorsActive())) {
+        || (diyRawChanged && diySensorsActive())) {
         m_paCurrentReported = true;
         m_paTemperatureReported = temperatureNow;
         emit paReadingsChanged();

@@ -10630,13 +10630,14 @@ void SpectrumWidget::rebuildWaterfallViewport(double centerHz, double bandwidthH
                 auto* dst = reinterpret_cast<QRgb*>(m_waterfall.scanLine(y));
                 const int width = m_waterfall.width();
                 const double startHz = centerHz - bandwidthHz / 2.0;
+                const WfRowColorMap rowColorMap = wfRowColorMap();
                 const qsizetype points = row->dbm.size();
                 for (int x = 0; x < width; ++x) {
                     const double hz = startHz + (x + 0.5) * bandwidthHz / width;
                     const double k = row->hzPerPoint > 0.0
                         ? std::floor((hz - row->firstHz) / row->hzPerPoint) : -1.0;
                     if (k >= 0.0 && k < double(points)) {
-                        dst[x] = dbmToRgb(row->dbm[qsizetype(k)] + coreRowCalDb);
+                        dst[x] = dbmToRgbWithMap(row->dbm[qsizetype(k)] + coreRowCalDb, rowColorMap);
                     }
                 }
             } else if (y <= m_wfVisibleRows && !dsrAnswered(t)) {

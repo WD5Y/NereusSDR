@@ -1,5 +1,10 @@
 #pragma once
 
+// From Joe Torrey (WD5Y), NereusSDR #915, dc94e4a3a, src/core/PaReadingSmoother.h.
+// Modification history (NereusSDR):
+//   2026-12-21 - J.J. Boyd (KG4VCF), assisted by OpenAI Codex. Scoped the
+//                original filter to the GUI so telemetry stays instantaneous.
+
 // =================================================================
 // src/core/PaReadingSmoother.h  (NereusSDR)
 // =================================================================

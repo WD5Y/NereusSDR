@@ -1,10 +1,12 @@
-# WD5Y Nereus overlay inventory — day one to 2026.12.20
+# WD5Y Nereus overlay inventory — day one to 2026.12.21
 
 This is the human-readable inventory of every WD5Y addition carried by the
-2026.12.20 WD5Y Nereus overlay (the 2026.12.19 tree upgraded to Dr. Warren
-Pratt's official WDSP 2.2.0, release 2026-12-15, with every WD5Y/Nereus WDSP
-hook re-ported). It carries every item from the 2026.12.13 overlay plus the
-2026.12.14, 2026.12.17, 2026.12.19 and 2026.12.20 additions listed below.
+2026.12.21 WD5Y Nereus overlay (the 2026.12.20 tree with official WDSP 2.2.0,
+version 220, updated with compatible improvements from J.J. Boyd's reviewed
+upstream branches). It carries every item from the 2026.12.13 overlay plus the
+2026.12.14, 2026.12.17, 2026.12.19, 2026.12.20 and 2026.12.21 additions
+listed below.
+
 
 ## Eras and dates
 
@@ -13,13 +15,29 @@ hook re-ported). It carries every item from the 2026.12.13 overlay plus the
 | Thetis additions | 2023-01-14 → 2026-11-22 | Meter faces, cross-needle and round dials, stage badges, VFO ideas, EQ/CFC displays, container/panel model, helper handoffs |
 | HF-Auto / WaveNode handoff | 2026-11-09/10 | HF-Auto MMIO frontend, controller supervision, WaveNode USB reader and MMIO variable set |
 | Nereus working trees | 2026-10-08 → 2026-11-19 | Early Nereus experiments, preserved trees and snapshots |
-| Nereus releases | 2026-11-21 → 2026-12-20 | 12.3, 12.4, 12.5, 12.6, 12.7, 12.8, 12.11, 12.13, 12.14, 12.17, 12.19 and 12.20-wd5y |
+| Nereus releases | 2026-11-21 to 2026-12-21 | 12.3, 12.4, 12.5, 12.6, 12.7, 12.8, 12.11, 12.13, 12.14, 12.17, 12.19, 12.20-wd5y and 12.21-wd5y |
 
 The commits remain the authoritative record; `WD5Y-README.md` has the long-form
 history. This inventory is the feature map used by the overlay.
 
 ## Release timeline
 
+- **2026.12.21-wd5y - reviewed upstream branch updates.** Keeps the complete
+  2026.12.20 WDSP 2.2.0 + WD5Y overlay tree and the published
+  `wd5y-2026.12.20` tag/release intact. Adopted from J.J. Boyd's branches:
+  recalled/DSR waterfall rows resolve the palette map once per row and the S9
+  rounding regression test (PR #917); per-window status-bar PA tile smoothing
+  and 10 Hz pacing via `src/gui/widgets/PaReadingSmoother.h` and
+  `PaRowDisplay.h` with raw model telemetry (PR #918; core
+  `PaReadingSmoother.h` removed); WD5Y-adapted WDSP 2.2.0 safety fixes in
+  `main.c` (exit publication order), `calcc.c` (partial PureSignal teardown
+  guard) and `impulse_cache.c` (interrupted-save validation/recovery) from PR
+  #916. The separate four-NNR / broadband-nulling WDSP integration is not
+  merged; `codex/wdsp-2.2.0` is redundant. The **Signal / Max Bin** fifth
+  S-meter RX mode is not in J.J. Boyd's PRs and is retained in 12.21.
+  Version/title/package: `2026.12.21-wd5y`, MSI `1.12.21.0`; release note
+  `RELEASE-2026.12.21-wd5y.md`; overlay groups `0001`, `0008`, `0009`,
+  `0012`, `0013`, `0015`.
 - **Post-2026.12.20 WD5Y overlay addition - Signal / Max Bin S-meter mode.**
   Fifth S-meter RX mode selected by right-click on the S-meter (and in the
   VFO-flag S-meter menu). A WD5Y-original hybrid: quiet-band reading follows
@@ -168,13 +186,14 @@ designed and built by **Yury (EU2AV)** and **Aivars (Anvelina Pro 3)**.
 | Container text / text box add | `src/gui/containers/ContainerSettingsDialog.cpp/.h` (`onAddItem` Indicators menu **Text** / **Text box**, `addNewItem(typeTag, styleOverlay, textBox)`) | Creates a visible `TEXTOVERLAY` label with the background box hidden or shown; a new item starts as **Text** and is editable in the properties panel. Existing **Text Readout** (`TEXT`) and **Text Overlay** remain. Group `0002`. |
 | Container quick edit / delete | `src/gui/containers/ContainerContentHost.cpp` (`addEntryActions` **Edit text / box…**) and Container Settings **Remove object** | Right-click a text, text box or background panel item to open Container Settings on that entry; Remove object/Delete deletes it. Group `0002`. |
 
-### PA voltage/current display smoothing (2026-12-18)
+### PA voltage/current display smoothing (2026-12-18; per-window 2026-12-21)
 
 | Item | Where | Notes |
 |---|---|---|
-| Native PA reading smoother | `src/core/PaReadingSmoother.h`, `src/models/RadioModel.h/.cpp` (`m_paVoltsSmoother`, `m_paCurrentSmoother`, `m_paVoltsSmoothed`, `paReadings`, `handlePaTelemetry`) | 250 ms time-weighted exponential filter for native PA drain volts and current; first sample and >50 ms gaps (RX status rate, key/unkey) snap to the true reading; steady input has no offset; resets on disconnect and `CalibrationController::changed`. Group `0009` |
-| Paced status-bar PA tile | `src/gui/MainWindow.cpp` (`buildStatusBar`, `paTileRefreshTimer`) | SystemTile PA row paints immediately on the first change, then at most 10 Hz while keyed telemetry is dense, so 1-decimal volts and 2-decimal amps text stays readable. Group `0008` |
-| Smoothing tests | `tests/tst_pa_reading_smoother.cpp`, `tests/CMakeLists.txt` | First-sample exactness, 250 ms response, sparse-gap snap, reset, RadioModel volts/current and voltage-only change signal. Group `0012` |
+| Native PA display smoother | `src/gui/widgets/PaReadingSmoother.h`, `src/gui/widgets/PaRowDisplay.h` | 250 ms time-weighted exponential filter and 10 Hz paint pacing for the status-bar PA tile only; first sample and >50 ms gaps (RX status rate, key/unkey) snap to the true reading; steady input has no offset; resets on connection, radio and calibration changes; paints the latest sample after a burst. Group `0015` |
+| Raw model telemetry | `src/models/RadioModel.cpp/.h` (`paReadings`, `handlePaTelemetry`) | PA drain voltage/current stay raw for Core telemetry, logs, calibration and protection; the old core-wide `src/core/PaReadingSmoother.h` smoother was removed in 2026.12.21. Group `0009` |
+| Paced status-bar PA tile | `src/gui/MainWindow.cpp` (`buildStatusBar`, `PaRowDisplay`) | SystemTile PA row paints immediately on the first change, then at most 10 Hz while keyed telemetry is dense, so 1-decimal volts and 2-decimal amps text stays readable. Group `0008` |
+| Smoothing tests | `tests/tst_pa_reading_smoother.cpp`, `tests/CMakeLists.txt` | First-sample exactness, 250 ms response, sparse-gap snap, reset, `PaRowDisplay` pacing/source changes and raw `RadioModel` telemetry. Group `0012` |
 
 ### WaveNode
 
