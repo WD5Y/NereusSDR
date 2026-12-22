@@ -624,10 +624,25 @@ void WdspWorkerLeave (int channel)
 	LeaveCriticalSection (&ch[channel].csDSP);
 }
 
+#ifdef NEREUS_BUILD_TESTS
+// Observe the live bit at publication. Checking it after CloseChannel
+// returns would miss an early notification on all but a stalled worker.
+static volatile long test_live_at_exit[MAX_CHANNELS];
+
+int WDSPGetTestLiveAtExit (int channel)
+{
+	return (int)InterlockedCompareExchange (&test_live_at_exit[channel], 0, 0);
+}
+#endif
+
 void WdspWorkerExited (int channel)
 {
 	if (valid_channel (channel))
 	{
+#ifdef NEREUS_BUILD_TESTS
+		InterlockedExchange (&test_live_at_exit[channel],
+			InterlockedCompareExchange (&ch[channel].main_alive, 0, 0));
+#endif
 		InterlockedIncrement (&worker_exits[channel]);
 	}
 }

@@ -159,6 +159,7 @@ endif()
 target_compile_definitions(wdsp_static PRIVATE
     WDSP_STATIC_BUILD
     NNET_NSLOTS=4
+    $<$<BOOL:${NEREUS_BUILD_TESTS}>:NEREUS_BUILD_TESTS>
     "PORT="
     "WDSP_API="
     "WDSP_BUILD"
