@@ -88,10 +88,8 @@ constexpr double kMaxTimerGapMs = 25.0;
 constexpr double kKeyedOverIdleAllowanceMs = kMaxTimerGapMs - kTimerIntervalMs;
 constexpr int kKeyCycles = 20;
 constexpr double kRfDelayMs = 30.0;   // MoxController's rf_delay default
-// MoxController's rf_delay is a coarse QTimer; Qt rounds a coarse deadline
-// under 50 ms to an even millisecond, so it can fire up to 1 ms early. The
-// order is checked against txReady itself; the time from the key allows
-// that rounding and nothing more.
+// MoxController's rf_delay timer is precise (never early); allow 1 ms for
+// timestamp measurement and timer-delivery rounding.
 constexpr double kCoarseTimerRoundingMs = 1.0;
 // The first OpenChannel in a process plans its FFTs with no wisdom: about
 // 30 s on a quiet machine, over 100 s under a heavy build.

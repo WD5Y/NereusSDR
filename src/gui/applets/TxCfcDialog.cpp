@@ -315,7 +315,13 @@ TxCfcDialog::TxCfcDialog(TransmitModel* tm,
     buildUi();
     wireSignals();
     seedWidgetsFromTransmitModel();
-    loadDisplaySettings();
+    rebaseEditHistory();
+    {
+        // Display ranges/overlays are presentation, not operator edits: do
+        // not let setup signals commit a replacement profile while seeding.
+        const QScopedValueRollback<bool> seeding(m_updatingFromModel, true);
+        loadDisplaySettings();
+    }
     rebaseEditHistory();
     updateSelectedRowEnable();
 
@@ -419,7 +425,7 @@ void TxCfcDialog::buildUi()
     m_redoBtn = button(tr("Redo"), "TxCfcRedo");
     toolbar->addWidget(m_undoBtn);
     toolbar->addWidget(m_redoBtn);
-    auto* advancedToggle = button(tr("Advanced Ã¢â€“Â¸"), "TxCfcAdvanced");
+    auto* advancedToggle = button(tr("Advanced \u25B8"), "TxCfcAdvanced");
     advancedToggle->setCheckable(true);
     advancedToggle->setSizePolicy(QSizePolicy::Maximum, QSizePolicy::Fixed);
     toolbar->addWidget(advancedToggle);
@@ -785,7 +791,7 @@ void TxCfcDialog::buildUi()
         // scroll at small heights instead of displacing the main edit row.
         advancedScroll->setFixedHeight(qMin(180, advanced->sizeHint().height()));
         advancedScroll->setVisible(on);
-        advancedToggle->setText(on ? tr("Advanced Ã¢â€“Â¾") : tr("Advanced Ã¢â€“Â¸"));
+        advancedToggle->setText(on ? tr("Advanced \u25BE") : tr("Advanced \u25B8"));
     });
     controlLayout->addStretch();
     const QRect available = screen()->availableGeometry();
@@ -1570,10 +1576,10 @@ void TxCfcDialog::onFollowFilterToggled(bool on)
     }
 }
 
-void TxCfcDialog::applyFilterEdges()
+void TxCfcDialog::applyFilterEdges(bool writeProfile)
 {
     if (!m_tm || !m_followFilterChk || !m_followFilterChk->isChecked()
-        || m_updatingFromModel || m_ignoreUpdates) {
+        || (writeProfile && (m_updatingFromModel || m_ignoreUpdates))) {
         return;
     }
     int lowHz = std::min(qAbs(m_tm->filterLow()), qAbs(m_tm->filterHigh()));
@@ -1595,7 +1601,7 @@ void TxCfcDialog::applyFilterEdges()
     m_postEqWidget->setFrequencyMinHz(lowHz);
     m_postEqWidget->setFrequencyMaxHz(highHz);
     refreshControls();
-    pushCfcProfileToModel();
+    if (writeProfile) { pushCfcProfileToModel(); }
 }
 
 void TxCfcDialog::loadDisplaySettings()
@@ -1688,9 +1694,11 @@ void TxCfcDialog::loadDisplaySettings()
     updateFollowEnabled();
     if (following) {
         if (m_followFilterTimer) { m_followFilterTimer->start(); }
-        applyFilterEdges();
+        // Seeding the dialog from the model is not an operator edit: show
+        // the filter range without writing a replacement profile.
+        applyFilterEdges(false);
     } else {
-        applyManualRange(m_manualRangeLowHz, m_manualRangeHighHz, true);
+        applyManualRange(m_manualRangeLowHz, m_manualRangeHighHz, false);
     }
 }
 

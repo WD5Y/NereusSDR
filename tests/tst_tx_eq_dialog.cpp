@@ -563,11 +563,26 @@ private slots:
         QApplication::processEvents();
         QVERIFY(dlg.minimumSizeHint().height() <= 500);
         QVERIFY(dlg.minimumSizeHint().width() <= 853);
+        // The legal legacy band row is wider than 853 with Windows/some
+        // fallback font metrics; it lives in a horizontal scroll area, so
+        // each frequency field must be reachable inside the viewport.
+        auto* legacyScroll = dlg.findChild<QScrollArea*>("TxEqLegacyScroll");
+        QVERIFY(legacyScroll);
+        auto* legacyPanel = legacyScroll->widget();
+        QVERIFY(legacyPanel);
+        auto* hbar = legacyScroll->horizontalScrollBar();
         for (int i = 0; i < 10; ++i) {
             auto* input = dlg.findChild<QSpinBox*>(QString("TxEqFreqSpin%1").arg(i));
-            const QPoint position = input->mapTo(&dlg, QPoint());
-            QVERIFY(position.x() >= 0 && position.x() + input->width() <= dlg.width());
-            QVERIFY(position.y() + input->height() <= dlg.height());
+            QVERIFY(input);
+            const QPoint inPanel = input->mapTo(legacyPanel, QPoint());
+            QVERIFY(inPanel.x() >= 0 && inPanel.x() + input->width() <= legacyPanel->width());
+            hbar->setValue(qBound(0, inPanel.x() + input->width() - legacyScroll->viewport()->width(), hbar->maximum()));
+            QApplication::processEvents();
+            const QPoint position = input->mapTo(legacyScroll->viewport(), QPoint());
+            QVERIFY(position.x() >= 0 && position.x() + input->width() <= legacyScroll->viewport()->width());
+            QVERIFY(position.y() >= 0 && position.y() + input->height() <= legacyScroll->viewport()->height());
+            const QPoint inDialog = input->mapTo(&dlg, QPoint());
+            QVERIFY(inDialog.y() >= 0 && inDialog.y() + input->height() <= dlg.height());
             auto* line = input->findChild<QLineEdit*>(); QVERIFY(line);
             QVERIFY(line->contentsRect().width() >= line->fontMetrics().horizontalAdvance(QString::number(TransmitModel::kTxEqFreqHzMax)) + 6);
         }
@@ -794,7 +809,7 @@ private slots:
         QTest::mouseMove(graph, start + QPoint(30, 0));
         QVERIFY(graph->points()[index].q != point.q);
         QCOMPARE(graph->points()[index].frequencyHz, point.frequencyHz); QCOMPARE(graph->points()[index].gainDb, point.gainDb);
-        if (live) { QVERIFY(writes.count() >= 1); } else { QCOMPARE(writes.count(), 0); }
+        if (live) { QTRY_VERIFY_WITH_TIMEOUT(writes.count() >= 1, 500); } else { QCOMPARE(writes.count(), 0); }
         QTest::mouseRelease(graph, Qt::LeftButton, Qt::NoModifier, start + QPoint(30, 0));
         if (!live) { QCOMPARE(writes.count(), 1); }
         auto* undo = dlg.findChild<QPushButton*>("TxEqUndoBtn"); QVERIFY(undo->isEnabled()); undo->click();

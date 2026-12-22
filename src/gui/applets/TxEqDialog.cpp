@@ -709,7 +709,7 @@ void TxEqDialog::buildUi()
     enableRow->addWidget(m_rangeRow);
 
     enableRow->addStretch();
-    auto* advancedToggle = new QPushButton(tr("Advanced Ã¢â€“Â¸"), this);
+    auto* advancedToggle = new QPushButton(tr("Advanced \u25B8"), this);
     advancedToggle->setObjectName(QStringLiteral("TxEqAdvancedToggle"));
     advancedToggle->setCheckable(true); advancedToggle->setAutoDefault(false);
     advancedToggle->setSizePolicy(QSizePolicy::Maximum, QSizePolicy::Fixed);
@@ -730,7 +730,7 @@ void TxEqDialog::buildUi()
     connect(advancedToggle, &QPushButton::toggled, this, [this, advancedToggle](bool on) {
         refreshAdvancedHeight();
         m_advancedScroll->setVisible(on);
-        advancedToggle->setText(on ? tr("Advanced Ã¢â€“Â¾") : tr("Advanced Ã¢â€“Â¸"));
+        advancedToggle->setText(on ? tr("Advanced \u25BE") : tr("Advanced \u25B8"));
     });
 
     // Ã¢â€â‚¬Ã¢â€â‚¬ Top strip: Enable + WDSP filter combos Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬

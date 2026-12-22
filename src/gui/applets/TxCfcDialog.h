@@ -279,7 +279,7 @@ private slots:
 
     // Display controls shared with the RX/TX EQ panels.
     void onFollowFilterToggled(bool on);
-    void applyFilterEdges();
+    void applyFilterEdges(bool writeProfile = true);
     void updateFollowEnabled();
     void applyManualRange(int lowHz, int highHz, bool writeProfile);
     void loadDisplaySettings();
