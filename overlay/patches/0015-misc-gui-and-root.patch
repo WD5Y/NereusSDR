@@ -1,16 +1,61 @@
 diff --git a/CLAUDE.md b/CLAUDE.md
-index ea420329e..878010cad 100644
+index ea420329e..5e44b1516 100644
 --- a/CLAUDE.md
 +++ b/CLAUDE.md
-@@ -169,7 +169,7 @@ First launch generates FFTW wisdom (~15 min), cached in `~/.config/NereusSDR/`.
+@@ -168,8 +168,8 @@ First launch generates FFTW wisdom (~15 min), cached in `~/.config/NereusSDR/`.
+   (github.com/n1gp/Anvelina_PROIII, pinned), `../TAPR-OpenHPSDR-Firmware/`
    (github.com/TAPR/OpenHPSDR-Firmware, pinned), `../Longpath/`
    (github.com/oe5sos/Longpath, a GPL-3 NereusSDR fork, pinned `bb9f675c`, v0.8.2-6).
- * Vendored: `third_party/wdsp/` (WDSP 2.10, TAPR b02d5bac), `third_party/rade/` (rade_c
+-* Vendored: `third_party/wdsp/` (WDSP 2.10, TAPR b02d5bac), `third_party/rade/` (rade_c
 -  c8a3dc1, BSD-2), `third_party/r8brain/` (MIT resampler), `third_party/fftw3/`
++* Vendored: `third_party/wdsp/` (WDSP 2.2.0, TAPR 92e842f9), `third_party/rade/` (rade_c
 +  aae32b9, BSD-2), `third_party/r8brain/` (MIT resampler), `third_party/fftw3/`
    (Windows DLL).
  * Version: `CMakeLists.txt`. Phase status, release history, plan index:
    [docs/development/project-status.md](docs/development/project-status.md),
+diff --git a/cmake/NereusCoreWdspExports.cmake b/cmake/NereusCoreWdspExports.cmake
+new file mode 100644
+index 000000000..059b634cc
+--- /dev/null
++++ b/cmake/NereusCoreWdspExports.cmake
+@@ -0,0 +1,37 @@
++# Give NereusCore.dll's import library the WDSP API on Windows (MSVC).
++#
++# CMake's WINDOWS_EXPORT_ALL_SYMBOLS scans only objects that belong to the
++# target itself, so the symbols of the static wdsp_static library linked into
++# NereusCore never reach NereusCore.lib.  A test or executable that calls WDSP
++# directly then pulls its own copy of wdsp_static.lib, with its own ch[]/rxa[]
++# state, while the Core's wrappers use the copy inside NereusCore.dll.
++#
++# NereusCore's generated pre-link step runs CMake's __create_def over the
++# object list in objects.txt.  PRE_LINK commands run before that step, so
++# adding the wdsp_static objects to the list here makes __create_def export
++# WDSP through NereusCore as it already does on ELF/Mach-O platforms.
++if(NOT DEFINED NEREUS_CORE_OBJECTS_FILE OR NOT EXISTS "${NEREUS_CORE_OBJECTS_FILE}")
++    return()
++endif()
++if(NOT DEFINED NEREUS_WDSP_OBJECT_DIR OR NOT IS_DIRECTORY "${NEREUS_WDSP_OBJECT_DIR}")
++    return()
++endif()
++
++file(STRINGS "${NEREUS_CORE_OBJECTS_FILE}" _nereus_existing)
++file(GLOB _nereus_wdsp_objs "${NEREUS_WDSP_OBJECT_DIR}/*.obj")
++set(_nereus_add)
++foreach(_nereus_obj IN LISTS _nereus_wdsp_objs)
++    file(TO_CMAKE_PATH "${_nereus_obj}" _nereus_norm)
++    if(NOT _nereus_norm IN_LIST _nereus_existing)
++        list(APPEND _nereus_add "${_nereus_norm}")
++    endif()
++endforeach()
++if(_nereus_add)
++    file(READ "${NEREUS_CORE_OBJECTS_FILE}" _nereus_raw)
++    if(NOT _nereus_raw MATCHES "\n$")
++        file(APPEND "${NEREUS_CORE_OBJECTS_FILE}" "\n")
++    endif()
++    foreach(_nereus_obj IN LISTS _nereus_add)
++        file(APPEND "${NEREUS_CORE_OBJECTS_FILE}" "${_nereus_obj}\n")
++    endforeach()
++endif()
 diff --git a/ios/NereusApp/App/AppModel.swift b/ios/NereusApp/App/AppModel.swift
 index 7c5ad2547..1944a5019 100644
 --- a/ios/NereusApp/App/AppModel.swift
@@ -587,6 +632,138 @@ index 4c8048ac7..cfb79c5b1 100644
              }
              // Pan 1's LIVE is the recorder strip's: the band's own would sit over it.
              BandReadouts(band: band, trailingInset: trailingInset, lookBackLive: !first)
+diff --git a/ios/NereusApp/Main/NnrStepBack.swift b/ios/NereusApp/Main/NnrStepBack.swift
+index f4b912b6c..e9623fbc7 100644
+--- a/ios/NereusApp/Main/NnrStepBack.swift
++++ b/ios/NereusApp/Main/NnrStepBack.swift
+@@ -51,7 +51,7 @@ struct NnrStepBack: View {
+                         .foregroundStyle(ChromeColours.noticeWarn)
+                         .fixedSize(horizontal: false, vertical: true)
+                         .accessibilityIdentifier(identifier + "LoadWarning")
+-                    if nnr.modelSlot == 1 && nnr.standardReady {
++                    if (nnr.modelSlot ?? 0) > 0 && nnr.standardReady {
+                         PanelButton(label: "Use Standard", lit: false, style: .blue, disabled: !rx.nnrCanUseStandard) {
+                             rx.useStandardForNnrWarning()
+                         }
+diff --git a/ios/NereusApp/Main/RxPanelModel.swift b/ios/NereusApp/Main/RxPanelModel.swift
+index d00c0c485..257ed778b 100644
+--- a/ios/NereusApp/Main/RxPanelModel.swift
++++ b/ios/NereusApp/Main/RxPanelModel.swift
+@@ -81,17 +81,30 @@ final class RxPanelModel: ObservableObject {
+     }
+ 
+     /// NNR as the desktop's NNR controls show it: the Core's step-back and
+-    /// its reason, Try again, and the Standard or Premium model.
++    /// its reason, Try again, and the selected model.
+     struct Nnr: Equatable {
+         /// The Core's step-back (`nnrLimit`: 1 held at Standard, 2 off),
+         /// 0 while none holds.
+         let limit: Int64
+         /// The step-back's reason in the Core's words (`nnrStatus`).
+         let limitText: String?
+-        /// The saved model (`nnrModelSlot`: 0 Standard, 1 Premium).
++        /// The saved model from the Core catalogue.
+         let modelSlot: Int64?
+         let standardReady: Bool
+         let premiumReady: Bool
++        let model2Ready: Bool
++        let model3Ready: Bool
++
++        func isReady(_ slot: Int64) -> Bool {
++            switch slot {
++            case 0: standardReady
++            case 1: premiumReady
++            case 2: model2Ready
++            case 3: model3Ready
++            default: false
++            }
++        }
++
+         /// Why Try again cannot be sent; nil when it can.
+         let tryAgainReason: String?
+         /// Separate measured backlog warning; nil is no observed warning, not proof of health.
+@@ -470,7 +483,7 @@ final class RxPanelModel: ObservableObject {
+     }
+ 
+     var nnrCanUseStandard: Bool {
+-        canActOnNnrWarning && nnr?.modelSlot == 1 && nnr?.standardReady == true
++        canActOnNnrWarning && (nnr?.modelSlot ?? 0) > 0 && nnr?.standardReady == true
+     }
+ 
+     var nnrCanTurnOff: Bool { canActOnNnrWarning }
+@@ -514,7 +527,7 @@ final class RxPanelModel: ObservableObject {
+         }
+     }
+ 
+-    /// The NNR model: 0 Standard, 1 Premium (`nnrModelSlot`).
++    /// The model id from the Core’s NNR choices.
+     func selectNnrModel(_ slot: Int64) {
+         guard nnr?.modelSlot != nil, nnr?.modelSlot != slot else {
+             return
+@@ -710,6 +723,8 @@ final class RxPanelModel: ObservableObject {
+         return Nnr(limit: limit, limitText: limitText, modelSlot: whole(slice[nnrModelSlot]),
+                    standardReady: flag(slice[nnrStandardAvailable]) ?? false,
+                    premiumReady: flag(slice[nnrPremiumAvailable]) ?? false,
++                   model2Ready: flag(slice["nnrModel2Available"]) ?? false,
++                   model3Ready: flag(slice["nnrModel3Available"]) ?? false,
+                    tryAgainReason: offered ? nil : nnrTryAgainOlderCoreText, loadWarning: warning)
+     }
+ 
+diff --git a/ios/NereusApp/Modes/NnrSettingsSection.swift b/ios/NereusApp/Modes/NnrSettingsSection.swift
+index 38e2408e2..ae76c610a 100644
+--- a/ios/NereusApp/Modes/NnrSettingsSection.swift
++++ b/ios/NereusApp/Modes/NnrSettingsSection.swift
+@@ -7,7 +7,7 @@ import SwiftUI
+ 
+ /// The Noise section's Settings row (I10, D78: a visible row, no press
+ /// and hold) and NNR's settings group, as the desktop's NNR controls show
+-/// them: the Standard or Premium model, Suppression, and the advanced
++/// them: the selected model, Suppression, and the advanced
+ /// settings, each on the slice; and NR1 to MNR's settings, each slot's
+ /// controls as the Core's catalogue describes them (`noiseReduction`: the
+ /// desktop flag's popups, their ranges, readouts and Reset). NNR takes the
+@@ -61,7 +61,7 @@ struct NnrSettingsSection: View {
+     static let nnrSlot = "nnr"
+     static let undescribedText =
+         "This Core does not describe these settings to a phone. A desktop connected to the Core changes them."
+-    /// The two NNR models (`nnrModelSlot`).
++    /// Fallback for older Cores without a model catalogue.
+     static let models = ["Standard", "Premium"]
+     /// NNR's model property: the model buttons above its settings write it.
+     static let nnrModelProperty = "nnrModelSlot"
+@@ -142,19 +142,27 @@ struct NnrSettingsSection: View {
+         .accessibilityIdentifier("modes\(name)SettingsGroup")
+     }
+ 
++    private var modelChoices: [(id: Int, label: String)] {
++        if let control = model.noiseReduction?[Self.nnrSlot]?.first(where: { $0.property == Self.nnrModelProperty }),
++           case .choice(let choices) = control.kind, !choices.options.isEmpty {
++            return choices.options.map { ($0.id, $0.label) }
++        }
++        return Self.models.enumerated().map { ($0.offset, $0.element) }
++    }
++
+     private func nnrGroup(_ nnr: RxPanelModel.Nnr) -> some View {
+         VStack(alignment: .leading, spacing: 9) {
+             ModesChrome.caption("NNR model:")
+             ModesChrome.grid(columns: 2) {
+-                ForEach(Self.models.indices, id: \.self) { index in
+-                    PanelButton(label: Self.models[index], lit: nnr.modelSlot == Int64(index), style: .blue,
++                ForEach(modelChoices, id: \.id) { choice in
++                    PanelButton(label: choice.label, lit: nnr.modelSlot == Int64(choice.id), style: .blue,
+                                 disabled: nnr.modelSlot == nil) {
+-                        rx.selectNnrModel(Int64(index))
++                        rx.selectNnrModel(Int64(choice.id))
+                     }
+-                    .accessibilityIdentifier("modesNnrModel\(index)")
++                    .accessibilityIdentifier("modesNnrModel\(choice.id)")
+                 }
+             }
+-            if let slot = nnr.modelSlot, !(slot == 0 ? nnr.standardReady : nnr.premiumReady) {
++            if let slot = nnr.modelSlot, !nnr.isReady(slot) {
+                 ModesChrome.note(RxPanelModel.nnrModelNotReadyText)
+                     .accessibilityIdentifier("modesNnrModelNotReady")
+             }
 diff --git a/ios/NereusApp/Recordings/DsrPanModel.swift b/ios/NereusApp/Recordings/DsrPanModel.swift
 index bed28c278..970aaf4fa 100644
 --- a/ios/NereusApp/Recordings/DsrPanModel.swift
@@ -2504,7 +2681,7 @@ index fa321961f..69fadc7bc 100644
          // (src/core/session/StationServer.cpp:4776-4784).
          properties.append(.init(name: "displayExtrasVersion", value: .i64(4)))
 diff --git a/ios/NereusApp/Tests/ModesTabBindingTests.swift b/ios/NereusApp/Tests/ModesTabBindingTests.swift
-index 6e291e73b..86b08a57f 100644
+index 6e291e73b..759bc106b 100644
 --- a/ios/NereusApp/Tests/ModesTabBindingTests.swift
 +++ b/ios/NereusApp/Tests/ModesTabBindingTests.swift
 @@ -1,5 +1,6 @@
@@ -2592,7 +2769,33 @@ index 6e291e73b..86b08a57f 100644
          #expect(modes.stepHz == 100 && modes.ritHz == 0 && modes.xitHz == 0)
          await model.disconnect()
      }
-@@ -2390,28 +2402,20 @@ struct ModesTabBindingTests {
+@@ -1160,6 +1172,25 @@ struct ModesTabBindingTests {
+         await model.disconnect()
+     }
+ 
++    @Test("Model 2 and Model 3 report availability independently and keep their slot ids")
++    func nnrAdditionalModels() async throws {
++        let (model, station) = try await connected(catalogue: Self.anan, frontEnd: false)
++        let rx = model.main.rx
++        // The connected station already supplies the two availability
++        // fields. Exercise their actual wire ordinals from the Core fixture
++        // (WD5Y's extra slice properties place them at 168 and 169).
++        await station.deliver(.delta(.init(key: "slice:0", properties: [
++            .init(ordinal: 61, name: "nnrModelSlot", value: .i64(2)),
++            .init(ordinal: 168, name: "nnrModel2Available", value: .bool(true)),
++            .init(ordinal: 169, name: "nnrModel3Available", value: .bool(false)),
++        ])))
++        #expect(await settle { rx.nnr?.modelSlot == 2 && rx.nnr?.isReady(2) == true })
++        #expect(rx.nnr?.isReady(3) == false)
++        rx.selectNnrModel(3)
++        #expect(await answer(station, key: "slice:0", "nnrModelSlot") == .i64(3))
++        await model.disconnect()
++    }
++
+     @Test("Measured NNR warning preserves Premium and offers explicit existing writes once")
+     func nnrMeasuredWarning() async throws {
+         let (model, station) = try await connected(catalogue: Self.anan, frontEnd: false)
+@@ -2390,28 +2421,20 @@ struct ModesTabBindingTests {
          return String(decoding: data, as: UTF8.self)
      }
  
@@ -4331,6 +4534,36 @@ index 15d4d7979..539b54cc3 100644
              return key
          }
          return String(key[..<underscore])
+diff --git a/ios/NereusKit/Sources/NereusMirror/SetupControlDispatcher+Modern.swift b/ios/NereusKit/Sources/NereusMirror/SetupControlDispatcher+Modern.swift
+index 3395b4af5..160745903 100644
+--- a/ios/NereusKit/Sources/NereusMirror/SetupControlDispatcher+Modern.swift
++++ b/ios/NereusKit/Sources/NereusMirror/SetupControlDispatcher+Modern.swift
+@@ -529,14 +529,22 @@ extension SetupControlDispatcher {
+         case "nnrLimit":
+             switch Self.number(raw) {
+             case 0?: return .text(Self.noLimitText)
+-            case 1?: return .text("Noise reduction is using the Standard model. The Core computer could not keep up with Premium.")
++            case 1?:
++                // The station reports the selected CW model even while held at slot 0.
++                if let slot = Self.number(sibling("nnrModelSlot")), slot == 2 || slot == 3,
++                   let reason = Self.text(sibling("nnrStatus")), !reason.isEmpty {
++                    return .text(reason)
++                }
++                return .text("Noise reduction is using the Standard model. The Core computer could not keep up with Premium.")
+             case 2?: return .text("Noise reduction was turned off. The Core computer could not keep up.")
+             default: return Self.plain(raw, control: control)
+             }
+         case "nnrModelSlot":
+             switch Self.number(raw) {
+-            case 0?: return .text("Standard")
+-            case 1?: return .text("Premium")
++            case 0?: return .text("Voice Standard")
++            case 1?: return .text("Voice Premium")
++            case 2?: return .text("CW Standard")
++            case 3?: return .text("CW Premium")
+             default: return Self.plain(raw, control: control)
+             }
+         case "nnrStatus":
 diff --git a/ios/NereusKit/Sources/NereusMirror/SetupControlDispatcher.swift b/ios/NereusKit/Sources/NereusMirror/SetupControlDispatcher.swift
 index 33229f5f7..552c5b021 100644
 --- a/ios/NereusKit/Sources/NereusMirror/SetupControlDispatcher.swift
@@ -4740,7 +4973,7 @@ index 86dd0d50a..cf21b92f5 100644
          #expect(target(CGPoint(x: bLine, y: 280)) == .slice(1))
          // Empty band.
 diff --git a/ios/NereusKit/Tests/NereusLinkTests/LinkConformanceControlTests.swift b/ios/NereusKit/Tests/NereusLinkTests/LinkConformanceControlTests.swift
-index 59be3e4de..0886a7653 100644
+index 59be3e4de..f92bd1fb8 100644
 --- a/ios/NereusKit/Tests/NereusLinkTests/LinkConformanceControlTests.swift
 +++ b/ios/NereusKit/Tests/NereusLinkTests/LinkConformanceControlTests.swift
 @@ -1,6 +1,9 @@
@@ -4753,7 +4986,7 @@ index 59be3e4de..0886a7653 100644
  // 2026-10-30: Guarded version2 frequency verbs retain typed metadata. J.J. Boyd (KG4VCF), AI-assisted via OpenAI Codex.
  // 2026-10-24: Roundtable's thirteen verbs pinned. J.J. Boyd (KG4VCF), AI-assisted via Claude Code.
  // 2026-10-26: CW transmit, the four remote CW verbs pinned.
-@@ -131,7 +134,10 @@ import Testing
+@@ -131,9 +134,16 @@ import Testing
          // voiceKeyer.* verbs (3), and eight dsr.* verbs with
          // recordings.saveSoundOnly and recordings.openStretch (4).
          // Import of one TX profile adds txProfile.import (transmitSettingsVersion 17).
@@ -4761,11 +4994,17 @@ index 59be3e4de..0886a7653 100644
 +        // Zero beat adds one slice command. StationServer handles HF-Auto, the two
 +        // audio tools commands and USB BCD before generic command dispatch.
 +        // SessionCommandDispatcher.cpp:1145-1147 adds the station TCI v3 spot click.
-+        #expect(commands.count == 245)
++        // Diversity v2 adds automatic nulling and keeps the v1 target command.
++        #expect(commands.count == 246)
          #expect(Set(commands.compactMap { $0["verb"] as? String }).count == commands.count)
          let expected: [(verb: String, capability: String, version: Int, names: [String], kinds: [String])] = [
++            ("diversity.setAutoNull", "diversityControlVersion", 2,
++             ["enabled", "stateRevision", "sourceSliceId", "sourceIncarnation", "sourceControlRevision"],
++             ["bool", "i64", "i64", "i64", "i64"]),
              ("diversity.setTarget", "diversityControlVersion", 1,
-@@ -170,6 +176,13 @@ import Testing
+              ["enabled", "stateRevision", "sourceSliceId", "sourceIncarnation", "sourceControlRevision",
+               "targetSliceId", "targetIncarnation", "targetControlRevision"],
+@@ -170,6 +180,13 @@ import Testing
              ("cw.key", "remoteCwVersion", 1, ["down"], ["bool"]),
              ("cw.paddle", "remoteCwVersion", 3, ["dot", "dash"], ["bool", "bool"]),
              ("txProfile.import", "transmitSettingsVersion", 17, ["name", "keysJson"], ["utf8", "utf8"]),
@@ -4779,7 +5018,7 @@ index 59be3e4de..0886a7653 100644
          ]
          for entry in expected {
              let command = try #require(commands.first { $0["verb"] as? String == entry.verb })
-@@ -188,6 +201,29 @@ import Testing
+@@ -188,6 +205,29 @@ import Testing
          }
      }
  
@@ -4823,7 +5062,7 @@ index 5a65f09cc..25f3031fe 100644
                                    "radeStatus": 1, "stationTciSettings": 1, "txInhibitReason": 1, "alexLpf": 1, "mediaDirect": 1,
                                    "sliceAccess": 3, "cfcProfile": 1, "paProfiles": 1,
 diff --git a/ios/NereusKit/Tests/NereusLinkTests/LinkSurfaceOrdinalTests.swift b/ios/NereusKit/Tests/NereusLinkTests/LinkSurfaceOrdinalTests.swift
-index 0d32b205f..92c5dd13e 100644
+index 0d32b205f..53ddab41c 100644
 --- a/ios/NereusKit/Tests/NereusLinkTests/LinkSurfaceOrdinalTests.swift
 +++ b/ios/NereusKit/Tests/NereusLinkTests/LinkSurfaceOrdinalTests.swift
 @@ -23,6 +23,10 @@
@@ -4846,7 +5085,7 @@ index 0d32b205f..92c5dd13e 100644
          #expect(capabilities[69]["value"] == nil, "The loopback capture cannot advertise a live TX watch value")
          // The merged b44d638 surface inserts diversityControlVersion after
          // diversityPatternVersion. Capture b20ad1186 also includes the existing
-@@ -109,9 +113,16 @@ import Testing
+@@ -109,14 +113,21 @@ import Testing
              // go after the band stack and before the SSB Mod Monitor.
              (120, "recordingsVersion", "i64"),
              // The SSB Mod Monitor goes after every other entry and before
@@ -4865,6 +5104,12 @@ index 0d32b205f..92c5dd13e 100644
          ]
          // Core trunk b26112687: sliceAccessVersion reads 3 (the Core's own
          // slice can be taken); nothing moved.
+         #expect((capabilities[102]["value"] as? NSNumber)?.intValue == 3)
+-        #expect((capabilities[91]["value"] as? NSNumber)?.intValue == 1)
++        #expect((capabilities[91]["value"] as? NSNumber)?.intValue == 2)
+         #expect((capabilities[106]["value"] as? NSNumber)?.intValue == 2)
+         #expect((capabilities[85]["value"] as? NSNumber)?.intValue == 1)
+         #expect((capabilities[109]["value"] as? NSNumber)?.intValue == 1)
 @@ -126,7 +137,12 @@ import Testing
          #expect((capabilities[119]["value"] as? NSNumber)?.intValue == 1)
          #expect((capabilities[120]["value"] as? NSNumber)?.intValue == 4)
@@ -4879,44 +5124,144 @@ index 0d32b205f..92c5dd13e 100644
          for entry in expected {
              try #require(capabilities.count > entry.index)
              #expect(capabilities[entry.index]["name"] as? String == entry.name, "\(entry.name)")
-@@ -356,7 +372,6 @@ import Testing
+@@ -351,43 +367,70 @@ import Testing
+     /// `SliceModel`, so the RADE frequency offset the phone reads keeps its
+     /// ordinal. The RX meter stamp (hello `rxMeterStamps` 1, which the
+     /// phone does not declare) is appended after it and moves neither.
+-    /// The NNR warning follows at 155 and also leaves the prior ordinals unchanged.
++    /// The NNR warning follows at 156 and also leaves the prior ordinals
++    /// unchanged; WD5Y's `autoAgcFloorCalDb` and `nnrDspLoadPercent` sit in
++    /// the middle of the table at 51 and 157, so later entries follow them.
+     @Test func sliceRadeReasonAndNnrWarningKeepTheirAppendedOrdinals() throws {
          let classes = try #require(try Self.surface()["mirrorClasses"] as? [String: Any])
          let slice = try #require(classes["SliceModel"] as? [String: Any])
          let properties = try #require(slice["properties"] as? [[String: Any]])
 -        #expect(properties.count == 163)
          let warning = try #require(properties.first { $0["name"] as? String == "nnrLoadWarning" })
-         #expect((warning["ordinal"] as? NSNumber)?.intValue == 155)
+-        #expect((warning["ordinal"] as? NSNumber)?.intValue == 155)
++        #expect((warning["ordinal"] as? NSNumber)?.intValue == 156)
          #expect(warning["kind"] as? String == "utf8")
-@@ -376,7 +391,8 @@ import Testing
+         #expect(warning["direction"] as? String == "outbound")
+         let stamp = try #require(properties.first { $0["name"] as? String == "meterReadingNs" })
+-        #expect((stamp["ordinal"] as? NSNumber)?.intValue == 154)
++        #expect((stamp["ordinal"] as? NSNumber)?.intValue == 155)
+         #expect(stamp["kind"] as? String == "i64")
+         #expect(stamp["direction"] as? String == "outbound")
+         let offset = try #require(properties.first { $0["name"] as? String == "radeFreqOffsetHz" })
+-        #expect((offset["ordinal"] as? NSNumber)?.intValue == 152)
++        #expect((offset["ordinal"] as? NSNumber)?.intValue == 153)
+         #expect(offset["kind"] as? String == "f64")
+         let reason = try #require(properties.first { $0["name"] as? String == "radeReason" })
+-        #expect((reason["ordinal"] as? NSNumber)?.intValue == 153)
++        #expect((reason["ordinal"] as? NSNumber)?.intValue == 154)
+         #expect(reason["kind"] as? String == "utf8")
+         #expect(reason["direction"] as? String == "outbound")
+     }
  
++    /// WD5Y's two additional slice properties keep their pinned places in
++    /// the shared surface: Auto AGC floor calibration after `autoAgcOffset`,
++    /// and the measured NNR DSP load after `nnrLoadWarning`.
++    @Test func wd5yOverlaySlicePropertiesKeepTheirOrdinals() throws {
++        let classes = try #require(try Self.surface()["mirrorClasses"] as? [String: Any])
++        let slice = try #require(classes["SliceModel"] as? [String: Any])
++        let properties = try #require(slice["properties"] as? [[String: Any]])
++        let expected: [(ordinal: Int, name: String, kind: String, direction: String)] = [
++            (51, "autoAgcFloorCalDb", "f64", "bidirectional"),
++            (157, "nnrDspLoadPercent", "i64", "outbound"),
++        ]
++        for entry in expected {
++            let property = try #require(properties.first { $0["name"] as? String == entry.name }, "\(entry.name)")
++            #expect((property["ordinal"] as? NSNumber)?.intValue == entry.ordinal, "\(entry.name)")
++            #expect(property["kind"] as? String == entry.kind, "\(entry.name)")
++            #expect(property["direction"] as? String == entry.direction, "\(entry.name)")
++        }
++    }
++
      /// The receive leveler's six settings and its live gain are appended
-     /// after the NNR warning, 156 to 162, so no earlier ordinal moves.
+-    /// after the NNR warning, 156 to 162, so no earlier ordinal moves.
 -    @Test func sliceReceiveLevelerPropertiesAreAppendedLast() throws {
-+    /// The RADE version hint and Auto fields follow it at 163 to 165.
++    /// after the NNR warning, 158 to 164, so no earlier ordinal moves.
++    /// The RADE version hint and Auto fields follow it at 165 to 167.
++    /// The two CW model availability flags are appended at 168 and 169.
 +    @Test func sliceReceiveLevelerAndRadePropertiesFollowNnrWarning() throws {
          let classes = try #require(try Self.surface()["mirrorClasses"] as? [String: Any])
          let slice = try #require(classes["SliceModel"] as? [String: Any])
          let properties = try #require(slice["properties"] as? [[String: Any]])
-@@ -388,6 +404,9 @@ import Testing
-             ("rxLevelerReleaseMs", 160, "i64", "bidirectional"),
-             ("rxLevelerMaxCutDb", 161, "i64", "bidirectional"),
-             ("rxLevelerGainDb", 162, "f64", "outbound"),
-+            ("radeVersionHint", 163, "utf8", "outbound"),
-+            ("radeReceivePolicy", 164, "i64", "bidirectional"),
-+            ("radeDetectedMode", 165, "utf8", "outbound"),
+         let expected: [(String, Int, String, String)] = [
+-            ("rxLevelerMode", 156, "enum", "bidirectional"),
+-            ("rxLevelerTargetDb", 157, "i64", "bidirectional"),
+-            ("rxLevelerMaxBoostDb", 158, "i64", "bidirectional"),
+-            ("rxLevelerAttackMs", 159, "i64", "bidirectional"),
+-            ("rxLevelerReleaseMs", 160, "i64", "bidirectional"),
+-            ("rxLevelerMaxCutDb", 161, "i64", "bidirectional"),
+-            ("rxLevelerGainDb", 162, "f64", "outbound"),
++            ("rxLevelerMode", 158, "enum", "bidirectional"),
++            ("rxLevelerTargetDb", 159, "i64", "bidirectional"),
++            ("rxLevelerMaxBoostDb", 160, "i64", "bidirectional"),
++            ("rxLevelerAttackMs", 161, "i64", "bidirectional"),
++            ("rxLevelerReleaseMs", 162, "i64", "bidirectional"),
++            ("rxLevelerMaxCutDb", 163, "i64", "bidirectional"),
++            ("rxLevelerGainDb", 164, "f64", "outbound"),
++            ("radeVersionHint", 165, "utf8", "outbound"),
++            ("radeReceivePolicy", 166, "i64", "bidirectional"),
++            ("radeDetectedMode", 167, "utf8", "outbound"),
++            ("nnrModel2Available", 168, "bool", "outbound"),
++            ("nnrModel3Available", 169, "bool", "outbound"),
          ]
          for (name, ordinal, kind, direction) in expected {
              let entry = try #require(properties.first { $0["name"] as? String == name }, "\(name)")
-@@ -396,7 +415,8 @@ import Testing
+@@ -396,19 +439,33 @@ import Testing
              #expect(entry["direction"] as? String == direction, "\(name)")
          }
          let ordinals = properties.compactMap { ($0["ordinal"] as? NSNumber)?.intValue }
 -        #expect(ordinals.max() == 162)
-+        #expect(properties.count == 166)
-+        #expect(ordinals.sorted() == Array(0...165))
++        #expect(properties.count == 170)
++        #expect(ordinals.sorted() == Array(0...169))
++    }
++
++    /// WD5Y's TX audio check state keeps its pinned place on TransmitModel.
++    @Test func wd5yTxAudioCheckPropertyKeepsItsOrdinal() throws {
++        let classes = try #require(try Self.surface()["mirrorClasses"] as? [String: Any])
++        let transmit = try #require(classes["TransmitModel"] as? [String: Any])
++        let properties = try #require(transmit["properties"] as? [[String: Any]])
++        let property = try #require(properties.first { $0["name"] as? String == "txAudioCheckEnabled" })
++        #expect((property["ordinal"] as? NSNumber)?.intValue == 19)
++        #expect(property["kind"] as? String == "bool")
++        #expect(property["direction"] as? String == "outbound")
      }
  
      /// The CFC profile the band editor reads (`cfcProfile` 1): the Core's
+     /// alone, written only through cfc.setProfile, after the TX EQ curve.
++    /// WD5Y's `txAudioCheckEnabled` at 19 moves the later properties one
++    /// place, so the TX EQ curve is at 88 and the CFC profile at 89.
+     @Test func theCfcProfileSitsAfterTheTxEqCurve() throws {
+         let classes = try #require(try Self.surface()["mirrorClasses"] as? [String: Any])
+         let transmit = try #require(classes["TransmitModel"] as? [String: Any])
+         let properties = try #require(transmit["properties"] as? [[String: Any]])
+         let curve = try #require(properties.first { $0["name"] as? String == "txEqCurve" })
+-        #expect((curve["ordinal"] as? NSNumber)?.intValue == 87)
++        #expect((curve["ordinal"] as? NSNumber)?.intValue == 88)
+         let profile = try #require(properties.first { $0["name"] as? String == "cfcProfile" })
+-        #expect((profile["ordinal"] as? NSNumber)?.intValue == 88)
++        #expect((profile["ordinal"] as? NSNumber)?.intValue == 89)
+         #expect(profile["kind"] as? String == "utf8")
+         #expect(profile["direction"] as? String == "outbound")
+     }
+@@ -421,11 +478,11 @@ import Testing
+         let transmit = try #require(classes["TransmitModel"] as? [String: Any])
+         let properties = try #require(transmit["properties"] as? [[String: Any]])
+         let speed = try #require(properties.first { $0["name"] as? String == "cwKeyerSpeed" })
+-        #expect((speed["ordinal"] as? NSNumber)?.intValue == 89)
++        #expect((speed["ordinal"] as? NSNumber)?.intValue == 90)
+         let last = try #require(properties.first { $0["name"] as? String == "cwxMemory8" })
+-        #expect((last["ordinal"] as? NSNumber)?.intValue == 118)
++        #expect((last["ordinal"] as? NSNumber)?.intValue == 119)
+         let reason = try #require(properties.first { $0["name"] as? String == "cwQskUnavailableReason" })
+-        #expect((reason["ordinal"] as? NSNumber)?.intValue == 119)
++        #expect((reason["ordinal"] as? NSNumber)?.intValue == 120)
+         #expect(reason["kind"] as? String == "utf8")
+         #expect(reason["direction"] as? String == "outbound")
+     }
 diff --git a/ios/NereusKit/Tests/NereusLinkTests/PairingClientTests.swift b/ios/NereusKit/Tests/NereusLinkTests/PairingClientTests.swift
 index 1edd3fff3..919b2dde8 100644
 --- a/ios/NereusKit/Tests/NereusLinkTests/PairingClientTests.swift
@@ -4974,6 +5319,32 @@ index 3253c7b84..fee4fc3e0 100644
                                    "diversityPattern": 1, "diversityControl": 1, "logCategoryList": 1, "radioModels": 1, "band2m": 1, "coreAddresses": 1,
                                    "radeStatus": 1, "stationTciSettings": 1, "txInhibitReason": 1, "alexLpf": 1, "mediaDirect": 1, "sliceAccess": 3, "cfcProfile": 1, "paProfiles": 1,
                                    "levelCalibration": 1, "adcAttenuators": 1, "rx2Attenuator": 1, "radioMic": 1,
+diff --git a/ios/NereusKit/Tests/NereusMirrorTests/MirrorStoreTests.swift b/ios/NereusKit/Tests/NereusMirrorTests/MirrorStoreTests.swift
+index 2161d54d9..4857382df 100644
+--- a/ios/NereusKit/Tests/NereusMirrorTests/MirrorStoreTests.swift
++++ b/ios/NereusKit/Tests/NereusMirrorTests/MirrorStoreTests.swift
+@@ -101,13 +101,19 @@ import Testing
+         }
+         #expect(store.objects(ofClass: "SliceModel").map(\.key) == ["slice:0"])
+         #expect(store.objects(ofClass: "RadioModel").map(\.key) == ["radio"])
+-        // 157 with the receive leveler's six settings and live gain.
+-        #expect(store.propertyNames(ofClass: "SliceModel")?.count == 157)
++        // This negotiated snapshot includes both CW model availability flags
++        // and WD5Y's two extra slice properties (Auto AGC floor calibration
++        // and measured NNR DSP load).
++        #expect(store.propertyNames(ofClass: "SliceModel")?.count == 161)
+ 
+         // Enum values are numbers, as the Core sent them.
+         let slice = try #require(store.object("slice:0"))
+         #expect(slice["dspMode"] == .enumeration(1))
+         #expect(slice["band"] == .enumeration(5))
++        #expect(slice["autoAgcFloorCalDb"] == .f64(7))
++        #expect(slice["nnrDspLoadPercent"] == .i64(-1))
++        #expect(slice["nnrModel2Available"] == .bool(true))
++        #expect(slice["nnrModel3Available"] == .bool(true))
+         #expect(store.object("tuner")?["connectionPhase"] == .enumeration(1))
+         // Capabilities arrive as a set.
+         #expect(store.capabilities["propertyResultVersion"] == .int(1))
 diff --git a/ios/NereusKit/Tests/NereusMirrorTests/SettingsProxyClientTests.swift b/ios/NereusKit/Tests/NereusMirrorTests/SettingsProxyClientTests.swift
 index d040f26b8..7901f53e5 100644
 --- a/ios/NereusKit/Tests/NereusMirrorTests/SettingsProxyClientTests.swift
@@ -5332,6 +5703,22 @@ index 1c05532e3..111d4722d 100644
              })
          }
          func connect(_ corpus: Corpus, complete: Bool = true) async throws {
+diff --git a/ios/NereusKit/Tests/NereusModelsTests/StationCatalogRangesTests.swift b/ios/NereusKit/Tests/NereusModelsTests/StationCatalogRangesTests.swift
+index 88d490dcd..ece688607 100644
+--- a/ios/NereusKit/Tests/NereusModelsTests/StationCatalogRangesTests.swift
++++ b/ios/NereusKit/Tests/NereusModelsTests/StationCatalogRangesTests.swift
+@@ -154,7 +154,10 @@ import Testing
+             Issue.record("NNR's model is not a choice")
+             return
+         }
+-        #expect(choices.options.count == 2 && choices.reset == nil)
++        #expect(choices.options.map(\.id) == [0, 1, 2, 3])
++        #expect(choices.options.map(\.label) == ["Voice Standard", "Voice Premium", "CW Standard", "CW Premium"])
++        #expect(choices.defaultId == 0)
++        #expect(choices.reset == nil)
+     }
+ 
+     // MARK: Helpers
 diff --git a/ios/project.yml b/ios/project.yml
 index 3841f9a21..e198a6750 100644
 --- a/ios/project.yml
@@ -6475,7 +6862,7 @@ index a4fd29871..e33e9959b 100644
      quint64 m_takeInFlight{0};
      quint64 m_nextTakeId{0};
 diff --git a/src/gui/DiversityDialog.cpp b/src/gui/DiversityDialog.cpp
-index 0c95760fc..4a1c14c56 100644
+index 0c95760fc..6869672cd 100644
 --- a/src/gui/DiversityDialog.cpp
 +++ b/src/gui/DiversityDialog.cpp
 @@ -20,6 +20,8 @@
@@ -6487,7 +6874,66 @@ index 0c95760fc..4a1c14c56 100644
  //   2026-05-27 — Created for Phase 3F Sub-Epic G Task 4 (simplified,
  //                bench-minimum). NereusSDR-original code. J.J. Boyd
  //                (KG4VCF), with AI-assisted implementation via
-@@ -275,9 +277,8 @@ void DiversityDialog::onEnableToggled(bool on)
+@@ -90,6 +92,16 @@ DiversityDialog::DiversityDialog(RadioModel* radioModel, QWidget* parent)
+             this, &DiversityDialog::onEnableToggled);
+     main->addWidget(m_enableBox);
+ 
++    m_autoNullBox = new QCheckBox(tr("Auto null broadband noise"), this);
++    m_autoNullBox->setObjectName(QStringLiteral("diversityAutoNull"));
++    m_autoNullBox->setToolTip(tr("Requires two synchronized antenna inputs at the Core. "
++                                 "Turn off to return to your manual phase and gain."));
++    main->addWidget(m_autoNullBox);
++    connect(m_autoNullBox, &QCheckBox::clicked, this, [this](bool enabled) {
++        if (m_radioModel) { m_radioModel->setDiversityAutoNull(enabled); }
++        applyOwnerPresence();
++    });
++
+     auto* phaseGroup = new QGroupBox(QStringLiteral("Phase (degrees)"), this);
+     auto* phaseLayout = new QHBoxLayout(phaseGroup);
+     m_phaseSlider = new QSlider(Qt::Horizontal, phaseGroup);
+@@ -203,6 +215,8 @@ DiversityDialog::DiversityDialog(RadioModel* radioModel, QWidget* parent)
+     // whenever a slice opens or closes, since either can create or remove
+     // slice A.
+     if (m_radioModel) {
++        connect(m_radioModel, &RadioModel::diversityStateChanged, this,
++                [this]() { bindSlice(); });
+         connect(m_radioModel, &RadioModel::sliceAdded, this,
+                 [this](int) { bindSlice(); });
+         connect(m_radioModel, &RadioModel::sliceRemoved, this,
+@@ -232,6 +246,7 @@ void DiversityDialog::bindSlice()
+         // React to external SliceModel changes (e.g. AppSettings load,
+         // RadioModel T13 round-trip, future RadarWidget edits).
+         if (s) {
++            connect(s, &SliceModel::readOnlyListenerChanged, this, [this] { applyOwnerPresence(); });
+             connect(s, &SliceModel::diversityEnabledChanged,
+                     this, &DiversityDialog::refreshFromSlice);
+             connect(s, &SliceModel::diversityPhaseDegChanged,
+@@ -258,12 +273,19 @@ void DiversityDialog::bindSlice()
+ void DiversityDialog::applyOwnerPresence()
+ {
+     const bool present = sliceA() != nullptr;
+-    m_enableBox->setEnabled(present);
+-    m_phaseSlider->setEnabled(present);
+-    m_gainSlider->setEnabled(present);
+-    m_radar->setEnabled(present);
++    const bool editable = present && !sliceA()->isReadOnlyListener();
++    const bool unsupported = present && m_radioModel->role() == RadioModel::Role::Remote
++        && m_radioModel->isConnected() && !m_radioModel->boardCapabilities().hasDiversityReceiver;
++    m_enableBox->setEnabled(editable && !unsupported);
++    const bool automatic = present && m_radioModel->diversityAutoNull();
++    m_autoNullBox->setChecked(automatic);
++    m_autoNullBox->setEnabled(present && m_radioModel->canSetDiversityAutoNull());
++    const bool manual = editable && !automatic && !unsupported;
++    m_phaseSlider->setEnabled(manual);
++    m_gainSlider->setEnabled(manual);
++    m_radar->setEnabled(manual);
+     for (QAbstractButton* btn : m_memButtons->buttons()) {
+-        btn->setEnabled(present);
++        btn->setEnabled(manual);
+     }
+     if (!present) {
+         m_statusLabel->setText(QStringLiteral(
+@@ -275,9 +297,8 @@ void DiversityDialog::onEnableToggled(bool on)
  {
      if (auto* s = sliceA()) {
          s->setDiversityEnabled(on);
@@ -6499,6 +6945,38 @@ index 0c95760fc..4a1c14c56 100644
      }
  }
  
+@@ -306,12 +327,18 @@ void DiversityDialog::refreshFromSlice()
+     QSignalBlocker bEn(m_enableBox);
+     QSignalBlocker bPh(m_phaseSlider);
+     QSignalBlocker bGn(m_gainSlider);
++    m_enableBox->setText(tr("Enable diversity on Slice %1").arg(QChar('A' + s->sliceIndex())));
+     m_enableBox->setChecked(s->diversityEnabled());
+     m_phaseSlider->setValue(static_cast<int>(s->diversityPhaseDeg() * 10.0));
+     m_gainSlider->setValue(static_cast<int>(s->diversityGainDb() * 10.0));
+     m_phaseLabel->setText(QString::number(s->diversityPhaseDeg(), 'f', 1));
+     m_gainLabel->setText(QString::number(s->diversityGainDb(), 'f', 1));
+-    m_statusLabel->setText(s->diversityEnabled()
++    m_statusLabel->setText(m_radioModel->role() == RadioModel::Role::Remote
++        && m_radioModel->isConnected() && !m_radioModel->boardCapabilities().hasDiversityReceiver
++        ? tr("Diversity requires two synchronized receiver inputs. This radio has no pair.")
++        : m_radioModel->diversityAutoNull()
++        ? tr("Auto null · %1").arg(m_radioModel->diversityAutoNullStatus())
++        : s->diversityEnabled()
+         ? QStringLiteral("Status: engaged (DDC0+DDC1 sync; BPF auto-bypass)")
+         : QStringLiteral("Status: idle"));
+ 
+diff --git a/src/gui/DiversityDialog.h b/src/gui/DiversityDialog.h
+index de4d08a5f..5f7777cfb 100644
+--- a/src/gui/DiversityDialog.h
++++ b/src/gui/DiversityDialog.h
+@@ -130,6 +130,7 @@ private:
+     QPointer<SliceModel> m_boundSlice;
+ 
+     QCheckBox*            m_enableBox{nullptr};
++    QCheckBox*            m_autoNullBox{nullptr};
+     QSlider*              m_phaseSlider{nullptr};
+     QSlider*              m_gainSlider{nullptr};
+     QLabel*               m_phaseLabel{nullptr};
 diff --git a/src/gui/FreeDVReporterDialog.cpp b/src/gui/FreeDVReporterDialog.cpp
 index 729e76571..b084084ce 100644
 --- a/src/gui/FreeDVReporterDialog.cpp
@@ -8706,7 +9184,7 @@ index 1fe2ea077..0500c1b1f 100644
      QSet<quint32> m_pendingActions;
  };
 diff --git a/src/gui/PureSignalInstruments.h b/src/gui/PureSignalInstruments.h
-index 2f61155b5..e3e045ab7 100644
+index 2f61155b5..11ebba5b8 100644
 --- a/src/gui/PureSignalInstruments.h
 +++ b/src/gui/PureSignalInstruments.h
 @@ -7,6 +7,7 @@
@@ -8837,7 +9315,21 @@ index 2f61155b5..e3e045ab7 100644
      void setStatus(const Ps3StatusSnapshot& status, bool available)
      {
          // From Thetis PSForm.cs:1100-1108 [v2.10.3.15] — applied and feedback predicates are distinct.
-@@ -255,6 +270,7 @@ private:
+@@ -244,7 +259,12 @@ public:
+         // Engine stage is calcc state; the separate correctionBusy IQC update
+         // flag remains in PsForm's raw/native diagnostics (PureSignal.cpp:1260;
+         // vendored WDSP iqc.c:551-560 [@b02d5bac]).
+-        m_activity->setText(available ? QStringLiteral("Calibration stage: %1 (%2)")
++        const bool waiting = available && status.insufficientPeakDrive();
++        m_activity->setToolTip(waiting
++            ? tr("The current correction stays applied. PureSignal recalibrates automatically when the peaks reach its calibration range.")
++            : QString());
++        m_activity->setText(waiting ? tr("Low TX peaks, calibration waiting")
++            : available ? QStringLiteral("Calibration stage: %1 (%2)")
+             .arg(psEngineCaption(status.engineState)).arg(status.engineState)
+             : QStringLiteral("Calibration stage: –"));
+         m_successes->setText(QStringLiteral("Successful calibrations  %1").arg(available ? QString::number(status.successfulCalibrations) : QStringLiteral("–")));
+@@ -255,6 +275,7 @@ private:
      bool m_compact{false};
      QLabel* m_correction;
      QLabel* m_classification;
@@ -10585,7 +11077,7 @@ index dd370653c..3ae747d00 100644
      // empty, so its button is not shown (R-R3-49).
      bool                 m_antAvailable{true};
 diff --git a/src/gui/SpectrumWidget.cpp b/src/gui/SpectrumWidget.cpp
-index b5470b1d7..f8cedaf31 100644
+index b5470b1d7..94d434056 100644
 --- a/src/gui/SpectrumWidget.cpp
 +++ b/src/gui/SpectrumWidget.cpp
 @@ -8,6 +8,19 @@
@@ -11259,7 +11751,23 @@ index b5470b1d7..f8cedaf31 100644
          }
          p.restore();
      }
-@@ -10423,8 +10724,6 @@ void SpectrumWidget::setWaterfallLive(bool live)
+@@ -10329,13 +10630,14 @@ void SpectrumWidget::rebuildWaterfallViewport(double centerHz, double bandwidthH
+                 auto* dst = reinterpret_cast<QRgb*>(m_waterfall.scanLine(y));
+                 const int width = m_waterfall.width();
+                 const double startHz = centerHz - bandwidthHz / 2.0;
++                const WfRowColorMap rowColorMap = wfRowColorMap();
+                 const qsizetype points = row->dbm.size();
+                 for (int x = 0; x < width; ++x) {
+                     const double hz = startHz + (x + 0.5) * bandwidthHz / width;
+                     const double k = row->hzPerPoint > 0.0
+                         ? std::floor((hz - row->firstHz) / row->hzPerPoint) : -1.0;
+                     if (k >= 0.0 && k < double(points)) {
+-                        dst[x] = dbmToRgb(row->dbm[qsizetype(k)] + coreRowCalDb);
++                        dst[x] = dbmToRgbWithMap(row->dbm[qsizetype(k)] + coreRowCalDb, rowColorMap);
+                     }
+                 }
+             } else if (y <= m_wfVisibleRows && !dsrAnswered(t)) {
+@@ -10423,8 +10725,6 @@ void SpectrumWidget::setWaterfallLive(bool live)
      }
      m_wfLive = live;
      rebuildWaterfallViewport();
@@ -11268,7 +11776,7 @@ index b5470b1d7..f8cedaf31 100644
      markOverlayDirty();
  }
  
-@@ -10473,7 +10772,7 @@ QRect SpectrumWidget::waterfallLiveButtonRect(const QRect& wfRect) const
+@@ -10473,7 +10773,7 @@ QRect SpectrumWidget::waterfallLiveButtonRect(const QRect& wfRect) const
      return QRect(buttonX, buttonY, buttonW, buttonH);
  }
  
@@ -11277,7 +11785,7 @@ index b5470b1d7..f8cedaf31 100644
  // NereusSDR-original. Design: docs/architecture/
  // 2026-11-15-recording-voice-keyer-dsr-design.md, section 3 ("Rewind
  // sound", "Rewind picture", "PTT while rewound", "Moving through hours"),
-@@ -11723,12 +12022,12 @@ void SpectrumWidget::applyViewWindowForExtendedClamp(double bandwidthHz)
+@@ -11723,12 +12023,12 @@ void SpectrumWidget::applyViewWindowForExtendedClamp(double bandwidthHz)
      emit bandwidthChangeRequested(bandwidthHz);
  }
  
@@ -11292,7 +11800,7 @@ index b5470b1d7..f8cedaf31 100644
      emit bandwidthChangeRequested(newBw);
      updateVfoPositions();
      recomputeExtendedMode();
-@@ -11741,10 +12040,29 @@ void SpectrumWidget::applyOperatorZoom(double centreHz, double bandwidthHz)
+@@ -11741,10 +12041,29 @@ void SpectrumWidget::applyOperatorZoom(double centreHz, double bandwidthHz)
  void SpectrumWidget::zoomBy(double factor)
  {
      if (!(factor > 0.0) || m_bandwidthHz <= 0.0) { return; }
@@ -11322,7 +11830,7 @@ index b5470b1d7..f8cedaf31 100644
  void SpectrumWidget::zoomToSegment()
  {
      if (!m_bandPlanMgr) { return; }
-@@ -11753,6 +12071,7 @@ void SpectrumWidget::zoomToSegment()
+@@ -11753,6 +12072,7 @@ void SpectrumWidget::zoomToSegment()
          if (vfoMhz >= seg.lowMhz && vfoMhz <= seg.highMhz && seg.highMhz > seg.lowMhz) {
              applyOperatorZoom((seg.lowMhz + seg.highMhz) * 0.5e6,
                                (seg.highMhz - seg.lowMhz) * 1.0e6);
@@ -11330,7 +11838,7 @@ index b5470b1d7..f8cedaf31 100644
              return;
          }
      }
-@@ -11760,24 +12079,37 @@ void SpectrumWidget::zoomToSegment()
+@@ -11760,24 +12080,37 @@ void SpectrumWidget::zoomToSegment()
  
  void SpectrumWidget::zoomToBand()
  {
@@ -11385,7 +11893,7 @@ index b5470b1d7..f8cedaf31 100644
  }
  
  void SpectrumWidget::recomputeExtendedMode()
-@@ -12070,6 +12402,9 @@ void SpectrumWidget::pushWaterfallRow(const QVector<float>& wfPixelsDbm,
+@@ -12070,6 +12403,9 @@ void SpectrumWidget::pushWaterfallRow(const QVector<float>& wfPixelsDbm,
      composeWaterfallActiveThresholds(calibratedPixelsDbm);
      if (!effectiveGuard) { return; }
  
@@ -11395,7 +11903,7 @@ index b5470b1d7..f8cedaf31 100644
      const int n = calibratedPixelsDbm.size();
      int h = m_waterfall.height();
      // Decrement write pointer so newest row is always at m_wfWriteRow.
-@@ -12085,7 +12420,7 @@ void SpectrumWidget::pushWaterfallRow(const QVector<float>& wfPixelsDbm,
+@@ -12085,7 +12421,7 @@ void SpectrumWidget::pushWaterfallRow(const QVector<float>& wfPixelsDbm,
      for (int x = 0; x < w; ++x) {
          int srcPx = static_cast<int>(static_cast<float>(x) * pxScale);
          srcPx = qBound(0, srcPx, n - 1);
@@ -11404,7 +11912,7 @@ index b5470b1d7..f8cedaf31 100644
      }
  
  #ifdef NEREUS_GPU_SPECTRUM
-@@ -12356,7 +12691,7 @@ static constexpr int kDssShadowSlices = 8;
+@@ -12356,7 +12692,7 @@ static constexpr int kDssShadowSlices = 8;
  QVector<SpectrumWidget::DssShadowBand> SpectrumWidget::buildDssShadowBands() const
  {
      QVector<DssShadowBand> out;
@@ -11413,7 +11921,7 @@ index b5470b1d7..f8cedaf31 100644
          return out;
      }
  
-@@ -12660,74 +12995,67 @@ void SpectrumWidget::slewClarityFloor()
+@@ -12660,74 +12996,67 @@ void SpectrumWidget::slewClarityFloor()
                        + (m_clarityFloorTargetDbm * WaterfallLevelFollower::kNoiseFloorAgcTargetWeight);
  }
  
@@ -11535,7 +12043,7 @@ index b5470b1d7..f8cedaf31 100644
  }
  
  // ---- 3DSS surface colour (deliberately NOT dbmToRgb) ----
-@@ -13033,13 +13361,15 @@ void SpectrumWidget::drawForeignMarkers(QPainter& p, const QRect& specRect, cons
+@@ -13033,13 +13362,15 @@ void SpectrumWidget::drawForeignMarkers(QPainter& p, const QRect& specRect, cons
          const QColor colour = m.color.isValid() ? m.color : QColor(0x00, 0xd4, 0xff);
          p.setBrush(Qt::NoBrush);
  
@@ -11558,7 +12066,7 @@ index b5470b1d7..f8cedaf31 100644
  
          if (x < specRect.left() || x > specRect.right()) {
              continue;
-@@ -13291,7 +13621,9 @@ void SpectrumWidget::drawSliceMarker(QPainter& p, const QRect& specRect,
+@@ -13291,7 +13622,9 @@ void SpectrumWidget::drawSliceMarker(QPainter& p, const QRect& specRect,
      // disappears during TX/TUNE.  The TX filter overlay (drawTxFilterOverlay)
      // takes over in that state — gives the user a clear visual swap between
      // the cyan RX shadow and the orange TX band on MOX/TUNE engage.
@@ -11569,7 +12077,7 @@ index b5470b1d7..f8cedaf31 100644
          // Spectrum passband fill — Plan 4 D9b: user-pickable m_rxFilterColor.
          // Previously hardcoded AetherSDR cyan alpha=35/25; now single user colour.
          if (specHeightClipped > 0) {
-@@ -13306,13 +13638,15 @@ void SpectrumWidget::drawSliceMarker(QPainter& p, const QRect& specRect,
+@@ -13306,13 +13639,15 @@ void SpectrumWidget::drawSliceMarker(QPainter& p, const QRect& specRect,
      // From AetherSDR src/gui/SpectrumWidget.cpp:17539-17544 [@9f81dc00].
      // Clip the spectrum-side edge to specBottomClipped so the line stops at
      // the bandplan strip's top edge.
@@ -11592,7 +12100,7 @@ index b5470b1d7..f8cedaf31 100644
  
      // VFO center line: the marker's line colour at alpha 220.
      // From AetherSDR src/gui/SpectrumWidget.cpp:17587 [@9f81dc00]. The width
-@@ -14476,7 +14810,7 @@ void SpectrumWidget::showSpotClusterPopup(const SpotCluster& cluster, const QPoi
+@@ -14476,7 +14811,7 @@ void SpectrumWidget::showSpotClusterPopup(const SpotCluster& cluster, const QPoi
              // AetherSDR emits MHz; multiply by 1e6 to match the Hz signature.
              const double freqHz = spot.freqMhz * 1.0e6;
              // Rotor control plan Task 8: through tuneToSpot, for auto-turn.
@@ -11601,7 +12109,7 @@ index b5470b1d7..f8cedaf31 100644
              if (spot.source == "Memory") {
                  emit spotTriggered(spot.index);
              }
-@@ -14492,18 +14826,21 @@ void SpectrumWidget::showSpotClusterPopup(const SpotCluster& cluster, const QPoi
+@@ -14492,18 +14827,21 @@ void SpectrumWidget::showSpotClusterPopup(const SpotCluster& cluster, const QPoi
  // Roundtable room tags (Roundtable plan Task 14, design 11.2 Panadapter
  // tags, U4, U7, U8, U10). NereusSDR-original; the look is the mockup's
  // (docs/architecture/reporter-brainstorm/mockups/board.html, .rt-tag and
@@ -11627,7 +12135,7 @@ index b5470b1d7..f8cedaf31 100644
  constexpr int kRoundtableTagLineGap = 6;      // .rct--line gap: a double's word, names and count
  constexpr int kRoundtableLineKeepOut = 4;     // tags keep this clear each side of your line
  constexpr int kRoundtableTagPadLeft = 6;
-@@ -14514,6 +14851,13 @@ constexpr int kRoundtableFoldStackStep = 6;   // stacked glyphs overlap 3 px
+@@ -14514,6 +14852,13 @@ constexpr int kRoundtableFoldStackStep = 6;   // stacked glyphs overlap 3 px
  constexpr int kRoundtableFoldStackMax = 3;
  constexpr int kRoundtableTagWidthCacheMax = 512;
  
@@ -11641,7 +12149,7 @@ index b5470b1d7..f8cedaf31 100644
  bool roundtableTagsEqual(const QList<RoundtableTag>& a, const QList<RoundtableTag>& b)
  {
      if (a.size() != b.size()) {
-@@ -14565,8 +14909,7 @@ QString roundtableTagCountText(const RoundtableTag& tag)
+@@ -14565,8 +14910,7 @@ QString roundtableTagCountText(const RoundtableTag& tag)
      return tag.members > 1 ? QStringLiteral("+%1").arg(tag.members - 1) : QString();
  }
  
@@ -11651,7 +12159,7 @@ index b5470b1d7..f8cedaf31 100644
  {
      return tag.state == static_cast<int>(RoundtableGlyph::Doubled)
          ? std::min(kRoundtableTagNames, static_cast<int>(tag.keyed.size())) : 0;
-@@ -14669,16 +15012,12 @@ void SpectrumWidget::measureRoundtableTags(const QFont& labelFont, const QFont&
+@@ -14669,16 +15013,12 @@ void SpectrumWidget::measureRoundtableTags(const QFont& labelFont, const QFont&
              if (names == 0 && !count.isEmpty()) {
                  width += labelMetrics.horizontalAdvance(QLatin1Char(' ')) + countMetrics.horizontalAdvance(count);
              }
@@ -11672,7 +12180,7 @@ index b5470b1d7..f8cedaf31 100644
          }
          tag.width = found.value();
      }
-@@ -15200,7 +15539,23 @@ std::optional<double> SpectrumWidget::roundtablePanLevel(quint64 hz, const QStri
+@@ -15200,7 +15540,23 @@ std::optional<double> SpectrumWidget::roundtablePanLevel(quint64 hz, const QStri
      return peak + static_cast<double>(fftTraceShiftDb());
  }
  
@@ -11697,7 +12205,7 @@ index b5470b1d7..f8cedaf31 100644
  {
      const SpectrumLayout layout = spectrumLayout();
      const QRect spec = layout.spectrum;
-@@ -15233,15 +15588,17 @@ SpectrumWidget::RoundtableInspectorSpot SpectrumWidget::roundtableInspectorSpot(
+@@ -15233,15 +15589,17 @@ SpectrumWidget::RoundtableInspectorSpot SpectrumWidget::roundtableInspectorSpot(
      if (!line.isNull()) {
          spot.anchorLeft = line.left();
      } else if (spot.flagFlipped) {
@@ -11717,7 +12225,7 @@ index b5470b1d7..f8cedaf31 100644
      const int upLow = spot.above.left();
      const int upHigh = spot.above.left() + spot.above.width() - upWidth;
      const auto fitsUp = [upLow, upHigh](int left) { return left >= upLow && left <= upHigh; };
-@@ -15257,8 +15614,10 @@ SpectrumWidget::RoundtableInspectorSpot SpectrumWidget::roundtableInspectorSpot(
+@@ -15257,8 +15615,10 @@ SpectrumWidget::RoundtableInspectorSpot SpectrumWidget::roundtableInspectorSpot(
                                             : spot.dialX - kRoundtableDetailsDialGap - upWidth;
      if (pastFlag.has_value() && fitsUp(*pastFlag)) {
          spot.upwardAnchorLeft = *pastFlag;
@@ -11728,7 +12236,7 @@ index b5470b1d7..f8cedaf31 100644
      }
      return spot;
  }
-@@ -15459,7 +15818,10 @@ bool SpectrumWidget::roundtableTagClick(const QPoint& pos, const QPoint& globalP
+@@ -15459,7 +15819,10 @@ bool SpectrumWidget::roundtableTagClick(const QPoint& pos, const QPoint& globalP
          // Your own card, your compact tag or another's tag toggles the one inspector
          // on that frequency (overlay design D21, D25, D34); a fold lists in it (D37).
          if (frequency && hit.folded) {
@@ -11740,7 +12248,7 @@ index b5470b1d7..f8cedaf31 100644
          } else if (frequency) {
              emit roundtableReadRequested(hit.roomIds.first());
          } else if (hit.folded) {
-@@ -15738,6 +16100,8 @@ void SpectrumWidget::drawImdOverlay(QPainter& p, const QRect& specRect)
+@@ -15738,6 +16101,8 @@ void SpectrumWidget::drawImdOverlay(QPainter& p, const QRect& specRect)
      if (!m_showIMDMeasurements || !m_testingIMD || !m_moxOverlay || !m_displayDuplex
          || !frame.context.sourceEligible || m_imdPixelCount < 2) { return; }
      // Consume accepted positions only. No matching, smoothing, or fabricated peaks in paint.
@@ -11749,7 +12257,7 @@ index b5470b1d7..f8cedaf31 100644
      p.save();
      p.setClipRect(specRect);
      p.setRenderHint(QPainter::Antialiasing);
-@@ -15749,7 +16113,8 @@ void SpectrumWidget::drawImdOverlay(QPainter& p, const QRect& specRect)
+@@ -15749,7 +16114,8 @@ void SpectrumWidget::drawImdOverlay(QPainter& p, const QRect& specRect)
          const double sample = (hz - frame.context.firstSampleHz) / frame.context.sampleStepHz;
          const double x = specRect.left() + sample * specRect.width() / (m_imdPixelCount - 1);
          if (x < specRect.left() || x > specRect.right()) { continue; }
@@ -11759,7 +12267,7 @@ index b5470b1d7..f8cedaf31 100644
          const bool selected = index == static_cast<int>(m_imdSelectedProduct);
          const double radius = selected ? 7.0 : 5.0;
          if (m_imdGuidesVisible) {
-@@ -15766,6 +16131,50 @@ void SpectrumWidget::drawImdOverlay(QPainter& p, const QRect& specRect)
+@@ -15766,6 +16132,50 @@ void SpectrumWidget::drawImdOverlay(QPainter& p, const QRect& specRect)
          } else if (index < 4) {
              p.drawPolygon(QPolygonF{QPointF(x, y - radius), QPointF(x + radius, y), QPointF(x, y + radius), QPointF(x - radius, y)});
          } else { p.drawRect(QRectF(x - radius, y - radius, radius * 2, radius * 2)); }
@@ -11810,7 +12318,7 @@ index b5470b1d7..f8cedaf31 100644
      }
      p.restore();
  }
-@@ -15935,9 +16344,9 @@ bool SpectrumWidget::eventFilter(QObject* obj, QEvent* ev)
+@@ -15935,9 +16345,9 @@ bool SpectrumWidget::eventFilter(QObject* obj, QEvent* ev)
          return false;
      }
  
@@ -11823,7 +12331,7 @@ index b5470b1d7..f8cedaf31 100644
      switch (ev->type()) {
      case QEvent::Move:
      case QEvent::Resize:
-@@ -16370,6 +16779,8 @@ SpectrumWidget::receiverGrabAt(int mx, int my, const QRect& specRect) const
+@@ -16370,6 +16780,8 @@ SpectrumWidget::receiverGrabAt(int mx, int my, const QRect& specRect) const
              && std::abs(mx - centerX) <= kReceiverCenterGrabPx) {
              return ReceiverGrab{ReceiverGrabPart::Tune, g};
          }
@@ -11832,7 +12340,7 @@ index b5470b1d7..f8cedaf31 100644
          const int edge = receiverEdgeHitAtPixel(mx, loX, hiX, kReceiverEdgeGrabPx,
                                                  kReceiverMinBodyPx);
          if (edge != 0) {
-@@ -16781,15 +17192,14 @@ void SpectrumWidget::mousePressEvent(QMouseEvent* event)
+@@ -16781,15 +17193,14 @@ void SpectrumWidget::mousePressEvent(QMouseEvent* event)
                  // Rotor control plan Task 8: through tuneToSpot, for
                  // auto-turn.
                  if (hr.markerIndex >= 0 && hr.markerIndex < m_spotMarkers.size()) {
@@ -11853,7 +12361,7 @@ index b5470b1d7..f8cedaf31 100644
                  event->accept();
                  return;
              }
-@@ -16910,15 +17320,6 @@ void SpectrumWidget::mousePressEvent(QMouseEvent* event)
+@@ -16910,15 +17321,6 @@ void SpectrumWidget::mousePressEvent(QMouseEvent* event)
          return;
      }
  
@@ -11869,7 +12377,7 @@ index b5470b1d7..f8cedaf31 100644
      // 3b. Notch (TNF) grab.  Thetis runs its notch block first inside
      // case MouseButtons.Left:, ahead of every filter drag, so a notch
      // marker sitting on a filter edge still drags as a notch.  The dBm
-@@ -17367,9 +17768,6 @@ void SpectrumWidget::mouseMoveEvent(QMouseEvent* event)
+@@ -17367,9 +17769,6 @@ void SpectrumWidget::mouseMoveEvent(QMouseEvent* event)
              / std::max(1, layout.contentHeight);
          m_spectrumFrac = std::clamp(frac, 0.10f, 0.90f);
          refreshWfTimestampLabel();
@@ -11879,7 +12387,7 @@ index b5470b1d7..f8cedaf31 100644
  #ifdef NEREUS_GPU_SPECTRUM
          markOverlayDirty();
  #else
-@@ -17404,7 +17802,7 @@ void SpectrumWidget::mouseMoveEvent(QMouseEvent* event)
+@@ -17404,7 +17803,7 @@ void SpectrumWidget::mouseMoveEvent(QMouseEvent* event)
      // From AetherSDR SpectrumWidget.cpp:2200-2225 [@0cd4559]
      {
          const int wfY = layout.waterfall.top();
@@ -11888,7 +12396,7 @@ index b5470b1d7..f8cedaf31 100644
              // In the freq-scale row — LIVE button overlaps here.
              const QRect wfRect = layout.waterfallChrome;
              if (waterfallLiveButtonRect(wfRect).contains(event->position().toPoint())) {
-@@ -17606,9 +18004,6 @@ void SpectrumWidget::mouseMoveEvent(QMouseEvent* event)
+@@ -17606,9 +18005,6 @@ void SpectrumWidget::mouseMoveEvent(QMouseEvent* event)
          setCursor(Qt::SplitVCursor);
      } else if (my >= freqBarY && my < freqBarY + freqScaleHeight()) {
          setCursor(Qt::SizeHorCursor);
@@ -11898,7 +12406,7 @@ index b5470b1d7..f8cedaf31 100644
      } else {
          // Check filter edges and passband: the press's own hit test.
          if (receiverGrabAt(mx, my, specRect).part != ReceiverGrabPart::None) {
-@@ -17628,6 +18023,10 @@ void SpectrumWidget::mouseMoveEvent(QMouseEvent* event)
+@@ -17628,6 +18024,10 @@ void SpectrumWidget::mouseMoveEvent(QMouseEvent* event)
  
  void SpectrumWidget::applyViewWindow(double centreHz, double bandwidthHz)
  {
@@ -11909,7 +12417,7 @@ index b5470b1d7..f8cedaf31 100644
      const bool moved   = !qFuzzyCompare(m_centerHz, centreHz);
      const bool resized = !qFuzzyCompare(m_bandwidthHz, bandwidthHz);
      if (!moved && !resized) { return; }
-@@ -17718,8 +18117,8 @@ void SpectrumWidget::buildSpotContextMenu(int markerIdx, QMenu& menu)
+@@ -17718,8 +18118,8 @@ void SpectrumWidget::buildSpotContextMenu(int markerIdx, QMenu& menu)
          return;
      }
      menu.addAction(QString("Tune to %1").arg(call), this,
@@ -11920,7 +12428,7 @@ index b5470b1d7..f8cedaf31 100644
          });
      // The reason a greyed Turn beam gives shows as its tooltip.
      menu.setToolTipsVisible(true);
-@@ -17761,13 +18160,13 @@ void SpectrumWidget::buildSpotContextMenu(int markerIdx, QMenu& menu)
+@@ -17761,13 +18161,13 @@ void SpectrumWidget::buildSpotContextMenu(int markerIdx, QMenu& menu)
          });
  }
  
@@ -11936,7 +12444,7 @@ index b5470b1d7..f8cedaf31 100644
  }
  
  void SpectrumWidget::requestTune(double hz)
-@@ -17925,7 +18324,10 @@ void SpectrumWidget::mouseReleaseEvent(QMouseEvent* event)
+@@ -17925,7 +18325,10 @@ void SpectrumWidget::mouseReleaseEvent(QMouseEvent* event)
                  tunedInPast = !m_wfLive;
                  const QRect specRect = spectrumLayout().spectrum;
                  double hz = xToHz(static_cast<int>(event->position().x()), specRect);
@@ -11948,7 +12456,7 @@ index b5470b1d7..f8cedaf31 100644
  
                  // Phase 3F Sub-Epic F Task 12: click-in-wing vs click-in-island
                  // disambiguation. Only engages when extended-mode is on
-@@ -18120,18 +18522,16 @@ void SpectrumWidget::wheelEvent(QWheelEvent* event)
+@@ -18120,18 +18523,16 @@ void SpectrumWidget::wheelEvent(QWheelEvent* event)
          return;
      }
  
@@ -11971,7 +12479,7 @@ index b5470b1d7..f8cedaf31 100644
          // Cmd+scroll (macOS) or Ctrl+scroll: zoom bandwidth in/out
          double factor = (delta > 0) ? 0.8 : 1.25;
          double newBw = m_bandwidthHz * factor;
-@@ -18188,59 +18588,6 @@ void SpectrumWidget::wheelEvent(QWheelEvent* event)
+@@ -18188,59 +18589,6 @@ void SpectrumWidget::wheelEvent(QWheelEvent* event)
  
  #ifdef NEREUS_GPU_SPECTRUM
  
@@ -12031,7 +12539,7 @@ index b5470b1d7..f8cedaf31 100644
  // Fullscreen quad: position (x,y) + texcoord (u,v)
  // From AetherSDR SpectrumWidget.cpp:1779
  static const float kQuadData[] = {
-@@ -18362,7 +18709,7 @@ void SpectrumWidget::initOverlayPipeline()
+@@ -18362,7 +18710,7 @@ void SpectrumWidget::initOverlayPipeline()
  
      int w = qMax(width(), 64);
      int h = qMax(height(), 64);
@@ -12040,7 +12548,7 @@ index b5470b1d7..f8cedaf31 100644
      const int pw = static_cast<int>(w * dpr);
      const int ph = static_cast<int>(h * dpr);
      m_ovGpuTex = r->newTexture(QRhiTexture::RGBA8, QSize(pw, ph));
-@@ -18773,7 +19120,7 @@ void SpectrumWidget::uploadDssHeightRows(QRhiResourceUpdateBatch* batch)
+@@ -18773,7 +19121,7 @@ void SpectrumWidget::uploadDssHeightRows(QRhiResourceUpdateBatch* batch)
      for (int ring : rowsToUpload) {
          packRow(ring, packed);
          QRhiTextureSubresourceUploadDescription desc(
@@ -12049,7 +12557,7 @@ index b5470b1d7..f8cedaf31 100644
          desc.setSourceSize(QSize(cols, 1));
          desc.setDestinationTopLeft(QPoint(0, ring));
          batch->uploadTexture(m_dssHeightTex,
-@@ -19021,9 +19368,7 @@ void SpectrumWidget::initialize(QRhiCommandBuffer* cb)
+@@ -19021,9 +19369,7 @@ void SpectrumWidget::initialize(QRhiCommandBuffer* cb)
          qWarning() << "SpectrumWidget: QRhi init failed — no GPU backend";
          return;
      }
@@ -12060,7 +12568,7 @@ index b5470b1d7..f8cedaf31 100644
  
      auto* batch = r->nextResourceUpdateBatch();
  
-@@ -19239,7 +19584,7 @@ bool SpectrumWidget::prepareBackgroundLayer(QRhiResourceUpdateBatch* batch,
+@@ -19239,7 +19585,7 @@ bool SpectrumWidget::prepareBackgroundLayer(QRhiResourceUpdateBatch* batch,
          || specRect.isEmpty()) {
          return false;
      }
@@ -12069,7 +12577,7 @@ index b5470b1d7..f8cedaf31 100644
      const QSize px(qMax(1, qRound(specRect.width() * dpr)),
                     qMax(1, qRound(specRect.height() * dpr)));
  
-@@ -19296,6 +19641,13 @@ bool SpectrumWidget::prepareBackgroundLayer(QRhiResourceUpdateBatch* batch,
+@@ -19296,6 +19642,13 @@ bool SpectrumWidget::prepareBackgroundLayer(QRhiResourceUpdateBatch* batch,
  
  void SpectrumWidget::renderGpuFrame(QRhiCommandBuffer* cb)
  {
@@ -12083,7 +12591,7 @@ index b5470b1d7..f8cedaf31 100644
      const bool readableText = WorkspacePreview::enabled();
      if (m_readableTextCache != readableText) {
          m_readableTextCache = readableText;
-@@ -19321,8 +19673,7 @@ void SpectrumWidget::renderGpuFrame(QRhiCommandBuffer* cb)
+@@ -19321,8 +19674,7 @@ void SpectrumWidget::renderGpuFrame(QRhiCommandBuffer* cb)
      QRhi* r = rhi();
      const int w = width();
      const int h = height();
@@ -12093,7 +12601,7 @@ index b5470b1d7..f8cedaf31 100644
  
      const SpectrumLayout layout = spectrumLayout();
      const int specH = layout.spectrum.height();
-@@ -19477,7 +19828,7 @@ void SpectrumWidget::renderGpuFrame(QRhiCommandBuffer* cb)
+@@ -19477,7 +19829,7 @@ void SpectrumWidget::renderGpuFrame(QRhiCommandBuffer* cb)
  
      // ---- Overlay texture (static, only on state change) ----
      {
@@ -12102,7 +12610,7 @@ index b5470b1d7..f8cedaf31 100644
          const int pw = static_cast<int>(w * dpr);
          const int ph = static_cast<int>(h * dpr);
          // Screen-thread plan (D7): while a resize is settling, a size that
-@@ -19591,9 +19942,6 @@ void SpectrumWidget::renderGpuFrame(QRhiCommandBuffer* cb)
+@@ -19591,9 +19943,6 @@ void SpectrumWidget::renderGpuFrame(QRhiCommandBuffer* cb)
              p.fillRect(layout.divider, QColor(0x30, 0x40, 0x50));
              drawFreqScale(p, layout.frequency);
              drawTimeScale(p, wfRectFull);
@@ -12112,7 +12620,7 @@ index b5470b1d7..f8cedaf31 100644
              drawDsrOverlay(p, specRect, wfRectFull);
              // TNF notch overlay, GPU static-overlay path.  Same relative
              // ordering as the CPU paintEvent above and as AetherSDR
-@@ -19771,7 +20119,7 @@ void SpectrumWidget::renderGpuFrame(QRhiCommandBuffer* cb)
+@@ -19771,7 +20120,7 @@ void SpectrumWidget::renderGpuFrame(QRhiCommandBuffer* cb)
                  static_cast<double>(ovlyTimer.nsecsElapsed()) / 1e6);
          }
  
@@ -12121,7 +12629,7 @@ index b5470b1d7..f8cedaf31 100644
              batch->uploadTexture(m_ovGpuTex, QRhiTextureUploadEntry(0, 0,
                  QRhiTextureSubresourceUploadDescription(m_overlayStatic)));
              m_overlayNeedsUpload = false;
-@@ -20028,7 +20376,7 @@ void SpectrumWidget::renderGpuFrame(QRhiCommandBuffer* cb)
+@@ -20028,7 +20377,7 @@ void SpectrumWidget::renderGpuFrame(QRhiCommandBuffer* cb)
                                   m_traceRibbonWidthPx, ribbonVerts);
          if (!ribbonVerts.isEmpty()) {
              batch->updateDynamicBuffer(m_fftLineVbo, 0,
@@ -12130,7 +12638,7 @@ index b5470b1d7..f8cedaf31 100644
          }
          if (buildFill) {
              batch->updateDynamicBuffer(m_fftFillVbo, 0,
-@@ -20507,7 +20855,7 @@ void SpectrumWidget::setVfoFrequency(double hz)
+@@ -20507,7 +20856,7 @@ void SpectrumWidget::setVfoFrequency(double hz)
  {
      m_vfoHz = hz;
  
@@ -12139,7 +12647,7 @@ index b5470b1d7..f8cedaf31 100644
          // Traditional mode: auto-scroll pan center to keep VFO visible
          // From Thetis console.cs:31371-31385
          // Upstream inline attribution preserved verbatim (console.cs:31381):
-@@ -20930,13 +21278,10 @@ void SpectrumWidget::refreshReceiverFlagRegion()
+@@ -20930,13 +21279,10 @@ void SpectrumWidget::refreshReceiverFlagRegion()
          m_receiverFlagRegion = region;
          emit receiverFlagRegionChanged();
          emit roundtableInspectorSpotChanged();
@@ -22681,7 +23189,7 @@ index eab6cc3c5..4a12c3267 100644
                                      QStringLiteral("False")).toString()
                              == QStringLiteral("True");
 diff --git a/src/gui/widgets/NnrControls.cpp b/src/gui/widgets/NnrControls.cpp
-index cef3f2a17..3e4f51228 100644
+index cef3f2a17..6936d1fd2 100644
 --- a/src/gui/widgets/NnrControls.cpp
 +++ b/src/gui/widgets/NnrControls.cpp
 @@ -19,6 +19,7 @@
@@ -22762,6 +23270,55 @@ index cef3f2a17..3e4f51228 100644
      auto* diagnosticActions = new QHBoxLayout;
      m_testMode = new QComboBox(diagnostics);
      m_testMode->setObjectName(QStringLiteral("nnrTestModeCombo"));
+@@ -373,7 +405,7 @@ void NnrControls::buildUi(Presentation presentation)
+     });
+     connect(m_useStandard, &QPushButton::clicked, this, [this] {
+         if (m_slice && !m_slice->isReadOnlyListener() && !m_slice->nnrLoadWarning().isEmpty()
+-            && m_slice->activeNr() == NrSlot::NNR && m_slice->nnrModelSlot() == 1
++            && m_slice->activeNr() == NrSlot::NNR && m_slice->nnrModelSlot() > 0
+             && m_slice->nnrStandardAvailable()) {
+             m_slice->setNnrModelSlot(0);
+         }
+@@ -527,8 +559,8 @@ void NnrControls::refresh()
+     m_loadWarningNotice->setAccessibleName(warning);
+     m_loadWarningRow->setVisible(!warning.isEmpty());
+     const bool canAct = !warning.isEmpty() && !m_slice->isReadOnlyListener();
+-    m_useStandard->setVisible(m_slice->nnrModelSlot() == 1 && m_slice->nnrStandardAvailable());
+-    m_useStandard->setEnabled(canAct && m_slice->nnrModelSlot() == 1 && m_slice->nnrStandardAvailable());
++    m_useStandard->setVisible(m_slice->nnrModelSlot() > 0 && m_slice->nnrStandardAvailable());
++    m_useStandard->setEnabled(canAct && m_slice->nnrModelSlot() > 0 && m_slice->nnrStandardAvailable());
+     m_turnOff->setEnabled(canAct);
+     const QString actionReason = m_slice->readOnlyListenerReason();
+     m_useStandard->setToolTip(actionReason.isEmpty() ? tr("Select Standard for this receiver.") : actionReason);
+@@ -558,19 +590,22 @@ void NnrControls::refresh()
+     setDouble(m_release, m_slice->nnrReleaseMs());
+ 
+     const int selected = m_slice->nnrModelSlot();
+-    const bool selectedAvailable = selected == 0 ? m_slice->nnrStandardAvailable()
+-                                                  : m_slice->nnrPremiumAvailable();
++    const bool selectedAvailable = m_slice->nnrModelAvailable(selected);
+     m_model->setToolTip(!m_slice->nnrAvailable() || selectedAvailable
+-        ? tr("This preference remains editable while offline.")
++        ? tr("CW and other modes remember separate model choices, even offline.")
+         : tr("The selected model is not available in the live runtime; the runtime may reject it."));
+ 
+     m_runtime->setText(tr("available %1 · ready %2 · running %3")
+                            .arg(yesNo(m_slice->nnrAvailable()), yesNo(m_slice->nnrReady()),
+                                 yesNo(m_slice->nnrRunning())));
+-    m_models->setText(tr("standard %1 · premium %2 · actual %3")
++    const int actualIndex = m_model->findData(m_slice->nnrActualModelSlot());
++    const QString actual = actualIndex < 0 ? QStringLiteral("–") : m_model->itemText(actualIndex);
++    m_models->setText(tr("Voice Standard %1 · Voice Premium %2 · CW Standard %3 · CW Premium %4 · In use %5")
+                           .arg(yesNo(m_slice->nnrStandardAvailable()),
+-                               yesNo(m_slice->nnrPremiumAvailable()))
+-                          .arg(m_slice->nnrActualModelSlot()));
++                               yesNo(m_slice->nnrPremiumAvailable()),
++                               yesNo(m_slice->nnrModel2Available()),
++                               yesNo(m_slice->nnrModel3Available()))
++                          .arg(actual));
+     m_rateLatency->setText(tr("NNR processing %1 Hz / model %2 Hz (%3) · %4 samples · %5 ms")
+                                .arg(m_slice->nnrDspRateHz())
+                                .arg(m_slice->nnrNetworkRateHz())
 diff --git a/src/gui/widgets/NnrControls.h b/src/gui/widgets/NnrControls.h
 index 07a8de316..d02dc4338 100644
 --- a/src/gui/widgets/NnrControls.h
@@ -22783,6 +23340,210 @@ index 07a8de316..d02dc4338 100644
      QComboBox* m_testMode{nullptr};
      QComboBox* m_outputMode{nullptr};
      QPushButton* m_applyDiagnostic{nullptr};
+diff --git a/src/gui/widgets/PaReadingSmoother.h b/src/gui/widgets/PaReadingSmoother.h
+new file mode 100644
+index 000000000..da645dfb6
+--- /dev/null
++++ b/src/gui/widgets/PaReadingSmoother.h
+@@ -0,0 +1,81 @@
++#pragma once
++
++// From Joe Torrey (WD5Y), NereusSDR #915, dc94e4a3a, src/core/PaReadingSmoother.h.
++// Modification history (NereusSDR):
++//   2026-12-21 - J.J. Boyd (KG4VCF), assisted by OpenAI Codex. Scoped the
++//                original filter to the GUI so telemetry stays instantaneous.
++
++// =================================================================
++// src/core/PaReadingSmoother.h  (NereusSDR)
++// =================================================================
++//
++// Time-weighted exponential smoother for the PA drain voltage and current
++// readings. Matches the slow analogue-meter damping Thetis applies through
++// its averaged PA volt/amp readings while staying independent of the status
++// frame rate (200 ms in receive, 1 ms keyed).
++//
++// no-port-check: NereusSDR-original utility. Thetis's readMKIIPAVoltsAmps
++// / computeMKIIPAVoltsAmps average a queue of samples; this is a local
++// time-constant filter with the same purpose and no ported upstream code.
++//
++// Modification history (NereusSDR):
++//   2026-12-18 - Created for the PA reading smoothing request: voltage and
++//                current follow fast jitter smoothly while steady and slow
++//                inputs read true, and sparse (>50 ms) status frames snap
++//                directly so RX/TX transitions never lag. J.J. Boyd (KG4VCF),
++//                AI-assisted via Anthropic Claude Code.
++// =================================================================
++
++#include <QtGlobal>
++
++#include <cmath>
++
++namespace NereusSDR {
++
++class PaReadingSmoother {
++public:
++    // 250 ms time constant: one e-fold in 250 ms, 95% settled in ~750 ms
++    // of 1 ms keyed frames; steady input is passed without offset.
++    static constexpr double kDefaultTimeConstantNs = 250.0 * 1000.0 * 1000.0;
++
++    // Status frames in receive arrive ~200 ms apart, P1 about 100 ms apart;
++    // a gap this long means there is no dense stream to average, so snap to
++    // the new reading instead of carrying an old keyed reading into receive.
++    static constexpr qint64 kDefaultMaxGapNs = 50LL * 1000 * 1000;
++
++    void reset() noexcept
++    {
++        m_initialized = false;
++        m_value = 0.0;
++        m_lastNowNs = 0;
++    }
++
++    bool initialized() const noexcept { return m_initialized; }
++    double value() const noexcept { return m_value; }
++
++    double smooth(double sample, qint64 nowNs,
++                  double tauNs = kDefaultTimeConstantNs,
++                  qint64 maxGapNs = kDefaultMaxGapNs) noexcept
++    {
++        if (!m_initialized || nowNs <= m_lastNowNs
++            || (maxGapNs > 0 && nowNs - m_lastNowNs > maxGapNs)
++            || tauNs <= 0.0) {
++            m_initialized = true;
++            m_value = sample;
++            m_lastNowNs = nowNs;
++            return m_value;
++        }
++        const double dt = static_cast<double>(nowNs - m_lastNowNs);
++        m_lastNowNs = nowNs;
++        const double alpha = 1.0 - std::exp(-dt / tauNs);
++        m_value += alpha * (sample - m_value);
++        return m_value;
++    }
++
++private:
++    bool   m_initialized{false};
++    double m_value{0.0};
++    qint64 m_lastNowNs{0};
++};
++
++}  // namespace NereusSDR
+diff --git a/src/gui/widgets/PaRowDisplay.h b/src/gui/widgets/PaRowDisplay.h
+new file mode 100644
+index 000000000..11c8b34b8
+--- /dev/null
++++ b/src/gui/widgets/PaRowDisplay.h
+@@ -0,0 +1,111 @@
++// SPDX-License-Identifier: GPL-3.0-or-later
++// no-port-check: NereusSDR GUI scheduling for Joe Torrey's (WD5Y) PA filter.
++// Modification history (NereusSDR):
++//   2026-12-21 - J.J. Boyd (KG4VCF), assisted by OpenAI Codex. Adapted the
++//                status tile pacing from WD5Y's dc94e4a3a (#915).
++
++#pragma once
++
++#include "PaReadingSmoother.h"
++
++#include <QElapsedTimer>
++#include <QTimer>
++
++#include <chrono>
++#include <functional>
++#include <optional>
++#include <utility>
++
++namespace NereusSDR {
++
++// One per window. Only the PA tile consumes these values. The Core, log,
++// setup pages and other instruments continue to use the model directly.
++class PaRowDisplay final : public QObject {
++public:
++    struct Sample {
++        std::optional<double> volts;
++        std::optional<double> amps;
++        std::optional<double> celsius;
++        bool supply = false;
++    };
++
++    explicit PaRowDisplay(QObject* parent, std::function<void(const Sample&)> paint)
++        : QObject(parent), m_paint(std::move(paint))
++    {
++        m_clock.start();
++        m_timer.setSingleShot(true);
++        m_timer.setTimerType(Qt::PreciseTimer);
++        connect(&m_timer, &QTimer::timeout, this, &PaRowDisplay::publish);
++    }
++
++    void reset()
++    {
++        m_timer.stop();
++        m_lastPaintNs.reset();
++        m_voltage.reset();
++        m_current.reset();
++    }
++
++    void submit(const Sample& raw)
++    {
++        // Never mix PA drain and PSU readings. A missing sensor or stale
++        // remote sample must clear immediately, even during a pending paint.
++        if (raw.supply != m_raw.supply
++            || raw.volts.has_value() != m_raw.volts.has_value()
++            || raw.amps.has_value() != m_raw.amps.has_value()
++            || raw.celsius.has_value() != m_raw.celsius.has_value()) {
++            reset();
++        }
++        m_lastSampleNs = m_clock.nsecsElapsed();
++        m_raw = raw;
++        m_filtered = raw;
++        if (raw.volts && !raw.supply) {
++            m_filtered.volts = m_voltage.smooth(*raw.volts, m_lastSampleNs);
++        }
++        if (raw.amps) {
++            m_filtered.amps = m_current.smooth(*raw.amps, m_lastSampleNs);
++        }
++        if (!m_timer.isActive()) {
++            publish();
++        }
++    }
++
++private:
++    // WD5Y dc94e4a3a: pace dense telemetry at 10 Hz. Count from the
++    // actual paint, including the trailing one after a burst.
++    static constexpr std::chrono::milliseconds kPaintInterval{100};
++
++    void publish()
++    {
++        const qint64 now = m_clock.nsecsElapsed();
++        if (m_lastPaintNs) {
++            const auto elapsed = std::chrono::nanoseconds(now - *m_lastPaintNs);
++            if (elapsed < kPaintInterval) {
++                m_timer.start(std::chrono::ceil<std::chrono::milliseconds>(kPaintInterval - elapsed));
++                return;
++            }
++        }
++
++        // Model notifications can stop when the input becomes steady.
++        // Finish on the actual last reading, even without another signal.
++        if (now - m_lastSampleNs > PaReadingSmoother::kDefaultMaxGapNs) {
++            m_filtered = m_raw;
++        } else if (m_filtered.volts != m_raw.volts || m_filtered.amps != m_raw.amps) {
++            m_timer.start(kPaintInterval);
++        }
++        m_lastPaintNs = now;
++        m_paint(m_filtered);
++    }
++
++    QElapsedTimer m_clock;
++    QTimer m_timer;
++    std::function<void(const Sample&)> m_paint;
++    PaReadingSmoother m_voltage;
++    PaReadingSmoother m_current;
++    Sample m_raw;
++    Sample m_filtered;
++    qint64 m_lastSampleNs = 0;
++    std::optional<qint64> m_lastPaintNs;
++};
++
++} // namespace NereusSDR
 diff --git a/src/gui/widgets/PaintedTextureWidget.cpp b/src/gui/widgets/PaintedTextureWidget.cpp
 index 2595b6af2..49f36b77f 100644
 --- a/src/gui/widgets/PaintedTextureWidget.cpp
@@ -23031,6 +23792,152 @@ index 152bb153e..b6afd2f4a 100644
          rc = app.exec();
          background = connections.sessions()->backgroundServiceOptions();
          connections.shutdown();
+diff --git a/tools/nereus-nnr-bench.c b/tools/nereus-nnr-bench.c
+index 939c5a944..095f0a835 100644
+--- a/tools/nereus-nnr-bench.c
++++ b/tools/nereus-nnr-bench.c
+@@ -66,26 +66,12 @@ enum
+ {
+     kDspRate = 48000,
+     kBufferSize = 4096,
+-    kNetRate = 16000,
+     kFftSize = 512,
+-    kOverlap = 2,
+-    kLookahead = 1,
+     kOutputMode = 1,
+     kPosition = 1
+ };
+ static const double kMaskFloorDb = -25.0;
+ 
+-// One network frame is one hop (fftsize / overlap samples) at the network
+-// rate, which is decim * hop samples at the DSP rate: 3 * 256 = 768 samples,
+-// 16 ms at 48 kHz.
+-enum
+-{
+-    kDecim = kDspRate / kNetRate,
+-    kHop = kFftSize / kOverlap,
+-    kSamplesPerFrame = kDecim * kHop
+-};
+-static const double kFrameUs = 1.0e6 * (double)kSamplesPerFrame / (double)kDspRate;
+-
+ // The first second of audio is excluded from the statistics so that model
+ // state, caches and branch predictors settle first.
+ static const double kWarmupSeconds = 1.0;
+@@ -93,7 +79,7 @@ static const double kWarmupSeconds = 1.0;
+ typedef struct
+ {
+     double seconds;
+-    int slot;            // -1 => both slots
++    int slot;            // -1 => all slots
+     int cpu;             // -1 => not pinned
+     const char* dump;
+     int flushToZero;
+@@ -101,7 +87,8 @@ typedef struct
+ 
+ static const char* slotName(int slot)
+ {
+-    return slot == 0 ? "Standard" : "Premium";
++    static const char* const names[] = {"Voice Standard", "Voice Premium", "CW Standard", "CW Premium"};
++    return names[slot];
+ }
+ 
+ static double nowUs(void)
+@@ -278,9 +265,17 @@ static double maxOf(const double* values, int count)
+ 
+ static int runSlot(int slot, const Options* opt, const char* dumpPath)
+ {
++    int rate, fftSize, hop, lookahead;
++    if (!nnet_probe_slot(slot, NULL, &rate, &fftSize, &hop, &lookahead, NULL, NULL)
++        || kDspRate % rate != 0) {
++        fprintf(stderr, "error: invalid geometry for model %d\n", slot);
++        return 0;
++    }
++    const int samplesPerFrame = hop * (kDspRate / rate);
++    const double frameDurationUs = 1.0e6 * samplesPerFrame / kDspRate;
+     const double createStart = nowUs();
+-    NNR a = create_nnr(1, kPosition, kBufferSize, NULL, NULL, kDspRate, kNetRate,
+-                       kFftSize, kOverlap, kLookahead, kMaskFloorDb, kOutputMode);
++    NNR a = create_nnr(1, kPosition, kBufferSize, NULL, NULL, kDspRate,
++                       kMaskFloorDb, kOutputMode);
+     const double createUs = nowUs() - createStart;
+     if (!a) {
+         fprintf(stderr, "error: create_nnr failed\n");
+@@ -338,9 +333,9 @@ static int runSlot(int slot, const Options* opt, const char* dumpPath)
+         const double t0 = nowUs();
+         xnnr(a, kPosition);
+         blockUs[b] = nowUs() - t0;
+-        const int64_t before = fed / kSamplesPerFrame;
++        const int64_t before = fed / samplesPerFrame;
+         fed += kBufferSize;
+-        blockFrames[b] = (int)(fed / kSamplesPerFrame - before);
++        blockFrames[b] = (int)(fed / samplesPerFrame - before);
+         if (dump) {
+             for (int i = 0; i < kBufferSize; ++i) {
+                 fwrite(&buffer[2 * i + 0], sizeof(double), 1, dump);
+@@ -363,23 +358,25 @@ static int runSlot(int slot, const Options* opt, const char* dumpPath)
+     }
+ 
+     printf("\nslot %d (%s)\n", slot, slotName(slot));
+-    printf("  create_nnr (loads both models; plans come from in-process wisdom): %.1f ms\n",
++    printf("  %d Hz in, %d Hz network, FFT %d, hop %d, lookahead %d, buffer %d\n",
++           kDspRate, rate, fftSize, hop, lookahead, kBufferSize);
++    printf("  create_nnr (loads model; plans come from in-process wisdom): %.1f ms\n",
+            createUs / 1000.0);
+     if (measured <= 0 || frames <= 0) {
+         printf("  too little audio to measure; raise --seconds\n");
+     } else {
+         const double mean = totalUs / (double)frames;
+-        const double framesPerBlock = (double)kBufferSize / (double)kSamplesPerFrame;
++        const double framesPerBlock = (double)kBufferSize / (double)samplesPerFrame;
+         printf("  frames: %lld measured (%.1f s of audio after %.1f s warm-up)\n",
+-               (long long)frames, (double)frames * kFrameUs / 1.0e6, kWarmupSeconds);
++               (long long)frames, (double)frames * frameDurationUs / 1.0e6, kWarmupSeconds);
+         printf("  us per %.0f ms frame: mean %.1f  p99 %.1f  max %.1f (p99 and max are per-block averages)\n",
+-               kFrameUs / 1000.0, mean,
++               frameDurationUs / 1000.0, mean,
+                percentile(frameUs, measured, 0.99), maxOf(frameUs, measured));
+         printf("  us per %d-sample block (%.2f frames, %.1f ms): mean %.1f  p99 %.1f  max %.1f\n",
+                kBufferSize, framesPerBlock, 1000.0 * kBufferSize / kDspRate,
+                totalUs / (double)measured, percentile(blockUs, measured, 0.99),
+                maxOf(blockUs, measured));
+-        printf("  share of one core: %.2f%%\n", 100.0 * mean / kFrameUs);
++        printf("  share of one core: %.2f%%\n", 100.0 * mean / frameDurationUs);
+     }
+     if (dumpPath) {
+         printf("  output written to %s (%lld native doubles)\n", dumpPath,
+@@ -467,11 +464,11 @@ static int compareDumps(const char* pathA, const char* pathB)
+ static void usage(const char* argv0)
+ {
+     fprintf(stderr,
+-            "usage: %s [--seconds N] [--slot 0|1] [--cpu N] [--dump FILE] [--flush-to-zero]\n"
++            "usage: %s [--seconds N] [--slot 0|1|2|3] [--cpu N] [--dump FILE] [--flush-to-zero]\n"
+             "       %s --compare A B\n"
+             "\n"
+             "  --seconds N      audio to process per model (default 60)\n"
+-            "  --slot 0|1       0 = Standard, 1 = Premium (default: both)\n"
++            "  --slot 0|1|2|3       0 = Standard, 1 = Premium, 2/3 = new models (default: all)\n"
+             "  --cpu N          pin the benchmark thread to CPU N (Linux)\n"
+             "  --dump FILE      write the output samples as native doubles; with both\n"
+             "                   models the slot is appended (FILE.slot0, FILE.slot1)\n"
+@@ -503,7 +500,7 @@ int main(int argc, char** argv)
+             return 2;
+         }
+     }
+-    if (opt.seconds <= kWarmupSeconds || (opt.slot != -1 && opt.slot != 0 && opt.slot != 1)
++    if (opt.seconds <= kWarmupSeconds || (opt.slot < -1 || opt.slot >= NNET_NSLOTS)
+         || opt.cpu < -1) {
+         usage(argv[0]);
+         return 2;
+@@ -528,8 +525,7 @@ int main(int argc, char** argv)
+ 
+     printf("nereus-nnr-bench: %s nnet.c, flush-to-zero %s\n",
+            NEREUS_NNR_BENCH_RELAXED ? "relaxed floating-point" : "normal", ftz ? "on" : "off");
+-    printf("NNR: %d Hz in, %d Hz network, FFT %d, overlap %d, lookahead %d, buffer %d\n",
+-           kDspRate, kNetRate, kFftSize, kOverlap, kLookahead, kBufferSize);
++
+     describeCpu();
+     printLoad("start");
+ 
 diff --git a/tools/thetis-dat-bridge/ThetisDatBridge.cs b/tools/thetis-dat-bridge/ThetisDatBridge.cs
 new file mode 100644
 index 000000000..9a33fe9cd

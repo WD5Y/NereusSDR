@@ -157,7 +157,7 @@ index 000000000..1812817e0
 +(`NEREUS_GPU_SPECTRUM=OFF` on Windows); the application then renders the
 +spectrum/waterfall with QPainter and is stable.
 diff --git a/docs/architecture/2026-09-23-station-link-v1.md b/docs/architecture/2026-09-23-station-link-v1.md
-index 19c0536c6..aeff54bb7 100644
+index 19c0536c6..3c64d5e5d 100644
 --- a/docs/architecture/2026-09-23-station-link-v1.md
 +++ b/docs/architecture/2026-09-23-station-link-v1.md
 @@ -850,7 +850,7 @@ remote window declares it too: its Manage Radios model choice is the
@@ -195,6 +195,15 @@ index 19c0536c6..aeff54bb7 100644
  **`firmwareBeta` 1** (the radio's second firmware number): the client words
  the firmware release of the Core's radio in full, as a window running that
  radio does. A release is two numbers (22 and 14 read "22.14"), and
+@@ -1238,7 +1248,7 @@ table.
+ | `stationTelemetryVersion` | 6 |
+ | `remoteTgxlConfigVersion` | 1 |
+ | `remoteFourO3AControlVersion` | 1 |
+-| `wdspVersion` | 210 |
++| `wdspVersion` | 220 |
+ | `wdspCompatibilityVersion` | 1 |
+ | `nnrVersion` | 1 |
+ | `psAlgorithmVersion` | 3 |
 @@ -1253,7 +1263,7 @@ table.
  | `radioHardwareVersion` | 14 |
  | `remotePgxlControlVersion` | 4 |
@@ -204,6 +213,15 @@ index 19c0536c6..aeff54bb7 100644
  | `accessoryDataVersion` | 3 |
  | `remoteTgxlControlVersion` | 4 |
  | `stationIdentityVersion` | 1 |
+@@ -1296,7 +1306,7 @@ table.
+ | `txEqCurveVersion` | 2 |
+ | `band2mVersion` | 1 |
+ | `diversityPatternVersion` | 1 |
+-| `diversityControlVersion` | 1 |
++| `diversityControlVersion` | 2 |
+ | `logCategoryListVersion` | 1 |
+ | `radioModelsVersion` | 0 |
+ | `coreAddressesVersion` | 1 |
 @@ -1304,7 +1314,7 @@ table.
  | `stationTciSettingsVersion` | 1 |
  | `adcAttenuatorVersion` | 1 |
@@ -298,21 +316,23 @@ index 19c0536c6..aeff54bb7 100644
  | 13 | `psPaused` | `bool` | outbound |  |
  
 -**SliceModel** (163 properties)
-+**SliceModel** (166 properties)
++**SliceModel** (168 properties)
  
  | Ordinal | Property | Wire kind | Direction | Enum values |
  | --- | --- | --- | --- | --- |
-@@ -3439,6 +3476,9 @@ resume below 250 ms remains independent of warning presentation.
+@@ -3439,6 +3476,11 @@ resume below 250 ms remains independent of warning presentation.
  | 160 | `rxLevelerReleaseMs` | `i64` | bidirectional |  |
  | 161 | `rxLevelerMaxCutDb` | `i64` | bidirectional |  |
  | 162 | `rxLevelerGainDb` | `f64` | outbound |  |
 +| 163 | `radeVersionHint` | `utf8` | outbound |  |
 +| 164 | `radeReceivePolicy` | `i64` | bidirectional |  |
 +| 165 | `radeDetectedMode` | `utf8` | outbound |  |
++| 166 | `nnrModel2Available` | `bool` | outbound |  |
++| 167 | `nnrModel3Available` | `bool` | outbound |  |
  
  **SpotSourceHost** (13 properties)
  
-@@ -3993,7 +4033,9 @@ Notes on the keys:
+@@ -3993,7 +4035,9 @@ Notes on the keys:
    (f64), outbound, no WRITE, declared after `diversityPattern` in
    `SliceModel`; `radeStatusVersion` 1. The RADE decoder's sync and its
    frequency offset in Hz, below ("The RADE status"). Sent only to a peer
@@ -323,7 +343,7 @@ index 19c0536c6..aeff54bb7 100644
  - **`slice:<id>` RADE reason.** `radeReason` (utf8, outbound, no WRITE,
    declared after `radeFreqOffsetHz` in `SliceModel`; `radeReasonVersion` 1) is why the slice is
    in RADE with no working RADE decoder, empty when it has one or is not in
-@@ -5275,13 +5317,31 @@ desktop's flag reads (`RadeChannel::syncChanged` and
+@@ -5275,13 +5319,31 @@ desktop's flag reads (`RadeChannel::syncChanged` and
    signed, as reported. The decoder reports it only while it holds sync,
    so after sync is lost this holds the last value; it is 0 until the
    first report.
@@ -357,7 +377,7 @@ index 19c0536c6..aeff54bb7 100644
    deltas carry the fields. Every other peer's carry none of them, and a
    delta that would carry only these is not sent to them.
  
-@@ -5710,8 +5770,16 @@ the take, so `slices` is `[{sliceId, letter, frequencyHz, mode, band,
+@@ -5710,8 +5772,16 @@ the take, so `slices` is `[{sliceId, letter, frequencyHz, mode, band,
  incarnation, controlRevision}]`; a peer below 2 is sent `takeBack` false
  and the entry without `incarnation` and `controlRevision`, exactly as
  before),
@@ -376,7 +396,7 @@ index 19c0536c6..aeff54bb7 100644
  (iPhone app plan Task 77 fix round 4) tells a device that its accepted
  `tx.tunerTune` ended without keying because the Power Genius did not go
  to standby for it (it never reported standby within 1.5 s, or was put
-@@ -6130,6 +6198,7 @@ the Core keeps:
+@@ -6130,6 +6200,7 @@ the Core keeps:
  | --- | --- | --- |
  | `spots` | 500 | One spot the Core holds (its SpotModel: the station sources' spots, and FreeDV Reporter's once the Core runs it), `id` its index: `timeUtc` (string, ISO 8601 UTC), `frequencyHz` (number, whole Hz), `call`, `mode`, `source` (the source's label: `Cluster`, `RBN`, `POTA`, `PSK`, `FreeDV`), `spotter`, `comment` (strings), `band` (number, the Band as the catalogue's `bands` numbers it: 11 for GEN, 27 for 2 m; a peer without `band2mVersion` 1 reads 11 for 2 m, section 6.1), `dxccColour` (string, `#rrggbb`, empty when the Core does not colour it) and `dxccPriority` (number: 4 a new DXCC entity, 3 a new band, 2 a new mode, 1 worked before, 0 not known or colouring off); `bearingDeg` (number, the short-path great-circle bearing in degrees from the Core's grid square to the spot's cty.dat position, 0 to under 360 to one decimal, -1 when not known: no grid square, one that cannot be read, or a call cty.dat cannot place; never 0 for not known; sent by a Core of this build whatever the window advertises, and read by a window only when the Core advertises `remoteRotorControlVersion` 1, docs/architecture/2026-10-07-remote-rotor-control-v1.md); with `recordStreamVersion` 2, `resolvedMode` (number, the slice's `dspMode` value 0 to 13 a click on the spot selects, as the desktop resolves it: `CWU` 4 or `CWL` 3 for CW by the 10 MHz rule, `USB` 1, `LSB` 0, `DIGU` 7, `DIGL` 9, `AM` 6, `SAM` 10, `FM` 5 (NFM too), `RADE_U` 12 or `RADE_L` 13 for a FreeDV spot; absent when the resolver has none: the spot or its comment names a mode it does not map, or names none and the spot is below 1.8 MHz or in a band's digital segment, whose inferred `DIGU` the resolver's table does not map) |
  | `spotConsole:<source>` | 200 | One console line of a station source (`dxCluster`, `rbn`, `pota`, `pskReporter`, and with `stationFreedvVersion` 1 `freedvReporter`), `id` a rising number: `line` (string). A command typed from any device shows as `> <command>` |
@@ -384,7 +404,7 @@ index 19c0536c6..aeff54bb7 100644
  | `freedvStations` | 1000 | With `stationFreedvVersion` 1: one station FreeDV Reporter lists, as the Core hears it, `id` its FreeDV Reporter session id: the FreeDV Reporter dialog's 14 columns, `callsign`, `gridSquare` (strings), `distanceKm` and `headingDeg` (numbers, from the Core's own grid square; 0 with `headingCardinal` empty while either grid square is not known), `headingCardinal` (string, `N` to `NNW`), `version` (string), `frequencyHz` (number, whole Hz, 0 not known), `txMode` (string), `status` (string: `Active`, `TX` or `RX Only`), `userMessage` (string), `lastTxUtc` (string, ISO 8601 UTC, empty when never), `lastRxCallsign`, `lastRxMode` (strings), `snrDb` (number, -99 not known) and `lastUpdateUtc` (string, ISO 8601 UTC, empty when not known); then `transmitting` (boolean), `receivingFrom` (string: whom its latest receive report heard, the last callsign it named, while that report stands; empty once a frequency change clears it), `messageChangedAtMs` (number, the Core's clock in ms since the epoch when `userMessage` last changed, 0 never) and `lastRxUtc` (string, ISO 8601 UTC, when its latest receive report came, empty when none stands); with `stationFreedvVersion` 2, `band` (number, the Band as the `spots` record numbers it: 0 160 m, 1 80 m, 2 60 m, 3 40 m, 4 30 m, 5 20 m, 6 17 m, 7 15 m, 8 12 m, 9 10 m, 10 6 m, 11 GEN for a frequency outside those bands, 12 WWV within 5 kHz of 2.5, 5, 10, 15, 20 or 25 MHz, 27 2 m (144 to 148 MHz; a peer without `band2mVersion` 1 reads 11, section 6.1); each band's edges belong to it; absent while `frequencyHz` is 0). The list starts again (a reset) each time the Core's connection to FreeDV Reporter connects or ends |
  | `coreLog` | 200 | With `supportBundleVersion` 1: one line of the Core's log as its log file has it (`[HH:mm:ss.zzz] INF: text`, addresses already shortened), `id` its number in the Core's log (rising): `line` (string). Keys, tokens and pairing codes are removed as the support bundle removes them. The Core reads its log every 250 ms while a peer follows the stream, and only then; its first backlog is the newest lines at the first subscribe |
  | `txCfcCompression` | 1 | With `txReadingsVersion` 1: the CFC display, one record, `id` `"0"`, replaced each time the Core reads new data: `atMs` (number, when the Core read it, in milliseconds on its own monotonic clock) and `binsDbTenths` (string: the 1025 values of the CFC compression display, each rounded to a tenth of a dB, as little-endian int16 tenths, in base64). Bin `i` is `i * 48000 / 1024` Hz; a chart draws the bins over its own frequency range as the local CFC dialog does (Thetis's frmCFCConfig `timerTick`: `binsPerHz` = 1025 / 48000). The Core reads the display every 50 ms, Thetis's interval, only while at least one peer subscribes and its radio is on the air with CFC on, and sends a record only when WDSP says new data is ready |
-@@ -6257,6 +6326,11 @@ computer, never sent). `classifySettingsKey` (`SettingsScope.cpp`) decides:
+@@ -6257,6 +6328,11 @@ computer, never sent). `classifySettingsKey` (`SettingsScope.cpp`) decides:
  | 1. exact key (exception) | `Roundtable/SignalFormat` | operatorLocal |
  | 1. exact key (exception) | `Roundtable/FirstRunSeen` | operatorLocal |
  | 1. exact key (exception) | `Roundtable/WindowGeometry` | operatorLocal |
@@ -396,7 +416,7 @@ index 19c0536c6..aeff54bb7 100644
  | 2. prefix | `hardware/` | station |
  | 2. prefix | `Slice` | station |
  | 2. prefix | `Vfo` | station |
-@@ -6277,6 +6351,8 @@ computer, never sent). `classifySettingsKey` (`SettingsScope.cpp`) decides:
+@@ -6277,6 +6353,8 @@ computer, never sent). `classifySettingsKey` (`SettingsScope.cpp`) decides:
  | 2. prefix | `Snb` | station |
  | 2. prefix | `Rade` | station |
  | 2. prefix | `filters/` | station |
@@ -405,7 +425,7 @@ index 19c0536c6..aeff54bb7 100644
  | 2. prefix | `DisplayGridMax_` | station |
  | 2. prefix | `DisplayGridMin_` | station |
  | 2. prefix | `Tci` | operatorLocal |
-@@ -6284,6 +6360,7 @@ computer, never sent). `classifySettingsKey` (`SettingsScope.cpp`) decides:
+@@ -6284,6 +6362,7 @@ computer, never sent). `classifySettingsKey` (`SettingsScope.cpp`) decides:
  | 2. prefix | `ConnectionTargets/` | operatorLocal |
  | 2. prefix | `RemoteVax/` | operatorLocal |
  | 2. prefix | `RemoteRigctld/` | operatorLocal |
@@ -413,7 +433,7 @@ index 19c0536c6..aeff54bb7 100644
  | 2. prefix | `SpotCollector` | operatorLocal |
  | 2. prefix | `Wsjtx` | operatorLocal |
  | 3. whole key | `DisplayFftSize` | station |
-@@ -6328,6 +6405,7 @@ computer, never sent). `classifySettingsKey` (`SettingsScope.cpp`) decides:
+@@ -6328,6 +6407,7 @@ computer, never sent). `classifySettingsKey` (`SettingsScope.cpp`) decides:
  | 3. whole key | `MultimeterDelayMs` | station |
  | 3. whole key | `NetworkWatchdogEnabled` | station |
  | 3. whole key | `LimitFiltersToSidebands` | station |
@@ -421,7 +441,7 @@ index 19c0536c6..aeff54bb7 100644
  | 3. whole key | `MoxTimeOutEnabled` | station |
  | 3. whole key | `MoxTimeOutSeconds` | station |
  | 3. whole key | `PingTimeOutEnabled` | station |
-@@ -6718,6 +6796,7 @@ letter, controllerDeviceId}`) in its `values` (section 7.5).
+@@ -6718,6 +6798,7 @@ letter, controllerDeviceId}`) in its `values` (section 7.5).
  | `rfkit.operate` | none | `accessoryTxVersion` | 1 | 11 |
  | `rfkit.standby` | none | `accessoryTxVersion` | 1 | 11 |
  | `rfkit.antenna` | `port` i64 | `accessoryTxVersion` | 1 | 11 |
@@ -429,7 +449,7 @@ index 19c0536c6..aeff54bb7 100644
  | `setStationTci` | `enabled` bool, `port` i64 | `stationTciVersion` | 1 | 11 |
  | `setStationTciOptions` | `emulateExpertSdr3` bool, `emulateSunSdr2Pro` bool, `cwluBecomesCw` bool, `sendInitialState` bool | `stationTciVersion` | 2 | 11 |
  | `disconnectStationTciClient` | `id` utf8 | `stationTciVersion` | 2 | 11 |
-@@ -6781,6 +6860,7 @@ letter, controllerDeviceId}`) in its `values` (section 7.5).
+@@ -6781,6 +6862,7 @@ letter, controllerDeviceId}`) in its `values` (section 7.5).
  | `resetLevelCalibration` | none | `radioHardwareVersion` | 12 | 11 |
  | `startLevelCalibration` | `levelDbm` f64, `frequencyHz` f64, `sliceId` i64 | `radioHardwareVersion` | 12 | 11 |
  | `cancelLevelCalibration` | none | `radioHardwareVersion` | 12 | 11 |
@@ -437,7 +457,15 @@ index 19c0536c6..aeff54bb7 100644
  | `dsp.filterResponse` | `sliceId` i64, `highResolution` bool | `dspInfoVersion` | 1 | 11 |
  | `records.subscribe` | `stream` utf8, `backlog` i64 | `recordStreamVersion` | 1 | 11 |
  | `records.unsubscribe` | `stream` utf8 | `recordStreamVersion` | 1 | 11 |
-@@ -6847,6 +6927,10 @@ letter, controllerDeviceId}`) in its `values` (section 7.5).
+@@ -6838,6 +6920,7 @@ letter, controllerDeviceId}`) in its `values` (section 7.5).
+ | `confirm.cancel` | `id` i64 | `sessionHolderVersion` | 1 | 11 |
+ | `notice.takeBack` | `id` i64 | `sessionHolderVersion` | 1 | 11 |
+ | `session.pathTicket` | none | `controlSwitchVersion` | 1 | 11 |
++| `diversity.setAutoNull` | `enabled` bool, `stateRevision` i64, `sourceSliceId` i64, `sourceIncarnation` i64, `sourceControlRevision` i64 | `diversityControlVersion` | 2 | 11 |
+ | `diversity.setTarget` | `enabled` bool, `stateRevision` i64, `sourceSliceId` i64, `sourceIncarnation` i64, `sourceControlRevision` i64, `targetSliceId` i64, `targetIncarnation` i64, `targetControlRevision` i64 | `diversityControlVersion` | 1 | 11 |
+ | `slice.listen` | `sliceId` i64, `incarnation` i64 | `sliceAccessVersion` | 1 | 11 |
+ | `slice.stopListening` | `sliceId` i64, `incarnation` i64 | `sliceAccessVersion` | 1 | 11 |
+@@ -6847,6 +6930,10 @@ letter, controllerDeviceId}`) in its `values` (section 7.5).
  | `station.settingsExport.begin` | none | `settingsBackupVersion` | 1 | 11 |
  | `station.settingsExport.read` | `transferId` utf8, `offset` i64 | `settingsBackupVersion` | 1 | 11 |
  | `station.settingsExport.cancel` | `transferId` utf8 | `settingsBackupVersion` | 1 | 11 |
@@ -448,7 +476,7 @@ index 19c0536c6..aeff54bb7 100644
  
  <!-- /surface -->
  
-@@ -7411,6 +7495,26 @@ These command groups need a sentence beyond the table:
+@@ -7411,6 +7498,26 @@ These command groups need a sentence beyond the table:
    and puts the receiver back; it is taken from any window and is accepted
    when nothing runs. "The Core could not read this request." answers
    arguments either verb does not take.
@@ -1121,6 +1149,572 @@ index 000000000..937569984
 +speech synthesis and audio I/O. Neither decoder locked on the other
 +version in this small test. Fading, interference and live mixed stations
 +remain untested. Keep parallel decoding out of the normal receive path.
+diff --git a/docs/architecture/2026-12-21-wdsp-2.2.0-upstream-integration-task.md b/docs/architecture/2026-12-21-wdsp-2.2.0-upstream-integration-task.md
+new file mode 100644
+index 000000000..4a002b2ad
+--- /dev/null
++++ b/docs/architecture/2026-12-21-wdsp-2.2.0-upstream-integration-task.md
+@@ -0,0 +1,172 @@
++# Separate task: bring J.J. Boyd's WDSP 2.2.0 integration changes into WD5Y
++
++Date opened: 2026-12-21
++Status: **Complete** - integrated into WD5Y `2026.12.21-wd5y` on branch
++`wd5y/2026.12.21`
++Source branch reviewed: `boydsoftprez/NereusSDR` `codex/wdsp-2.2.0-integration`
++(upstream PR #916), based on `upstream/main` `49005f8ae`.
++Baseline it must build on: WD5Y `2026.12.21-wd5y` (`wd5y/2026.12.21`),
++which already keeps WDSP 2.2.0 (version 220) and the complete WD5Y overlay.
++The original branch name below was a suggestion only; the verified work was
++landed on `wd5y/2026.12.21` as part of the 12.21 release so no published tag
++or release moved.
++
++## Completion record
++
++PR #916 was integrated in separate, independently verifiable commits on
++`wd5y/2026.12.21`; `wd5y-2026.12.20` and its tag/release remain untouched.
++
++- **Block 1** - `aa6a45c11` + `20f9e9265`: TAPR WDSP 2.2.0 integration,
++  all four bundled NNR models, training-band boundary handling, linked
++  version/model publication, Windows `NereusCore` WDSP export hook, and the
++  WDSP source manifest/license census (`bfa89cc92`).
++- **Block 2** - `d2a4649e5`: remembered CW/voice NNR choices, WDSP broadband
++  and floor nulling controls, PureSignal feedback, true-peak ALC, all four
++  CFC sizes, and the WD5Y-only mirror policy entries.
++- **Block 3** - `3d43e02f2`: diversity-control v2 automatic nulling from
++  paired desktops, live pair ownership, estimator state, v1 compatibility,
++  and refreshed station-link fixtures/surface aligned to WD5Y's extra
++  properties (`autoAgcFloorCalDb`, `nnrDspLoadPercent`, `txAudioCheckEnabled`)
++  and `agcThreshold` default.
++- **Verification and follow-up** - `8ad77e523` (Pi 5 NNR timings and offline
++  packaged-Core smoke script), `0a7753daf` (remote nulling against a wanted
++  signal and PureSignal-pause recovery), `a81e16ed3` (iOS station-contract
++  tests adapted to the WD5Y surface and PureSignal wording), `cf14a5deb`
++  (normal 48 kHz WDSP notch fixture, diversity-transition samples, setup
++  tooltip), `ec2fff153` (remote playback backlog tracking), and
++  `ae2fcd4b2` (live-bit-at-exit test coverage from `c4f1fbd6b`).
++- **Retained:** complete WD5Y overlay, all WD5Y/Nereus WDSP extensions, and
++  the fifth S-meter RX mode **Signal / Max Bin** (`SMeter_RxSelect = 4`).
++
++## Why this is a separate task
++
++PR #916 is not a newer WDSP release. WD5Y already vendors official WDSP 2.2.0
++with the WD5Y/Nereus extensions re-ported onto it. PR #916 adds separate
++upstream product work on top of TAPR WDSP 2.2.0 and changes files shared with
++the WD5Y WDSP hooks, Core models and station protocol. Its `third_party/wdsp/src`
++differs from WD5Y's in about 79 files; merging the branch directly would
++replace or conflict with WD5Y behaviour. It must therefore be ported and
++verified as its own branch/version, without touching the 2026.12.20 or
++2026.12.21 releases.
++
++## What WD5Y 2026.12.21 already has vs what this task adds
++
++**Already in the WD5Y 2026.12.20/12.21 tree:** the complete official **WDSP 2.2.0**
++library (release 2026-12-15, version 220) and its native 2.2.0 improvements,
++including PureSignal glitch/operating-condition optimization, about 3x faster
++PureSignal calibration, Adaptive/Automatic Nulling source (`anull.c/.h`),
++Broadcast FM 384 kHz, Half-band Resampler updates, parameter checking and the
++cross-platform layer - plus all re-ported WD5Y/Nereus extensions (PS3
++lifecycle/cancellation/correction hardening, NR3/NR4, NNR runtime/status,
++EQ/CFC, probes, NB wrappers, scheduling hooks, etc.). Also already taken in
++12.21: the WD5Y-adapted exit/PureSignal/cache safety fixes from commit
++`c4f1fbd6b`.
++
++**Still only in upstream PR #916 (this task):** the newer Nereus integration
++built on top of WDSP 2.2.0, notably:
++
++- `fbb18afb6`: TAPR 2.2.0 channel/resampler/analyzer/NNR/PureSignal API
++  integration, applying training-band changes at a receive block boundary,
++  publishing linked WDSP version/model availability, and exposing all four
++  bundled NNR models.
++- `db3df6ba4`: remembered CW/voice NNR choices, WDSP floor nulling controls,
++  PureSignal feedback, true-peak ALC and all four CFC sizes, plus related
++  RadioModel/SliceModel/DiversityDialog/PS-instrument/setup-UI changes.
++- `2fc2ec686`: broadband nulling control from paired desktops (diversity
++  control v2, live pair ownership, estimator state, v1 compatibility,
++  capability/catalog refresh).
++- `cbc5a574d`, `5e8109c6f`, `993630a43`, `909a4d06c`: remote nulling and
++  PureSignal-pause recovery verification, station contract/iOS alignment,
++  diversity-transition/mixer checks and remote playback backlog tracking.
++- `c98462a7e`: WDSP source manifest/license census for the TAPR 2.2.0 tree.
++
++So this task is about bringing the **upstream Nereus feature/integration work
++around WDSP 2.2.0** into WD5Y, not about obtaining a missing WDSP 2.2.0
++library release.
++
++## Scope to integrate
++
++1. **All four bundled NNR models**
++   - Expose the additional NNR model choices through `NnrSettings`,
++     `NnrAdapter`, `NnrLoadGovernor`, `NnrControls`, `DspSetupPages`,
++     `resources/setup/dsp.json`, `SliceModel`, `RadioModel`, `WdspEngine`,
++     `wdsp_api.h` and the station/iOS mirrors.
++   - Keep the existing two-slot WD5Y/Nereus NNR runtime limit, status adapter
++     and slow-NR timing hooks working.
++2. **Adaptive broadband / floor nulling controls**
++   - Port the station contract (capability/catalog/mirror/command dispatcher,
++     remote v2 diversity control) and desktop `DiversityDialog` /
++     `RadioModel` / `SliceModel` / `WdspEngine` / `RxChannel` wiring.
++   - Preserve the WD5Y overlay UI and existing v1 station compatibility.
++3. **PureSignal feedback and related WDSP feature integration**
++   - Port the upstream PureSignal feedback wiring and display/snapshot
++     changes, keeping WD5Y's PS3 lifecycle, cancellation, correction-file
++     hardening and worker-exit fixes intact.
++4. **Remaining upstream WDSP 2.2.0 integration deltas**
++   - Audit the 165 `third_party/wdsp` files and the 21 `src/core`, 5
++     `src/gui`, 4 `src/models` and iOS/station files changed by PR #916.
++   - Re-apply every WD5Y WDSP extension after any vendor-source change:
++     NR3/NR4 and bandpass arbitration, NNR runtime/status hooks, PS3
++     lifecycle/cancellation/file hardening, RX/TX EQ Q and placement,
++     7-argument CFC with Qg/Qe and 2048-point default, audio probes/siphon,
++     NB1/NB2 float wrappers, `varsamp`, `shift`, `emph`/`fmd`, dsplock
++     scheduling/exit/drain hooks, the read-only `getMp_nbp` test-build
++     accessor, and the 2026.12.21 exit-order/PureSignal/cache fixes.
++5. **Tests from PR #916 that apply**
++   - NNR controls, settings, load governor, asset/station persistence,
++     diversity admission/dialog/owner, PureSignal applet wiring, CFC/210
++     compatibility, station session/setup description, RX ext/div wrappers,
++     remote FFT production, TX analyzer/display/EQ/CFC, channel shutdown and
++     recovery.
++   - Keep WD5Y guards: `overlay/verify.ps1`, `tst_smeter_signal_maxbin`,
++     the S9 rounding test, the WD5Y overlay test set and the same-WD5Y
++     S-meter/flag/meter behaviour.
++
++## Suggested branch and work plan
++
++- Branch: `wd5y/wdsp-2.2.0-upstream-integration` (from the then-current WD5Y
++  release branch). Do not merge into `wd5y/2026.12.20` or `wd5y/2026.12.21`.
++- **Phase 0 - Baseline and overlap map**
++  - Build/test `2026.12.21-wd5y`; record its WDSP hook map from
++    `docs/attribution/WDSP-PROVENANCE.md` and `overlay/verify.ps1`.
++  - Produce a file-by-file overlap list between PR #916
++    (`upstream/codex/wdsp-2.2.0-integration`) and WD5Y; classify each as
++    upstream-only, WD5Y-only or both.
++- **Phase 1 - WDSP vendor and Core WdspEngine integration**
++  - Port the TAPR source/integration changes in small reviewed groups;
++    re-apply WD5Y hooks and update `docs/attribution/WDSP-PROVENANCE.md`.
++  - Confirm `RXA/TXA`, NNR, PureSignal, EQ/CFC, audio probes and resampling
++    ABI tests before touching GUI features.
++- **Phase 2 - Feature wiring**
++  - Land four-NNR model exposure, floor/broadband nulling controls, PS
++    feedback and station/iOS contract changes, keeping WD5Y container/UI
++    panels and existing station v1 compatibility.
++- **Phase 3 - Regression and WD5Y guards**
++  - Run the PR #916 test set plus all WD5Y-required suites; `overlay/verify.ps1`
++    must pass after re-exporting the overlay patches.
++  - Check Signal / Max Bin, S9 alignment, status-tile PA smoothing, PA
++    protection/telemetry, TX/RX audio, PureSignal and diversity behaviour.
++- **Phase 4 - Release if accepted**
++  - New WD5Y version/release note/overlay docs and local MSI/ZIP/install;
++    leave prior WD5Y tags and releases untouched.
++
++## Acceptance criteria
++
++- All WD5Y WDSP extensions and overlay features still work; no WD5Y feature is
++  removed.
++- Four bundled NNR models selectable and documented; floor/broadband nulling
++  controls and PureSignal feedback work locally and through station links.
++- WDSP 2.2.0 (version 220) remains the vendored engine; provenance and license
++  notices are updated.
++- Full relevant tests pass, `overlay/verify.ps1` passes, and no prior WD5Y
++  release/tag/assets are changed.
++- If any upstream change conflicts with a WD5Y hook, resolve in favour of
++  retaining WD5Y behaviour unless the upstream change is verified as a strict
++  improvement.
++
++## Out of scope for this task
++
++- Publishing or moving `wd5y-2026.12.20` or `wd5y-2026.12.21`.
++- Replacing the WD5Y S-meter Signal / Max Bin mode, PA-tile smoothing, or
++  other WD5Y overlay features.
++- Directly merging PR #916 without the overlap audit and WD5Y hook re-port.
+diff --git a/docs/architecture/diversity-control-v1.md b/docs/architecture/diversity-control-v1.md
+index d38958baa..09650e6c0 100644
+--- a/docs/architecture/diversity-control-v1.md
++++ b/docs/architecture/diversity-control-v1.md
+@@ -1,4 +1,35 @@
+-# Diversity control v1
++# Diversity control v1 and v2
++
++## Automatic broadband nulling in v2
++
++The desktop offers `diversityControl` version 2. The Core returns the highest
++shared version up to 2 under the same minor and authentication rules as v1.
++A v1 peer still sees the v1 summary. Version 2 adds `diversity.setAutoNull`.
++The command takes `enabled` (bool), then `stateRevision`, `sourceSliceId`,
++`sourceIncarnation` and `sourceControlRevision` (i64). The source must be
++the live pair. The Core verifies the current session, revision, ownership
++and on-air guards before applying the request. Enabling requires a running
++synchronized pair. Disabling also works while the pair is paused, subject
++to the same ownership and on-air guards. The command never allocates a pair.
++
++The compact summary remains JSON version 1. For a v2 peer with auto null
++selected it includes `autoNull` true and `autoNullState` at the root.
++Omitted means manual. The state follows TAPR WDSP 2.2.0 `anull.h:51–57`.
++Zero means no active estimate. States 1 through 6 indicate acquisition,
++nulling, low coherence, held, unacquired and obscured. Use `running` and
++`paused` to distinguish a resource pause. The receive control lane polls
++the estimator at the existing load sample interval. Selection changes
++advance the revision. Estimator readings do not. The Core returns the
++settled radio summary to the writer of a slice enable as well as other
++subscribers. A change of controller, move or stop clears automatic weights.
++
++The ANAN-G2E maps to HermesC10 with one ADC in Thetis
++`clsHardwareSpecific.cs:129–134` [v2.10.3.15] and
++`src/core/BoardCapabilities.cpp:839–919`. Its four digital downconverters
++share that ADC. A second DDC cannot supply an independent reference antenna.
++The Core reports `hardwareUnavailable` for each target.
++
++## Original v1 contract
+ 
+ Authoritative movable Diversity contract, agreed 2026-10-01.
+ 
+diff --git a/docs/architecture/wdsp220-verification/pi5-bench.md b/docs/architecture/wdsp220-verification/pi5-bench.md
+new file mode 100644
+index 000000000..67cdcc2da
+--- /dev/null
++++ b/docs/architecture/wdsp220-verification/pi5-bench.md
+@@ -0,0 +1,133 @@
++# WDSP 2.2.0 on the G2E Raspberry Pi 5
++
++Bench date 2026-12-21. The Pi ran the live arm64 Core from `db3df6ba4`
++during these measurements. The benchmark used the same WDSP sources.
++The later remote control changes leave the NNR implementation unchanged.
++
++## Model timing
++
++[All twelve measurements](pi5-nnr.csv) include the full output checksums.
++Each model produced finite nonzero output, identical across its three runs
++and distinct from the other models. This checks reproducibility. Assessing
++speech intelligibility and CW readability requires matched listening tests.
++
++| Slot | Network | Median processing time as % of budget | Range | Worst run p99 per block | Slowest block |
++| --- | --- | ---: | ---: | ---: | ---: |
++| 0 | Voice Standard | 41.79% | 41.11–42.36% | 42.47 ms | 43.07 ms |
++| 1 | Voice Premium | 89.01% | 88.85–91.25% | 91.64 ms | 95.28 ms |
++| 2 | CW Standard | 44.42% | 44.35–46.67% | 47.07 ms | 49.59 ms |
++| 3 | CW Premium | 100.30% | 99.86–102.34% | 93.71 ms | 100.03 ms |
++
++Each 4096-sample input block at 48 kHz has 85.33 ms to finish. Both
++Standard models had headroom. Voice Premium exceeded the deadline on
++individual blocks in every run. CW Premium exceeded its average time
++budget twice. Prefer Standard on a busy Pi. No load threshold or default
++was changed.
++
++The standalone `nereus-nnr-bench` process ran at nice 15, without affinity,
++using normal `nnet.c` and flush-to-zero off. Pass orders were 0/1/2/3,
++3/2/1/0 and 2/0/3/1. The command for each slot was
++`nice -n 15 ./nereus-nnr-bench --seconds 20 --slot "$slot" --dump signal.raw`.
++One second of warm-up leaves approximately 19 seconds of measured audio.
++A percentage measures elapsed processing time divided by audio duration
++on one processing thread. The live Core and other work shared the Pi, so
++scheduling delay counts. Samples at the run boundaries showed 2.4 GHz,
++55.1–59.5 °C and a zero throttle mask. This was an extra synthetic load
++alongside the receiver. The numbers cannot identify the cause of an
++individual live audio glitch or predict the maximum slice count.
++
++## Audio observations
++
++- Six transmit starts in existing logs each coincided with one additional
++  radio-speaker starvation event. The preceding build showed the same
++  pattern at four starts on December 20. All six current microphone reports
++  recorded zero underruns, overflows and dropped frames. QA did not key
++  the transmitter. See `RadioConnection.h:1478–1500` and
++  `P2RadioConnection.cpp:3040–3054`. The first short read
++  after priming counts once per interruption. Silence keeps the codec clocked while the
++  source is absent. The speaker output regression covers re-priming.
++- During the extra benchmark load the radio-speaker counter rose from 9
++  to 17. It remained at 17 through 09:39 local time. The Core reported
++  zero source drops, rejected sends and radio send errors. No additional
++  ADC overload or non-finite I/Q was observed in this interval.
++- The Mac playback stream reported 30 additional rate matcher underflows
++  in the interval ending 09:23:10 and one more by 09:36:17. At 09:37:18
++  the stream showed 41 missing packets out of 49,822 expected, 31
++  underflows and zero overflows. A counter alone cannot determine audibility.
++  Compare matched runs with no background benchmarks before changing timing.
++- Both Core builds retried the local ALSA default speaker about every two
++  seconds with error 524. The only listed playback devices were HDMI and
++  both ports reported disconnected. The radio speaker and streamed desktop
++  outputs are separate. If local Pi playback is required, supply a working
++  output and confirm the selection. The two-second retry follows the
++  listed-device policy in `src/core/audio/AudioStreamSupervisor.h:16–21`.
++  The bench preserved all sound settings.
++- After deploying the matching P1 builds at 09:58, the Pi consumed and
++  encoded 7,803 frames by 10:03:17 with no source drops, rejected sends,
++  radio send errors or daemon restarts. The radio-speaker counter stayed
++  at the two underruns observed during startup. The Mac reported 18
++  missing packets out of 7,475 expected at 10:03:03. It concealed all 18.
++  Its playback counters stayed at one underflow and zero overflows from
++  the first minute report through the fifth. This short receive-only
++  observation does not establish a cause for the earlier underflows.
++
++## Nulling acceptance
++
++The station owner confirmed a stock single-ADC G2E. As described in the
++[protocol contract](../diversity-control-v1.md), multiple DDCs using that
++ADC cannot supply independent antenna signals. The desktop disables both
++diversity controls on this radio. The Core also rejects direct attempts.
++
++The [paired desktop test](../../../tests/tst_diversity_control.cpp) uses
++the real dialog, station link over loopback, simulated Orion MkII assignment
++and real WDSP. The primary input carries a wanted tone in the receive
++passband plus broadband noise. The reference contains the same noise
++rotated by 90 degrees and scaled by 0.75, plus independent noise at 10%
++of the scaled noise amplitude. After the remote state reaches Nulling and
++one block settles, the test compares eight blocks against the clean tone.
++Silencing the output would fail this check. Five consecutive repeats on
++the Mac measured residual error power at 1.05% of the primary noise power
++against a 10% limit.
++
++The test also simulates a PureSignal resource pause without a radio
++transport. The remote lock indication clears, automatic mode stays selected
++and WDSP reacquires on release. Returning to manual restores the saved
++73° and −4 dB mix, verified sample by sample on both I and Q. All seven
++focused diversity and audio tests passed on the follow-up run. The
++synthetic result does not predict antenna performance. An RF test requires
++two synchronized ADC inputs, a wanted signal and a shared interferer.
++
++## Package startup
++
++The first incremental arm64 package passed dependency and version checks
++but crashed at startup. The previous package was restored. The failure
++reproduced offline. The allocator in `DaemonApp::start` still reserved
++14,272 bytes for `RadioModel` while the same arm64 compiler and current
++header reported 14,336. Copying files with preserved timestamps into an
++already built tree had left some consumers compiled against the prior
++class layout.
++
++Build from a consistent source snapshot. When using an incremental build
++directory, ensure updated headers are newer than their dependent objects.
++Before installing a bench package, run this check from the repository root
++with a local Debian runtime image of the same architecture and a package path.
++
++```sh
++scripts/smoke-nereusd-deb.sh "$image" "$deb"
++```
++
++The check runs the extracted package against its own Core library. A
++disposable container has no network, station profile or radio access.
++It must reach the started message, remain alive until the timeout and
++respond to shutdown. The failed package reproduced exit 139 in this test.
++The previous bench package passed.
++
++The rebuilt package for source commit `2fc2ec686` passed three isolated
++starts and the packaged allocator reserved 14,336 bytes. The P1 tag
++`p1-9aac203f8` uses the first nine hex digits of the SHA-256 of
++`git diff db3df6ba4 2fc2ec686 -- src`. The rebuilt Debian package is
++`2026.12.2+qa20261221.p1b9aac203f8`, SHA-256
++`df0ebc85b3aaece3e194544a3e19cd74c3914865a583acc8655eb00585653256`.
++The build and test report covers 47 focused CTest entries plus six
++remote playback and clock checks. All passed. Ten consecutive runs of
++the paired desktop nulling cases also passed.
+diff --git a/docs/architecture/wdsp220-verification/pi5-nnr.csv b/docs/architecture/wdsp220-verification/pi5-nnr.csv
+new file mode 100644
+index 000000000..86c1f5eef
+--- /dev/null
++++ b/docs/architecture/wdsp220-verification/pi5-nnr.csv
+@@ -0,0 +1,13 @@
++pass,slot,model,start_time,temperature_c,frequency_khz,throttled,measured_frames,mean_block_us,p99_block_us,max_block_us,processing_budget_percent,output_samples,peak,output_sha256
++1,0,Voice Standard,2026-12-21T09:21:03-05:00,55.1,2400000,0x0,1189,36136.8,42468.3,42673.2,42.36,962560,0.17082774816181262,b93a025442c7f226c634344c5ab7cb185b679d2c2deb6111ebc1a1ea79a514c7
++1,1,Voice Premium,2026-12-21T09:21:12-05:00,56.75,2400000,0x0,1189,75795.1,89033.9,89541.6,88.85,962560,0.17692236037562148,0736ee144da3209aa7530af98882aae6b7f202485420192e9688711a7e262bbe
++1,2,CW Standard,2026-12-21T09:21:31-05:00,57.85,2400000,0x0,1189,37895.2,43206.1,43540.3,44.42,962560,0.14427335752824624,8d71ee538b9670fa503c9790e4e24598ed180d4b12cb004fbc0b60aa924e0a77
++1,3,CW Premium,2026-12-21T09:21:41-05:00,57.85,2400000,0x0,2378,85190.6,88773.9,88965.3,99.86,962560,0.1534582140483141,ac8a7dcc267fad2a0fdec2b5925431e9d3eec47d7e97c626cf1b589fa89be31f
++2,3,CW Premium,2026-12-21T09:22:03-05:00,57.85,2400000,0x0,2378,85566.0,92272.0,93657.6,100.30,962560,0.1534582140483141,ac8a7dcc267fad2a0fdec2b5925431e9d3eec47d7e97c626cf1b589fa89be31f
++2,2,CW Standard,2026-12-21T09:22:24-05:00,59.5,2400000,0x0,1189,39810.4,47071.4,49592.7,46.67,962560,0.14427335752824624,8d71ee538b9670fa503c9790e4e24598ed180d4b12cb004fbc0b60aa924e0a77
++2,1,Voice Premium,2026-12-21T09:22:34-05:00,58.95,2400000,0x0,1189,77847.5,91635.6,95282.0,91.25,962560,0.17692236037562148,0736ee144da3209aa7530af98882aae6b7f202485420192e9688711a7e262bbe
++2,0,Voice Standard,2026-12-21T09:22:54-05:00,58.4,2400000,0x0,1189,35074.1,39841.3,39998.9,41.11,962560,0.17082774816181262,b93a025442c7f226c634344c5ab7cb185b679d2c2deb6111ebc1a1ea79a514c7
++3,2,CW Standard,2026-12-21T09:23:03-05:00,58.4,2400000,0x0,1189,37834.9,43135.6,43387.7,44.35,962560,0.14427335752824624,8d71ee538b9670fa503c9790e4e24598ed180d4b12cb004fbc0b60aa924e0a77
++3,0,Voice Standard,2026-12-21T09:23:13-05:00,58.4,2400000,0x0,1189,35652.2,42005.3,43069.1,41.79,962560,0.17082774816181262,b93a025442c7f226c634344c5ab7cb185b679d2c2deb6111ebc1a1ea79a514c7
++3,3,CW Premium,2026-12-21T09:23:23-05:00,57.3,2400000,0x0,2378,87302.3,93708.6,100031.7,102.34,962560,0.1534582140483141,ac8a7dcc267fad2a0fdec2b5925431e9d3eec47d7e97c626cf1b589fa89be31f
++3,1,Voice Premium,2026-12-21T09:23:45-05:00,57.3,2400000,0x0,1189,75933.8,87874.9,88226.7,89.01,962560,0.17692236037562148,0736ee144da3209aa7530af98882aae6b7f202485420192e9688711a7e262bbe
+diff --git a/docs/architecture/wdsp220-verification/source-manifest.csv b/docs/architecture/wdsp220-verification/source-manifest.csv
+new file mode 100644
+index 000000000..f9183e595
+--- /dev/null
++++ b/docs/architecture/wdsp220-verification/source-manifest.csv
+@@ -0,0 +1,183 @@
++path,pinned_sha256,disposition
++RXA.c,f4b35e0a3b37e63c973cc7f359e01d45a4ccb3d7287076b90e1a839541c1b91b,adapted
++RXA.h,813d6f28af3413420a83963c9d74477151ee806e3317276a90f5bef2b59a4d5f,adapted
++TXA.c,3a5fb552194f8a593414c94a9ce431a71c04dcebb9837bf1a72e7196fb6199e0,adapted
++TXA.h,ce0ec81d43ff3c3627f638031ffe3b2f18905ed1c44c9c051320c106458bd4da,verbatim
++amd.c,8ca696f7f24d3408cf3fcdfd0c476edcc3e3a7ff6e4aa0653f8906f7655f6e08,verbatim
++amd.h,0a16b0c807e5608d5e96d3aa06eb73af83b62b411bfe466eec75b4855a0beb86,verbatim
++ammod.c,d9b5cbc83707bf6d90003e61b30bbc930f1699e6c7e0086b6fcf118e21d2d314,verbatim
++ammod.h,f246cc275f84c749fd5c53c38b82497733bb86d235ba22e10444f957f9f9c9bd,verbatim
++amsq.c,be51d9e4e65f5ffec219f1909248b6993f5f6ad85b95088f310f2311621aa25d,adapted
++amsq.h,cdaa7ed84ad3b7c58b91def9cd7157eb72e777d8c2ed6d45a4aeb8d82a24401b,adapted
++analyzer.c,b6f3c4becd9d2526c308d5ae3bbedad6446108543235c24d78c09d3f73d09ed1,adapted
++analyzer.h,8232f504a04db8199e09ad5cf1f8d06bd090d0cb2c69940fa62319934cde19eb,verbatim
++anf.c,12ad20776ee4428cac404ca0ab0f267f496345f958859daa66f424754c0d8a62,verbatim
++anf.h,f8df27bc7e592f2bd406480762d1c69c62b6f8c12bd434ce5847c0feb553372b,verbatim
++anr.c,5480336f89b2ccc27b8f95fdd49e935f8f56f537f98842d17264f725cca371d8,verbatim
++anr.h,58c368319935bc6acff1550d016f066cbba3740fa93331ac28a9984670108f22,verbatim
++anull.c,93cc7285b0f58edf38fb5f9b7a1b950ba4829edd342de1ab9c91f3a3c098b6a4,verbatim
++anull.h,dfa39195af8cab233bec3cf2a5167075e7ae9db9f1245fbf98bd2bd9c100cdfc,verbatim
++apfshadow.c,b849e55902e0f0ca65ac34ba9eb45eab43975e053399d599cc0aea952a2c6493,verbatim
++apfshadow.h,a6e8790b671f9cc61b505b1a0c998671fb0d6d1e53a7a00933f4815265ecfeec,verbatim
++bandpass.c,7cd18afc99a773d67c9da595940a196c4314a2f5e6e478c5ade83b2a13aed873,verbatim
++bandpass.h,b6810fdd0bfc034624ae7e786a9040a3844a26b67c9f516cf0b8b1f251e06c05,verbatim
++calcc.c,9e8160a79ebfe048a16be918aa4bf1a1c2bbc608cbc6b5eac707404548c43542,adapted
++calcc.h,3ef6e181ac7063f77d3ff57e6b153067022be51b093f6a67f06e505a3603b9d8,adapted
++calculus.c,2f264df99eca3602b1fcb8142bc8a6d5f431928d4f5734e8e07132e3eacd52f4,verbatim
++calculus.h,d1752540469a9ced739d7eea7ab4e57d8de13be8f087e5dfc4bd2f401e52bacc,verbatim
++cblock.c,5f2c4e1688488a5c7fb94003916264a5dcb3f81a065b529db3bd0d00d8a7007b,verbatim
++cblock.h,fd370154fcef1ca988c87e5ad4e9a37a2b6106a8b6c750a4c9cc3e980a3376b8,verbatim
++cfcomp.c,7443840a7d03b7ed8f0d2fe66568e2048e63e3e5ead4ba3d58c0c5019fe093c7,adapted
++cfcomp.h,65fd9f441809cd8d193ff23f71628d40d6f7b593d39c0bb304b26fc0f9ace1ab,adapted
++cfir.c,35f236b5f2984e5a5dcfdf8efd904c2dc4774c8e4dea225918fe317bbf3bd675,adapted
++cfir.h,fb1dfbe234a28eb2a074131cb00d169a5a53bbd2a5703926c62d0e01dc094cbb,adapted
++channel.c,192b27865290a541ca736f4123bdcca40c242b636fa7b13a3ffe9e5b9eb5eb1a,adapted
++channel.h,f0e4a502d577ab8f3ac440b5b5f556a3badc3a7742c1eab3cd14d0a5f82c26e3,verbatim
++cmath.c,0e7f486baa1577c706163d02ba9cf3b28760cd3c20d07ccc75b3214a2496093e,verbatim
++cmath.h,a6c7ae1488331b6040308738801e9c96e1602200185f7dffdb06c83d1a059971,verbatim
++comm.h,aff6a00a28f001b62f1542b7f25afa0d6d365c9ed13157d3a43d0315662989ab,adapted
++compress.c,0021b6d969379db82ccc12cacc251d5dd18a80ca26705381db4684393fb33a48,verbatim
++compress.h,617e2b61a615dd11b533f580d8c774b57ad669d7fb41521d7d67e4d1adee036d,verbatim
++delay.c,a115fb3be9213f65016973f78e0293dec4871855111d3f83a77116f60e83c414,verbatim
++delay.h,5a6aa115754c6c9b6ecb1e91d7a922432f0eaa90d1dd0bfe48c9ff8da1684753,verbatim
++dexp.c,951d9b9cbf1d29708767e0cb125c662c69586f83631245ff4196d9b537017d4b,adapted
++dexp.h,6ab5df66a53a6103b5a3654ad218cdf531f3127a85b2ee93da759d845c954261,adapted
++div.c,33e0948e4403eb17a7771550dcd0118ee4479d28ac498fff60cfbbfa225a8de1,verbatim
++div.h,8fb17c71db354b6c706258a7b3d65768a554bc322e400ebbc6edf9c1f214c9ba,verbatim
++doublepole.c,b769bc3c4d1a7f4d72f05a3cc71b070cbd2981676a064f3741e157b5907d425d,verbatim
++doublepole.h,285e838a876dc3bd14f888be5f5be4e49b4e33d2d75d61e11864bd02fb24f62c,verbatim
++dsplock.c,,retained
++dsplock.h,,retained
++eer.c,d41395e0b0bcff6184edf282c8e1b5f2e1524557f38920a9cbaa56d30e5f80d9,verbatim
++eer.h,d7e383b4ad55452d7092ed78bf66811cc84efbffa613d005bca955f7831a53a8,verbatim
++emnr.c,9b50c1253c7c3559cf105c6bc4864da063ef341b42d25900a415be547c437bba,verbatim
++emnr.h,37e44cd7ed003040de6f980eaf6b5bcc14b767d4decc5a8b9f17eba38b6a5376,verbatim
++emph.c,73dcfdcc333e8e6ccc55e3ee999c1fcf690ae61abc766d267a628617e6704c03,adapted
++emph.h,1f472cd7f04439d1e8232048bee8c7e97d40ca217a7a4106697d4be44896e6fc,adapted
++eq.c,3e17d9af0803d5f8b34d725bab0bb87b06cabe3ee9917b6e38ce1aaf8d606bbe,adapted
++eq.h,c9b100ce76effa0a34b9459fd8f2f0732e735d0bc4f782caa36d21fe8baf2114,adapted
++extrapolate.c,33c1fdaa8a96406d7acf004a57465996c1e8f54bb4f8195c748a59cb601ab003,verbatim
++extrapolate.h,86f3694894242aaa03c99bf305a32cf09a304d935407b6650b5910cdb85c75ba,verbatim
++fcurve.c,d2692f6c569f6032902da58b25ef4c3eb21ee3356b2f51f10afe63ad1539b328,verbatim
++fcurve.h,afc089a12f5c89ae1ae5a86744f3b38ce26e84db6cc1b7cf9d5b0c248b5cce52,verbatim
++fftw3.h,e41d056a7b0f2da887d41d521f85eafeb1903274b9309cb1cac3d5a51f6fd762,verbatim
++fir.c,23f7cd062ecadb7b3c1f3f4731a682bacf051c1f0acb8dcb25e9334671427ee0,adapted
++fir.h,ab47427f26b45cd8eefaf9b517a212e75b102a106812038732429f33838e7746,verbatim
++firmin.c,f7efb7b3e117b659a148349f5c1cb9258e6b0ef1aba66e71ad92c61ba4a0b8fb,verbatim
++firmin.h,2c3141ebe2b457d9f83151ce39686e14363cb3e5cbb314e55fcd0a162d88d96d,verbatim
++fmd.c,616f41cfc366848b16f2569c37d8f700d432053d2f062382723e2ab602603235,adapted
++fmd.h,ca60b3d712ade74a96426e47fa65df6f49966819cba3aad87aae8c621d752aaa,verbatim
++fmmod.c,d039833fa68dd7cc551adafac33dd2b49e01931ec9feebb1062e2567e7c30fa6,verbatim
++fmmod.h,797315d0229f22bb55072b18827f4c451adb228349504f6acc0f35691eab7f7e,verbatim
++fmsq.c,34fc5ec997992a3f55e1f99315de5c531f010456a255d7fd875e4531e12a61e9,adapted
++fmsq.h,11c3a46ee82c0de5680f731f1ff3f896287a772fe54a992ec22658851315712b,adapted
++functions.c,9e4bcaa7c0720ca77dcc0f5fceb62b6e1dc6f7d1031f78e867fc515145de1e82,verbatim
++functions.h,49c89a605434db31d32b64bf392949c4b2bf8bb29f309edbd4cb9728d80cdf9c,verbatim
++gain.c,827064f1eeda89cc369006c745fc4973ed5b8bfbc8893dc51bda1fb3ea4666f6,verbatim
++gain.h,f8bbf3d1522527db33a55f7e6356d3825b4bad78d167b8a11174101ddab09427,verbatim
++gaussian.c,ef9605baac9e6bdf67e26956d300f9d2afc1bbadadc119c7da2c8ce66271d72f,verbatim
++gaussian.h,9b8cb366f262254d19d8555d9b4b1b94501339ec915dd215ab03263c392dd8b1,verbatim
++gen.c,acadb02b6829e99a5de70d3d0567aa32e7606323966b11c6464a04bb34235935,adapted
++gen.h,24b4c7212dae60d678f2ab2b6a75048f36c989c86014c65ea6133a2a799e1248,adapted
++icfir.c,b756c13654112e503467f255442f88e7662ceffea147b6b4a3fd6f0f867cc99e,verbatim
++icfir.h,d7806b884d39cb813dbba1f4acef14c9eb79fd70bc8f9f8511801713479bf895,verbatim
++iir.c,58decf22580f5cccd2f1502ad064ed58149b56c506e7fb4285690c599b249ea9,verbatim
++iir.h,555fcea2fe2c3d4ea2e557621074ee88793f65b841a0b234a0d63d0bb0687bdc,verbatim
++impulse_cache.c,,retained
++impulse_cache.h,,retained
++iobuffs.c,615c65f39959fd9da6b6d594ef36d334608d42b2c17b40b3162c7d971bd89a7a,adapted
++iobuffs.h,516d47031e8ecfe12bde8926860dfad4e61e8c9c4b9c1098122b00cde60a5692,verbatim
++iqc.c,1a4ff57cb13e056a79ef6f159f4b7123118155deecbad45101b4f2127b64d50d,adapted
++iqc.h,7253501bab81f90ce90f25893915f55c2aefe5127f1a1a5baf1cc9c454651977,adapted
++linux_port.c,,retained
++linux_port.h,,retained
++lmath.c,dc6c59d3024d24c3e27556a56e29b4f37739aa1723b07eed3956db6f45056978,verbatim
++lmath.h,264eab852f1dd159322a1adcc3f47d404ebd7fdfa73e05690cfab647b2e5fe3c,verbatim
++main.c,6692c1c601637ef505014d132da5a41d9abd9a182e8b0f17890afad7c8a554c5,adapted
++main.h,131e291113e081e7597b497ee2e24067184f8d87ee1f68f0710d4562e9805f65,verbatim
++matchedCW.c,0fdf6a07fa17453615e8fa9c6aba453b40f4d541aba80155244b961f6d308a68,verbatim
++matchedCW.h,79f56f51233eeef61f89d478ce6f0732b1fa688955ca9f96f7ff84e5789693bf,verbatim
++meter.c,6a3dabce7b62b8a82e683ff2c545f39a1ca180dc9ddf70ac87557787cd99097b,adapted
++meter.h,4403df8953e73afce6505985e01560292c9e03c7cb42f92c3c2067a924ab3fe1,adapted
++meterlog10.c,681eb1772f2ff92f6221ec9f0eb4673ee61777f1c282e17368c7804942a955b7,verbatim
++meterlog10.h,f55b974436e2f4d6cca20bc872735ad6b11ec6ddb24ab1618b7a96b2280e9f8d,verbatim
++nbp.c,649152276a1cffb707297e6edcfe6aa10352af79a2816f1f01074c0c1da75c55,adapted
++nbp.h,8b2b8203cedc9f6aa812678bd4910b4b38b8dddc86642c66591fd1b68f913295,adapted
++netinterface_stub.c,,retained
++nnet.c,1dd56cb172e17d814b6ef984fbcbdafe69db9eceaa61e17b13ff2a798b968ab3,adapted
++nnet.h,e6aa76ed0737eb8c159b632d93545b93492a70331cf101c44e4c2fd611fe8fe7,adapted
++nnet_profile.h,53e65bfcd065f9e6b538683abc32bad6ce441b8e8e414a234e3f189ea999f781,verbatim
++nnio.c,3d60035638a0e15af43eca4f9cc0faab30c7fef965b665932cddb2656bf0a47a,adapted
++nnio.h,ba42427e9b61e86ffeb4a1a58087c6a8c503d341395a4807f1be5703a61af040,verbatim
++nnr.c,504448711cc122743cb912ad9456b80e0c558e4913cfd57599a8e49fef8cb3ce,adapted
++nnr.h,c12735d4d861090b7e51f1ecba7dccba576dfa96aa554a3a4366e7fb30844957,adapted
++nnr_compat.h,,retained
++nnr_model_0.c,4cf84104a68028a096bb09e488fc2726a2e4707971c35059a40f0abb86a27972,verbatim
++nnr_model_1.c,8f88814d8e6d88037fc54d761add9f7ab3c105f828d0f4cd8c5c91bdf8d80ab5,verbatim
++nnr_model_2.c,60214f21f453aa8effcb68fc6a8ba71e5a99b098af5fcb80eb9ca4562148ac87,verbatim
++nnr_model_3.c,35d19f73b2bde9c29e64e71220e17375a7c07b42ba1654273da7c7056277ee5f,verbatim
++nnrbypass.c,217991fbc5c75dd7c1f77f081a73e699d23941736351a95fd4114e3e66249629,verbatim
++nnrbypass.h,adf0976ae42c77cbf0d5a823904d42aabbd6533a512abbbaf3877ddbef2a1b60,verbatim
++nob.c,3e3fa73a0c91e6dc1a0561b4004e8ada89e37dd46f7eef3b6a1ea274c0962a49,verbatim
++nob.h,55ac47ce9d575c6d6459ea051f4b8721769138f344f057695e7647828278e33b,verbatim
++nobII.c,c4e35c686c1856b684430ebda40e83deca4e4ea9fd840dbe2715f960311d4d97,verbatim
++nobII.h,2136b2fa857321a603cb7b3e0fd940ea96d4c362a7ae8a5259869b0c8fdec694,verbatim
++nurbs.c,0865cadc6cb4b5f2b56ef0e529296d7dadc928c2308038d49e79f40376b20179,verbatim
++nurbs.h,6465434bf7c9dbebb8da2c904063892ca1f7fc4845d87c19218764c59110c9f7,verbatim
++nurbs_fit.c,5d6888e8808705445984a580a63802b253cc205f65574bfd733645a954183ff9,verbatim
++nurbs_fit.h,5770de866cb0f774774f03e27a590cbe2203ae5cde09a1aeeb1bd04d856e6959,verbatim
++nurbs_spline.c,ce8f86fca85e3d01e30fd0ae95e8ea88e9f86639e8395c74fb0139fb3a741d2d,adapted
++nurbs_spline.h,78ad00b675762328d9dea9ebba9a5343ef66db437da200070d877a68d5f68bdf,verbatim
++osctrl.c,2c023d1556cc8258938be66d6c52272e9aacc45fa4b5dcc0321d8fcc8b1136b4,verbatim
++osctrl.h,45eddc6bea58597cd6f1fa36277b053e291486f62fb573254594fed37ad06a27,verbatim
++patchpanel.c,5c62b6a735c4df52b42bd9511371c347bc747ef020eccf47d80febd027dbb166,adapted
++patchpanel.h,f4c44c642e03cc0a49b895546b287584a6f4b8482fa6ff475c6a6375f0eb79c4,adapted
++phrot.c,fac03659ee4fe2f7896dbfc3002b7ea1f58092faf59988bd258cf4bdcbe2eb5e,adapted
++phrot.h,0bc7b6a50a04e4bd74b782b8aba1de986ac48328ae472a8954ff3f3370f4bdc2,adapted
++ps3_abi.h,,retained
++ps_sync_stub.c,,retained
++resample.c,4b4cd55a770507daeb33d98eb44bec1b7bde9fabbafd2223636d20341a061af5,adapted
++resample.h,00c005e4cb0c817e94edcf22a672de02dd8a35c869c1df9b777aab37f8e7ab0f,verbatim
++reshb.c,f1120cf40035c168824f28ef92c4ef7de5a488041cf29fb7f36c5fcd09e359cb,adapted
++reshb.h,3cb8d7e40a7c8d2dd8656d9a2f43e5756354d777b900a8f883ab8d5c57461519,adapted
++resource.h,,retained
++resource1.h,89f232747b850cca2c9b59456c302bde03bca3f69206aa360a0395a4b27cb5d0,verbatim
++rmatch.c,6f735f7ade0d211ac8c91e7facedda437ed5e73f9fed7e84eb4b756b0804980b,verbatim
++rmatch.h,fab8c8b72d69aa04e4c592b1f372ec38274a69d936101a41d3a9a35a443fb0df,verbatim
++rnnr.c,,retained
++rnnr.h,,retained
++sbnr.c,,retained
++sbnr.h,,retained
++sender.c,2c2d1c65b9faf1d7c83fb1527c5863f078ace7b992d0138dec3b666237ea5754,verbatim
++sender.h,e6a001fb24675849f8f6bbf117e0e30186118e96775740ea8603f56c710bfb25,verbatim
++shift.c,a0bb2309755ba21baf64f6357e1904a7fb0def45964e024090c929a030155253,adapted
++shift.h,cb50d017c0c5e72fb4dd4aa8d81fbd91ec38cec0598813fec0a6d78f6054ea11,verbatim
++siphon.c,3d06daf827a414e2062cbadd4ad27c389d43f3b58b8a6adba024d1d540d8deb0,adapted
++siphon.h,b78fe488bba88001fc3c9e4b216412e13b34e510361ec3cc79077021f9f45b13,adapted
++slew.c,587f679e91241251b88e19f53eedd8e297e0e06b618aecb6f20021c80eb79ecf,verbatim
++slew.h,654394ed4a21b6c3e47b0e1f37c33d7f40dd9a1e7f27cde2ba65221dcef70747,verbatim
++snb.c,e659ae4788b0faf20051085655c05df54bad5d7e802a14ba30bd01d03edf6a54,verbatim
++snb.h,26e199e1456f3ee58218d673a32cfef7a625bcfb4a248070bca7b27f3f61d191,verbatim
++snoop.c,1a5ee128d209d5e139ac8a5b9400091bbe92354d5b13be24f683734ef62c6ffe,excluded
++ssql.c,a0e7c7fcd9c33d0257262c2ea1d235483932b664fc6c75a121afece70049f7cb,adapted
++ssql.h,b510cb0e688ef9ede6d521b661a6fe1997099947250151a3f2296a0c561d3288,adapted
++syncbuffs.c,,retained
++syncbuffs.h,,retained
++txgain_stub.c,,retained
++utilities.c,ca2530934b6538d483971a017fdd4535acf7dd9456c1e91a470a78a5b0380367,verbatim
++utilities.h,43e2c00dabd1098822186033b3e44a206d9d9e0021a241029a02c2805d493d0b,verbatim
++varsamp.c,177b89ee73bca430e36bf0900bff6f0205bcf75b6df2cee5426845847fd961a8,adapted
++varsamp.h,e6e05c6812873e89bc2d1e2b18044d3c86e73147f6a2d29da4268035622aeafb,verbatim
++version.c,edf0e321cd1b1420571d751bee3edbf0b9d0ad0cee8477f4a441715148055ab6,verbatim
++version.h,,retained
++wbfm.c,0fe077046f0dc4d224925d83d05391e103129ae92334805654dd7b9353329fff,adapted
++wbfm.h,9ff72ddb8b955b310c8775318158a2a00fd07a79ef930df437d792e19d551e2b,verbatim
++wcpAGC.c,3984d6323b7a60e05b0586a0fa4560d1907fd270ebcf6de2237fad7c2d6b73b5,adapted
++wcpAGC.h,5ac0364c9efb06a3d6021fa9a927398027816356d8e88713282485d145666b9a,adapted
++wdsp.h,03b6dc36419705e9bc08ecad2f2d2f8ef398521720410330f30e014d58c0cafd,excluded
++wdsp_align.h,3ea8098c5b52e58e6b715a5cc0213e771d56815ba8401bf9e18a0c2d64ceb4e8,verbatim
++wdsp_platform.h,7e1d6bbd6d430414d92e98b8171329a6c59c966b7724674cac437910ed7a46a9,adapted
++wdsp_platform_posix.c,5206b401c403cd00c684dfd9380ce76160041ff997a55a4be3270d777472710f,adapted
++wisdom.c,d45647d70544b958da21be7d6f713fe93d1a409fb4720b49237824fa8ca64c7c,verbatim
++zetaHat.c,40433da911f1a081a6e0cd1261f28e5e45c359c169be2b045d4bba0ff088b002,verbatim
++zetaHat.h,87847f2f27a93b63cf5b64a2e141db63132428e0941d665eee830ec093cdc6c1,verbatim
 diff --git a/docs/development/longpath-replay.md b/docs/development/longpath-replay.md
 new file mode 100644
 index 000000000..1e9c6fca6

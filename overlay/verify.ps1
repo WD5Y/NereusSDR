@@ -421,7 +421,7 @@ if (-not $patches) {
     Check-Contains "overlay\patches\0009-models-and-core.patch" "autoAgcFloorCalDb" "WD5Y Auto AGC floor calibration in group 0009"
     Check-Contains "overlay\patches\0009-models-and-core.patch" "txAudioCheckEnabled" "WD5Y TX audio check state in group 0009"
     Check-Contains "overlay\patches\0012-tests.patch" "remoteAutoNullNegotiatesAndRestoresManualMix" "PR #916 remote auto-null test in group 0012"
-    Check-Contains "overlay\patches\0012-tests.patch" "slowCallsNameTheNnrModelThatRan" "PR #916 NNR model slow-call test in group 0012"
+    Check-Contains "overlay\patches\0012-tests.patch" "tst_wdsp210_cfc_compat" "PR #916 CFC/true-peak compatibility test in group 0012"
     Check-Contains "overlay\patches\0014-docs.patch" "source-manifest.csv" "PR #916 source manifest in group 0014"
 }
 

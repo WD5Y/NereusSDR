@@ -1,4 +1,4 @@
-# WD5Y overlay — upstream PR notes (2026.12.21)
+﻿# WD5Y overlay â€” upstream PR notes (2026.12.21)
 
 This branch is the **WD5Y Nereus overlay**: the complete WD5Y tree
 (`2026.12.21-wd5y`) organised as 15 ordered feature groups so J.J. Boyd can
@@ -11,7 +11,7 @@ through one large change.
   `NereusSDR-2026.12.21-wd5y-portable.zip`
 - Complete feature inventory: `overlay/INVENTORY.md`
 - Group map: `overlay/GROUPS.md`
-- Patch series: `overlay/patches/0001-version-and-packaging.patch` …
+- Patch series: `overlay/patches/0001-version-and-packaging.patch` â€¦
   `0015-misc-gui-and-root.patch`
 
 ## Upstream provenance
@@ -48,7 +48,7 @@ helper payload stays.
   group `0015`), keeping `RadioModel` telemetry raw and removing the
   core-wide smoother (`src/core/PaReadingSmoother.h`).
 - **PR #916 (`codex/wdsp-2.2.0-integration`):** integrated in separate WD5Y
-  feature-block commits on `wd5y/2026.12.21` — TAPR WDSP 2.2.0 integration
+  feature-block commits on `wd5y/2026.12.21` â€” TAPR WDSP 2.2.0 integration
   and four bundled NNR models with Voice/CW choices; broadband/floor nulling
   controls, PureSignal feedback, true-peak ALC and four CFC sizes;
   paired-desktop broadband nulling via diversity control v2 (live pair
@@ -91,7 +91,7 @@ helper panels and overlay comments. The relocated `fitNewCanvasPanel` /
 placement combines WD5Y's strip-edge guard with upstream's `!placedBelow`
 once-per-reconcile guard.
 
-## Post-2026.12.20 WD5Y overlay addition — Signal / Max Bin S-meter
+## Post-2026.12.20 WD5Y overlay addition â€” Signal / Max Bin S-meter
 
 A WD5Y-original, right-click-selectable fifth S-meter mode carried by the
 overlay patch series (groups `0001`, `0008`, `0009`, `0010`, `0012`, `0015`;
@@ -129,7 +129,7 @@ WDSP hooks retained.
 
 ## What's new in 2026.12.19-over-2026.12.17
 
-1. **PA voltage/current reading smoothing** — overlay groups `0008`, `0009`,
+1. **PA voltage/current reading smoothing** â€” overlay groups `0008`, `0009`,
    `0012`.
    - `src/core/PaReadingSmoother.h` (new) plus `RadioModel` state
      (`m_paVoltsSmoother`, `m_paCurrentSmoother`, `m_paVoltsSmoothed`,
@@ -144,18 +144,18 @@ WDSP hooks retained.
    - `tests/tst_pa_reading_smoother.cpp`: first-sample exactness, 250 ms
      response, sparse-gap snap, reset, RadioModel volts/current and
      voltage-only change signal.
-2. **Text and text box items** — overlay groups `0002`, `0003`, `0014`.
+2. **Text and text box items** â€” overlay groups `0002`, `0003`, `0014`.
    - WaveNode items window (`WaveNodeItemsDialog.*`, `WaveNodeApplet.*`): the
      catalog adds **Text** (plain `TEXTOVERLAY` label) and **Text box**
-     (`TEXTOVERLAY` with a filled background box); **Edit text / box…** (or
+     (`TEXTOVERLAY` with a filled background box); **Edit text / boxâ€¦** (or
      double-click) edits text, font size, text colour, background box on/off
      and box colour; `SOLID` background panels edit colour and `TEXT` readouts
-     edit label/size/colour. Arrange mode also offers **Edit text / box…** and
+     edit label/size/colour. Arrange mode also offers **Edit text / boxâ€¦** and
      **Delete selected item**.
    - Ordinary containers (`ContainerSettingsDialog.*`,
      `ContainerContentHost.cpp`): **Add > Indicators** offers **Text** and
      **Text box** beside the existing Text Readout and Text Overlay; item
-     right-click **Edit text / box…** opens Container Settings on that entry
+     right-click **Edit text / boxâ€¦** opens Container Settings on that entry
      and Remove deletes it.
    - Edits are stored in the existing container/face records and overrides; no
      new settings keys or radio wire fields.
@@ -169,21 +169,21 @@ and never overlap.
 
 | # | Patch | Files | What it covers |
 |---|---|---:|---|
-| 0001 | `0001-version-and-packaging.patch` | 67 | Version/title bumps, MSI + portable packaging, docs staging, build/export lists, release notes, licences, root README/WD5Y notes |
+| 0001 | `0001-version-and-packaging.patch` | 74 | Version/title bumps, MSI + portable packaging, docs staging, build/export lists, release notes, licences, root README/WD5Y notes |
 | 0002 | `0002-containers-and-workspace.patch` | 55 | Containers, edge strips, workspace profiles, locks, minimums, width anchor, WaveNode items menu action, container text/text-box add and quick edit |
 | 0003 | `0003-wavenode.patch` | 19 | Native WaveNode panel, faces, readouts, USB reader, Output Spectrum, SWR protect test, WaveNode items dialog (Text / Text box catalog and editor) |
 | 0004 | `0004-hf-auto.patch` | 12 | Palstar HF-Auto panel, controls, MMIO bridge, tuner follow |
 | 0005 | `0005-helpers-and-scripts.patch` | 8 | Helper runtime/supervision, start/exit scripts, station helper options |
 | 0006 | `0006-rx-tx-applets.patch` | 15 | RX/TX applets, stage badges, chain sections, RF/Tune power rows |
-| 0007 | `0007-audio-and-dsp.patch` | 31 | RX/TX EQ, CFC, live waveforms, Power Hold, StageGuard, Audio Engine/TX channel audio tools |
+| 0007 | `0007-audio-and-dsp.patch` | 32 | RX/TX EQ, CFC, live waveforms, Power Hold, StageGuard, Audio Engine/TX channel audio tools |
 | 0008 | `0008-chrome-and-status.patch` | 19 | Main window integration, VFO flag, station/status chrome, 10 Hz PA tile pacing |
-| 0009 | `0009-models-and-core.patch` | 190 | RadioModel, calibration, Anvelina PureSignal/DX outputs, OC matrix, audio engine, PA reading smoother, Core helpers |
+| 0009 | `0009-models-and-core.patch` | 206 | RadioModel, calibration, Anvelina PureSignal/DX outputs, OC matrix, audio engine, PA reading smoother, Core helpers, PR #916 model/station wiring |
 | 0010 | `0010-meters-and-presets.patch` | 23 | Meter items, presets, legacy items, WaveNode per-item fit/Arrange |
 | 0011 | `0011-setup-and-dialogs.patch` | 33 | Setup pages and dialogs, OC Outputs, PA Gain/Auto-Calibrate, hardware pages |
-| 0012 | `0012-tests.patch` | 222 | Unit/regression tests, including `tst_pa_reading_smoother` and container/WaveNode workflows |
-| 0013 | `0013-third-party.patch` | 88 | Vendored WDSP/FFTW/helper payloads and shipped container-face files |
-| 0014 | `0014-docs.patch` | 46 | Architecture, manual, handoff and operator documentation |
-| 0015 | `0015-misc-gui-and-root.patch` | 262 | Remaining GUI files and root assets |
+| 0012 | `0012-tests.patch` | 383 | Unit/regression tests, including `tst_pa_reading_smoother`, PR #916 test suites and container/WaveNode workflows |
+| 0013 | `0013-third-party.patch` | 213 | Vendored WDSP/FFTW/helper payloads, PR #916 WDSP 2.2.0 integration and shipped container-face files |
+| 0014 | `0014-docs.patch` | 56 | Architecture, manual, handoff, WDSP 2.2.0 verification records and operator documentation |
+| 0015 | `0015-misc-gui-and-root.patch` | 292 | Remaining GUI files and root assets |
 
 See `overlay/GROUPS.md` for the detailed per-feature notes (PA Gain,
 Anvelina DX outputs, WaveNode SWR protect, text/text boxes, PA smoothing, etc.)
@@ -241,13 +241,14 @@ its old path as well as added at its new one.
 ## Verification
 
 - Release build: Visual Studio 18 2026, x64, Release.
-- `overlay/verify.ps1`: passes all 301 WD5Y marker and patch-series checks
+- `overlay/verify.ps1`: passes all 416 WD5Y marker and patch-series checks
   (including upstream 2026.12.2 merge preservation, PA smoothing and
   text/text-box checks).
-- `overlay/patches/0001`–`0015` apply to `9cf603d51` and reconstruct the WD5Y
+- `overlay/patches/0001`â€“`0015` apply to `9cf603d51` and reconstruct the WD5Y
   tree; `overlay/INVENTORY.md` and `overlay/GROUPS.md` match the exported
   series.
 - Bench: PA voltage/current smoothing confirmed on the Anvelina Pro 3;
   text/text-box add, edit and delete verified in WaveNode and containers.
 - Packaging: MSI and portable ZIP built from this tree with helpers, container
   files and docs; the staged binaries match the Release build.
+

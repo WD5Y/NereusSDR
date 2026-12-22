@@ -231,7 +231,7 @@ index d4149f323..2c32edaa3 100644
      // What Reset to Smooth Defaults asks before it runs. The Setup
      // description's row carries the same question (its `confirm`).
 diff --git a/src/gui/setup/DspSetupPages.cpp b/src/gui/setup/DspSetupPages.cpp
-index 1fa31f82a..b9164493d 100644
+index 1fa31f82a..ad0312a17 100644
 --- a/src/gui/setup/DspSetupPages.cpp
 +++ b/src/gui/setup/DspSetupPages.cpp
 @@ -537,6 +537,18 @@ void AgcAlcSetupPage::rebuildForActiveSlice()
@@ -270,6 +270,15 @@ index 1fa31f82a..b9164493d 100644
  
      // ── Custom-mode gating ───────────────────────────────────────────────────
      // From Thetis v2.10.3.13 setup.cs:5046-5076 — CustomRXAGCEnabled
+@@ -1955,6 +1977,8 @@ void NrAnfSetupPage::rebuildForActiveSlice()
+                                     QStringLiteral("dsp.nrAnf.nnrRunning")}},
+             {"nnrModelsReadback", {QStringLiteral("dsp.nrAnf.nnrStandardAvailable"),
+                                    QStringLiteral("dsp.nrAnf.nnrPremiumAvailable"),
++                                   QStringLiteral("dsp.nrAnf.nnrModel2Available"),
++                                   QStringLiteral("dsp.nrAnf.nnrModel3Available"),
+                                    QStringLiteral("dsp.nrAnf.nnrActualModelSlot")}},
+             {"nnrRateLatencyReadback", {QStringLiteral("dsp.nrAnf.nnrDspRateHz"),
+                                         QStringLiteral("dsp.nrAnf.nnrNetworkRateHz"),
 diff --git a/src/gui/setup/DspSetupPages.h b/src/gui/setup/DspSetupPages.h
 index d8c860ac2..a68b41216 100644
 --- a/src/gui/setup/DspSetupPages.h

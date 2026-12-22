@@ -4273,7 +4273,7 @@ index 606e5a12e..7c9be81cf 100644
  
    real2iq.c
 diff --git a/third_party/wdsp/CMakeLists.txt b/third_party/wdsp/CMakeLists.txt
-index 0e16474a6..0a257d486 100644
+index 0e16474a6..77a8e653a 100644
 --- a/third_party/wdsp/CMakeLists.txt
 +++ b/third_party/wdsp/CMakeLists.txt
 @@ -1,19 +1,18 @@
@@ -4310,7 +4310,7 @@ index 0e16474a6..0a257d486 100644
      src/apfshadow.c
      src/bandpass.c
      src/calcc.c
-@@ -49,15 +49,14 @@ set(WDSP_SOURCES
+@@ -49,15 +49,15 @@ set(WDSP_SOURCES
      src/fmd.c
      src/fmmod.c
      src/fmsq.c
@@ -4319,15 +4319,16 @@ index 0e16474a6..0a257d486 100644
      src/gaussian.c
      src/gen.c
      src/icfir.c
-     src/iir.c
--    src/impulse_cache.c
+-    src/iir.c
+     src/impulse_cache.c
++    src/iir.c
      src/iobuffs.c
      src/iqc.c
 -    src/linux_port.c
      src/lmath.c
      src/main.c
      src/matchedCW.c
-@@ -68,8 +67,11 @@ set(WDSP_SOURCES
+@@ -68,8 +68,11 @@ set(WDSP_SOURCES
      src/nnet.c
      src/nnio.c
      src/nnr.c
@@ -4339,7 +4340,7 @@ index 0e16474a6..0a257d486 100644
      src/nob.c
      src/nobII.c
      src/nurbs.c
-@@ -89,6 +91,7 @@ set(WDSP_SOURCES
+@@ -89,6 +92,7 @@ set(WDSP_SOURCES
      src/siphon.c
      src/slew.c
      src/snb.c
@@ -4347,7 +4348,7 @@ index 0e16474a6..0a257d486 100644
      src/ssql.c
      src/syncbuffs.c
      src/txgain_stub.c
-@@ -101,9 +104,10 @@ set(WDSP_SOURCES
+@@ -101,9 +105,10 @@ set(WDSP_SOURCES
      src/zetaHat.c
  )
  
@@ -4361,7 +4362,7 @@ index 0e16474a6..0a257d486 100644
  endif()
  
  add_library(wdsp_static STATIC ${WDSP_SOURCES})
-@@ -113,40 +117,26 @@ target_include_directories(wdsp_static
+@@ -113,40 +118,26 @@ target_include_directories(wdsp_static
  )
  
  # Retained NR3 and NR4 backends:
@@ -4408,7 +4409,7 @@ index 0e16474a6..0a257d486 100644
      if(CMAKE_C_COMPILER_ID MATCHES "Clang|GNU|AppleClang")
          target_compile_options(wdsp_static PRIVATE
              "-include${CMAKE_CURRENT_BINARY_DIR}/specbleach_compat/specbleach_compat.h")
-@@ -156,7 +146,7 @@ typedef SpectralBleachAdaptiveParameters SpectralBleachParameters;
+@@ -156,7 +147,7 @@ typedef SpectralBleachAdaptiveParameters SpectralBleachParameters;
      endif()
  endif()
  
@@ -4417,7 +4418,7 @@ index 0e16474a6..0a257d486 100644
  if(FFTW3_INCLUDE_DIRS)
      target_include_directories(wdsp_static PRIVATE ${FFTW3_INCLUDE_DIRS})
  endif()
-@@ -164,9 +154,12 @@ if(FFTW3_LIBRARIES)
+@@ -164,9 +155,14 @@ if(FFTW3_LIBRARIES)
      target_link_libraries(wdsp_static PUBLIC ${FFTW3_LIBRARIES})
  endif()
  
@@ -4425,13 +4426,15 @@ index 0e16474a6..0a257d486 100644
 +# Static build: WDSP_API/PORT are empty (no dllexport)
  target_compile_definitions(wdsp_static PRIVATE
      WDSP_STATIC_BUILD
++    NNET_NSLOTS=4
++    $<$<BOOL:${NEREUS_BUILD_TESTS}>:NEREUS_BUILD_TESTS>
 +    "PORT="
 +    "WDSP_API="
 +    "WDSP_BUILD"
  )
  
  # Platform-specific configuration
-@@ -176,78 +169,18 @@ if(WIN32)
+@@ -176,78 +172,18 @@ if(WIN32)
          _CRT_SECURE_NO_WARNINGS
          _USE_MATH_DEFINES
      )
@@ -4515,7 +4518,7 @@ index 0e16474a6..0a257d486 100644
 -        "$<$<C_COMPILER_ID:Clang,AppleClang>:-Wno-parentheses>"
 -)
 diff --git a/third_party/wdsp/src/RXA.c b/third_party/wdsp/src/RXA.c
-index e1834eba7..fd3398306 100644
+index e1834eba7..b373c0e7b 100644
 --- a/third_party/wdsp/src/RXA.c
 +++ b/third_party/wdsp/src/RXA.c
 @@ -20,10 +20,14 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
@@ -4872,7 +4875,7 @@ index e1834eba7..fd3398306 100644
  	rxa[channel].emnr.p = create_emnr (
  		0,												// run
  		0,												// position
-@@ -350,20 +437,26 @@ void create_rxa (int channel)
+@@ -350,21 +437,29 @@ void create_rxa (int channel)
  		0,												// npe_method
  		1);												// ae_run
  
@@ -4890,9 +4893,10 @@ index e1834eba7..fd3398306 100644
 -		2,												// overlap
 -		1,												// lookahead
  		-25.0,											// mask floor
--		1);												// output mode, 1=>(q=0.0)
-+		0);												// output mode, 0 => (Q=I)
-+
++		// Preserve NereusSDR's diagnostic default (TAPR 2.10 RXA.c:414).
++		// TAPR 2.2.0 default: output mode, 0 => (Q=I)
+ 		1);												// output mode, 1=>(q=0.0)
+ 
 +	rxa[channel].nnrbypass.p = create_nnrbypass (
 +		0,                                              // run
 +		ch[channel].dsp_size,							// buffer size
@@ -4903,10 +4907,11 @@ index e1834eba7..fd3398306 100644
 +		3000.0,                                         // f_high
 +		ch[channel].dsp_rate,							// samplerate
 +		1.0);                                           // gain
- 
++
  	// Retained Nereus NR3/NR4 stages.
  	rxa[channel].rnnr.p = create_rnnr (
-@@ -375,7 +468,6 @@ void create_rxa (int channel)
+ 		0, 0, ch[channel].dsp_size,
+@@ -375,7 +470,6 @@ void create_rxa (int channel)
  		rxa[channel].midbuff, rxa[channel].midbuff,
  		ch[channel].dsp_rate);
  
@@ -4914,7 +4919,7 @@ index e1834eba7..fd3398306 100644
  	rxa[channel].agc.p = create_wcpagc (
  		1,												// run
  		3,												// mode
-@@ -397,11 +489,10 @@ void create_rxa (int channel)
+@@ -397,11 +491,10 @@ void create_rxa (int channel)
  		5.0,											// pop_ratio
  		1,												// hang_enable
  		0.500,											// tau_hang_backmult
@@ -4927,7 +4932,7 @@ index e1834eba7..fd3398306 100644
  	rxa[channel].agcmeter.p = create_meter (
  		1,												// run
  		0,												// optional pointer to another 'run'
-@@ -415,14 +506,13 @@ void create_rxa (int channel)
+@@ -415,14 +508,13 @@ void create_rxa (int channel)
  		RXA_AGC_AV,										// index for average value
  		RXA_AGC_PK,										// index for peak value
  		RXA_AGC_GAIN,									// index for gain value
@@ -4945,7 +4950,7 @@ index e1834eba7..fd3398306 100644
  		0,												// flag for minimum phase
  		rxa[channel].midbuff,							// pointer to input buffer
  		rxa[channel].midbuff,							// pointer to output buffer
-@@ -432,7 +522,6 @@ void create_rxa (int channel)
+@@ -432,7 +524,6 @@ void create_rxa (int channel)
  		1,												// wintype
  		1.0);											// gain
  
@@ -4953,7 +4958,7 @@ index e1834eba7..fd3398306 100644
  	rxa[channel].sip1.p = create_siphon (
  		1,												// run - needed only for phase display
  		0,												// position
-@@ -444,7 +533,6 @@ void create_rxa (int channel)
+@@ -444,7 +535,6 @@ void create_rxa (int channel)
  		4096,											// fft size for spectrum
  		0);												// specmode
  
@@ -4961,7 +4966,7 @@ index e1834eba7..fd3398306 100644
  	rxa[channel].cbl.p = create_cbl (
  		0,												// run - needed only if set to ON
  		ch[channel].dsp_size,							// buffer size
-@@ -454,7 +542,6 @@ void create_rxa (int channel)
+@@ -454,7 +544,6 @@ void create_rxa (int channel)
  		ch[channel].dsp_rate,							// sample rate
  		0.02);											// tau
  
@@ -4969,7 +4974,7 @@ index e1834eba7..fd3398306 100644
  	rxa[channel].doublepole.p = create_doublepole (
  		0,												// run
  		0,												// position
-@@ -467,7 +554,6 @@ void create_rxa (int channel)
+@@ -467,7 +556,6 @@ void create_rxa (int channel)
  		2.0,											// gain
  		2 );											// mode
  
@@ -4977,7 +4982,7 @@ index e1834eba7..fd3398306 100644
  	rxa[channel].matched.p = create_matched (
  		0,												// run
  		0,												// position
-@@ -480,7 +566,6 @@ void create_rxa (int channel)
+@@ -480,7 +568,6 @@ void create_rxa (int channel)
  		2.0,											// gain
  		2 );											// mode
  
@@ -4985,7 +4990,7 @@ index e1834eba7..fd3398306 100644
  	rxa[channel].gaussian.p = create_gaussian (
  		0,												// run
  		0,												// position
-@@ -495,10 +580,9 @@ void create_rxa (int channel)
+@@ -495,10 +582,9 @@ void create_rxa (int channel)
  		3.0,											// nsigma
  		2 );											// mode
  
@@ -4997,7 +5002,7 @@ index e1834eba7..fd3398306 100644
  		rxa[channel].midbuff,							// pointer to input buffer
  		rxa[channel].midbuff,							// pointer to output buffer
  		ch[channel].dsp_rate,							// sample rate
-@@ -508,7 +592,6 @@ void create_rxa (int channel)
+@@ -508,7 +594,6 @@ void create_rxa (int channel)
  		4,												// number of stages
  		1);												// design
  
@@ -5005,7 +5010,7 @@ index e1834eba7..fd3398306 100644
  	{
  		int def_enable[2] = {1, 1};
  		double def_freq[2] = {2125.0, 2295.0};
-@@ -528,7 +611,6 @@ void create_rxa (int channel)
+@@ -528,7 +613,6 @@ void create_rxa (int channel)
  			4 );										// number of stages
  	}
  
@@ -5013,7 +5018,7 @@ index e1834eba7..fd3398306 100644
  	rxa[channel].apfshadow.p = create_apfshadow (
  		0,												// selection
  		0,												// run
-@@ -536,7 +618,6 @@ void create_rxa (int channel)
+@@ -536,7 +620,6 @@ void create_rxa (int channel)
  		100.0,											// bandwidth
  		2.0 );											// gain
  
@@ -5021,7 +5026,7 @@ index e1834eba7..fd3398306 100644
  	rxa[channel].ssql.p = create_ssql (
  		0,												// run
  		ch[channel].dsp_size,							// size
-@@ -551,9 +632,8 @@ void create_rxa (int channel)
+@@ -551,9 +634,8 @@ void create_rxa (int channel)
  		0.08,											// window threshold
  		0.8197,											// trigger threshold
  		2400,											// ring size for f_to_v converter
@@ -5032,7 +5037,7 @@ index e1834eba7..fd3398306 100644
  	rxa[channel].panel.p = create_panel (
  		channel,										// channel number
  		1,												// run
-@@ -566,63 +646,57 @@ void create_rxa (int channel)
+@@ -566,63 +648,57 @@ void create_rxa (int channel)
  		3,												// 3 for I and Q
  		0);												// no copy
  
@@ -5140,7 +5145,7 @@ index e1834eba7..fd3398306 100644
  }
  
  void flush_rxa (int channel)
-@@ -630,38 +704,44 @@ void flush_rxa (int channel)
+@@ -630,38 +706,44 @@ void flush_rxa (int channel)
  	memset (rxa[channel].inbuff,  0, 1 * ch[channel].dsp_insize  * sizeof (complex));
  	memset (rxa[channel].outbuff, 0, 1 * ch[channel].dsp_outsize * sizeof (complex));
  	memset (rxa[channel].midbuff, 0, 2 * ch[channel].dsp_size    * sizeof (complex));
@@ -5217,7 +5222,7 @@ index e1834eba7..fd3398306 100644
  }
  
  // NereusSDR (2026-10-22): the NR stages that run at this position, as
-@@ -670,9 +750,9 @@ void flush_rxa (int channel)
+@@ -670,9 +752,9 @@ void flush_rxa (int channel)
  static int rxa_nr_stages (int channel, int pos)
  {
  	int stages = 0;
@@ -5229,7 +5234,24 @@ index e1834eba7..fd3398306 100644
  		stages |= WDSP_NR_STAGE_EMNR;
  	if (rxa[channel].rnnr.p->run && rxa[channel].rnnr.p->position == pos)
  		stages |= WDSP_NR_STAGE_RNNR;
-@@ -698,109 +778,169 @@ static int rxa_nr_limit_bits (int before, int after)
+@@ -689,118 +771,199 @@ static int rxa_nr_limit_bits (int before, int after)
+ 	int bits;
+ 	if (before == after) return 0;
+ 	bits = WDSP_NR_NNR_LIMIT_APPLIED;
+-	if ((before & 3) == 1) bits |= WDSP_NR_NNR_FROM_STANDARD;
+-	if ((before & 3) == 2) bits |= WDSP_NR_NNR_FROM_PREMIUM;
+-	if ((after & 3) == 1) bits |= WDSP_NR_NNR_TO_STANDARD;
+-	if ((after & 3) == 2) bits |= WDSP_NR_NNR_TO_PREMIUM;
++	if ((before & 7) == 1) bits |= WDSP_NR_NNR_FROM_STANDARD;
++	if ((before & 7) == 2) bits |= WDSP_NR_NNR_FROM_PREMIUM;
++	if ((before & 7) == 3) bits |= WDSP_NR_NNR_FROM_MODEL2;
++	if ((before & 7) == 4) bits |= WDSP_NR_NNR_FROM_MODEL3;
++	if ((after & 7) == 1) bits |= WDSP_NR_NNR_TO_STANDARD;
++	if ((after & 7) == 2) bits |= WDSP_NR_NNR_TO_PREMIUM;
++	if ((after & 7) == 3) bits |= WDSP_NR_NNR_TO_MODEL2;
++	if ((after & 7) == 4) bits |= WDSP_NR_NNR_TO_MODEL3;
+ 	return bits;
+ }
  
  void xrxa (int channel)
  {
@@ -5253,6 +5275,27 @@ index e1834eba7..fd3398306 100644
 -	xeqp (rxa[channel].eqp.p);
 -	xanf (rxa[channel].anf.p, 0);
 +	int nr_ok = RXAnrMode (rxa[channel].mode);
++	int nnr_before = nnr_log_state (rxa[channel].nnr.p);
++	int nnr_pre_stage[2] = {
++		nnr_log_stage (rxa[channel].nnr.p, 0),
++		nnr_log_stage (rxa[channel].nnr.p, 1)
++	};
++	int nnr_limit_bits[2] = {0, 0};
++	int nnr_extra_stage[2] = {0, 0};
++	// Model changes can switch the training-band bypass. Apply a pending
++	// limit at the start of the block so both ends of the bypass see the
++	// same model throughout, and report the change in the NR call group.
++	nnr_sync_limit (rxa[channel].nnr.p, channel);
++	if (nnr_log_state (rxa[channel].nnr.p) != nnr_before)
++	{
++		int p, stage0 = nnr_log_stage (rxa[channel].nnr.p, 0);
++		int stage1 = nnr_log_stage (rxa[channel].nnr.p, 1);
++		p = (nnr_pre_stage[0] || stage0) ? 0
++		  : (nnr_pre_stage[1] || stage1) ? 1 : 0;
++		nnr_limit_bits[p] =
++			rxa_nr_limit_bits (nnr_before, nnr_log_state (rxa[channel].nnr.p));
++		nnr_extra_stage[p] = nnr_pre_stage[p];
++	}
 +	xshift        (rxa[channel].shift.p          );
 +	xHBResampler  (rxa[channel].rsmpin.p         );
 +	xgen          (rxa[channel].gen0.p           );
@@ -5292,11 +5335,12 @@ index e1834eba7..fd3398306 100644
 +	}
  	{
  		const long long nr_start = WdspNrCallStart ();
- 		const int nr_stages = rxa_nr_stages (channel, 0);
- 		const int nnr_state = nnr_log_state (rxa[channel].nnr.p);
+-		const int nr_stages = rxa_nr_stages (channel, 0);
+-		const int nnr_state = nnr_log_state (rxa[channel].nnr.p);
 -		xanr (rxa[channel].anr.p, 0);
 -		xemnr (rxa[channel].emnr.p, 0);
 -		xnnr (rxa[channel].nnr.p, 0);
++		const int nr_stages = rxa_nr_stages (channel, 0) | nnr_extra_stage[0];
 +		if (nr_ok)
 +		{
 +			xnnr (rxa[channel].nnr.p, 0);
@@ -5304,12 +5348,10 @@ index e1834eba7..fd3398306 100644
 +		}
  		xrnnr (rxa[channel].rnnr.p, 0);
  		xsbnr (rxa[channel].sbnr.p, 0);
- 		WdspNrCallEnd (channel, nr_start,
- 			nr_stages | rxa_nr_limit_bits (nnr_state, nnr_log_state (rxa[channel].nnr.p)));
- 	}
--	xbandpass (rxa[channel].bp1.p, 0);
--	xwcpagc (rxa[channel].agc.p);
--	xanf (rxa[channel].anf.p, 1);
+-		WdspNrCallEnd (channel, nr_start,
+-			nr_stages | rxa_nr_limit_bits (nnr_state, nnr_log_state (rxa[channel].nnr.p)));
++		WdspNrCallEnd (channel, nr_start, nr_stages | nnr_limit_bits[0]);
++	}
 +	xbandpass     (rxa[channel].bp1.p,        0  );
 +	rxa_probe     (channel, 1, rxa[channel].midbuff);
 +	// Pre-AGC placement: the AGC (and post-AGC NR) sees the curve, which is
@@ -5332,14 +5374,18 @@ index e1834eba7..fd3398306 100644
 +		xanf          (rxa[channel].anf.p,        1  );
 +		xanr          (rxa[channel].anr.p,        1  );
 +		xemnr         (rxa[channel].emnr.p,       1  );
-+	}
+ 	}
+-	xbandpass (rxa[channel].bp1.p, 0);
+-	xwcpagc (rxa[channel].agc.p);
+-	xanf (rxa[channel].anf.p, 1);
  	{
  		const long long nr_start = WdspNrCallStart ();
- 		const int nr_stages = rxa_nr_stages (channel, 1);
- 		const int nnr_state = nnr_log_state (rxa[channel].nnr.p);
+-		const int nr_stages = rxa_nr_stages (channel, 1);
+-		const int nnr_state = nnr_log_state (rxa[channel].nnr.p);
 -		xanr (rxa[channel].anr.p, 1);
 -		xemnr (rxa[channel].emnr.p, 1);
 -		xnnr(rxa[channel].nnr.p, 1);
++		const int nr_stages = rxa_nr_stages (channel, 1) | nnr_extra_stage[1];
 +		if (nr_ok)
 +		{
 +			xnnr (rxa[channel].nnr.p, 1);
@@ -5347,22 +5393,10 @@ index e1834eba7..fd3398306 100644
 +		}
  		xrnnr (rxa[channel].rnnr.p, 1);
  		xsbnr (rxa[channel].sbnr.p, 1);
- 		WdspNrCallEnd (channel, nr_start,
- 			nr_stages | rxa_nr_limit_bits (nnr_state, nnr_log_state (rxa[channel].nnr.p)));
- 	}
--	xbandpass (rxa[channel].bp1.p, 1);
--	xmeter (rxa[channel].agcmeter.p);
--	xsiphon (rxa[channel].sip1.p, 0);
--	xcbl (rxa[channel].cbl.p);
--	xdoublepole (rxa[channel].doublepole.p, 0);
--	xmatched (rxa[channel].matched.p, 0);
--	xgaussian (rxa[channel].gaussian.p, 0);
--	xspeak (rxa[channel].speak.p);
--	xmpeak (rxa[channel].mpeak.p);
--	xssql (rxa[channel].ssql.p);
--	xpanel (rxa[channel].panel.p);
--	xamsq (rxa[channel].amsq.p);
--	xresample (rxa[channel].rsmpout.p);
+-		WdspNrCallEnd (channel, nr_start,
+-			nr_stages | rxa_nr_limit_bits (nnr_state, nnr_log_state (rxa[channel].nnr.p)));
++		WdspNrCallEnd (channel, nr_start, nr_stages | nnr_limit_bits[1]);
++	}
 +	rxa_probe     (channel, 4, rxa[channel].midbuff);
 +	xbandpass     (rxa[channel].bp1.p,        1  );
 +	rxa_probe     (channel, 5, rxa[channel].midbuff);
@@ -5400,7 +5434,20 @@ index e1834eba7..fd3398306 100644
 +		rxView[channel].peaks[4] = viewPeak (rxa[channel].outbuff, ch[channel].dsp_outsize);
 +		++rxView[channel].sequence;
 +		rxView[channel].requested = 0;
-+	}
+ 	}
+-	xbandpass (rxa[channel].bp1.p, 1);
+-	xmeter (rxa[channel].agcmeter.p);
+-	xsiphon (rxa[channel].sip1.p, 0);
+-	xcbl (rxa[channel].cbl.p);
+-	xdoublepole (rxa[channel].doublepole.p, 0);
+-	xmatched (rxa[channel].matched.p, 0);
+-	xgaussian (rxa[channel].gaussian.p, 0);
+-	xspeak (rxa[channel].speak.p);
+-	xmpeak (rxa[channel].mpeak.p);
+-	xssql (rxa[channel].ssql.p);
+-	xpanel (rxa[channel].panel.p);
+-	xamsq (rxa[channel].amsq.p);
+-	xresample (rxa[channel].rsmpout.p);
  }
  
  void setInputSamplerate_rxa (int channel)
@@ -5463,7 +5510,7 @@ index e1834eba7..fd3398306 100644
  	setSamplerate_gen (rxa[channel].gen0.p, ch[channel].dsp_rate);
  	setSamplerate_meter (rxa[channel].adcmeter.p, ch[channel].dsp_rate);
  	setSamplerate_nbp (rxa[channel].nbp0.p, ch[channel].dsp_rate);
-@@ -809,7 +949,7 @@ void setDSPSamplerate_rxa (int channel)
+@@ -809,7 +972,7 @@ void setDSPSamplerate_rxa (int channel)
  	setSamplerate_sender (rxa[channel].sender.p, ch[channel].dsp_rate);
  	setSamplerate_amsq (rxa[channel].amsq.p, ch[channel].dsp_rate);
  	setSamplerate_amd (rxa[channel].amd.p, ch[channel].dsp_rate);
@@ -5472,7 +5519,7 @@ index e1834eba7..fd3398306 100644
  	setSamplerate_fmd (rxa[channel].fmd.p, ch[channel].dsp_rate);
  	setBuffers_fmsq (rxa[channel].fmsq.p, rxa[channel].midbuff, rxa[channel].midbuff, getFMDpAudio (channel));
  	setSamplerate_fmsq (rxa[channel].fmsq.p, ch[channel].dsp_rate);
-@@ -819,6 +959,7 @@ void setDSPSamplerate_rxa (int channel)
+@@ -819,6 +982,7 @@ void setDSPSamplerate_rxa (int channel)
  	setSamplerate_anr (rxa[channel].anr.p, ch[channel].dsp_rate);
  	setSamplerate_emnr (rxa[channel].emnr.p, ch[channel].dsp_rate);
  	setSamplerate_nnr (rxa[channel].nnr.p, ch[channel].dsp_rate);
@@ -5480,7 +5527,7 @@ index e1834eba7..fd3398306 100644
  	setSamplerate_rnnr (rxa[channel].rnnr.p, ch[channel].dsp_rate);
  	setSamplerate_sbnr (rxa[channel].sbnr.p, ch[channel].dsp_rate);
  	setSamplerate_bandpass (rxa[channel].bp1.p, ch[channel].dsp_rate);
-@@ -833,28 +974,25 @@ void setDSPSamplerate_rxa (int channel)
+@@ -833,28 +997,25 @@ void setDSPSamplerate_rxa (int channel)
  	setSamplerate_mpeak (rxa[channel].mpeak.p, ch[channel].dsp_rate);
  	setSamplerate_ssql (rxa[channel].ssql.p, ch[channel].dsp_rate);
  	setSamplerate_panel (rxa[channel].panel.p, ch[channel].dsp_rate);
@@ -5520,7 +5567,7 @@ index e1834eba7..fd3398306 100644
  	setBuffers_gen (rxa[channel].gen0.p, rxa[channel].midbuff, rxa[channel].midbuff);
  	setSize_gen (rxa[channel].gen0.p, ch[channel].dsp_size);
  	setBuffers_meter (rxa[channel].adcmeter.p, rxa[channel].midbuff);
-@@ -887,8 +1025,10 @@ void setDSPBuffsize_rxa (int channel)
+@@ -887,8 +1048,10 @@ void setDSPBuffsize_rxa (int channel)
  	setSize_anr (rxa[channel].anr.p, ch[channel].dsp_size);
  	setBuffers_emnr (rxa[channel].emnr.p, rxa[channel].midbuff, rxa[channel].midbuff);
  	setSize_emnr (rxa[channel].emnr.p, ch[channel].dsp_size);
@@ -5533,7 +5580,7 @@ index e1834eba7..fd3398306 100644
  	setBuffers_rnnr (rxa[channel].rnnr.p, rxa[channel].midbuff, rxa[channel].midbuff);
  	setSize_rnnr (rxa[channel].rnnr.p, ch[channel].dsp_size);
  	setBuffers_sbnr (rxa[channel].sbnr.p, rxa[channel].midbuff, rxa[channel].midbuff);
-@@ -917,204 +1057,238 @@ void setDSPBuffsize_rxa (int channel)
+@@ -917,204 +1080,238 @@ void setDSPBuffsize_rxa (int channel)
  	setSize_ssql (rxa[channel].ssql.p, ch[channel].dsp_size);
  	setBuffers_panel (rxa[channel].panel.p, rxa[channel].midbuff, rxa[channel].midbuff);
  	setSize_panel (rxa[channel].panel.p, ch[channel].dsp_size);
@@ -5867,7 +5914,7 @@ index e1834eba7..fd3398306 100644
  
  PORT
  void RXASetPassband (int channel, double f_low, double f_high)
-@@ -1125,9 +1299,12 @@ void RXASetPassband (int channel, double f_low, double f_high)
+@@ -1125,9 +1322,12 @@ void RXASetPassband (int channel, double f_low, double f_high)
  }
  
  PORT
@@ -5882,7 +5929,7 @@ index e1834eba7..fd3398306 100644
  	RXANBPSetNC					(channel, nc);
  	RXABPSNBASetNC				(channel, nc);
  	SetRXABandpassNC			(channel, nc);
-@@ -1135,6 +1312,20 @@ void RXASetNC (int channel, int nc)
+@@ -1135,6 +1335,20 @@ void RXASetNC (int channel, int nc)
  	SetRXAFMNCde				(channel, nc);
  	SetRXAFMNCaud				(channel, nc);
  	SetChannelState (channel, oldstate, 0);
@@ -14821,7 +14868,7 @@ index d770a6a27..e6172058d 100644
  
  #endif
 diff --git a/third_party/wdsp/src/calcc.c b/third_party/wdsp/src/calcc.c
-index 1d1a83618..73cb6310e 100644
+index 1d1a83618..07feabbb9 100644
 --- a/third_party/wdsp/src/calcc.c
 +++ b/third_party/wdsp/src/calcc.c
 @@ -1,70 +1,3 @@
@@ -15549,16 +15596,21 @@ index 1d1a83618..73cb6310e 100644
  			IQC b = NULL;
  			if (index != 4 && _InterlockedAnd(&a->stopping, 1))
  				continue;
-@@ -2100,7 +2181,7 @@ void __cdecl doPSCorrChange(void* arg)
+@@ -2100,7 +2181,12 @@ void __cdecl doPSCorrChange(void* arg)
  
  			case 4:
  				b = txa[a->channel].iqc.p;
 -				InterlockedBitTestAndReset(&b->busy, 0);
-+				clearBusy_iqc(b);
++				// WD5Y 2026.12.21: partial TX setup may have no IQC
++				// (guard adapted from J.J. Boyd PR #916, following WD5Y).
++				if (b)
++				{
++					clearBusy_iqc(b);
++				}
  				SetEvent(a->hCorrChangeExited);
  				return;
  
-@@ -2129,13 +2210,14 @@ enum _calcc_state
+@@ -2129,13 +2215,14 @@ enum _calcc_state
  PORT
  void pscc (int channel, int size, double* tx, double* rx)
  {
@@ -15574,7 +15626,7 @@ index 1d1a83618..73cb6310e 100644
  		{
  			SetDelayBuffs (a->rxdelay, a->size, rx, rx);
  			xdelay (a->rxdelay);
-@@ -2169,6 +2251,8 @@ void pscc (int channel, int size, double* tx, double* rx)
+@@ -2169,6 +2256,8 @@ void pscc (int channel, int size, double* tx, double* rx)
  				a->c_y_pin_valid = 0; a->c_y_pin_ema = 1.0; a->c_pin_cycle = 0;
  				a->s_y_pin_valid = 0; a->s_y_pin_ema = 0.0; a->s_pin_cycle = 0;
  				a->scheck_valid = 0;
@@ -15583,7 +15635,7 @@ index 1d1a83618..73cb6310e 100644
  				a->ctrl.reset = 0;
  				if (!a->ctrl.turnon)
  					if (InterlockedBitTestAndReset(&a->ctrl.running, 0))
-@@ -2209,6 +2293,12 @@ void pscc (int channel, int size, double* tx, double* rx)
+@@ -2209,6 +2298,12 @@ void pscc (int channel, int size, double* tx, double* rx)
  				a->ctrl.count = 0;
  				a->ctrl.waitcount = 0;
  				sampleCollectClear(a->ps_colct);
@@ -15596,7 +15648,7 @@ index 1d1a83618..73cb6310e 100644
  				if (a->ctrl.reset)
  					a->ctrl.state = LRESET;
  				else if (a->ctrl.turnon)
-@@ -2230,6 +2320,29 @@ void pscc (int channel, int size, double* tx, double* rx)
+@@ -2230,6 +2325,29 @@ void pscc (int channel, int size, double* tx, double* rx)
  					if (full) break;
  				}
  				a->ctrl.count += a->size;
@@ -15626,7 +15678,7 @@ index 1d1a83618..73cb6310e 100644
  				if (a->ctrl.reset)
  					a->ctrl.state = LRESET;
  				else if (a->ctrl.turnon)
-@@ -2248,6 +2361,10 @@ void pscc (int channel, int size, double* tx, double* rx)
+@@ -2248,6 +2366,10 @@ void pscc (int channel, int size, double* tx, double* rx)
  				{
  					a->ctrl.count = 0;
  					sampleCollectClear(a->ps_colct);
@@ -15637,7 +15689,7 @@ index 1d1a83618..73cb6310e 100644
  				}
  				break;
  			case MOXCHECK:
-@@ -2278,19 +2395,14 @@ void pscc (int channel, int size, double* tx, double* rx)
+@@ -2278,19 +2400,14 @@ void pscc (int channel, int size, double* tx, double* rx)
  						a->ctrl.state = LRESET;
  					else if (a->ctrl.turnon)
  						a->ctrl.state = LTURNON;
@@ -15663,7 +15715,7 @@ index 1d1a83618..73cb6310e 100644
  					}
  					else if (++(a->ctrl.bs_count) >= 3)
  						a->ctrl.state = LRESET;
-@@ -2341,7 +2453,7 @@ void PSSaveCorr (int channel, char* filename)
+@@ -2341,7 +2458,7 @@ void PSSaveCorr (int channel, char* filename)
  {
  	CALCC a;
  	size_t length;
@@ -15672,7 +15724,7 @@ index 1d1a83618..73cb6310e 100644
  	a = txa[channel].calcc.p;
  	if (a == 0) return;
  	EnterCriticalSection (&txa[channel].calcc.cs_update);
-@@ -2375,7 +2487,7 @@ void PSRestoreCorr (int channel, char* filename)
+@@ -2375,7 +2492,7 @@ void PSRestoreCorr (int channel, char* filename)
  {
  	CALCC a;
  	size_t length;
@@ -15681,7 +15733,7 @@ index 1d1a83618..73cb6310e 100644
  	a = txa[channel].calcc.p;
  	if (a == 0) return;
  	EnterCriticalSection (&txa[channel].calcc.cs_update);
-@@ -2609,31 +2721,33 @@ int GetPSCorrectionAvailable (int channel, int* available)
+@@ -2609,31 +2726,33 @@ int GetPSCorrectionAvailable (int channel, int* available)
  }
  
  PORT
@@ -15724,7 +15776,7 @@ index 1d1a83618..73cb6310e 100644
  	CALCC a = txa[channel].calcc.p;;
  	if (mox)
  		InterlockedBitTestAndSet (&a->mox, 0);
-@@ -2644,6 +2758,7 @@ void SetPSMox (int channel, int mox)
+@@ -2644,6 +2763,7 @@ void SetPSMox (int channel, int mox)
  PORT
  void GetPSInfo (int channel, int *info)
  {
@@ -15732,7 +15784,7 @@ index 1d1a83618..73cb6310e 100644
  	CALCC a;
  	EnterCriticalSection (&txa[channel].calcc.cs_update);
  	a = txa[channel].calcc.p;
-@@ -2654,6 +2769,7 @@ void GetPSInfo (int channel, int *info)
+@@ -2654,6 +2774,7 @@ void GetPSInfo (int channel, int *info)
  PORT
  void SetPSReset (int channel, int reset)
  {
@@ -15740,7 +15792,7 @@ index 1d1a83618..73cb6310e 100644
  	CALCC a;
  	EnterCriticalSection (&txa[channel].calcc.cs_update);
  	a = txa[channel].calcc.p;
-@@ -2664,6 +2780,7 @@ void SetPSReset (int channel, int reset)
+@@ -2664,6 +2785,7 @@ void SetPSReset (int channel, int reset)
  PORT
  void SetPSMancal (int channel, int mancal)
  {
@@ -15748,7 +15800,7 @@ index 1d1a83618..73cb6310e 100644
  	EnterCriticalSection (&txa[channel].calcc.cs_update);
  	txa[channel].calcc.p->ctrl.mancal = mancal;
  	if (mancal)
-@@ -2674,6 +2791,7 @@ void SetPSMancal (int channel, int mancal)
+@@ -2674,6 +2796,7 @@ void SetPSMancal (int channel, int mancal)
  PORT
  void SetPSAutomode (int channel, int automode)
  {
@@ -15756,7 +15808,7 @@ index 1d1a83618..73cb6310e 100644
  	EnterCriticalSection (&txa[channel].calcc.cs_update);
  	txa[channel].calcc.p->ctrl.automode = automode;
  	if (automode)
-@@ -2684,6 +2802,7 @@ void SetPSAutomode (int channel, int automode)
+@@ -2684,6 +2807,7 @@ void SetPSAutomode (int channel, int automode)
  PORT
  void SetPSTurnon (int channel, int turnon)
  {
@@ -15764,7 +15816,7 @@ index 1d1a83618..73cb6310e 100644
  	EnterCriticalSection (&txa[channel].calcc.cs_update);
  	txa[channel].calcc.p->ctrl.turnon = turnon;
  	LeaveCriticalSection (&txa[channel].calcc.cs_update);
-@@ -2692,6 +2811,7 @@ void SetPSTurnon (int channel, int turnon)
+@@ -2692,6 +2816,7 @@ void SetPSTurnon (int channel, int turnon)
  PORT
  void SetPSControl (int channel, int reset, int mancal, int automode, int turnon)
  {
@@ -15772,7 +15824,7 @@ index 1d1a83618..73cb6310e 100644
  	CALCC a;
  	EnterCriticalSection (&txa[channel].calcc.cs_update);
  	a = txa[channel].calcc.p;
-@@ -2707,6 +2827,7 @@ void SetPSControl (int channel, int reset, int mancal, int automode, int turnon)
+@@ -2707,6 +2832,7 @@ void SetPSControl (int channel, int reset, int mancal, int automode, int turnon)
  PORT
  void SetPSLoopDelay (int channel, double delay)
  {
@@ -15780,7 +15832,7 @@ index 1d1a83618..73cb6310e 100644
  	CALCC a;
  	EnterCriticalSection (&txa[channel].calcc.cs_update);
  	a = txa[channel].calcc.p;
-@@ -2718,6 +2839,7 @@ void SetPSLoopDelay (int channel, double delay)
+@@ -2718,6 +2844,7 @@ void SetPSLoopDelay (int channel, double delay)
  PORT
  void SetPSMoxDelay (int channel, double delay)
  {
@@ -15788,7 +15840,7 @@ index 1d1a83618..73cb6310e 100644
  	CALCC a;
  	EnterCriticalSection (&txa[channel].calcc.cs_update);
  	a = txa[channel].calcc.p;
-@@ -2729,6 +2851,7 @@ void SetPSMoxDelay (int channel, double delay)
+@@ -2729,6 +2856,7 @@ void SetPSMoxDelay (int channel, double delay)
  PORT
  double SetPSTXDelay (int channel, double delay)
  {
@@ -15796,7 +15848,7 @@ index 1d1a83618..73cb6310e 100644
  	CALCC a;
  	double adelay;
  	EnterCriticalSection (&txa[channel].calcc.cs_update);
-@@ -2751,6 +2874,7 @@ double SetPSTXDelay (int channel, double delay)
+@@ -2751,6 +2879,7 @@ double SetPSTXDelay (int channel, double delay)
  PORT
  void SetPSHWPeak (int channel, double peak)
  {
@@ -15804,7 +15856,7 @@ index 1d1a83618..73cb6310e 100644
  	CALCC a;
  	EnterCriticalSection (&txa[channel].calcc.cs_update);
  	a = txa[channel].calcc.p;
-@@ -2761,6 +2885,7 @@ void SetPSHWPeak (int channel, double peak)
+@@ -2761,6 +2890,7 @@ void SetPSHWPeak (int channel, double peak)
  PORT
  void GetPSHWPeak (int channel, double* peak)
  {
@@ -15812,7 +15864,7 @@ index 1d1a83618..73cb6310e 100644
  	EnterCriticalSection (&txa[channel].calcc.cs_update);
  	*peak = 1.0 / txa[channel].calcc.p->hw_scale;
  	LeaveCriticalSection (&txa[channel].calcc.cs_update);
-@@ -2769,6 +2894,7 @@ void GetPSHWPeak (int channel, double* peak)
+@@ -2769,6 +2899,7 @@ void GetPSHWPeak (int channel, double* peak)
  PORT
  void GetPSMaxTX (int channel, double* maxtx)
  {
@@ -15820,7 +15872,7 @@ index 1d1a83618..73cb6310e 100644
  	EnterCriticalSection (&txa[channel].calcc.cs_update);
  	*maxtx = txa[channel].calcc.p->ctrl.env_maxtx;
  	LeaveCriticalSection (&txa[channel].calcc.cs_update);
-@@ -2808,6 +2934,7 @@ void GetPSDisp (int channel, double* x, double* ym, double* yc, double* ys,
+@@ -2808,6 +2939,7 @@ void GetPSDisp (int channel, double* x, double* ym, double* yc, double* ys,
  PORT
  void SetPSFeedbackRate (int channel, int rate)
  {
@@ -15828,7 +15880,7 @@ index 1d1a83618..73cb6310e 100644
  	CALCC a = txa[channel].calcc.p;
  	EnterCriticalSection (&txa[channel].calcc.cs_update);
  	a->rate = rate;
-@@ -2822,7 +2949,7 @@ void SetPSFeedbackRate (int channel, int rate)
+@@ -2822,7 +2954,7 @@ void SetPSFeedbackRate (int channel, int rate)
  		0,
  		a->rate,
  		20.0e-09,
@@ -15837,7 +15889,7 @@ index 1d1a83618..73cb6310e 100644
  	a->txdelay = create_delay (
  		1,
  		0,
-@@ -2830,7 +2957,7 @@ void SetPSFeedbackRate (int channel, int rate)
+@@ -2830,7 +2962,7 @@ void SetPSFeedbackRate (int channel, int rate)
  		0,
  		a->rate,
  		20.0e-09,
@@ -15846,7 +15898,7 @@ index 1d1a83618..73cb6310e 100644
  	LeaveCriticalSection (&txa[channel].calcc.cs_update);
  }
  
-@@ -3026,6 +3153,35 @@ void print_OriginalAndFitSamples (CALCC a)
+@@ -3026,6 +3158,35 @@ void print_OriginalAndFitSamples (CALCC a)
  	}
  }
  
@@ -15882,7 +15934,7 @@ index 1d1a83618..73cb6310e 100644
  void print_EQ_Samples(CALCC a)
  {
  	FILE* f = NULL;
-@@ -3042,3 +3198,4 @@ void print_EQ_Samples(CALCC a)
+@@ -3042,3 +3203,4 @@ void print_EQ_Samples(CALCC a)
  		fclose(f);
  	}
  }
@@ -87864,7 +87916,7 @@ index e2478dd1e..2afa87b83 100644
  #endif
 \ No newline at end of file
 diff --git a/third_party/wdsp/src/cfcomp.c b/third_party/wdsp/src/cfcomp.c
-index 2d5d619bc..2d55199fc 100644
+index 2d5d619bc..55d96d89d 100644
 --- a/third_party/wdsp/src/cfcomp.c
 +++ b/third_party/wdsp/src/cfcomp.c
 @@ -1,74 +1,3 @@
@@ -88318,14 +88370,15 @@ index 2d5d619bc..2d55199fc 100644
 -void SetTXACFCOMPprofile (int channel, int nfreqs, double* F, double* G,
 -	double *E, double* Qg, double* Qe)
 +int SetTXACFCOMPFFTSize (int channel, int fsize)
-+{
+ {
 +	int rc;
 +	if ((rc = check_filter_nc (channel, 1, fsize)) != WDSP_OK)
 +		return rc;
 +	if (fsize < 2048)
 +		return WDSP_ERR_PARAM;
-+	CFCOMP a = txa[channel].cfcomp.p;
-+	EnterCriticalSection (&ch[channel].csDSP);
+ 	CFCOMP a = txa[channel].cfcomp.p;
+-	if (nfreqs < 1 || nfreqs > a->max_freqs || !F || !G || !E) return;
+ 	EnterCriticalSection (&ch[channel].csDSP);
 +	if (a->fsize != fsize)
 +	{
 +		decalc_cfcomp (a);
@@ -88341,11 +88394,10 @@ index 2d5d619bc..2d55199fc 100644
 +PORT
 +void SetTXACFCOMPprofile (int channel, int nfreqs, double* F, double* G, double *E,
 +	double* Qg, double* Qe)
- {
++{
 +	if (!unit_open (channel, 1)) return;
- 	CFCOMP a = txa[channel].cfcomp.p;
--	if (nfreqs < 1 || nfreqs > a->max_freqs || !F || !G || !E) return;
- 	EnterCriticalSection (&ch[channel].csDSP);
++	CFCOMP a = txa[channel].cfcomp.p;
++	EnterCriticalSection (&ch[channel].csDSP);
 +	if (nfreqs < 1 || nfreqs > a->max_freqs || F == 0 || G == 0 || E == 0
 +		|| !all_finite (nfreqs, F) || !all_finite (nfreqs, G) || !all_finite (nfreqs, E))
 +	{
@@ -88546,7 +88598,7 @@ index 2d5d619bc..2d55199fc 100644
  	CFCOMP a = txa[channel].cfcomp.p;
  	NURBS b = a->pne;
  	EnterCriticalSection (&ch[channel].csDSP);
-@@ -972,3 +1029,18 @@ void GetTXACFCOMPPeqDraw (int channel, double* X, double* Y)
+@@ -972,3 +1029,52 @@ void GetTXACFCOMPPeqDraw (int channel, double* X, double* Y)
  	memcpy (Y, b->Ys, b->upts * sizeof(double));
  	LeaveCriticalSection (&ch[channel].csDSP);
  }
@@ -88554,6 +88606,40 @@ index 2d5d619bc..2d55199fc 100644
 +int getMsize_cfcomp (CFCOMP a)
 +{
 +	return a ? a->msize : 0;
++}
++
++int getFsize_cfcomp (CFCOMP a)
++{
++	return a ? a->fsize : 0;
++}
++
++int NereusCopyCfcProfile (int channel, double* compression, double* post_eq,
++                          int capacity)
++{
++	CFCOMP profile;
++	int count;
++	if (!unit_open (channel, 1)) return 0;
++	profile = txa[channel].cfcomp.p;
++	if (!profile || !compression || !post_eq) return 0;
++	EnterCriticalSection (&ch[channel].csDSP);
++	count = profile->msize;
++	if (capacity < count)
++	{
++		LeaveCriticalSection (&ch[channel].csDSP);
++		return 0;
++	}
++	memcpy (compression, profile->comp, (size_t)count * sizeof (double));
++	memcpy (post_eq, profile->peq, (size_t)count * sizeof (double));
++	LeaveCriticalSection (&ch[channel].csDSP);
++	return count;
++}
++
++int NereusCfcFsize (int channel)
++{
++	CFCOMP profile;
++	if (!unit_open (channel, 1)) return 0;
++	profile = txa[channel].cfcomp.p;
++	return profile ? profile->fsize : 0;
 +}
 +
 +double* getComp_cfcomp (CFCOMP a)
@@ -88566,7 +88652,7 @@ index 2d5d619bc..2d55199fc 100644
 +	return a ? a->peq : NULL;
 +}
 diff --git a/third_party/wdsp/src/cfcomp.h b/third_party/wdsp/src/cfcomp.h
-index 93d713553..48edd2a37 100644
+index 93d713553..40f41823a 100644
 --- a/third_party/wdsp/src/cfcomp.h
 +++ b/third_party/wdsp/src/cfcomp.h
 @@ -1,59 +1,3 @@
@@ -88732,7 +88818,7 @@ index 93d713553..48edd2a37 100644
  
  extern CFCOMP create_cfcomp (int run, int position, int peq_run, int size, double* in, double* out, int fsize, int ovrlp, 
  	int rate, int wintype, int comp_method, int nfreqsG, int nfreqsE, double precomp, double prepeq, 
-@@ -192,4 +47,12 @@ extern void setSamplerate_cfcomp (CFCOMP a, int rate);
+@@ -192,4 +47,16 @@ extern void setSamplerate_cfcomp (CFCOMP a, int rate);
  
  extern void setSize_cfcomp (CFCOMP a, int size);
  
@@ -88742,6 +88828,10 @@ index 93d713553..48edd2a37 100644
 +extern double* getGainPtr_cfcomp (CFCOMP a);
 +
 +extern int getMsize_cfcomp (CFCOMP a);
++extern int getFsize_cfcomp (CFCOMP a);
++extern int NereusCopyCfcProfile (int channel, double* compression, double* post_eq,
++                                 int capacity);
++extern int NereusCfcFsize (int channel);
 +extern double* getComp_cfcomp (CFCOMP a);
 +extern double* getPeq_cfcomp (CFCOMP a);
 +
@@ -88947,7 +89037,7 @@ index f362a44b0..4426f1df7 100644
  
  #endif
 diff --git a/third_party/wdsp/src/channel.c b/third_party/wdsp/src/channel.c
-index 47085a6e9..e39e5f819 100644
+index 47085a6e9..7215f35c0 100644
 --- a/third_party/wdsp/src/channel.c
 +++ b/third_party/wdsp/src/channel.c
 @@ -2,7 +2,7 @@
@@ -89284,6 +89374,14 @@ index 47085a6e9..e39e5f819 100644
  	}
  	InterlockedBitTestAndReset(&a->flush_bypass, 0);
 +	SetEvent (a->Evt_FlushExited);
++}
++
++static int end_rebuild (int channel, int oldstate)
++{
++	if (_InterlockedAnd (&ch[channel].thread_failed, 3))
++		return WDSP_ERR_THREAD;
++	SetChannelState (channel, oldstate, 0);
++	return WDSP_OK;
  }
  
 -/********************************************************************************************************
@@ -89291,14 +89389,6 @@ index 47085a6e9..e39e5f819 100644
 -*										Channel Properties												*
 -*																										*
 -********************************************************************************************************/
-+static int end_rebuild (int channel, int oldstate)
-+{
-+	if (_InterlockedAnd (&ch[channel].thread_failed, 3))
-+		return WDSP_ERR_THREAD;
-+	SetChannelState (channel, oldstate, 0);
-+	return WDSP_OK;
-+}
-+
 +static int threads_failed (int channel)
 +{
 +	return _InterlockedAnd (&ch[channel].thread_failed, 3) != 0;
@@ -89468,7 +89558,7 @@ index 47085a6e9..e39e5f819 100644
  		pre_main_destroy (channel);
  		post_main_destroy (channel);
  		ch[channel].in_rate  = in_rate;
-@@ -299,18 +457,71 @@ void SetAllRates (int channel, int in_rate, int dsp_rate, int out_rate)
+@@ -299,18 +457,91 @@ void SetAllRates (int channel, int in_rate, int dsp_rate, int out_rate)
  		setDSPSamplerate_main (channel);
  		setOutputSamplerate_main (channel);
  		post_main_build (channel);
@@ -89515,6 +89605,26 @@ index 47085a6e9..e39e5f819 100644
 +	return WDSP_OK;
 +}
 +
++// WD5Y 2026.12.21: NereusSDR adapters to TAPR 2.2.0 channel.c check_config
++// and SetChannelSizesAndRates (from upstream PR #916). Core validates before
++// publishing a wrapper or retiring a live channel.
++PORT
++int WdspCheckChannelConfig (int channel, int in_size, int dsp_size, int in_rate, int dsp_rate, int out_rate)
++{
++	if (channel < 0 || channel >= MAX_CHANNELS) return WDSP_ERR_CHANNEL;
++	return check_config (in_size, dsp_size, in_rate, dsp_rate, out_rate);
++}
++
++// Apply the pair atomically using the channel's current DSP and output geometry.
++PORT
++int WdspSetInputSizeAndRate (int channel, int in_size, int in_rate)
++{
++	int rc = check_channel (channel, 1);
++	if (rc != WDSP_OK) return rc;
++	return SetChannelSizesAndRates (channel, in_size, ch[channel].dsp_size,
++		in_rate, ch[channel].dsp_rate, ch[channel].out_rate);
++}
++
 +// NereusSDR (2026-10-27): drain flag ordering and pending-flush wait.
 +// Upstream sets downflag and flushflag unlocked; a down-slew that ended
 +// between them asked for a flush before flushflag was set, and nothing would
@@ -89542,7 +89652,7 @@ index 47085a6e9..e39e5f819 100644
  	if (ch[channel].state != state)
  	{
  		ch[channel].state = state;
-@@ -329,7 +540,7 @@ int SetChannelState (int channel, int state, int dmode)
+@@ -329,7 +560,7 @@ int SetChannelState (int channel, int state, int dmode)
  			LeaveCriticalSection (&ch[channel].csEXCH);
  			if (dmode)
  			{
@@ -89551,7 +89661,7 @@ index 47085a6e9..e39e5f819 100644
  				{
  					Sleep(1);
  					count++;
-@@ -367,60 +578,106 @@ int SetChannelState (int channel, int state, int dmode)
+@@ -367,60 +598,106 @@ int SetChannelState (int channel, int state, int dmode)
  			}
  			break;
  		case 1:
@@ -89677,7 +89787,7 @@ index 47085a6e9..e39e5f819 100644
  }
 \ No newline at end of file
 diff --git a/third_party/wdsp/src/channel.h b/third_party/wdsp/src/channel.h
-index d71af9de6..8ed8116b5 100644
+index d71af9de6..5d9f355fd 100644
 --- a/third_party/wdsp/src/channel.h
 +++ b/third_party/wdsp/src/channel.h
 @@ -2,7 +2,7 @@
@@ -89720,7 +89830,7 @@ index d71af9de6..8ed8116b5 100644
  	int state;					// 0 for channel OFF; 1 for channel ON
  	double tdelayup;
  	double tslewup;
-@@ -50,35 +51,71 @@ struct _ch
+@@ -50,35 +51,75 @@ struct _ch
  	double tslewdown;
  	int bfo;					// 'block_for_output', block fexchange until output is available
  	volatile long flushflag;
@@ -89790,6 +89900,10 @@ index d71af9de6..8ed8116b5 100644
  
 -PORT void SetAllRates (int channel, int in_rate, int dsp_rate, int out_rate);
 +PORT int SetChannelSizesAndRates (int channel, int in_size, int dsp_size, int in_rate, int dsp_rate, int out_rate);
++
++// NereusSDR adapters to TAPR 2.2.0 check_config / SetChannelSizesAndRates.
++PORT int WdspCheckChannelConfig (int channel, int in_size, int dsp_size, int in_rate, int dsp_rate, int out_rate);
++PORT int WdspSetInputSizeAndRate (int channel, int in_size, int in_rate);
  
  PORT int SetChannelState (int channel, int state, int dmode);
  
@@ -92619,7 +92733,7 @@ index 64ef20876..b76103b94 100644
  
  #endif
 diff --git a/third_party/wdsp/src/dsplock.c b/third_party/wdsp/src/dsplock.c
-index 59c6dd653..ee8642106 100644
+index 59c6dd653..3cd932aab 100644
 --- a/third_party/wdsp/src/dsplock.c
 +++ b/third_party/wdsp/src/dsplock.c
 @@ -172,6 +172,9 @@ boydsoftprez@gmail.com
@@ -92632,6 +92746,89 @@ index 59c6dd653..ee8642106 100644
  
  // Longest the worker holds off for waiters before one block, in microseconds.
  static const int64_t kDspWorkerMaxDeferUs = 20000;
+@@ -243,7 +246,7 @@ static volatile long long block_start_ns[MAX_CHANNELS];
+ // change adds 2. GetChannelDspLoad reads the pair again when it moved.
+ static volatile long long load_seq[MAX_CHANNELS];
+ // NR calls over kWdspSlowNrCallNs since the last TakeChannelSlowNrCalls; the
+-// longest of them packed as (microseconds << 16) | its stages, so the longest
++// longest of them packed as (microseconds << 20) | its stages, so the longest
+ // and its stages are raised and taken as one value; and every stage they ran.
+ static volatile long long slow_nr_calls[MAX_CHANNELS];
+ static volatile long long slow_nr_longest[MAX_CHANNELS];
+@@ -621,10 +624,25 @@ void WdspWorkerLeave (int channel)
+ 	LeaveCriticalSection (&ch[channel].csDSP);
+ }
+ 
++#ifdef NEREUS_BUILD_TESTS
++// Observe the live bit at publication. Checking it after CloseChannel
++// returns would miss an early notification on all but a stalled worker.
++static volatile long test_live_at_exit[MAX_CHANNELS];
++
++int WDSPGetTestLiveAtExit (int channel)
++{
++	return (int)InterlockedCompareExchange (&test_live_at_exit[channel], 0, 0);
++}
++#endif
++
+ void WdspWorkerExited (int channel)
+ {
+ 	if (valid_channel (channel))
+ 	{
++#ifdef NEREUS_BUILD_TESTS
++		InterlockedExchange (&test_live_at_exit[channel],
++			InterlockedCompareExchange (&ch[channel].main_alive, 0, 0));
++#endif
+ 		InterlockedIncrement (&worker_exits[channel]);
+ 	}
+ }
+@@ -732,7 +750,7 @@ static void nr_note_call (int channel, long long elapsedNs, int stages)
+ 	// The stages and the longest first, then the count: a take that sees
+ 	// the count also sees these, or a later interval's.
+ 	load_or64 (&slow_nr_stages[channel], bits);
+-	load_max64 (&slow_nr_longest[channel], ((elapsedNs / 1000) << 16) | bits);
++	load_max64 (&slow_nr_longest[channel], ((elapsedNs / 1000) << 20) | bits);
+ 	load_add64 (&slow_nr_calls[channel], 1);
+ }
+ 
+@@ -775,7 +793,7 @@ int TakeChannelSlowNrCalls (int channel, WdspSlowNrCalls* out)
+ 	}
+ 	out->count = load_exchange64 (&slow_nr_calls[channel], 0);
+ 	longest = load_exchange64 (&slow_nr_longest[channel], 0);
+-	out->longestUs = longest >> 16;
++	out->longestUs = longest >> 20;
+ 	out->longestStages = (int)(longest & WDSP_NR_STAGE_MASK);
+ 	out->stages = (int)(load_exchange64 (&slow_nr_stages[channel], 0) & WDSP_NR_STAGE_MASK);
+ 	return 0;
+diff --git a/third_party/wdsp/src/dsplock.h b/third_party/wdsp/src/dsplock.h
+index 9631928f8..5bcb4be8b 100644
+--- a/third_party/wdsp/src/dsplock.h
++++ b/third_party/wdsp/src/dsplock.h
+@@ -254,8 +254,8 @@ PORT long long TakeChannelDspIntervalMaxBlockUs (int channel);
+ // nothing else changes.
+ //
+ // The stages of one call, as bits. The NNR model bits are the model that ran
+-// at the call's start. When the worker applied an NNR limit inside the call
+-// (xnnr's nnr_sync_limit), WDSP_NR_NNR_LIMIT_APPLIED is set with the model
++// at the call's start. When the worker applied an NNR limit in the block
++// (xrxa's nnr_sync_limit), WDSP_NR_NNR_LIMIT_APPLIED is set with the model
+ // before (FROM) and after (TO); neither bit of a pair means NNR off.
+ // src/core/wdsp_api.h declares the same values; the guard lets a file
+ // include both headers.
+@@ -276,7 +276,13 @@ enum
+ 	WDSP_NR_NNR_TO_PREMIUM = 0x0400,
+ 	WDSP_NR_STAGE_DFNR = 0x1000,           // NereusSDR, after fexchange2
+ 	WDSP_NR_STAGE_MNR = 0x2000,            // NereusSDR, after fexchange2
+-	WDSP_NR_STAGE_MASK = 0xFFFF
++	WDSP_NR_STAGE_NNR_MODEL2 = 0x4000,
++	WDSP_NR_STAGE_NNR_MODEL3 = 0x8000,
++	WDSP_NR_NNR_FROM_MODEL2 = 0x10000,
++	WDSP_NR_NNR_FROM_MODEL3 = 0x20000,
++	WDSP_NR_NNR_TO_MODEL2 = 0x40000,
++	WDSP_NR_NNR_TO_MODEL3 = 0x80000,
++	WDSP_NR_STAGE_MASK = 0xFFFFF
+ };
+ #endif
+ 
 diff --git a/third_party/wdsp/src/eer.c b/third_party/wdsp/src/eer.c
 index fae884974..2c5570b8c 100644
 --- a/third_party/wdsp/src/eer.c
@@ -96377,7 +96574,7 @@ index f6191d5e2..a4af93680 100644
 -
  #endif
 diff --git a/third_party/wdsp/src/fir.c b/third_party/wdsp/src/fir.c
-index 0ad2e0721..80f43b7c6 100644
+index 0ad2e0721..1cf123281 100644
 --- a/third_party/wdsp/src/fir.c
 +++ b/third_party/wdsp/src/fir.c
 @@ -30,32 +30,16 @@ double* fftcv_mults (int NM, double* c_impulse)
@@ -96456,7 +96653,7 @@ index 0ad2e0721..80f43b7c6 100644
  		}
  	}
  		break;
-@@ -108,139 +80,8 @@ static double* get_fsamp_window(int N, int wintype)
+@@ -108,115 +80,14 @@ static double* get_fsamp_window(int N, int wintype)
  	return window;
  }
  
@@ -96568,35 +96765,39 @@ index 0ad2e0721..80f43b7c6 100644
  {
 -	// check for previous in the cache
 -	struct Params 
--	{
--		int N;
--		int wintype;
--		int rtype;
--		double f_low;
--		double f_high;
--		double samplerate;
--		double scale;
--	};
++	// WD5Y 2026.12.21: impulse cache restored from the Nereus/TAPR 2.10
++	// implementation (adapted from upstream PR #916 fir.c), keyed by 2.2.0
++	// coefficients via the included impulse_cache.c.
++	struct Params
+ 	{
++		int version;
+ 		int N;
+ 		int wintype;
+ 		int rtype;
+@@ -225,9 +96,9 @@ double* fir_bandpass (int N, double f_low, double f_high, double samplerate, int
+ 		double samplerate;
+ 		double scale;
+ 	};
 -
--	struct Params params;
--	memset(&params, 0, sizeof (params));
--	params.N = N;
--	params.wintype = wintype;
--	params.rtype = rtype;
--	params.f_low = f_low;
--	params.f_high = f_high;
--	params.samplerate = samplerate;
--	params.scale = scale;
+ 	struct Params params;
+ 	memset(&params, 0, sizeof (params));
++	params.version = 220;
+ 	params.N = N;
+ 	params.wintype = wintype;
+ 	params.rtype = rtype;
+@@ -235,11 +106,9 @@ double* fir_bandpass (int N, double f_low, double f_high, double samplerate, int
+ 	params.f_high = f_high;
+ 	params.samplerate = samplerate;
+ 	params.scale = scale;
 -
--	HASH_T h = fnv1a_hash(&params, sizeof(params));
--	double* imp = get_impulse_cache_entry(FIR_CACHE, h, N);
--	if (imp) return imp;
+ 	HASH_T h = fnv1a_hash(&params, sizeof(params));
+ 	double* imp = get_impulse_cache_entry(FIR_CACHE, h, N);
+ 	if (imp) return imp;
 -	//
--
+ 
  	double *c_impulse = (double *) malloc0 (N * sizeof (complex));
  	double ft = (f_high - f_low) / (2.0 * samplerate);
- 	double ft_rad = TWOPI * ft;
-@@ -272,23 +113,14 @@ double* fir_bandpass (int N, double f_low, double f_high, double samplerate, int
+@@ -272,23 +141,14 @@ double* fir_bandpass (int N, double f_low, double f_high, double samplerate, int
  		sinc = sin (ft_rad * posi) / (PI * posi);
  		switch (wintype)
  		{
@@ -96624,16 +96825,14 @@ index 0ad2e0721..80f43b7c6 100644
  			break;
  		}
  		coef = scale * sinc * window;
-@@ -307,195 +139,38 @@ double* fir_bandpass (int N, double f_low, double f_high, double samplerate, int
- 		}
- 	}
+@@ -309,195 +169,9 @@ double* fir_bandpass (int N, double f_low, double f_high, double samplerate, int
  
--	// store in cache
--	add_impulse_to_cache(FIR_CACHE, h, N, c_impulse);
+ 	// store in cache
+ 	add_impulse_to_cache(FIR_CACHE, h, N, c_impulse);
 -
- 	return c_impulse;
- }
- 
+-	return c_impulse;
+-}
+-
 -double *fir_read (int N, const char *filename, int rtype, double scale)
 -	// N = number of real or complex coefficients (see rtype)
 -	// *filename = filename
@@ -96642,9 +96841,7 @@ index 0ad2e0721..80f43b7c6 100644
 -	// scale = a scale factor that will be applied to the returned coefficients;
 -	//		if this is not needed, set it to 1.0
 -	// NOTE:  The number of values in the file must NOT exceed those implied by N and rtype
-+PORT
-+void init_impulse_cache (int use)
- {
+-{
 -	FILE *file;
 -	int i;
 -	double I, Q;
@@ -96675,14 +96872,11 @@ index 0ad2e0721..80f43b7c6 100644
 -		}
 -		fclose (file);
 -	}
--	return c_impulse;
-+	(void) use;
+ 	return c_impulse;
  }
  
 -void analytic (int N, double* in, double* out)
-+PORT
-+void use_impulse_cache (int use)
- {
+-{
 -	int i;
 -	double inv_N = 1.0 / (double)N;
 -	double two_inv_N = 2.0 * inv_N;
@@ -96706,13 +96900,10 @@ index 0ad2e0721..80f43b7c6 100644
 -	fftw_destroy_plan (prev);
 -	fftw_destroy_plan (pfor);
 -	_aligned_free (x);
-+	(void) use;
- }
- 
+-}
+-
 -void mp_imp (int N, double* fir, double* mpfir, int pfactor, int polarity)
-+PORT
-+int read_impulse_cache (const char* path)
- {
+-{
 -	// check for previous in the cache
 -	struct Params 
 -	{
@@ -96789,25 +96980,15 @@ index 0ad2e0721..80f43b7c6 100644
 -	_aligned_free (mag);
 -	_aligned_free (firfreq);
 -	_aligned_free (firpad);
-+	(void) path;
-+	return 0;
-+}
- 
+-
 -	// store in cache
 -	add_impulse_to_cache(MP_CACHE, h, N, mpfir);
-+PORT
-+int save_impulse_cache (const char* path)
-+{
-+	(void) path;
-+	return 0;
- }
- 
+-}
+-
 -// impulse response of a zero frequency filter comprising a cascade of two resonators, 
 -//    each followed by a detrending filter
 -double* zff_impulse(int nc, double scale)
-+PORT
-+void destroy_impulse_cache (void)
- {
+-{
 -	// nc = number of coefficients (power of two)
 -	int n_resdet = nc / 2 - 1;			// size of single zero-frequency resonator with detrender
 -	int n_dresdet = 2 * n_resdet - 1;	// size of two cascaded units; when we convolve these we get 2 * n - 1 length
@@ -96835,10 +97016,12 @@ index 0ad2e0721..80f43b7c6 100644
 -	_aligned_free(dresdet);
 -	_aligned_free(resdet);
 -	return c_dresdet;
- }
- 
+-}
+-
  typedef struct _minphase
-@@ -533,10 +208,10 @@ MINPHASE create_minphase (int N, int pfactor)
+ {
+     int N;
+@@ -533,10 +207,10 @@ MINPHASE create_minphase (int N, int pfactor)
      a->newfreq = (double *) malloc0 (a->size * sizeof (complex));
      a->impulse = (double *) malloc0 (a->size * sizeof (complex));
  
@@ -96853,7 +97036,7 @@ index 0ad2e0721..80f43b7c6 100644
  
      memset (a->firpad, 0, a->size * sizeof (complex));
      return a;
-@@ -544,10 +219,10 @@ MINPHASE create_minphase (int N, int pfactor)
+@@ -544,10 +218,10 @@ MINPHASE create_minphase (int N, int pfactor)
  
  void destroy_minphase (MINPHASE a)
  {
@@ -96868,15 +97051,38 @@ index 0ad2e0721..80f43b7c6 100644
      _aligned_free (a->impulse);
      _aligned_free (a->newfreq);
      _aligned_free (a->anax);
-@@ -563,6 +238,7 @@ void mp_imp_exec (MINPHASE a, double* fir, double* mpfir)
+@@ -563,6 +237,30 @@ void mp_imp_exec (MINPHASE a, double* fir, double* mpfir)
      int i, size = a->size, N = a->N;
      double inv_size = a->inv_size;
      double two_inv_size = 2.0 * inv_size;
 +    double mmax = 0.0, mfloor;
++	// WD5Y 2026.12.21: minimum-phase impulse cache (adapted from PR #916).
++	struct Params
++	{
++		int N;
++		int pfactor;
++		int version;
++	};
++	struct Params params;
++	memset(&params, 0, sizeof(params));
++	params.N = N;
++	params.pfactor = a->pfactor;
++	params.version = 220;
++	HASH_T h = fnv1a_hash(&params, sizeof(params));
++	size_t arr_len = N * sizeof(complex);
++	HASH_T hf = fnv1a_hash((uint8_t*)fir, arr_len);
++	h ^= hf + GOLDEN_RATIO + (h << 6) + (h >> 2);
++	double* imp = get_impulse_cache_entry(MP_CACHE, h, N);
++	if (imp)
++	{
++		memcpy(mpfir, imp, N * sizeof(complex));
++		_aligned_free (imp);
++		return;
++	}
      memcpy (a->firpad, fir, N * sizeof (complex));
      fftw_execute (a->p_fir);
      for (i = 0; i < size; i++)
-@@ -570,8 +246,14 @@ void mp_imp_exec (MINPHASE a, double* fir, double* mpfir)
+@@ -570,8 +268,14 @@ void mp_imp_exec (MINPHASE a, double* fir, double* mpfir)
          double re = a->firfreq[2 * i + 0];
          double im = a->firfreq[2 * i + 1];
          double m  = sqrt (re * re + im * im) * inv_size;
@@ -96893,7 +97099,16 @@ index 0ad2e0721..80f43b7c6 100644
          a->ana[2 * i + 1] = 0.0;
      }
      fftw_execute (a->p_anafor);
-@@ -635,13 +317,15 @@ FSAMP create_fsamp (int N, int wintype)
+@@ -594,6 +298,8 @@ void mp_imp_exec (MINPHASE a, double* fir, double* mpfir)
+     }
+     fftw_execute (a->p_imp);
+     memcpy (mpfir,  a->impulse, N * sizeof (complex));
++	// store in cache
++	add_impulse_to_cache(MP_CACHE, h, N, mpfir);
+ }
+ 
+ typedef struct _fsamp
+@@ -635,13 +341,15 @@ FSAMP create_fsamp (int N, int wintype)
      a->window  = get_fsamp_window (N, wintype);
      a->X       = (double *) malloc0 (a->nh * sizeof (complex));
      a->impulse = (double *) malloc0 (N      * sizeof (double));
@@ -101211,7 +101426,7 @@ index 05f6bb620..72f085d8a 100644
  
  extern void setBuffers_sphp(SPHP a, double* in, double* out);
 diff --git a/third_party/wdsp/src/impulse_cache.c b/third_party/wdsp/src/impulse_cache.c
-index b6cca2e3c..b4297ed0e 100644
+index b6cca2e3c..c45774776 100644
 --- a/third_party/wdsp/src/impulse_cache.c
 +++ b/third_party/wdsp/src/impulse_cache.c
 @@ -41,6 +41,7 @@ mw0lge@grange-lane.co.uk
@@ -101222,29 +101437,109 @@ index b6cca2e3c..b4297ed0e 100644
  
  /********************************************************************************************************
  *																										*
-@@ -232,15 +233,17 @@ int read_impulse_cache(const char* path)
- 	if (buckets != CACHE_BUCKETS) { fclose(fp); return -1; }
- 	for (size_t b = 0; b < buckets; b++) {
- 		uint32_t count;
+@@ -212,6 +213,60 @@ int save_impulse_cache(const char* path)
+ 	return 0;
+ }
+ 
++// WD5Y 2026.12.21: adapted from J.J. Boyd PR #916 (following WD5Y's cache
++// validation/recovery): a save can be interrupted after complete entries;
++// the caller discards all buckets on any read failure.
++static int load_impulse_buckets(FILE* fp)
++{
++	uint32_t buckets;
++	if (fread(&buckets, sizeof(buckets), 1, fp) != 1 || buckets != CACHE_BUCKETS)
++	{
++		return -1;
++	}
++	for (size_t b = 0; b < buckets; ++b)
++	{
++		uint32_t count;
++		if (fread(&count, sizeof(count), 1, fp) != 1 || count > MAX_CACHE_ENTRIES)
++		{
++			return -1;
++		}
++		cache_entry** next = &_cache_heads[b];
++		for (uint32_t i = 0; i < count; ++i)
++		{
++			HASH_T hash;
++			int N;
++			// malloc0 takes a signed byte count (utilities.c).
++			if (fread(&hash, sizeof(hash), 1, fp) != 1 ||
++				fread(&N, sizeof(N), 1, fp) != 1 ||
++				N <= 0 || (size_t)N > INT_MAX / sizeof(complex))
++			{
++				return -1;
++			}
++			cache_entry* e = malloc0(sizeof(cache_entry));
++			if (!e)
++			{
++				return -1;
++			}
++			e->hash = hash;
++			e->N = N;
++			e->impulse = malloc0((int)((size_t)N * sizeof(complex)));
++			if (!e->impulse)
++			{
++				_aligned_free(e);
++				return -1;
++			}
++			*next = e;
++			next = &e->next;
++			_cache_counts[b]++;
++			if (fread(e->impulse, sizeof(complex), N, fp) != (size_t)N)
++			{
++				return -1;
++			}
++		}
++	}
++	return 0;
++}
++
+ PORT
+ int read_impulse_cache(const char* path)
+ {
+@@ -227,35 +282,13 @@ int read_impulse_cache(const char* path)
+ 
+ 	FILE* fp = fopen(path, "rb");
+ 	if (!fp) return -1;
+-	uint32_t buckets;
+-	if (fread(&buckets, sizeof(buckets), 1, fp) != 1) { fclose(fp); return -1; }
+-	if (buckets != CACHE_BUCKETS) { fclose(fp); return -1; }
+-	for (size_t b = 0; b < buckets; b++) {
+-		uint32_t count;
 -		if (fread(&count, sizeof(count), 1, fp) != 1) { fclose(fp); return -1; }
-+		if (fread(&count, sizeof(count), 1, fp) != 1 || count > MAX_CACHE_ENTRIES) { fclose(fp); free_impulse_cache(); return -1; }
- 		cache_entry* tail = NULL;
- 		for (uint32_t i = 0; i < count; i++) {
- 			HASH_T hash;
- 			int    N;
+-		cache_entry* tail = NULL;
+-		for (uint32_t i = 0; i < count; i++) {
+-			HASH_T hash;
+-			int    N;
 -			if (fread(&hash, sizeof(HASH_T), 1, fp) != 1) { fclose(fp); return -1; }
 -			if (fread(&N, sizeof(N), 1, fp) != 1) { fclose(fp); return -1; }
 -			double* data = (double*)malloc0(N * sizeof(complex));
 -			if (fread(data, sizeof(complex), N, fp) != (size_t)N) { _aligned_free(data); fclose(fp); return -1; }
-+			if (fread(&hash, sizeof(HASH_T), 1, fp) != 1) { fclose(fp); free_impulse_cache(); return -1; }
-+			if (fread(&N, sizeof(N), 1, fp) != 1) { fclose(fp); free_impulse_cache(); return -1; }
-+			if (N <= 0 || (size_t)N > INT_MAX / sizeof(complex)) { fclose(fp); free_impulse_cache(); return -1; }
-+			double* data = (double*)malloc0((size_t)N * sizeof(complex));
-+			if (!data) { fclose(fp); free_impulse_cache(); return -1; }
-+			if (fread(data, sizeof(complex), N, fp) != (size_t)N) { _aligned_free(data); fclose(fp); free_impulse_cache(); return -1; }
- 			cache_entry* e = (cache_entry*)malloc0(sizeof(cache_entry));
- 			e->hash = hash;
- 			e->N = N;
+-			cache_entry* e = (cache_entry*)malloc0(sizeof(cache_entry));
+-			e->hash = hash;
+-			e->N = N;
+-			e->impulse = data;
+-			e->next = NULL;
+-			if (tail)       
+-				tail->next = e;
+-			else
+-				_cache_heads[b] = e;
+-			tail = e;
+-			_cache_counts[b]++;
+-		}
+-	}
++	int result = load_impulse_buckets(fp);
+ 	fclose(fp);
+-	return 0;
++	if (result != 0)
++	{
++		free_impulse_cache();
++	}
++	return result;
+ }
+ 
+ PORT
 diff --git a/third_party/wdsp/src/iobuffs.c b/third_party/wdsp/src/iobuffs.c
 index 72894ee12..67a6b572b 100644
 --- a/third_party/wdsp/src/iobuffs.c
@@ -102578,7 +102873,7 @@ index de6e50c75..cac3ff63c 100644
 -#endif
 \ No newline at end of file
 diff --git a/third_party/wdsp/src/main.c b/third_party/wdsp/src/main.c
-index 365c303e9..1e2a38c99 100644
+index 365c303e9..f618e10cf 100644
 --- a/third_party/wdsp/src/main.c
 +++ b/third_party/wdsp/src/main.c
 @@ -2,7 +2,7 @@
@@ -102649,16 +102944,20 @@ index 365c303e9..1e2a38c99 100644
  
  				break;
  			}
-@@ -68,6 +61,8 @@ void wdspmain (void *pargs)
+@@ -68,6 +61,12 @@ void wdspmain (void *pargs)
  		WdspWorkerLeave (channel);
  	}
  	if (hTask != 0) AvRevertMmThreadCharacteristics (hTask);
-+	InterlockedBitTestAndReset (&ch[channel].main_alive, 0);
++	// WD5Y 2026.12.21: following Joe Torrey's exit publication order adapted
++	// by J.J. Boyd (PR #916): wake the exit event first, then release the
++	// live bit and only then publish the counted exit. Teardown may retire
++	// the I/O buffers as soon as the counted exit is visible.
 +	SetEvent (ch[channel].iob.p->Evt_MainExited);
++	InterlockedBitTestAndReset (&ch[channel].main_alive, 0);
  	WdspWorkerExited (channel);
  }
  
-@@ -81,7 +76,7 @@ void create_main (int channel)
+@@ -81,7 +80,7 @@ void create_main (int channel)
  	case 1:
  		create_txa (channel);
  		break;
@@ -102667,7 +102966,7 @@ index 365c303e9..1e2a38c99 100644
  		
  		break;
  	}
-@@ -97,7 +92,7 @@ void destroy_main (int channel)
+@@ -97,7 +96,7 @@ void destroy_main (int channel)
  	case 1:
  		destroy_txa (channel);
  		break;
@@ -102676,7 +102975,7 @@ index 365c303e9..1e2a38c99 100644
  		
  		break;
  	}
-@@ -129,7 +124,7 @@ void setInputSamplerate_main (int channel)
+@@ -129,7 +128,7 @@ void setInputSamplerate_main (int channel)
  	case 1:
  		setInputSamplerate_txa (channel);
  		break;
@@ -102685,7 +102984,7 @@ index 365c303e9..1e2a38c99 100644
  
  		break;
  	}
-@@ -145,7 +140,7 @@ void setOutputSamplerate_main (int channel)
+@@ -145,7 +144,7 @@ void setOutputSamplerate_main (int channel)
  	case 1:
  		setOutputSamplerate_txa (channel);
  		break;
@@ -102694,7 +102993,7 @@ index 365c303e9..1e2a38c99 100644
  
  		break;
  	}
-@@ -161,7 +156,7 @@ void setDSPSamplerate_main (int channel)
+@@ -161,7 +160,7 @@ void setDSPSamplerate_main (int channel)
  	case 1:
  		setDSPSamplerate_txa (channel);
  		break;
@@ -102703,7 +103002,7 @@ index 365c303e9..1e2a38c99 100644
  
  		break;
  	}
-@@ -177,8 +172,21 @@ void setDSPBuffsize_main (int channel)
+@@ -177,8 +176,21 @@ void setDSPBuffsize_main (int channel)
  	case 1:
  		setDSPBuffsize_txa (channel);
  		break;
@@ -104057,7 +104356,7 @@ index 83af25cae..e1e519f21 100644
  
  #endif
 diff --git a/third_party/wdsp/src/nnet.c b/third_party/wdsp/src/nnet.c
-index 2c31311ae..dbf270b9b 100644
+index 2c31311ae..3425526f2 100644
 --- a/third_party/wdsp/src/nnet.c
 +++ b/third_party/wdsp/src/nnet.c
 @@ -20,18 +20,10 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
@@ -104458,7 +104757,7 @@ index 2c31311ae..dbf270b9b 100644
  {
  	DPRNN d = (DPRNN) malloc0 (sizeof (dprnn));
  	const double *fw, *fu, *fbi, *fbh;
-@@ -962,24 +981,25 @@ DPRNN create_dprnn (NNIO f, const char* prefix, int nch, int nfreq, int hid)
+@@ -962,7 +981,7 @@ DPRNN create_dprnn (NNIO f, const char* prefix, int nch, int nfreq, int hid)
  	return d;
  }
  
@@ -104467,27 +104766,7 @@ index 2c31311ae..dbf270b9b 100644
  {
  	int i;
  	if (d == 0) return;
--	if (d->tgru)
--		for (i = 0; i < d->nfreq; i++)
--			if (d->tgru[i]) destroy_gru (d->tgru[i]);
--	_aligned_free (d->tgru);
--	if (d->ibwd) destroy_gru (d->ibwd);
--	if (d->ifwd) destroy_gru (d->ifwd);
--	_aligned_free (d->y);
--	_aligned_free (d->lin);
--	_aligned_free (d->cat);
--	_aligned_free (d->u);
-+	if (d->ok)
-+	{
-+		for (i = 0; i < d->nfreq; i++) destroy_gru (d->tgru[i]);
-+		_aligned_free (d->tgru);
-+		destroy_gru (d->ibwd);
-+		destroy_gru (d->ifwd);
-+		_aligned_free (d->y);
-+		_aligned_free (d->lin);
-+		_aligned_free (d->cat);
-+		_aligned_free (d->u);
-+	}
+@@ -979,7 +998,7 @@ void destroy_dprnn (DPRNN d)
  	_aligned_free (d);
  }
  
@@ -104496,7 +104775,7 @@ index 2c31311ae..dbf270b9b 100644
  {
  	int i;
  	if (!d->ok) return;
-@@ -988,7 +1008,7 @@ void flush_dprnn (DPRNN d)
+@@ -988,7 +1007,7 @@ void flush_dprnn (DPRNN d)
  	flush_gru (d->ibwd);
  }
  
@@ -104505,7 +104784,7 @@ index 2c31311ae..dbf270b9b 100644
  {
  	const int C = d->nch;
  	const int F = d->nfreq;
-@@ -1024,7 +1044,6 @@ const double* run_dprnn (DPRNN d, const double* x)
+@@ -1024,7 +1043,6 @@ const double* run_dprnn (DPRNN d, const double* x)
  		for (c = 0; c < C; c++) ur[c] += d->lin[c];
  	}
  
@@ -104513,7 +104792,7 @@ index 2c31311ae..dbf270b9b 100644
  	for (f = 0; f < F; f++)
  	{
  		double* ur = d->u + (size_t)f * C;
-@@ -1040,7 +1059,7 @@ const double* run_dprnn (DPRNN d, const double* x)
+@@ -1040,7 +1058,7 @@ const double* run_dprnn (DPRNN d, const double* x)
  	return d->y;
  }
  
@@ -104522,7 +104801,7 @@ index 2c31311ae..dbf270b9b 100644
  {
  	return d->ok;
  }
-@@ -1050,6 +1069,7 @@ typedef struct _nnet
+@@ -1050,6 +1068,7 @@ typedef struct _nnet
  	int slot;
  	int nbins;
  	int lookahead;
@@ -104530,7 +104809,7 @@ index 2c31311ae..dbf270b9b 100644
  	double tau;
  	double gmax_db;
  	double sm_att;
-@@ -1079,44 +1099,117 @@ typedef struct _nnet
+@@ -1079,44 +1098,117 @@ typedef struct _nnet
  	double* p[2];
  	double* d[4];
  	double* cat[4];
@@ -104560,10 +104839,10 @@ index 2c31311ae..dbf270b9b 100644
 -		selected_source = 2;
 -		dprintf ("nnet: slot %d using the model file '%s'\n",
 -				 n->slot, nnet_model_path[n->slot]);
-+		if (source) *source = 2;
 +		if (verbose)
 +			dprintf ("nnet: slot %d using the model file '%s'\n",
 +					 slot, nnet_model_path[slot]);
++		if (source) *source = 2;
 +		return f;
  	}
 -	else if (*nnr_builtin[n->slot].size > 0 &&
@@ -104582,11 +104861,11 @@ index 2c31311ae..dbf270b9b 100644
 -		else
 -			dprintf ("nnet: no model file set - slot %d is using "
 -					 "its built-in model\n", n->slot);
-+		if (source) *source = 1;
 +		if (verbose)
 +			dprintf ("nnet: no '%s' in the working directory - slot %d is "
 +					 "using its built-in model\n",
 +					 nnet_model_path[slot], slot);
++		if (source) *source = 1;
 +		return f;
  	}
 -	else
@@ -104674,7 +104953,7 @@ index 2c31311ae..dbf270b9b 100644
  	if ((cfg = nnio_get (n->mf, "cfg", 7, 0, 0, 0)) == 0) return 0;
  
  	if ((int)cfg[0] != n->nbins)
-@@ -1206,17 +1299,12 @@ static int nnet_build (NNET n)
+@@ -1206,17 +1298,12 @@ static int nnet_build (NNET n)
  	}
  
  	n->df = create_dfhead (n->nbins, n->order, n->floor_db, n->gmax_db);
@@ -104695,7 +104974,7 @@ index 2c31311ae..dbf270b9b 100644
  {
  	NNET n = (NNET) malloc0 (sizeof (nnet));
  	n->slot      = slot;
-@@ -1227,13 +1315,17 @@ NNET create_nnet_slot (int slot, int nbins, int lookahead, double floor_db)
+@@ -1227,8 +1314,12 @@ NNET create_nnet_slot (int slot, int nbins, int lookahead, double floor_db)
  	n->sm_att = 0.0;
  	n->sm_rel = 0.0;
  	n->floor_db  = floor_db;
@@ -104709,14 +104988,7 @@ index 2c31311ae..dbf270b9b 100644
  
  	n->ready = nnet_build (n);
  	if (!n->ready)
--		dprintf ("nnet: slot %d has no usable model at '%s' - passing audio through\n",
--			n->slot, nnet_model_path[n->slot]);
-+		dprintf ("nnet: no usable model at '%s' - passing audio through\n",
-+			nnet_model_path[slot]);
- 	else
- 		dprintf ("nnet: model loaded - ch %d/%d/%d/%d, hid %d, order %d, "
- 			"bins %d/%d/%d/%d/%d\n",
-@@ -1307,16 +1399,7 @@ static const char* nnp_name[NNP_NSTAGE] = {
+@@ -1307,16 +1398,7 @@ static const char* nnp_name[NNP_NSTAGE] = {
  
  double nnp_now (void)
  {
@@ -104734,7 +105006,7 @@ index 2c31311ae..dbf270b9b 100644
  }
  
  static long long nnp_frames = 0;
-@@ -1346,17 +1429,13 @@ void report_profile_nnet (void)
+@@ -1346,17 +1428,13 @@ void report_profile_nnet (void)
          return;
      }
  
@@ -104753,7 +105025,7 @@ index 2c31311ae..dbf270b9b 100644
  
      fprintf (f, "NNR inference profile\n");
      fprintf (f, "=====================\n\n");
-@@ -1396,7 +1475,7 @@ void report_profile_nnet (void)
+@@ -1396,7 +1474,7 @@ void report_profile_nnet (void)
  #endif
  
  
@@ -104762,7 +105034,7 @@ index 2c31311ae..dbf270b9b 100644
  {
  	NNP_START (NNP_TOTAL);
  	const double* y;
-@@ -1511,12 +1590,6 @@ void run_nnet
+@@ -1511,12 +1589,6 @@ void run_nnet
  	NNP_STOP (NNP_DFHEAD);
  }
  
@@ -104775,7 +105047,7 @@ index 2c31311ae..dbf270b9b 100644
  static void nnet_testmode
  	(
  	NNET n,
-@@ -1591,8 +1664,7 @@ void setSmooth_nnet (NNET n, double att_ms, double rel_ms)
+@@ -1591,8 +1663,7 @@ void setSmooth_nnet (NNET n, double att_ms, double rel_ms)
  	n->sm_att = att_ms;
  	n->sm_rel = rel_ms;
  	if (n->df)
@@ -104785,7 +105057,7 @@ index 2c31311ae..dbf270b9b 100644
  }
  
  void getSmooth_nnet (NNET n, double* att_ms, double* rel_ms)
-@@ -1658,14 +1730,14 @@ int isReady_nnet (NNET n)
+@@ -1658,14 +1729,14 @@ int isReady_nnet (NNET n)
  	return n != 0 && n->ready;
  }
  
@@ -104804,7 +105076,7 @@ index 2c31311ae..dbf270b9b 100644
  }
  
  int getBins_nnet (NNET n)
-@@ -1678,6 +1750,15 @@ int getLookahead_nnet (NNET n)
+@@ -1678,6 +1749,15 @@ int getLookahead_nnet (NNET n)
  	return n->lookahead;
  }
  
@@ -104821,10 +105093,10 @@ index 2c31311ae..dbf270b9b 100644
  SetNNRModelPathSlot (int slot, const char* path)
  {
 diff --git a/third_party/wdsp/src/nnet.h b/third_party/wdsp/src/nnet.h
-index a03664496..4976746e2 100644
+index a03664496..93fc4e9ef 100644
 --- a/third_party/wdsp/src/nnet.h
 +++ b/third_party/wdsp/src/nnet.h
-@@ -22,14 +22,10 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
+@@ -22,18 +22,15 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
  
  The author can be reached by email at
  
@@ -104840,7 +105112,12 @@ index a03664496..4976746e2 100644
  #ifndef _nnet_h
  #define _nnet_h
  
-@@ -42,11 +38,9 @@ typedef struct _nnet* NNET;
+ #include "nnio.h"
++void SetNNRModelPathSlot (int slot, const char* path);
+ 
+ typedef struct _nnet* NNET;
+ 
+@@ -42,11 +39,9 @@ typedef struct _nnet* NNET;
  #define NNET_MODE_LOWPASS	2
  
  #ifndef NNET_NSLOTS
@@ -104853,7 +105130,7 @@ index a03664496..4976746e2 100644
  extern void destroy_nnet (NNET n);
  
  extern void flush_nnet (NNET n);
-@@ -62,21 +56,11 @@ extern void run_nnet
+@@ -62,21 +57,11 @@ extern void run_nnet
  
  extern void setFloor_nnet (NNET n, double floor_db);
  
@@ -104875,7 +105152,7 @@ index a03664496..4976746e2 100644
  extern int getBins_nnet (NNET n);
  
  extern int getLookahead_nnet (NNET n);
-@@ -109,167 +93,28 @@ extern void getSmooth_nnet (NNET n, double* att_ms, double* rel_ms);
+@@ -109,167 +94,28 @@ extern void getSmooth_nnet (NNET n, double* att_ms, double* rel_ms);
  
  typedef struct _gru* GRU;
  
@@ -105043,7 +105320,7 @@ index a03664496..4976746e2 100644
  #ifdef NNET_PROFILE
  extern void report_profile_nnet (void);
  extern void reset_profile_nnet (void);
-@@ -277,7 +122,15 @@ extern void reset_profile_nnet (void);
+@@ -277,7 +123,15 @@ extern void reset_profile_nnet (void);
  
  extern int ok_nnet (NNET n);
  
@@ -105121,7 +105398,7 @@ index ba7317e9c..8fa426502 100644
  		{
  			dprintf ("nnio: tensor '%s' dim[%d] is %d, expected %d\n",
 diff --git a/third_party/wdsp/src/nnr.c b/third_party/wdsp/src/nnr.c
-index 965874bbd..5c2734919 100644
+index 965874bbd..f7ec3c3d7 100644
 --- a/third_party/wdsp/src/nnr.c
 +++ b/third_party/wdsp/src/nnr.c
 @@ -20,40 +20,51 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
@@ -105207,10 +105484,14 @@ index 965874bbd..5c2734919 100644
  	int  model;
  
  	double* orbuf;
-@@ -116,6 +128,16 @@ typedef struct _nnr
+@@ -116,16 +128,29 @@ typedef struct _nnr
  	int nunder;
  	int nover;
  
+-	/* NereusSDR (R-R3-40): runtime limit. requested_model is the caller's
+-	 * accepted model; limit is the applied limit (0 none, 1 standard model
+-	 * only, 2 off), changed only under the channel DSP lock. limit_request
+-	 * and owner_channel are written without the lock by RequestRXANNRLimit. */
 +	int has_mode, has_alpha, has_knee, has_tau, has_gmax, has_smooth;
 +	int test_mode;
 +	double alpha, knee_db, tau, gmax_db, att_ms, rel_ms;
@@ -105221,40 +105502,96 @@ index 965874bbd..5c2734919 100644
 +	double dcb_xm1;					// the DC block's last input
 +	double dcb_ym1;					// the DC block's last output
 +
- 	/* NereusSDR (R-R3-40): runtime limit. requested_model is the caller's
- 	 * accepted model; limit is the applied limit (0 none, 1 standard model
- 	 * only, 2 off), changed only under the channel DSP lock. limit_request
-@@ -198,7 +220,7 @@ static int nnr_between (double value, double lo, double hi)
++	/* NereusSDR (R-R3-40): runtime limit. requested_model/requested_position
++	 * are the caller's accepted choice; limit is the applied limit (0 none,
++	 * 1 standard model only, 2 off), changed only under the channel DSP
++	 * lock. limit_request is written without the lock by
++	 * RequestRXANNRLimit. */
++	int requested_position;
+ 	int requested_model;
+ 	int limit;
+ 	volatile long limit_request;
+-	volatile long owner_channel;
+ } nnr, * NNR;
+ 
++int setModel_nnr (NNR a, int slot);
++
+ /* NereusSDR: these helpers expose values without leaking the opaque NNR or
+  * NNET objects. Callers of exported functions own the channel lifetime. */
+ static int nnr_rate_supported (NNR a)
+@@ -155,7 +180,7 @@ static int nnr_copy_configuration (NNR a, NNRConfiguration* out)
+ {
+ 	memset (out, 0, sizeof (*out));
+ 	out->model_slot = a->requested_model;
+-	out->position = a->position;
++	out->position = a->requested_position;
+ 	out->mask_floor_db = a->mask_floor;
+ 	if (!ok_nnet (a->net)) return 0;
+ 	out->alpha = getAlpha_nnet (a->net);
+@@ -172,7 +197,7 @@ static void nnr_copy_status (NNR a, NNRRuntimeStatus* out)
+ 	out->ready = nnr_copy_configuration (a, &out->configuration);
+ 	out->running = a->run != 0;
+ 	out->rate_supported = nnr_rate_supported (a);
+-	for (int k = 0; k < 2; ++k)
++	for (int k = 0; k < NNR_MODEL_COUNT; ++k)
+ 	{
+ 		out->model_available[k] = ok_nnet (a->nets[k]);
+ 		out->model_source[k] = getSource_nnet (a->nets[k]);
+@@ -198,7 +223,7 @@ static int nnr_between (double value, double lo, double hi)
  
  static int nnr_configuration_valid (const NNRConfiguration* p)
  {
 -	return p && p->model_slot >= 0 && p->model_slot < NNET_NSLOTS
-+	return p && p->model_slot >= 0 && p->model_slot < 2
++	return p && p->model_slot >= 0 && p->model_slot < NNR_MODEL_COUNT
  		&& (p->position == 0 || p->position == 1)
  		&& nnr_between (p->mask_floor_db, -50.0, -10.0)
  		&& nnr_between (p->alpha, 0.0, 4.0)
-@@ -219,6 +241,11 @@ static void nnr_apply_configuration (NNR a, const NNRConfiguration* p)
+@@ -215,9 +240,9 @@ static void nnr_apply_configuration (NNR a, const NNRConfiguration* p)
+ 	int reset;
+ 	a->requested_model = p->model_slot;
+ 	slot = nnr_effective_slot (a);
+-	reset = a->model != slot || a->position != p->position;
++	reset = a->model != slot || a->requested_position != p->position;
  	setModel_nnr (a, slot);
- 	a->position = p->position;
+-	a->position = p->position;
++	a->requested_position = p->position;
  	a->mask_floor = p->mask_floor_db;
-+	a->alpha = p->alpha;  a->has_alpha = 1;
-+	a->knee_db = p->alpha_knee_db;  a->has_knee = 1;
-+	a->tau = p->tau_seconds;  a->has_tau = 1;
-+	a->gmax_db = p->max_gain_db;  a->has_gmax = 1;
-+	a->att_ms = p->attack_ms;  a->rel_ms = p->release_ms;  a->has_smooth = 1;
  	for (int k = 0; k < NNET_NSLOTS; ++k)
  	{
- 		NNET n = a->nets[k];
-@@ -258,30 +285,19 @@ static void nnr_sync_limit (NNR a, int channel)
- 	if (a->run != was_run)
+@@ -237,51 +262,31 @@ static void nnr_apply_configuration (NNR a, const NNRConfiguration* p)
+ /* NereusSDR (R-R3-40): apply a pending limit request. Caller holds the
+  * channel DSP lock. Model switches and NNR on/off take the same steps the
+  * locked setters take (setModel_nnr, flush_nnr, RXAbp1Check/RXAbp1Set). */
+-static void nnr_sync_limit (NNR a, int channel)
++void nnr_sync_limit (NNR a, int channel)
+ {
+ 	int want = (int)_InterlockedAnd (&a->limit_request, ~0L);
+-	int slot, was_run;
++	int slot, was_run, was_model;
+ 	if (want == a->limit || want < 0 || want > 2) return;
+-	/* RequestRXANNRLimit's two stores are separate, so the worker can see a
+-	 * request before its owner channel. It stays pending until the owner is
+-	 * seen, so the bandpass update below is never skipped. */
+ 	if (channel < 0 || channel >= MAX_CHANNELS) return;
+ 	a->limit = want;
+ 	was_run = a->run;
++	was_model = a->model;
+ 	slot = nnr_effective_slot (a);
+ 	if (slot != a->model)
+-	{
+ 		setModel_nnr (a, slot);
+-		flush_nnr (a);
+-	}
+ 	a->run = nnr_effective_run (a);
+-	if (a->run != was_run)
++	if (a->run != was_run || a->model != was_model)
  	{
  		flush_nnr (a);
 -		RXAbp1Check (channel);
-+		RXAbp1Update (channel);
- 		RXAbp1Set (channel);
- 	}
- }
- 
+-		RXAbp1Set (channel);
+-	}
+-}
+-
 -static double nnr_i0 (double x)
 -{
 -	double sum = 1.0, t = 1.0, xh = 0.5 * x, t2;
@@ -105265,11 +105602,10 @@ index 965874bbd..5c2734919 100644
 -		t2 = t * t;
 -		sum += t2;
 -		if (t2 < 1.0e-22 * sum) break;
--	}
++		setNNRbypassRun (channel);
+ 	}
 -	return sum;
--}
-+
-+static int setModel_nnr (NNR a, int slot);
+ }
  
  static void nnr_design_proto (NNR a)
  {
@@ -105280,7 +105616,7 @@ index 965874bbd..5c2734919 100644
  	double fc = 0.45 * (double)a->nrate / (double)a->rate;
  	double x, u, s, w, sum = 0.0;
  
-@@ -293,26 +309,109 @@ static void nnr_design_proto (NNR a)
+@@ -293,26 +298,109 @@ static void nnr_design_proto (NNR a)
  		u = 2.0 * (double)n / (double)(M - 1) - 1.0;
  		u = 1.0 - u * u;
  		if (u < 0.0) u = 0.0;
@@ -105397,7 +105733,7 @@ index 965874bbd..5c2734919 100644
  static void nnr_fifo_put (NNR a, double v)
  {
  	if (a->orcount >= a->orsize)
-@@ -427,6 +526,8 @@ static void nnr_reset_state (NNR a)
+@@ -427,6 +515,8 @@ static void nnr_reset_state (NNR a)
  {
  	int i;
  
@@ -105406,7 +105742,7 @@ index 965874bbd..5c2734919 100644
  	memset (a->dline_dec, 0, 2 * a->nproto  * sizeof (double));
  	memset (a->dline_int, 0, 2 * a->nphase  * sizeof (double));
  	memset (a->inacc,     0,     a->hop     * sizeof (double));
-@@ -451,8 +552,21 @@ static void nnr_reset_state (NNR a)
+@@ -451,8 +541,21 @@ static void nnr_reset_state (NNR a)
  
  static void calc_nnr (NNR a)
  {
@@ -105430,7 +105766,7 @@ index 965874bbd..5c2734919 100644
  	a->decim  = a->rate / a->nrate;
  
  	if (a->decim < 1 || a->decim * a->nrate != a->rate)
-@@ -466,112 +580,126 @@ static void calc_nnr (NNR a)
+@@ -466,112 +569,127 @@ static void calc_nnr (NNR a)
  	a->nphase = NNR_PHASELEN;
  	a->nproto = a->nphase * a->decim;
  
@@ -105476,17 +105812,17 @@ index 965874bbd..5c2734919 100644
 -									   a->mask_floor);
 -		for (k = 1; k < NNET_NSLOTS; k++)
 +		for (k = 0; k < NNET_NSLOTS; k++)
-+		{
-+			a->nets[k] = 0;
-+			memset (&a->st[k], 0, sizeof (nnrstft));
-+		}
-+
-+		for (k = 0; k < NNET_NSLOTS; k++)
  		{
 -			NNET m = create_nnet_slot (k, a->nbins, a->lookahead,
 -									   a->mask_floor);
 -			if (m == 0) continue;
 -			if (!ok_nnet (m) || getBins_nnet (m) != a->nbins)
++			a->nets[k] = 0;
++			memset (&a->st[k], 0, sizeof (nnrstft));
++		}
++
++		for (k = 0; k < NNET_NSLOTS; k++)
++		{
 +			NNET m;
 +			int snb, snr, snf, shp, sla, or;
 +			double band_low, band_high;
@@ -105502,15 +105838,11 @@ index 965874bbd..5c2734919 100644
 +			}
 +
 +			if (!nnr_build_stft (a, k, snf, shp, sla))
- 			{
--				dprintf ("nnr: model slot %d rejected - it wants %d bins, "
--						 "the channel is built for %d\n",
--						 k, getBins_nnet (m), a->nbins);
--				destroy_nnet (m);
++			{
 +				dprintf ("nnr: model slot %d rejected - N %d with hop %d is "
 +						 "not a usable transform\n", k, snf, shp);
- 				continue;
- 			}
++				continue;
++			}
 +
 +			m = create_nnet_slot (k, a->st[k].nbins, a->st[k].lookahead,
 +								  a->mask_floor,
@@ -105518,7 +105850,11 @@ index 965874bbd..5c2734919 100644
 +		                          band_low, band_high);
 +			if (m == 0 || !ok_nnet (m)
 +				|| getBins_nnet (m) != a->st[k].nbins)
-+			{
+ 			{
+-				dprintf ("nnr: model slot %d rejected - it wants %d bins, "
+-						 "the channel is built for %d\n",
+-						 k, getBins_nnet (m), a->nbins);
+-				destroy_nnet (m);
 +				if (m)
 +				{
 +					dprintf ("nnr: model slot %d rejected - it wants %d "
@@ -105527,8 +105863,8 @@ index 965874bbd..5c2734919 100644
 +					destroy_nnet (m);
 +				}
 +				nnr_free_stft (a, k);
-+				continue;
-+			}
+ 				continue;
+ 			}
 +
  			a->nets[k] = m;
 -			dprintf ("nnr: model slot %d ready, %d frame(s) of lookahead\n",
@@ -105587,7 +105923,7 @@ index 965874bbd..5c2734919 100644
 +	a->dcb_mult = exp (-1.0 / ((double)a->rate * NNR_DCB_TAU));
 +
  	nnr_reset_state (a);
--	a->run = nnr_effective_run (a);
+ 	a->run = nnr_effective_run (a);
  
 -	dprintf ("nnr: rate=%d nrate=%d decim=%d N=%d hop=%d bins=%d proto=%d prime=%d delay=%d (%.2f ms)\n",
 +	dprintf ("nnr: rate=%d nrate=%d decim=%d N=%d hop=%d bins=%d proto=%d "
@@ -105609,11 +105945,11 @@ index 965874bbd..5c2734919 100644
 +	for (k = 0; k < NNET_NSLOTS; k++)
 +		if (a->nets[k]) { destroy_nnet (a->nets[k]); a->nets[k] = 0; }
 +	a->net = 0;
++
++	for (k = 0; k < NNET_NSLOTS; k++) nnr_free_stft (a, k);
  
 -	fftw_destroy_plan (a->prev);
 -	fftw_destroy_plan (a->pfor);
-+	for (k = 0; k < NNET_NSLOTS; k++) nnr_free_stft (a, k);
-+
 +	a->inacc = a->abuf = a->oacc = a->awin = a->swin = 0;
 +	a->tdin = a->tdout = a->fdout = a->fdin = 0;
 +	a->xre = a->xim = a->yre = a->yim = 0;
@@ -105635,7 +105971,7 @@ index 965874bbd..5c2734919 100644
  	_aligned_free (a->dline_int);
  	_aligned_free (a->dline_dec);
  	_aligned_free (a->proto);
-@@ -585,15 +713,12 @@ NNR create_nnr
+@@ -585,30 +703,30 @@ NNR create_nnr
  	double* in_buff,
  	double* out_buff,
  	int rate,
@@ -105651,8 +105987,9 @@ index 965874bbd..5c2734919 100644
 +
  	a->run        = run;
  	a->requested_run = run != 0;
- 	a->position   = position;
-@@ -601,14 +726,18 @@ NNR create_nnr
+-	a->position   = position;
++	a->requested_position = a->position = position;
+ 	a->size       = size;
  	a->in_buff    = in_buff;
  	a->out_buff   = out_buff;
  	a->rate       = rate;
@@ -105662,12 +105999,12 @@ index 965874bbd..5c2734919 100644
 -	a->lookahead  = lookahead;
  	a->mask_floor = mask_floor;
  	a->cmode      = cmode;
+-	a->owner_channel = -1;
 +
 +	a->nrate      = NNR_NRATE_DEFAULT;
 +	a->fftsize    = NNR_FFTSIZE_DEFAULT;
 +	a->overlap    = NNR_FFTSIZE_DEFAULT / NNR_HOP_DEFAULT;
 +	a->lookahead  = 0;
- 	a->owner_channel = -1;
 +
  	calc_nnr (a);
 +	a->requested_model = a->model;
@@ -105675,7 +106012,7 @@ index 965874bbd..5c2734919 100644
  	return a;
  }
  
-@@ -623,6 +752,31 @@ void flush_nnr (NNR a)
+@@ -623,19 +741,40 @@ void flush_nnr (NNR a)
  	nnr_reset_state (a);
  }
  
@@ -105706,8 +106043,13 @@ index 965874bbd..5c2734919 100644
 +
  void xnnr (NNR a, int pos)
  {
- 	/* NereusSDR (R-R3-40): one atomic read per call; a pending limit is
-@@ -635,7 +789,7 @@ void xnnr (NNR a, int pos)
+-	/* NereusSDR (R-R3-40): one atomic read per call; a pending limit is
+-	 * applied here, by the worker, under the DSP lock it already holds. */
+-	if (_InterlockedAnd (&a->limit_request, ~0L) != a->limit)
+-		nnr_sync_limit (a, (int)_InterlockedAnd (&a->owner_channel, ~0L));
+ 	if (a->run && a->position == pos)
+ 	{
+ 		int i;
  		double y;
  
  		for (i = 0; i < a->size; i++)
@@ -105716,65 +106058,31 @@ index 965874bbd..5c2734919 100644
  
  		for (i = 0; i < a->size; i++)
  		{
-@@ -662,48 +816,44 @@ void setBuffers_nnr (NNR a, double* in, double* out)
- 	a->out_buff = out;
+@@ -673,7 +812,10 @@ void setSamplerate_nnr (NNR a, int rate)
+ 	if (have_saved && ok_nnet (a->nets[saved.model_slot]))
+ 		nnr_apply_configuration (a, &saved);
+ 	else
++	{
+ 		a->requested_model = a->model;
++		a->run = nnr_effective_run (a);
++	}
+ 	for (int k = 0; k < NNET_NSLOTS; ++k)
+ 		if (a->nets[k]) setMode_nnet (a->nets[k], test_mode);
  }
- 
-+static void nnr_after_recalc (NNR a)
-+{
-+	int keep = nnr_effective_slot (a);
-+	if (keep < 0 || keep >= NNET_NSLOTS || !ok_nnet (a->nets[keep]) || !a->st[keep].valid)
-+		keep = a->requested_model;
-+	if (keep < 0 || keep >= NNET_NSLOTS || !ok_nnet (a->nets[keep]) || !a->st[keep].valid)
-+		keep = a->model;
-+	setModel_nnr (a, keep);
-+	a->run = nnr_effective_run (a);
-+}
-+
- void setSamplerate_nnr (NNR a, int rate)
- {
--	NNRConfiguration saved;
--	int have_saved = nnr_copy_configuration (a, &saved);
--	int test_mode = a->net ? getMode_nnet (a->net) : 0;
- 	decalc_nnr (a);
- 	a->rate = rate;
- 	calc_nnr (a);
--	if (have_saved && ok_nnet (a->nets[saved.model_slot]))
--		nnr_apply_configuration (a, &saved);
--	else
--		a->requested_model = a->model;
--	for (int k = 0; k < NNET_NSLOTS; ++k)
--		if (a->nets[k]) setMode_nnet (a->nets[k], test_mode);
-+	nnr_after_recalc (a);
+@@ -689,7 +831,10 @@ void setSize_nnr (NNR a, int size)
+ 	if (have_saved && ok_nnet (a->nets[saved.model_slot]))
+ 		nnr_apply_configuration (a, &saved);
+ 	else
++	{
+ 		a->requested_model = a->model;
++		a->run = nnr_effective_run (a);
++	}
+ 	for (int k = 0; k < NNET_NSLOTS; ++k)
+ 		if (a->nets[k]) setMode_nnet (a->nets[k], test_mode);
  }
+@@ -703,7 +848,8 @@ void setSize_nnr (NNR a, int size)
  
- void setSize_nnr (NNR a, int size)
- {
--	NNRConfiguration saved;
--	int have_saved = nnr_copy_configuration (a, &saved);
--	int test_mode = a->net ? getMode_nnet (a->net) : 0;
- 	decalc_nnr (a);
- 	a->size = size;
- 	calc_nnr (a);
--	if (have_saved && ok_nnet (a->nets[saved.model_slot]))
--		nnr_apply_configuration (a, &saved);
--	else
--		a->requested_model = a->model;
--	for (int k = 0; k < NNET_NSLOTS; ++k)
--		if (a->nets[k]) setMode_nnet (a->nets[k], test_mode);
-+	nnr_after_recalc (a);
- }
- 
- #define NNR_ALL_MODELS(a, call)                                            \
- 	do {                                                                   \
- 		int _k;                                                            \
- 		for (_k = 0; _k < NNET_NSLOTS; _k++)                               \
--			if (ok_nnet ((a)->nets[_k])) { NNET n = (a)->nets[_k]; call; } \
-+			if ((a)->nets[_k]) { NNET n = (a)->nets[_k]; call; }           \
- 	} while (0)
- 
--int setModel_nnr (NNR a, int slot)
-+static int setModel_nnr (NNR a, int slot)
+ int setModel_nnr (NNR a, int slot)
  {
 -	if (slot < 0 || slot >= NNET_NSLOTS || !ok_nnet (a->nets[slot]))
 +	if (slot < 0 || slot >= NNET_NSLOTS || a->nets[slot] == 0
@@ -105782,7 +106090,7 @@ index 965874bbd..5c2734919 100644
  	{
  		dprintf ("nnr: model slot %d is not loaded - staying on slot %d\n",
  				 slot, a->model);
-@@ -713,20 +863,19 @@ int setModel_nnr (NNR a, int slot)
+@@ -713,20 +859,19 @@ int setModel_nnr (NNR a, int slot)
  
  	a->model = slot;
  	a->net   = a->nets[slot];
@@ -105810,14 +106118,37 @@ index 965874bbd..5c2734919 100644
  {
  	return a->model;
  }
-@@ -736,11 +885,16 @@ int getDelay_nnr (NNR a)
+@@ -736,7 +881,7 @@ int getDelay_nnr (NNR a)
  	return a->delay;
  }
  
 -int getRun_nnr(NNR a)
-+static int getRun_nnr (NNR a)
++int getRun_nnr (NNR a)
  {
  	return a->run;
+ }
+@@ -745,25 +890,99 @@ int getRun_nnr(NNR a)
+  * under the channel DSP lock. nnr_log_stage: the model running at this
+  * position (dsplock.h WDSP_NR_STAGE_NNR_*), 0 when NNR does not run there.
+  * nnr_log_state: the applied limit and the model running anywhere,
+- * (limit << 2) | (run ? model + 1 : 0); it changes inside an xnnr call only
++ * (limit << 3) | (run ? model + 1 : 0); it changes at the start of a block
+  * when the worker applies a limit there. */
+ int nnr_log_stage (NNR a, int pos)
+ {
+ 	if (!a->run || a->position != pos) return 0;
+-	return a->model == 1 ? WDSP_NR_STAGE_NNR_PREMIUM : WDSP_NR_STAGE_NNR_STANDARD;
++	static const int stages[NNR_MODEL_COUNT] = {
++		WDSP_NR_STAGE_NNR_STANDARD, WDSP_NR_STAGE_NNR_PREMIUM,
++		WDSP_NR_STAGE_NNR_MODEL2, WDSP_NR_STAGE_NNR_MODEL3
++	};
++	return stages[a->model];
+ }
+ 
+ int nnr_log_state (NNR a)
+ {
+-	return (a->limit << 2) | (a->run ? a->model + 1 : 0);
++	return (a->limit << 3) | (a->run ? a->model + 1 : 0);
  }
  
 +int getPosition_nnr (NNR a)
@@ -105825,13 +106156,6 @@ index 965874bbd..5c2734919 100644
 +	return a->position;
 +}
 +
- /* NereusSDR (2026-10-22): the slow NR call log's view of NNR, read by xrxa
-  * under the channel DSP lock. nnr_log_stage: the model running at this
-  * position (dsplock.h WDSP_NR_STAGE_NNR_*), 0 when NNR does not run there.
-@@ -758,12 +912,77 @@ int nnr_log_state (NNR a)
- 	return (a->limit << 2) | (a->run ? a->model + 1 : 0);
- }
- 
 +static int getNNRTrainingBand (NNR a, double* band_low, double* band_high)
 +{
 +	NNET n = a->nets[a->model];
@@ -105878,9 +106202,14 @@ index 965874bbd..5c2734919 100644
 +		if (getPosition_anr (rxa[channel].anr.p) == 0) flush_anr(rxa[channel].anr.p);
 +		if (getPosition_emnr (rxa[channel].emnr.p) == 0) flush_emnr(rxa[channel].emnr.p);
 +	}
-+
+ 
+-/********************************************************************************************************
+-*																										*
+-*											RXA Properties												*
+-*																										*
+-********************************************************************************************************/
 +	{
-+		int position = getRun_nnrbypass (b) ? 0 : 1;
++		int position = getRun_nnrbypass (b) ? 0 : a->requested_position;
 +		if (a->position != position)
 +		{
 +			a->position = position;
@@ -105896,12 +106225,7 @@ index 965874bbd..5c2734919 100644
 +			a->dcb_primed = 0;
 +		}
 +	}
- 
--/********************************************************************************************************
--*																										*
--*											RXA Properties												*
--*																										*
--********************************************************************************************************/
++
 +	RXAbp1Check (channel, 
 +		getRun_amd (rxa[channel].amd.p), getRun_snba (rxa[channel].snba.p),
 +		getRun_emnr (rxa[channel].emnr.p), getRun_nnrbypass (b), 
@@ -105911,28 +106235,26 @@ index 965874bbd..5c2734919 100644
  
  PORT void
  SetRXANNRRun (int channel, int setit)
-@@ -778,27 +997,25 @@ SetRXANNRRun (int channel, int setit)
- 	{
+@@ -779,8 +998,7 @@ SetRXANNRRun (int channel, int setit)
  		a->run = setit;
  		flush_nnr (a);
-+		setNNRbypassRun (channel);
  	}
 -	RXAbp1Check (channel);
 -	RXAbp1Set (channel);
++	setNNRbypassRun (channel);
  	LeaveCriticalSection (&ch[channel].csDSP);
  }
  
- PORT void
- SetRXANNRPosition (int channel, int position)
+@@ -789,16 +1007,19 @@ SetRXANNRPosition (int channel, int position)
  {
--	if (!nnr_channel_valid (channel) || (position != 0 && position != 1)) return;
--	EnterCriticalSection (&ch[channel].csDSP);
+ 	if (!nnr_channel_valid (channel) || (position != 0 && position != 1)) return;
+ 	EnterCriticalSection (&ch[channel].csDSP);
 -	rxa[channel].nnr.p->position = position;
--	flush_nnr (rxa[channel].nnr.p);
++	rxa[channel].nnr.p->requested_position = position;
+ 	flush_nnr (rxa[channel].nnr.p);
 -	RXAbp1Check (channel);
--	LeaveCriticalSection (&ch[channel].csDSP);
-+	(void)channel;
-+	(void)position;
++	setNNRbypassRun (channel);
+ 	LeaveCriticalSection (&ch[channel].csDSP);
  }
  
  PORT void
@@ -105946,13 +106268,17 @@ index 965874bbd..5c2734919 100644
  	EnterCriticalSection (&ch[channel].csDSP);
  	rxa[channel].nnr.p->mask_floor = floor_db;
  	NNR_ALL_MODELS (rxa[channel].nnr.p, setFloor_nnet (n, floor_db));
-@@ -817,9 +1034,12 @@ SetRXANNRModel (int channel, int slot)
- 	 * through the runtime limit as ConfigureRXANNR does; a slot that is not
- 	 * loaded leaves the request unchanged. Returns the model running. */
- 	nnr_sync_limit (a, channel);
--	if (slot >= 0 && slot < NNET_NSLOTS && ok_nnet (a->nets[slot]))
-+	if (slot >= 0 && slot < 2 && ok_nnet (a->nets[slot])
-+		&& a->st[slot].valid)
+@@ -808,7 +1029,7 @@ SetRXANNRMaskFloor (int channel, double floor_db)
+ PORT int
+ SetRXANNRModel (int channel, int slot)
+ {
+-	if (!nnr_channel_valid (channel)) return -1;
++	if (!unit_open (channel, 0)) return -1;
+ 	int now;
+ 	NNR a;
+ 	EnterCriticalSection (&ch[channel].csDSP);
+@@ -820,6 +1041,8 @@ SetRXANNRModel (int channel, int slot)
+ 	if (slot >= 0 && slot < NNET_NSLOTS && ok_nnet (a->nets[slot]))
  		a->requested_model = slot;
  	now = setModel_nnr (a, nnr_effective_slot (a));
 +	a->run = nnr_effective_run (a);
@@ -105960,7 +106286,7 @@ index 965874bbd..5c2734919 100644
  	LeaveCriticalSection (&ch[channel].csDSP);
  	return now;
  }
-@@ -827,7 +1047,7 @@ SetRXANNRModel (int channel, int slot)
+@@ -827,7 +1050,7 @@ SetRXANNRModel (int channel, int slot)
  PORT int
  GetRXANNRModel (int channel)
  {
@@ -105969,7 +106295,7 @@ index 965874bbd..5c2734919 100644
  	int now;
  	EnterCriticalSection (&ch[channel].csDSP);
  	now = getModel_nnr (rxa[channel].nnr.p);
-@@ -838,7 +1058,7 @@ GetRXANNRModel (int channel)
+@@ -838,7 +1061,7 @@ GetRXANNRModel (int channel)
  PORT void
  SetRXANNRcmode (int channel, int cmode)
  {
@@ -105978,7 +106304,7 @@ index 965874bbd..5c2734919 100644
  	EnterCriticalSection (&ch[channel].csDSP);
  	rxa[channel].nnr.p->cmode = cmode;
  	LeaveCriticalSection (&ch[channel].csDSP);
-@@ -847,8 +1067,9 @@ SetRXANNRcmode (int channel, int cmode)
+@@ -847,8 +1070,9 @@ SetRXANNRcmode (int channel, int cmode)
  PORT void
  SetRXANNRTestMode (int channel, int mode)
  {
@@ -105989,7 +106315,7 @@ index 965874bbd..5c2734919 100644
  	NNR_ALL_MODELS (rxa[channel].nnr.p, setMode_nnet (n, mode));
  	flush_nnr (rxa[channel].nnr.p);
  	LeaveCriticalSection (&ch[channel].csDSP);
-@@ -857,8 +1078,10 @@ SetRXANNRTestMode (int channel, int mode)
+@@ -857,8 +1081,10 @@ SetRXANNRTestMode (int channel, int mode)
  PORT void
  SetRXANNRAlpha (int channel, double alpha)
  {
@@ -106001,7 +106327,7 @@ index 965874bbd..5c2734919 100644
  	NNR_ALL_MODELS (rxa[channel].nnr.p, setAlpha_nnet (n, alpha));
  	LeaveCriticalSection (&ch[channel].csDSP);
  }
-@@ -866,8 +1089,10 @@ SetRXANNRAlpha (int channel, double alpha)
+@@ -866,8 +1092,10 @@ SetRXANNRAlpha (int channel, double alpha)
  PORT void
  SetRXANNRAlphaKnee (int channel, double knee_db)
  {
@@ -106013,7 +106339,7 @@ index 965874bbd..5c2734919 100644
  	NNR_ALL_MODELS (rxa[channel].nnr.p, setKnee_nnet (n, knee_db));
  	LeaveCriticalSection (&ch[channel].csDSP);
  }
-@@ -875,8 +1100,10 @@ SetRXANNRAlphaKnee (int channel, double knee_db)
+@@ -875,8 +1103,10 @@ SetRXANNRAlphaKnee (int channel, double knee_db)
  PORT void
  SetRXANNRTau (int channel, double tau)
  {
@@ -106025,7 +106351,7 @@ index 965874bbd..5c2734919 100644
  	NNR_ALL_MODELS (rxa[channel].nnr.p, setTau_nnet (n, tau));
  	LeaveCriticalSection (&ch[channel].csDSP);
  }
-@@ -884,8 +1111,10 @@ SetRXANNRTau (int channel, double tau)
+@@ -884,8 +1114,10 @@ SetRXANNRTau (int channel, double tau)
  PORT void
  SetRXANNRMaxGain (int channel, double gmax_db)
  {
@@ -106037,7 +106363,7 @@ index 965874bbd..5c2734919 100644
  	NNR_ALL_MODELS (rxa[channel].nnr.p, setMaxGain_nnet (n, gmax_db));
  	LeaveCriticalSection (&ch[channel].csDSP);
  }
-@@ -893,13 +1122,15 @@ SetRXANNRMaxGain (int channel, double gmax_db)
+@@ -893,13 +1125,15 @@ SetRXANNRMaxGain (int channel, double gmax_db)
  PORT void
  SetRXANNRSmooth (int channel, double att_ms, double rel_ms)
  {
@@ -106055,7 +106381,7 @@ index 965874bbd..5c2734919 100644
  /* NereusSDR owning readback and atomic accepted-configuration API. */
  PORT int GetRXANNRStatus (int channel, NNRRuntimeStatus* out)
  {
-@@ -925,8 +1156,7 @@ PORT int ConfigureRXANNR (int channel, const NNRConfiguration* requested,
+@@ -925,8 +1159,7 @@ PORT int ConfigureRXANNR (int channel, const NNRConfiguration* requested,
          return 0;
      }
      nnr_apply_configuration (a, requested);
@@ -106065,17 +106391,15 @@ index 965874bbd..5c2734919 100644
      nnr_copy_status (a, accepted);
      LeaveCriticalSection (&ch[channel].csDSP);
      return 1;
-@@ -943,6 +1173,8 @@ PORT int SetRXANNRDiagnostics (int channel, int test_mode, int output_mode)
-         LeaveCriticalSection (&ch[channel].csDSP);
-         return 0;
-     }
-+    a->test_mode = test_mode;
-+    a->has_mode = 1;
-     NNR_ALL_MODELS (a, setMode_nnet (n, test_mode));
-     a->cmode = output_mode;
-     flush_nnr (a);
+@@ -958,6 +1191,5 @@ PORT void RequestRXANNRLimit (int channel, int limit)
+     NNR a;
+     if (limit < 0 || limit > 2 || !nnr_channel_valid (channel)) return;
+     a = rxa[channel].nnr.p;
+-    InterlockedExchange (&a->owner_channel, (long)channel);
+     InterlockedExchange (&a->limit_request, (long)limit);
+ }
 diff --git a/third_party/wdsp/src/nnr.h b/third_party/wdsp/src/nnr.h
-index 36b86bbf9..fed84fdb3 100644
+index 36b86bbf9..d1e3ec604 100644
 --- a/third_party/wdsp/src/nnr.h
 +++ b/third_party/wdsp/src/nnr.h
 @@ -1,7 +1,5 @@
@@ -106127,7 +106451,7 @@ index 36b86bbf9..fed84fdb3 100644
  extern void flush_nnr (NNR a);
  
  extern void xnnr (NNR a, int pos);
-@@ -73,41 +55,16 @@ extern void setSamplerate_nnr (NNR a, int rate);
+@@ -73,41 +55,18 @@ extern void setSamplerate_nnr (NNR a, int rate);
  
  extern void setSize_nnr (NNR a, int size);
  
@@ -106143,16 +106467,16 @@ index 36b86bbf9..fed84fdb3 100644
 -
 -
 -// RXA Properties
+-
+-extern __declspec (dllexport) void SetRXANNRRun (int channel, int setit);
 +extern int getPosition_nnr(NNR a);
  
--extern __declspec (dllexport) void SetRXANNRRun (int channel, int setit);
+-extern __declspec (dllexport) void SetRXANNRPosition (int channel, int position);
 +extern void xnnrq (NNR a, BANDPASS bp1, int pos);
  
--extern __declspec (dllexport) void SetRXANNRPosition (int channel, int position);
+-extern __declspec (dllexport) void SetRXANNRMaskFloor (int channel, double floor_db);
 +extern void setNNRbypassRun(int channel);
  
--extern __declspec (dllexport) void SetRXANNRMaskFloor (int channel, double floor_db);
--
 -extern __declspec (dllexport) void SetRXANNRcmode (int channel, int cmode);
 -
 -extern __declspec (dllexport) void SetRXANNRTestMode (int channel, int mode);
@@ -106168,12 +106492,39 @@ index 36b86bbf9..fed84fdb3 100644
 -extern __declspec (dllexport) void SetRXANNRSmooth (int channel, double att_ms, double rel_ms);
 -
 -extern __declspec (dllexport) int SetRXANNRModel (int channel, int slot);
-+extern int nnr_log_stage (NNR a, int pos);
- 
+-
 -extern __declspec (dllexport) int GetRXANNRModel (int channel);
++extern int nnr_log_stage (NNR a, int pos);
++extern void nnr_sync_limit (NNR a, int channel);
 +extern int nnr_log_state (NNR a);
++extern int setModel_nnr (NNR a, int slot);
++extern int getRun_nnr (NNR a);
  
  #endif
+diff --git a/third_party/wdsp/src/nnr_compat.h b/third_party/wdsp/src/nnr_compat.h
+index f5d126128..bb1d611e3 100644
+--- a/third_party/wdsp/src/nnr_compat.h
++++ b/third_party/wdsp/src/nnr_compat.h
+@@ -26,6 +26,8 @@
+ extern "C" {
+ #endif
+ 
++enum { NNR_MODEL_COUNT = 4 };
++
+ typedef struct NNRConfiguration {
+     int model_slot;
+     int position;
+@@ -43,8 +45,8 @@ typedef struct NNRRuntimeStatus {
+     int ready;
+     int running;
+     int rate_supported;
+-    int model_available[2];
+-    int model_source[2]; /* 0 unavailable, 1 bundled, 2 file */
++    int model_available[NNR_MODEL_COUNT];
++    int model_source[NNR_MODEL_COUNT]; /* 0 unavailable, 1 bundled, 2 file */
+     int dsp_rate_hz;
+     int network_rate_hz;
+     int delay_samples;
 diff --git a/third_party/wdsp/src/nnr_model_0.c b/third_party/wdsp/src/nnr_model_0.c
 index cd7542b27..23f8db168 100644
 --- a/third_party/wdsp/src/nnr_model_0.c
@@ -386700,7 +387051,7 @@ index 760d22781..a9909bac6 100644
  #endif
  
 diff --git a/third_party/wdsp/src/wcpAGC.c b/third_party/wdsp/src/wcpAGC.c
-index e7cbbca40..76fa2b5aa 100644
+index e7cbbca40..409e2f744 100644
 --- a/third_party/wdsp/src/wcpAGC.c
 +++ b/third_party/wdsp/src/wcpAGC.c
 @@ -2,7 +2,7 @@
@@ -387373,7 +387724,7 @@ index e7cbbca40..76fa2b5aa 100644
  	loadWcpAGC(txa[channel].leveler.p);
  	LeaveCriticalSection (&ch[channel].csDSP);
  }
-@@ -647,8 +869,10 @@ SetTXALevelerHang (int channel, int hang)
+@@ -647,8 +869,23 @@ SetTXALevelerHang (int channel, int hang)
  PORT void
  SetTXALevelerTop (int channel, double maxgain)
  {
@@ -387385,8 +387736,21 @@ index e7cbbca40..76fa2b5aa 100644
  	loadWcpAGC(txa[channel].leveler.p);
  	LeaveCriticalSection (&ch[channel].csDSP);
  }
++
++int getTruePeakRun_wcpagc (WCPAGC a)
++{
++	return a ? a->tp_run : 0;
++}
++
++int NereusAlcTruePeak (int channel)
++{
++	WCPAGC agc;
++	if (!unit_open (channel, 1)) return 0;
++	agc = txa[channel].alc.p;
++	return agc ? agc->tp_run : 0;
++}
 diff --git a/third_party/wdsp/src/wcpAGC.h b/third_party/wdsp/src/wcpAGC.h
-index 92eeb421e..93327c7ad 100644
+index 92eeb421e..4e2225a6f 100644
 --- a/third_party/wdsp/src/wcpAGC.h
 +++ b/third_party/wdsp/src/wcpAGC.h
 @@ -2,7 +2,7 @@
@@ -387485,7 +387849,7 @@ index 92eeb421e..93327c7ad 100644
  
  extern void xwcpagc (WCPAGC a);
  
-@@ -139,55 +72,13 @@ extern void setSamplerate_wcpagc (WCPAGC a, int rate);
+@@ -139,55 +72,17 @@ extern void setSamplerate_wcpagc (WCPAGC a, int rate);
  
  extern void setSize_wcpagc (WCPAGC a, int size);
  
@@ -387528,17 +387892,19 @@ index 92eeb421e..93327c7ad 100644
 -extern AGCPORT void SetTXAALCDecay (int channel, int decay);
 -
 -extern AGCPORT void SetTXAALCHang (int channel, int hang);
--
--extern AGCPORT void SetTXALevelerSt (int channel, int state);
--
--extern AGCPORT void SetTXALevelerAttack (int channel, int attack);
 +extern void setRun_wcpagc (WCPAGC a, int run);
  
--extern AGCPORT void SetTXALevelerDecay (int channel, int decay);
+-extern AGCPORT void SetTXALevelerSt (int channel, int state);
 +extern void setMaxGain_wcpagc (WCPAGC a, double max_gain);
  
--extern AGCPORT void SetTXALevelerHang (int channel, int hang);
+-extern AGCPORT void SetTXALevelerAttack (int channel, int attack);
 +extern int* getRunPtr_wcpagc (WCPAGC a);
+ 
+-extern AGCPORT void SetTXALevelerDecay (int channel, int decay);
++extern int getTruePeakRun_wcpagc (WCPAGC a);
+ 
+-extern AGCPORT void SetTXALevelerHang (int channel, int hang);
++extern int NereusAlcTruePeak (int channel);
  
 -extern AGCPORT void SetTXALevelerTop (int channel, double maxgain);
 +extern double* getGainPtr_wcpagc (WCPAGC a);
