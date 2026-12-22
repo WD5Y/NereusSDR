@@ -254,8 +254,8 @@ PORT long long TakeChannelDspIntervalMaxBlockUs (int channel);
 // nothing else changes.
 //
 // The stages of one call, as bits. The NNR model bits are the model that ran
-// at the call's start. When the worker applied an NNR limit inside the call
-// (xnnr's nnr_sync_limit), WDSP_NR_NNR_LIMIT_APPLIED is set with the model
+// at the call's start. When the worker applied an NNR limit in the block
+// (xrxa's nnr_sync_limit), WDSP_NR_NNR_LIMIT_APPLIED is set with the model
 // before (FROM) and after (TO); neither bit of a pair means NNR off.
 // src/core/wdsp_api.h declares the same values; the guard lets a file
 // include both headers.
@@ -276,7 +276,13 @@ enum
 	WDSP_NR_NNR_TO_PREMIUM = 0x0400,
 	WDSP_NR_STAGE_DFNR = 0x1000,           // NereusSDR, after fexchange2
 	WDSP_NR_STAGE_MNR = 0x2000,            // NereusSDR, after fexchange2
-	WDSP_NR_STAGE_MASK = 0xFFFF
+	WDSP_NR_STAGE_NNR_MODEL2 = 0x4000,
+	WDSP_NR_STAGE_NNR_MODEL3 = 0x8000,
+	WDSP_NR_NNR_FROM_MODEL2 = 0x10000,
+	WDSP_NR_NNR_FROM_MODEL3 = 0x20000,
+	WDSP_NR_NNR_TO_MODEL2 = 0x40000,
+	WDSP_NR_NNR_TO_MODEL3 = 0x80000,
+	WDSP_NR_STAGE_MASK = 0xFFFFF
 };
 #endif
 

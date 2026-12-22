@@ -467,7 +467,9 @@ void TestNnrControls::contextOpeningDoesNotEnableNnr()
 
     QCOMPARE(slice.activeNr(), NrSlot::Off);
     QCOMPARE(selectionSpy.count(), 0);
-    QVERIFY(vfo.findChild<DspParamPopup*>());
+    // Match by object name: avoids depending on the DLL exporting this
+    // class's staticMetaObject in the local MSVC build.
+    QVERIFY(vfo.findChild<QWidget*>(QStringLiteral("DspParamPopup")) != nullptr);
 }
 
 // Fix wave I3: a noise reducer the receiver refuses (NR3 on a Core with no

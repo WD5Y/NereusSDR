@@ -64,7 +64,9 @@ extern void xnnrq (NNR a, BANDPASS bp1, int pos);
 extern void setNNRbypassRun(int channel);
 
 extern int nnr_log_stage (NNR a, int pos);
-
+extern void nnr_sync_limit (NNR a, int channel);
 extern int nnr_log_state (NNR a);
+extern int setModel_nnr (NNR a, int slot);
+extern int getRun_nnr (NNR a);
 
 #endif

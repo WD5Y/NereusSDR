@@ -445,7 +445,9 @@ void create_rxa (int channel)
 		rxa[channel].midbuff,							// output buffer
 		ch[channel].dsp_rate,							// samplerate
 		-25.0,											// mask floor
-		0);												// output mode, 0 => (Q=I)
+		// Preserve NereusSDR's diagnostic default (TAPR 2.10 RXA.c:414).
+		// TAPR 2.2.0 default: output mode, 0 => (Q=I)
+		1);												// output mode, 1=>(q=0.0)
 
 	rxa[channel].nnrbypass.p = create_nnrbypass (
 		0,                                              // run
@@ -769,16 +771,41 @@ static int rxa_nr_limit_bits (int before, int after)
 	int bits;
 	if (before == after) return 0;
 	bits = WDSP_NR_NNR_LIMIT_APPLIED;
-	if ((before & 3) == 1) bits |= WDSP_NR_NNR_FROM_STANDARD;
-	if ((before & 3) == 2) bits |= WDSP_NR_NNR_FROM_PREMIUM;
-	if ((after & 3) == 1) bits |= WDSP_NR_NNR_TO_STANDARD;
-	if ((after & 3) == 2) bits |= WDSP_NR_NNR_TO_PREMIUM;
+	if ((before & 7) == 1) bits |= WDSP_NR_NNR_FROM_STANDARD;
+	if ((before & 7) == 2) bits |= WDSP_NR_NNR_FROM_PREMIUM;
+	if ((before & 7) == 3) bits |= WDSP_NR_NNR_FROM_MODEL2;
+	if ((before & 7) == 4) bits |= WDSP_NR_NNR_FROM_MODEL3;
+	if ((after & 7) == 1) bits |= WDSP_NR_NNR_TO_STANDARD;
+	if ((after & 7) == 2) bits |= WDSP_NR_NNR_TO_PREMIUM;
+	if ((after & 7) == 3) bits |= WDSP_NR_NNR_TO_MODEL2;
+	if ((after & 7) == 4) bits |= WDSP_NR_NNR_TO_MODEL3;
 	return bits;
 }
 
 void xrxa (int channel)
 {
 	int nr_ok = RXAnrMode (rxa[channel].mode);
+	int nnr_before = nnr_log_state (rxa[channel].nnr.p);
+	int nnr_pre_stage[2] = {
+		nnr_log_stage (rxa[channel].nnr.p, 0),
+		nnr_log_stage (rxa[channel].nnr.p, 1)
+	};
+	int nnr_limit_bits[2] = {0, 0};
+	int nnr_extra_stage[2] = {0, 0};
+	// Model changes can switch the training-band bypass. Apply a pending
+	// limit at the start of the block so both ends of the bypass see the
+	// same model throughout, and report the change in the NR call group.
+	nnr_sync_limit (rxa[channel].nnr.p, channel);
+	if (nnr_log_state (rxa[channel].nnr.p) != nnr_before)
+	{
+		int p, stage0 = nnr_log_stage (rxa[channel].nnr.p, 0);
+		int stage1 = nnr_log_stage (rxa[channel].nnr.p, 1);
+		p = (nnr_pre_stage[0] || stage0) ? 0
+		  : (nnr_pre_stage[1] || stage1) ? 1 : 0;
+		nnr_limit_bits[p] =
+			rxa_nr_limit_bits (nnr_before, nnr_log_state (rxa[channel].nnr.p));
+		nnr_extra_stage[p] = nnr_pre_stage[p];
+	}
 	xshift        (rxa[channel].shift.p          );
 	xHBResampler  (rxa[channel].rsmpin.p         );
 	xgen          (rxa[channel].gen0.p           );
@@ -818,8 +845,7 @@ void xrxa (int channel)
 	}
 	{
 		const long long nr_start = WdspNrCallStart ();
-		const int nr_stages = rxa_nr_stages (channel, 0);
-		const int nnr_state = nnr_log_state (rxa[channel].nnr.p);
+		const int nr_stages = rxa_nr_stages (channel, 0) | nnr_extra_stage[0];
 		if (nr_ok)
 		{
 			xnnr (rxa[channel].nnr.p, 0);
@@ -827,8 +853,7 @@ void xrxa (int channel)
 		}
 		xrnnr (rxa[channel].rnnr.p, 0);
 		xsbnr (rxa[channel].sbnr.p, 0);
-		WdspNrCallEnd (channel, nr_start,
-			nr_stages | rxa_nr_limit_bits (nnr_state, nnr_log_state (rxa[channel].nnr.p)));
+		WdspNrCallEnd (channel, nr_start, nr_stages | nnr_limit_bits[0]);
 	}
 	xbandpass     (rxa[channel].bp1.p,        0  );
 	rxa_probe     (channel, 1, rxa[channel].midbuff);
@@ -855,8 +880,7 @@ void xrxa (int channel)
 	}
 	{
 		const long long nr_start = WdspNrCallStart ();
-		const int nr_stages = rxa_nr_stages (channel, 1);
-		const int nnr_state = nnr_log_state (rxa[channel].nnr.p);
+		const int nr_stages = rxa_nr_stages (channel, 1) | nnr_extra_stage[1];
 		if (nr_ok)
 		{
 			xnnr (rxa[channel].nnr.p, 1);
@@ -864,8 +888,7 @@ void xrxa (int channel)
 		}
 		xrnnr (rxa[channel].rnnr.p, 1);
 		xsbnr (rxa[channel].sbnr.p, 1);
-		WdspNrCallEnd (channel, nr_start,
-			nr_stages | rxa_nr_limit_bits (nnr_state, nnr_log_state (rxa[channel].nnr.p)));
+		WdspNrCallEnd (channel, nr_start, nr_stages | nnr_limit_bits[1]);
 	}
 	rxa_probe     (channel, 4, rxa[channel].midbuff);
 	xbandpass     (rxa[channel].bp1.p,        1  );

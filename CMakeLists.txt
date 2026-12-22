@@ -3587,6 +3587,20 @@ if(LAME_FOUND)
     endif()
 endif()
 nereus_apply_core_deps(NereusCore)
+# Windows MSVC: make NereusCore.dll export the linked WDSP API too. CMake's
+# automatic export scan only sees NereusCore's own objects, so without this
+# WDSP symbols are missing from NereusCore.lib and Windows tests that call
+# WDSP directly link a second wdsp_static copy with separate ch[]/rxa[]
+# state. The pre-link step below runs before CMake's __create_def scan.
+if(WIN32 AND MSVC AND TARGET wdsp_static AND NEREUS_AUTO_EXPORT)
+    add_custom_command(TARGET NereusCore PRE_LINK
+        COMMAND ${CMAKE_COMMAND}
+            "-DNEREUS_CORE_OBJECTS_FILE=${CMAKE_CURRENT_BINARY_DIR}/NereusCore.dir/$<CONFIG>/objects.txt"
+            "-DNEREUS_WDSP_OBJECT_DIR=${CMAKE_CURRENT_BINARY_DIR}/third_party/wdsp/wdsp_static.dir/$<CONFIG>"
+            -P "${CMAKE_SOURCE_DIR}/cmake/NereusCoreWdspExports.cmake"
+        COMMENT "Adding WDSP objects to NereusCore export scan"
+        VERBATIM)
+endif()
 # NereusCore.dll imports LAME's DLL on Windows, so without it beside the
 # Core, NereusSDR.exe, nereusd.exe and every test that loads the Core fail
 # to start (0xc0000135). Copy it next to NereusCore.dll, where the programs

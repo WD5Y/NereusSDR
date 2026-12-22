@@ -985,17 +985,16 @@ static void destroy_dprnn (DPRNN d)
 {
 	int i;
 	if (d == 0) return;
-	if (d->ok)
-	{
-		for (i = 0; i < d->nfreq; i++) destroy_gru (d->tgru[i]);
-		_aligned_free (d->tgru);
-		destroy_gru (d->ibwd);
-		destroy_gru (d->ifwd);
-		_aligned_free (d->y);
-		_aligned_free (d->lin);
-		_aligned_free (d->cat);
-		_aligned_free (d->u);
-	}
+	if (d->tgru)
+		for (i = 0; i < d->nfreq; i++)
+			if (d->tgru[i]) destroy_gru (d->tgru[i]);
+	_aligned_free (d->tgru);
+	if (d->ibwd) destroy_gru (d->ibwd);
+	if (d->ifwd) destroy_gru (d->ifwd);
+	_aligned_free (d->y);
+	_aligned_free (d->lin);
+	_aligned_free (d->cat);
+	_aligned_free (d->u);
 	_aligned_free (d);
 }
 
@@ -1114,10 +1113,10 @@ static NNIO nnet_open_model (int slot, int verbose, int* source)
 	if (nnet_model_path[slot][0] != '\0' &&
 		(f = nnio_open (nnet_model_path[slot])) != 0)
 	{
-		if (source) *source = 2;
 		if (verbose)
 			dprintf ("nnet: slot %d using the model file '%s'\n",
 					 slot, nnet_model_path[slot]);
+		if (source) *source = 2;
 		return f;
 	}
 
@@ -1125,11 +1124,11 @@ static NNIO nnet_open_model (int slot, int verbose, int* source)
 		(f = nnio_open_mem (nnr_builtin[slot].data, *nnr_builtin[slot].size,
 							"a built-in model")) != 0)
 	{
-		if (source) *source = 1;
 		if (verbose)
 			dprintf ("nnet: no '%s' in the working directory - slot %d is "
 					 "using its built-in model\n",
 					 nnet_model_path[slot], slot);
+		if (source) *source = 1;
 		return f;
 	}
 
@@ -1324,8 +1323,8 @@ NNET create_nnet_slot (int slot, int nbins, int lookahead, double floor_db,
 
 	n->ready = nnet_build (n);
 	if (!n->ready)
-		dprintf ("nnet: no usable model at '%s' - passing audio through\n",
-			nnet_model_path[slot]);
+		dprintf ("nnet: slot %d has no usable model at '%s' - passing audio through\n",
+			n->slot, nnet_model_path[n->slot]);
 	else
 		dprintf ("nnet: model loaded - ch %d/%d/%d/%d, hid %d, order %d, "
 			"bins %d/%d/%d/%d/%d\n",

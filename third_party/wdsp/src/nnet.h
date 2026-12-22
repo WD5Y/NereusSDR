@@ -30,6 +30,7 @@ warren@pratt.one
 #define _nnet_h
 
 #include "nnio.h"
+void SetNNRModelPathSlot (int slot, const char* path);
 
 typedef struct _nnet* NNET;
 
