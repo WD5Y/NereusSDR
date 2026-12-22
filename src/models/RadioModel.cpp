@@ -23925,24 +23925,36 @@ void RadioModel::connectToRadioImpl(const RadioInfo& info, bool preserveSlices)
             // L.1 connection 1: TxChannel siphon â†’ AudioEngine TX monitor mix-in.
             // DirectConnection: both objects are used from the audio/DSP thread;
             // the sip1 callback must feed the monitor in-band (zero latency).
-            // From pre-code review Â§0.3: sip1OutputReady carries post-stage-16
-            // samples to the monitor bus without extra buffering.
+            // sip1OutputReady carries the operator's audio from before the
+            // PureSignal correction (TxChannel::sip1OutputReady).
             //
-            // The siphon is the channel's output, at the rate it was just
-            // created with, so the engine is told that rate first. Thetis
-            // registers the transmitter's mixer input the same way:
+            // It comes at TxChannel's own monitor rate, not the radio's
+            // transmit I/Q rate, so the engine is told that rate first.
+            // Thetis registers the transmitter's mixer input at its rate too:
             // From Thetis cmaster.c:295-296 [v2.10.3.15]
             //   pcm->aamix_inrates[pcm->cmRCVR * pcm->cmSubRCVR + i] = pcm->xmtr[i].ch_outrate;
-            m_audioEngine->setTxMonitorSampleRate(txOutRate);
+            m_audioEngine->setTxMonitorSampleRate(TxChannel::kTxMonitorSampleRateHz);
             connect(m_txChannel, &TxChannel::sip1OutputReady,
                     m_audioEngine, &AudioEngine::txMonitorBlockReady,
                     Qt::DirectConnection);
-
-            // TX audio recorder: the same post-chain sample block, recorded
-            // to WAV for the TX/N comparison workflow.
+            // TX audio recorder: the same monitor block, recorded to WAV
+            // for the TX/N comparison workflow.
             if (m_txAudioRecorder) {
                 connect(m_txChannel, &TxChannel::sip1OutputReady,
                         m_txAudioRecorder.get(), &TxAudioRecorder::appendSamples,
+                        Qt::DirectConnection);
+            }
+
+            // Recording plan Task 3: your voice in a recording is this same
+            // monitor signal (what MON plays), whether or not MON is on.
+            // The recorder copies the block into its ring and returns.
+            if (m_recordingService) {
+                RecordingService* recordings = m_recordingService.get();
+                connect(m_txChannel, &TxChannel::sip1OutputReady, recordings,
+                        [recordings](const float* samples, int frames) {
+                            recordings->consumeMonitor(samples, frames,
+                                                       TxChannel::kTxMonitorSampleRateHz);
+                        },
                         Qt::DirectConnection);
             }
 
