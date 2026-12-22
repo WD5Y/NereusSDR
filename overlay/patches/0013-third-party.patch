@@ -4518,7 +4518,7 @@ index 0e16474a6..77a8e653a 100644
 -        "$<$<C_COMPILER_ID:Clang,AppleClang>:-Wno-parentheses>"
 -)
 diff --git a/third_party/wdsp/src/RXA.c b/third_party/wdsp/src/RXA.c
-index e1834eba7..b373c0e7b 100644
+index e1834eba7..88e901c22 100644
 --- a/third_party/wdsp/src/RXA.c
 +++ b/third_party/wdsp/src/RXA.c
 @@ -20,10 +20,14 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
@@ -5580,7 +5580,7 @@ index e1834eba7..b373c0e7b 100644
  	setBuffers_rnnr (rxa[channel].rnnr.p, rxa[channel].midbuff, rxa[channel].midbuff);
  	setSize_rnnr (rxa[channel].rnnr.p, ch[channel].dsp_size);
  	setBuffers_sbnr (rxa[channel].sbnr.p, rxa[channel].midbuff, rxa[channel].midbuff);
-@@ -917,204 +1080,238 @@ void setDSPBuffsize_rxa (int channel)
+@@ -917,204 +1080,227 @@ void setDSPBuffsize_rxa (int channel)
  	setSize_ssql (rxa[channel].ssql.p, ch[channel].dsp_size);
  	setBuffers_panel (rxa[channel].panel.p, rxa[channel].midbuff, rxa[channel].midbuff);
  	setSize_panel (rxa[channel].panel.p, ch[channel].dsp_size);
@@ -5719,17 +5719,6 @@ index e1834eba7..b373c0e7b 100644
 +	// WD5Y: any noise-reduction stage (including NR3/NR4) raises the bandpass
 +	// gain to 2.0; 2.2.0's setGain_bp1 also handles the sideband gain cases.
 +	setGain_bp1 (rxa[channel].bp1.p, nr_run, 0);
-+}
-+
-+void RXAbp1Update (int channel)
-+{
-+	RXAbp1Check (channel,
-+		getRun_amd (rxa[channel].amd.p),
-+		getRun_snba (rxa[channel].snba.p),
-+		getRun_emnr (rxa[channel].emnr.p),
-+		getRun_nnrbypass (rxa[channel].nnrbypass.p),
-+		getRun_anf (rxa[channel].anf.p),
-+		getRun_anr (rxa[channel].anr.p));
 +}
 +
 +static int RXAbp1Position(int channel)
@@ -5914,7 +5903,7 @@ index e1834eba7..b373c0e7b 100644
  
  PORT
  void RXASetPassband (int channel, double f_low, double f_high)
-@@ -1125,9 +1322,12 @@ void RXASetPassband (int channel, double f_low, double f_high)
+@@ -1125,9 +1311,12 @@ void RXASetPassband (int channel, double f_low, double f_high)
  }
  
  PORT
@@ -5929,7 +5918,7 @@ index e1834eba7..b373c0e7b 100644
  	RXANBPSetNC					(channel, nc);
  	RXABPSNBASetNC				(channel, nc);
  	SetRXABandpassNC			(channel, nc);
-@@ -1135,6 +1335,20 @@ void RXASetNC (int channel, int nc)
+@@ -1135,6 +1324,20 @@ void RXASetNC (int channel, int nc)
  	SetRXAFMNCde				(channel, nc);
  	SetRXAFMNCaud				(channel, nc);
  	SetChannelState (channel, oldstate, 0);
@@ -5951,7 +5940,7 @@ index e1834eba7..b373c0e7b 100644
  
  PORT
 diff --git a/third_party/wdsp/src/RXA.h b/third_party/wdsp/src/RXA.h
-index f8571dd59..a597a1d70 100644
+index f8571dd59..18b3234a3 100644
 --- a/third_party/wdsp/src/RXA.h
 +++ b/third_party/wdsp/src/RXA.h
 @@ -20,7 +20,7 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
@@ -5994,21 +5983,20 @@ index f8571dd59..a597a1d70 100644
  	{
  		WCPAGC p;
  	} agc;
-@@ -226,13 +234,12 @@ extern void setDSPSamplerate_rxa (int channel);
+@@ -226,13 +234,10 @@ extern void setDSPSamplerate_rxa (int channel);
  
  extern void setDSPBuffsize_rxa (int channel);
  
 -// RXA Properties
 -
 -extern __declspec (dllexport) void SetRXAMode (int channel, int mode);
+-
+-extern void RXAResCheck (int channel);
 +extern int getMinNC_rxa (int channel);
  
--extern void RXAResCheck (int channel);
-+extern void RXAbp1Check (int channel, int amd_run, int snba_run,
-+	int emnr_run, int nnrbypass_run, int anf_run, int anr_run);
- 
 -extern void RXAbp1Check (int channel);
-+extern void RXAbp1Update (int channel);
++extern void RXAbp1Check (int channel, int amd_run, int snba_run, 
++	int emnr_run, int nnrbypass_run, int anf_run, int anr_run);
  
  extern void RXAbp1Set (int channel);
  
@@ -6765,7 +6753,7 @@ index c4b6812f2..080cb3be5 100644
  #endif
 \ No newline at end of file
 diff --git a/third_party/wdsp/src/amd.c b/third_party/wdsp/src/amd.c
-index 0917dc25a..d7885bc4e 100644
+index 0917dc25a..d14490cdc 100644
 --- a/third_party/wdsp/src/amd.c
 +++ b/third_party/wdsp/src/amd.c
 @@ -2,7 +2,7 @@
@@ -7090,7 +7078,7 @@ index 0917dc25a..d7885bc4e 100644
  						while (a->phs >= TWOPI) a->phs -= TWOPI;
  						while (a->phs < 0.0) a->phs += TWOPI;
  					}
-@@ -261,21 +444,34 @@ void setSize_amd (AMD a, int size)
+@@ -261,21 +444,33 @@ void setSize_amd (AMD a, int size)
  	a->buff_size = size;
  }
  
@@ -7127,11 +7115,10 @@ index 0917dc25a..d7885bc4e 100644
  		EnterCriticalSection (&ch[channel].csDSP);
  		a->run = run;
 -		RXAbp1Check (channel);
-+		RXAbp1Update (channel);
  		RXAbp1Set (channel);
  		LeaveCriticalSection (&ch[channel].csDSP);
  	}
-@@ -284,6 +480,7 @@ SetRXAAMDRun(int channel, int run)
+@@ -284,6 +479,7 @@ SetRXAAMDRun(int channel, int run)
  PORT void
  SetRXAAMDSBMode(int channel, int sbmode)
  {
@@ -7139,7 +7126,7 @@ index 0917dc25a..d7885bc4e 100644
  	EnterCriticalSection (&ch[channel].csDSP);
  	rxa[channel].amd.p->sbmode = sbmode;
  	LeaveCriticalSection (&ch[channel].csDSP);
-@@ -292,6 +489,7 @@ SetRXAAMDSBMode(int channel, int sbmode)
+@@ -292,6 +488,7 @@ SetRXAAMDSBMode(int channel, int sbmode)
  PORT void
  SetRXAAMDFadeLevel(int channel, int levelfade)
  {
@@ -7660,7 +7647,7 @@ index 036000fe6..e11600d85 100644
  #endif
 \ No newline at end of file
 diff --git a/third_party/wdsp/src/analyzer.c b/third_party/wdsp/src/analyzer.c
-index 315966a48..8e90bc6f0 100644
+index 315966a48..b78a65b8c 100644
 --- a/third_party/wdsp/src/analyzer.c
 +++ b/third_party/wdsp/src/analyzer.c
 @@ -3,8 +3,7 @@
@@ -7673,7 +7660,7 @@ index 315966a48..8e90bc6f0 100644
  
  This program is free software; you can redistribute it and/or
  modify it under the terms of the GNU General Public License
-@@ -22,166 +21,237 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
+@@ -22,166 +21,263 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
  
  The author can be reached by email at  
  
@@ -7831,6 +7818,32 @@ index 315966a48..8e90bc6f0 100644
 +	return (disp >= 0 && disp < dMAX_DISPLAYS) ? pdisp[disp] : NULL;
 +}
 +
++#ifdef NEREUS_BUILD_TESTS
++// Read-only views of the first subspan for NereusSDR's quiescent TX
++// analyzer probes. Keep the dispatcher and the display table private.
++int WdspTestAnalyzerBlock (int disp)
++{
++	DP a = display_of (disp);
++	return a ? a->buff_size : -1;
++}
++
++int WdspTestAnalyzerIndex (int disp, int* capacity)
++{
++	DP a = display_of (disp);
++	if (!a) return -1;
++	*capacity = a->bsize;
++	return a->IQin_index[0];
++}
++
++void WdspTestAnalyzerSample (int disp, int index, double* i, double* q)
++{
++	DP a = display_of (disp);
++	if (!a || index < 0 || index >= a->bsize) return;
++	*i = a->I_samples[0][index];
++	*q = a->Q_samples[0][index];
++}
++#endif
++
 +static CRITICAL_SECTION disp_lock[dMAX_DISPLAYS];
 +static volatile LONG disp_lock_state;
 +
@@ -7844,9 +7857,8 @@ index 315966a48..8e90bc6f0 100644
 +static void make_disp_locks (void)
 +{
 +	run_once (&disp_lock_state, init_disp_locks);
- }
- 
--void new_window(int disp, int type, int size, double PiAlpha)
++}
++
 +static int lock_display (int disp)
 +{
 +	make_disp_locks ();
@@ -7858,8 +7870,9 @@ index 315966a48..8e90bc6f0 100644
 +static void unlock_display (int disp, int held)
 +{
 +	if (held) LeaveCriticalSection (&disp_lock[disp]);
-+}
-+
+ }
+ 
+-void new_window(int disp, int type, int size, double PiAlpha)
 +static void new_window(int disp, int type, int size, double PiAlpha)
  {
  	DP a = pdisp[disp];
@@ -7869,30 +7882,57 @@ index 315966a48..8e90bc6f0 100644
  	switch (type)
  	{
 -	case 0:					// rectangular window
--		{
++	case 0:
++		for (i = 0; i < size; i++)
++			a->window[i] = 1.0;
++		break;
++	case 1:
++		for (i = 0; i < size; i++)
++			a->window[i] = blackman_harris_4 (cos (arg0 * (double)i));
++		break;
++	case 2:
++		for (i = 0; i < size; i++)
++			a->window[i] = hann (cos((double)i * arg0));
++		break;
++	case 3:
++		for (i = 0; i < size; i++)
+ 		{
 -			a->inv_coherent_gain = 1.0;
 -			igsum = (double)size;
 -			for (i = 0; i < size; i++)
 -				a->window[i] = a->inv_coherent_gain * 1.0;
 -			break;
--		}
++			arg1 = arg0 * (double)i;
++			a->window[i] = 0.21557895 - 0.41663158 * cos(arg1) + 0.277263158 * cos(2.0 * arg1) - 0.083578947 * cos(3.0 * arg1) + 0.006947368 * cos (4.0 * arg1);
+ 		}
 -	case 1:					// blackman-harris window (4 term)
--		{
++		break;
++	case 4:
++		for (i = 0; i < size; i++)
++			a->window[i] = hamming (cos((double)i * arg0));
++		break;
++	case 5:
+ 		{
 -			arg0 = 2.0 * PI / ((double)size - 1.0);
 -			cgsum = 0.0;
 -			igsum = 0.0;
 -			for (i = 0; i < size; i++)
--			{
++			const double inv_i0_beta = 1.0 / bessel_i0 (PiAlpha);
++			const double n1 = (double)(size - 1);
++			for (i = 0; i <= (size - 1) / 2; i++)
+ 			{
 -				arg1 = arg0 * (double)i;
 -				a->window[i] = 0.35875 - 0.48829 * cos(arg1) + 0.14128 * cos(2.0 * arg1) - 0.01168 * cos(3.0 * arg1);
 -				cgsum += a->window[i];
 -				igsum += a->window[i] * a->window[i];
--			}
++				const double x = 2.0 * (double)i / n1 - 1.0;
++				a->window[i] = a->window[size - 1 - i] = bessel_i0 (PiAlpha * sqrt (1.0 - x * x)) * inv_i0_beta;
+ 			}
 -			a->inv_coherent_gain = (double)size / cgsum;
 -			for (i = 0; i < size; i++)
 -				a->window[i] *= a->inv_coherent_gain;
--			break;
--		}
+ 			break;
+ 		}
 -	case 2:					// hann window
 -		{
 -			arg0 = 2.0 * PI / ((double)size - 1.0);
@@ -7910,21 +7950,7 @@ index 315966a48..8e90bc6f0 100644
 -			break;
 -		}
 -	case 3:					// flat-top window
-+	case 0:
-+		for (i = 0; i < size; i++)
-+			a->window[i] = 1.0;
-+		break;
-+	case 1:
-+		for (i = 0; i < size; i++)
-+			a->window[i] = blackman_harris_4 (cos (arg0 * (double)i));
-+		break;
-+	case 2:
-+		for (i = 0; i < size; i++)
-+			a->window[i] = hann (cos((double)i * arg0));
-+		break;
-+	case 3:
-+		for (i = 0; i < size; i++)
- 		{
+-		{
 -			arg0 = 2.0 * PI / ((double)size - 1.0);
 -			cgsum = 0.0;
 -			igsum = 0.0;
@@ -7939,17 +7965,9 @@ index 315966a48..8e90bc6f0 100644
 -			for (i = 0; i < size; i++)
 -				a->window[i] *= a->inv_coherent_gain;
 -			break;
-+			arg1 = arg0 * (double)i;
-+			a->window[i] = 0.21557895 - 0.41663158 * cos(arg1) + 0.277263158 * cos(2.0 * arg1) - 0.083578947 * cos(3.0 * arg1) + 0.006947368 * cos (4.0 * arg1);
- 		}
+-		}
 -	case 4:					// hamming window
-+		break;
-+	case 4:
-+		for (i = 0; i < size; i++)
-+			a->window[i] = hamming (cos((double)i * arg0));
-+		break;
-+	case 5:
- 		{
+-		{
 -			arg0 = 2.0 * PI / ((double)size - 1.0);
 -			cgsum = 0.0;
 -			igsum = 0.0;
@@ -7970,21 +7988,16 @@ index 315966a48..8e90bc6f0 100644
 -			cgsum = 0.0;
 -			igsum = 0.0;
 -			for (i = 0; i < size; ++i)
-+			const double inv_i0_beta = 1.0 / bessel_i0 (PiAlpha);
-+			const double n1 = (double)(size - 1);
-+			for (i = 0; i <= (size - 1) / 2; i++)
- 			{
+-			{
 -				a->window[i] = bessi0(PiAlpha * sqrt(1.0 - pow(2.0 * (double)i / arg1 - 1.0, 2))) / arg0;
 -				cgsum += a->window[i];
 -				igsum += a->window[i] * a->window[i];
-+				const double x = 2.0 * (double)i / n1 - 1.0;
-+				a->window[i] = a->window[size - 1 - i] = bessel_i0 (PiAlpha * sqrt (1.0 - x * x)) * inv_i0_beta;
- 			}
+-			}
 -			a->inv_coherent_gain = (double)size / cgsum;
 -			for (i = 0; i < size; i++)
 -				a->window[i] *= a->inv_coherent_gain;
- 			break;
- 		}
+-			break;
+-		}
 -	case 6:					// Blackman-Harris window (7-term)
 +	case 6:
  	default:
@@ -8039,7 +8052,7 @@ index 315966a48..8e90bc6f0 100644
  
  	if (ss == a->begin_ss)
  		begin = a->fscL + a->clip;
-@@ -194,29 +264,19 @@ void eliminate(int disp, int ss, int LO)
+@@ -194,29 +290,19 @@ void eliminate(int disp, int ss, int LO)
  
  	ilim = a->out_size - 1;
  
@@ -8073,7 +8086,7 @@ index 315966a48..8e90bc6f0 100644
  
  	if (ss == a->begin_ss)
  	{
-@@ -247,40 +307,24 @@ void Celiminate(int disp, int ss, int LO)
+@@ -247,40 +333,24 @@ void Celiminate(int disp, int ss, int LO)
  
  	ilim = a->out_size - 1;
  
@@ -8120,7 +8133,7 @@ index 315966a48..8e90bc6f0 100644
  				int m,					// number of bins
  				int num_pixels,			// number of output pixels
  				double pix_per_bin,		// pixels per bin
-@@ -295,7 +339,7 @@ void detector (	int det_type,			// detector type
+@@ -295,7 +365,7 @@ void detector (	int det_type,			// detector type
  {
  	int i, imin, ilim;
  	int pix_count = 0;
@@ -8129,7 +8142,7 @@ index 315966a48..8e90bc6f0 100644
  	double prev_maxi, mini, maxi, psum;
  	if (pix_per_bin <= 1.0)
  	{
-@@ -306,56 +350,52 @@ void detector (	int det_type,			// detector type
+@@ -306,56 +376,52 @@ void detector (	int det_type,			// detector type
  		switch (det_type)
  		{
  
@@ -8199,7 +8212,7 @@ index 315966a48..8e90bc6f0 100644
  					rose = 0;
  					fell = 0;
  					prev_maxi = maxi;
-@@ -365,13 +405,13 @@ void detector (	int det_type,			// detector type
+@@ -365,13 +431,13 @@ void detector (	int det_type,			// detector type
  			}
  			break;
  
@@ -8215,7 +8228,7 @@ index 315966a48..8e90bc6f0 100644
  				if (pix_count >= num_pixels) pix_count = num_pixels - 1;
  				if (pix_count == last_pix_count)
  				{
-@@ -391,12 +431,12 @@ void detector (	int det_type,			// detector type
+@@ -391,12 +457,12 @@ void detector (	int det_type,			// detector type
  			}
  			break;
  
@@ -8230,7 +8243,7 @@ index 315966a48..8e90bc6f0 100644
  				if (pix_count >= num_pixels) pix_count = num_pixels - 1;
  				if (pix_count == last_pix_count)
  				{
-@@ -414,28 +454,28 @@ void detector (	int det_type,			// detector type
+@@ -414,28 +480,28 @@ void detector (	int det_type,			// detector type
  			}
  			break;
  
@@ -8265,7 +8278,7 @@ index 315966a48..8e90bc6f0 100644
  				}
  			}
  			break;
-@@ -461,7 +501,7 @@ void detector (	int det_type,			// detector type
+@@ -461,7 +527,7 @@ void detector (	int det_type,			// detector type
  	
  }
  
@@ -8274,7 +8287,7 @@ index 315966a48..8e90bc6f0 100644
  				int num_pixels,				// number of pixels
  				int* avail_frames,			// number of available frames for window averaging
  				int num_average,			// number of frames to average within a window
-@@ -482,7 +522,7 @@ void avenger (  int av_mode,				// averaging mode
+@@ -482,7 +548,7 @@ void avenger (  int av_mode,				// averaging mode
  	double factor;
  	switch (av_mode)
  	{
@@ -8283,7 +8296,7 @@ index 315966a48..8e90bc6f0 100644
  		{
  			for (i = 0; i < num_pixels; i++)
  			{
-@@ -492,14 +532,14 @@ void avenger (  int av_mode,				// averaging mode
+@@ -492,14 +558,14 @@ void avenger (  int av_mode,				// averaging mode
  			}
  			break;
  		}
@@ -8300,7 +8313,7 @@ index 315966a48..8e90bc6f0 100644
  		{
  			double onem_avb = 1.0 - av_backmult;
  			for (i = 0; i < num_pixels; i++)
-@@ -509,7 +549,7 @@ void avenger (  int av_mode,				// averaging mode
+@@ -509,7 +575,7 @@ void avenger (  int av_mode,				// averaging mode
  			}
  			break;
  		}
@@ -8309,7 +8322,7 @@ index 315966a48..8e90bc6f0 100644
  		{
  			if (*avail_frames < num_average)
  			{
-@@ -537,7 +577,7 @@ void avenger (  int av_mode,				// averaging mode
+@@ -537,7 +603,7 @@ void avenger (  int av_mode,				// averaging mode
  				*av_in_idx = 0;
  			break;
  		}
@@ -8318,7 +8331,7 @@ index 315966a48..8e90bc6f0 100644
  		{
  			double onem_avb = 1.0 - av_backmult;
  			for (i = 0; i < num_pixels; i++)
-@@ -553,13 +593,12 @@ void avenger (  int av_mode,				// averaging mode
+@@ -553,13 +619,12 @@ void avenger (  int av_mode,				// averaging mode
  			pixels[i] += (dOUTREAL)norm_oneHz;
  }
  
@@ -8333,7 +8346,7 @@ index 315966a48..8e90bc6f0 100644
  	m = 0;
  	ptr = a->pre_av_out;
  	for (n = a->begin_ss; n <= a->end_ss; n++)
-@@ -568,25 +607,37 @@ void stitch(int disp)
+@@ -568,25 +633,37 @@ void stitch(int disp)
  		ptr += a->ss_bins[n];
  		m += a->ss_bins[n];
  	}
@@ -8376,7 +8389,7 @@ index 315966a48..8e90bc6f0 100644
  		avenger (a->av_mode[i], a->num_pixels, &a->avail_frames[i], a->num_average[i], &a->av_in_idx[i], &a->av_out_idx[i],
  			a->av_backmult[i], a->scale, a->t_pixels[i], a->av_sum[i], a->av_buff[i], a->cd, a->normalize[i], a->norm_oneHz,
  			a->pixels[i][a->w_pix_buff[i]]);
-@@ -600,90 +651,53 @@ void stitch(int disp)
+@@ -600,90 +677,53 @@ void stitch(int disp)
  	}
  }
  
@@ -8495,7 +8508,7 @@ index 315966a48..8e90bc6f0 100644
  	a->dmb_rate = 48000.0;
  	a->dmb_fLow = 0.0;
  	a->dmb_fHigh = 0.0;
-@@ -694,15 +708,13 @@ void Init_DetectMaxBin(int disp)
+@@ -694,15 +734,13 @@ void Init_DetectMaxBin(int disp)
  	a->dmb_max_dB = -400.0;
  }
  
@@ -8513,7 +8526,7 @@ index 315966a48..8e90bc6f0 100644
  {
  	DP a = pdisp[disp];
  	double bin_spacing, min_freq, max_freq;
-@@ -717,25 +729,18 @@ void calc_dmb(int disp, int size)
+@@ -717,25 +755,18 @@ void calc_dmb(int disp, int size)
  	if (a->dmb_fLow < 0.0 && a->dmb_fHigh < 0.0)
  	{
  		a->dmb_begin0 = size - (int)ceil(-a->dmb_fLow / bin_spacing);
@@ -8540,7 +8553,7 @@ index 315966a48..8e90bc6f0 100644
  	{
  		a->dmb_begin0 = size - (int)ceil(-a->dmb_fLow / bin_spacing);
  		a->dmb_end0 = size - 1;
-@@ -747,54 +752,46 @@ void calc_dmb(int disp, int size)
+@@ -747,54 +778,46 @@ void calc_dmb(int disp, int size)
  }
  
  
@@ -8615,7 +8628,7 @@ index 315966a48..8e90bc6f0 100644
  		for (i = a->dmb_begin0; i <= a->dmb_end0; i++)
  		{
  			mag = fft_out[i][0] * fft_out[i][0] + fft_out[i][1] * fft_out[i][1];
-@@ -809,115 +806,66 @@ void DetectMaxBin(int disp, int ss, int LO)
+@@ -809,115 +832,66 @@ void DetectMaxBin(int disp, int ss, int LO)
  		a->dmb_max_dB -= fabs((1.0 - a->dmb_decay) * a->dmb_max_dB);
  		dmb_max_dB = 10.0 * mlog10(a->scale * dmb_max);
  		if (dmb_max_dB > a->dmb_max_dB) a->dmb_max_dB = dmb_max_dB;
@@ -8761,7 +8774,7 @@ index 315966a48..8e90bc6f0 100644
  {
  	DP a = pdisp[disp];
  	int i; 
-@@ -930,6 +878,13 @@ void interpolate(int disp, int set, double fmin, double fmax, int num_pixels)
+@@ -930,6 +904,13 @@ void interpolate(int disp, int set, double fmin, double fmax, int num_pixels)
  	double dx;
  	double mag;
  
@@ -8775,7 +8788,7 @@ index 315966a48..8e90bc6f0 100644
  	for (i = 0; i < num_pixels; i++)
      {
  		f = fmin + (double)i * (fmax - fmin) / (double)(num_pixels - 1);
-@@ -971,7 +926,7 @@ void interpolate(int disp, int set, double fmin, double fmax, int num_pixels)
+@@ -971,7 +952,7 @@ void interpolate(int disp, int set, double fmin, double fmax, int num_pixels)
  	return;
  }
  
@@ -8784,7 +8797,7 @@ index 315966a48..8e90bc6f0 100644
  {
  	DP a = pdisp[disp];
  	double dx[dMAX_N];
-@@ -1055,179 +1010,301 @@ int build_interpolants(int disp, int set, int n, int m, double *x, double (*y)[d
+@@ -1055,179 +1036,301 @@ int build_interpolants(int disp, int set, int n, int m, double *x, double (*y)[d
      return 0;
  }
  
@@ -9206,7 +9219,7 @@ index 315966a48..8e90bc6f0 100644
  	}
  
  	if ((sz != a->size) || (win_type != a->window_type) || (pi != a->PiAlpha))
-@@ -1236,7 +1313,12 @@ void SetAnalyzer (	int disp,			// display identifier
+@@ -1236,7 +1339,12 @@ void SetAnalyzer (	int disp,			// display identifier
  	a->size = sz;
  	a->window_type = win_type;
  	a->PiAlpha = pi;
@@ -9220,7 +9233,7 @@ index 315966a48..8e90bc6f0 100644
  	CalcBandwidthNormalization (a);
  	if (((fmin != a->f_min) || (fmax != a->f_max)) && ((fmin == 0.0) && (fmax == 0.0)))
  		for (i = 0; i < dMAX_PIXELS; i++)
-@@ -1246,7 +1328,6 @@ void SetAnalyzer (	int disp,			// display identifier
+@@ -1246,7 +1354,6 @@ void SetAnalyzer (	int disp,			// display identifier
  		interpolate(disp, calset, fmin, fmax, n_pix);
  
  	a->incr = a->size - a->overlap;
@@ -9228,7 +9241,7 @@ index 315966a48..8e90bc6f0 100644
  	a->f_min = fmin;
  	a->f_max = fmax;
  	a->cal_set = calset;
-@@ -1280,43 +1361,47 @@ void SetAnalyzer (	int disp,			// display identifier
+@@ -1280,43 +1387,47 @@ void SetAnalyzer (	int disp,			// display identifier
  		a->end_ss--;
  	}
  
@@ -9298,7 +9311,7 @@ index 315966a48..8e90bc6f0 100644
  						int *success,
  						int m_size,
  						int m_num_fft,
-@@ -1326,58 +1411,64 @@ void XCreateAnalyzer(	int disp,
+@@ -1326,58 +1437,64 @@ void XCreateAnalyzer(	int disp,
  {
  
  	int i, j;
@@ -9390,7 +9403,7 @@ index 315966a48..8e90bc6f0 100644
  		for (j = 0; j < dNUM_PIXEL_BUFFS; j++)
  			a->pixels[i][j] = (dOUTREAL*) malloc0 (sizeof(dOUTREAL) * dMAX_PIXELS);
  	}
-@@ -1406,37 +1497,50 @@ void XCreateAnalyzer(	int disp,
+@@ -1406,37 +1523,50 @@ void XCreateAnalyzer(	int disp,
  
  	a->bsize = a->max_size * dSAMP_BUFF_MULT;
  	for (i = 0; i < a->max_stitch; i++)
@@ -9460,7 +9473,7 @@ index 315966a48..8e90bc6f0 100644
  	
  	for (i = 0; i < dMAX_CAL_SETS; i++)
  	{
-@@ -1456,71 +1560,106 @@ void DestroyAnalyzer(int disp)
+@@ -1456,71 +1586,106 @@ void DestroyAnalyzer(int disp)
  		for (j = 0; j < dNUM_PIXEL_BUFFS; j++)
  			_aligned_free (a->pixels[i][j]);
  		_aligned_free  (a->t_pixels[i]);
@@ -9596,7 +9609,7 @@ index 315966a48..8e90bc6f0 100644
  }
  
  PORT
-@@ -1529,10 +1668,13 @@ void SnapSpectrum(	int disp,
+@@ -1529,10 +1694,13 @@ void SnapSpectrum(	int disp,
  					int LO,
  					double *snap_buff)
  {
@@ -9614,7 +9627,7 @@ index 315966a48..8e90bc6f0 100644
  }
  
  PORT
-@@ -1543,43 +1685,47 @@ void SnapSpectrumTimeout(	int disp,
+@@ -1543,43 +1711,47 @@ void SnapSpectrumTimeout(	int disp,
  							DWORD timeout,
  							int* flag)
  {
@@ -9685,7 +9698,7 @@ index 315966a48..8e90bc6f0 100644
  
  	for (i = 0; i < n_points; i++)
  	{
-@@ -1599,195 +1745,156 @@ void SetCalibration (	int disp,
+@@ -1599,195 +1771,156 @@ void SetCalibration (	int disp,
  }
  
  PORT   
@@ -9988,7 +10001,7 @@ index 315966a48..8e90bc6f0 100644
  		a->av_mode[pixout] = mode;
  		switch (mode)
  		{
-@@ -1796,6 +1903,7 @@ void SetDisplayAverageMode (int disp, int pixout, int mode)
+@@ -1796,6 +1929,7 @@ void SetDisplayAverageMode (int disp, int pixout, int mode)
  				a->av_sum[pixout][i] = 1.0e-12;
  			break;
  		case 2:
@@ -9996,7 +10009,7 @@ index 315966a48..8e90bc6f0 100644
  			a->avail_frames[pixout] = 0;
  			a->av_in_idx[pixout] = 0;
  			a->av_out_idx[pixout] = 0;
-@@ -1813,13 +1921,23 @@ void SetDisplayAverageMode (int disp, int pixout, int mode)
+@@ -1813,13 +1947,23 @@ void SetDisplayAverageMode (int disp, int pixout, int mode)
  }
  
  PORT
@@ -10022,7 +10035,7 @@ index 315966a48..8e90bc6f0 100644
  		a->avail_frames[pixout] = 0;
  		a->av_in_idx[pixout] = 0;
  		a->av_out_idx[pixout] = 0;
-@@ -1828,9 +1946,17 @@ void SetDisplayNumAverage (int disp, int pixout, int num)
+@@ -1828,9 +1972,17 @@ void SetDisplayNumAverage (int disp, int pixout, int num)
  }
  
  PORT
@@ -10042,7 +10055,7 @@ index 315966a48..8e90bc6f0 100644
  	if (a->av_backmult[pixout] != mult)
  	{
  		EnterCriticalSection (&a->ResampleSection);
-@@ -1840,9 +1966,17 @@ void SetDisplayAvBackmult (int disp, int pixout, double mult)
+@@ -1840,9 +1992,17 @@ void SetDisplayAvBackmult (int disp, int pixout, double mult)
  }
  
  PORT
@@ -10062,7 +10075,7 @@ index 315966a48..8e90bc6f0 100644
  	if (a->sample_rate != rate)
  	{
  		EnterCriticalSection (&a->ResampleSection);
-@@ -1853,9 +1987,17 @@ void SetDisplaySampleRate (int disp, int rate)
+@@ -1853,9 +2013,17 @@ void SetDisplaySampleRate (int disp, int rate)
  }
  
  PORT
@@ -10082,7 +10095,7 @@ index 315966a48..8e90bc6f0 100644
  	if (a->normalize[pixout] != norm)
  	{
  		EnterCriticalSection (&a->ResampleSection);
-@@ -1865,12 +2007,30 @@ void SetDisplayNormOneHz (int disp, int pixout, int norm)
+@@ -1865,12 +2033,30 @@ void SetDisplayNormOneHz (int disp, int pixout, int norm)
  }
  
  PORT
@@ -10364,7 +10377,7 @@ index 81359cac5..e95dd095d 100644
  #endif
 \ No newline at end of file
 diff --git a/third_party/wdsp/src/anf.c b/third_party/wdsp/src/anf.c
-index 2bcbce639..46fd03ff3 100644
+index 2bcbce639..13b982c4d 100644
 --- a/third_party/wdsp/src/anf.c
 +++ b/third_party/wdsp/src/anf.c
 @@ -2,7 +2,7 @@
@@ -10447,7 +10460,7 @@ index 2bcbce639..46fd03ff3 100644
  }
  
  void setBuffers_anf (ANF a, double* in, double* out)
-@@ -163,21 +195,29 @@ void setSize_anf (ANF a, int size)
+@@ -163,21 +195,28 @@ void setSize_anf (ANF a, int size)
  	flush_anf (a);
  }
  
@@ -10479,11 +10492,10 @@ index 2bcbce639..46fd03ff3 100644
  		EnterCriticalSection (&ch[channel].csDSP);
  		a->run = run;
 -		RXAbp1Check (channel);
-+		RXAbp1Update (channel);
  		RXAbp1Set (channel);
  		flush_anf (a);
  		LeaveCriticalSection (&ch[channel].csDSP);
-@@ -188,57 +228,93 @@ SetRXAANFRun (int channel, int run)
+@@ -188,57 +227,93 @@ SetRXAANFRun (int channel, int run)
  PORT void
  SetRXAANFVals (int channel, int taps, int delay, double gain, double leakage)
  {
@@ -10671,7 +10683,7 @@ index 578333b7e..e9afc328f 100644
  #endif
 \ No newline at end of file
 diff --git a/third_party/wdsp/src/anr.c b/third_party/wdsp/src/anr.c
-index b225e0b5e..85d836d1b 100644
+index b225e0b5e..427d33aa7 100644
 --- a/third_party/wdsp/src/anr.c
 +++ b/third_party/wdsp/src/anr.c
 @@ -2,7 +2,7 @@
@@ -10754,7 +10766,7 @@ index b225e0b5e..85d836d1b 100644
  }
  
  void setBuffers_anr (ANR a, double* in, double* out)
-@@ -163,21 +195,29 @@ void setSize_anr (ANR a, int size)
+@@ -163,21 +195,28 @@ void setSize_anr (ANR a, int size)
  	flush_anr(a);
  }
  
@@ -10786,11 +10798,10 @@ index b225e0b5e..85d836d1b 100644
  		EnterCriticalSection (&ch[channel].csDSP);
  		a->run = run;
 -		RXAbp1Check (channel);
-+		RXAbp1Update (channel);
  		RXAbp1Set (channel);
  		flush_anr (a);
  		LeaveCriticalSection (&ch[channel].csDSP);
-@@ -187,57 +227,93 @@ SetRXAANRRun (int channel, int run)
+@@ -187,57 +226,93 @@ SetRXAANRRun (int channel, int run)
  PORT void
  SetRXAANRVals (int channel, int taps, int delay, double gain, double leakage)
  {
@@ -14868,7 +14879,7 @@ index d770a6a27..e6172058d 100644
  
  #endif
 diff --git a/third_party/wdsp/src/calcc.c b/third_party/wdsp/src/calcc.c
-index 1d1a83618..07feabbb9 100644
+index 1d1a83618..bd0784610 100644
 --- a/third_party/wdsp/src/calcc.c
 +++ b/third_party/wdsp/src/calcc.c
 @@ -1,70 +1,3 @@
@@ -15934,10 +15945,24 @@ index 1d1a83618..07feabbb9 100644
  void print_EQ_Samples(CALCC a)
  {
  	FILE* f = NULL;
-@@ -3042,3 +3203,4 @@ void print_EQ_Samples(CALCC a)
+@@ -3042,3 +3203,18 @@ void print_EQ_Samples(CALCC a)
  		fclose(f);
  	}
  }
++
++#ifdef NEREUS_BUILD_TESTS
++// Probe helper for tst_ps3_tx_lane_deadlock: group the native stop and rearm
++// under CALCC's update lock inside the Core DLL.
++int NereusPsStopAndRearm (int channel)
++{
++	int stopped;
++	EnterCriticalSection (&txa[channel].calcc.cs_update);
++	stopped = StopPSCorrectionQuiescent (channel);
++	SetPSControl (channel, 1, 0, 1, 0);
++	LeaveCriticalSection (&txa[channel].calcc.cs_update);
++	return stopped;
++}
++#endif
 +
 diff --git a/third_party/wdsp/src/calcc.h b/third_party/wdsp/src/calcc.h
 index ff0c88f91..6e7f1e009 100644
@@ -89037,7 +89062,7 @@ index f362a44b0..4426f1df7 100644
  
  #endif
 diff --git a/third_party/wdsp/src/channel.c b/third_party/wdsp/src/channel.c
-index 47085a6e9..7215f35c0 100644
+index 47085a6e9..893a4b922 100644
 --- a/third_party/wdsp/src/channel.c
 +++ b/third_party/wdsp/src/channel.c
 @@ -2,7 +2,7 @@
@@ -89284,7 +89309,7 @@ index 47085a6e9..7215f35c0 100644
  	ch[channel].in_size = in_size;
  	ch[channel].dsp_size = dsp_size;
  	ch[channel].in_rate = input_samplerate;
-@@ -131,51 +221,57 @@ void OpenChannel (int channel, int in_size, int dsp_size, int input_samplerate,
+@@ -131,51 +221,104 @@ void OpenChannel (int channel, int in_size, int dsp_size, int input_samplerate,
  	ch[channel].tslewdown = tslewdown;
  	ch[channel].bfo = bfo;
  	InterlockedBitTestAndReset (&ch[channel].exchange, 0);
@@ -89310,8 +89335,10 @@ index 47085a6e9..7215f35c0 100644
  		InterlockedBitTestAndSet (&ch[channel].exchange, 0);
  	}
 -	_MM_SET_FLUSH_ZERO_MODE (_MM_FLUSH_ZERO_ON);
--}
--
++	ch[channel].open = 1;
++	return WDSP_OK;
+ }
+ 
 -void pre_main_destroy (int channel)
 -{
 -	IOB a = ch[channel].iob.pc;
@@ -89325,10 +89352,8 @@ index 47085a6e9..7215f35c0 100644
 -	LeaveCriticalSection (&ch[channel].csDSP);
 -	ReleaseSemaphore (a->Sem_BuffReady, 1, 0);
 -	WdspWaitWorkerExit (channel);
-+	ch[channel].open = 1;
-+	return WDSP_OK;
- }
- 
+-}
+-
 -void post_main_destroy (int channel)
 +static void post_main_destroy (int channel)
  {
@@ -89356,7 +89381,55 @@ index 47085a6e9..7215f35c0 100644
 +	return WDSP_OK;
  }
  
- void flushChannel (void* p)
+-void flushChannel (void* p)
++#ifdef NEREUS_BUILD_TESTS
++// Probe helpers for tst_wdsp_drain_timeout_flush. They live with the WDSP
++// channel table so the test resolves them through NereusCore instead of
++// pulling a second WDSP copy from wdsp_static.
++int NereusChannelExchange (int channel)
++{
++	return (int)(_InterlockedAnd (&ch[channel].exchange, 1) != 0);
++}
++
++int NereusChannelDownflag (int channel)
++{
++	return (int)(_InterlockedAnd (&ch[channel].iob.p->slew.downflag, 1) != 0);
++}
++
++int NereusChannelExecBypass (int channel)
++{
++	return (int)(_InterlockedAnd (&ch[channel].iob.p->exec_bypass, 1) != 0);
++}
++
++int NereusChannelFlushflag (int channel)
++{
++	return (int)(_InterlockedAnd (&ch[channel].flushflag, 1) != 0);
++}
++
++void NereusChannelClearFlushflag (int channel)
++{
++	InterlockedBitTestAndReset (&ch[channel].flushflag, 0);
++}
++
++int NereusPsNativeQuiescent (int channel)
++{
++	IOB io = ch[channel].iob.p;
++	int quiescent;
++	EnterCriticalSection (&ch[channel].csDSP);
++	EnterCriticalSection (&ch[channel].csEXCH);
++	quiescent = ch[channel].state == 0 &&
++		!_InterlockedAnd (&ch[channel].exchange, 1) &&
++		!_InterlockedAnd (&ch[channel].flushflag, 1) &&
++		!_InterlockedAnd (&io->slew.downflag, 1) &&
++		_InterlockedAnd (&io->exec_bypass, 1);
++	LeaveCriticalSection (&ch[channel].csEXCH);
++	LeaveCriticalSection (&ch[channel].csDSP);
++	return quiescent;
++}
++#endif
++
++void
++flushChannel (void* p)
  {
  	int channel = (int)(uintptr_t)p;
 -	IOB a = ch[channel].iob.pc;
@@ -89365,7 +89438,7 @@ index 47085a6e9..7215f35c0 100644
  	while (!InterlockedAnd(&a->flush_bypass, 0xffffffff))
  	{
  		WaitForSingleObject(a->Sem_Flush, INFINITE);
-@@ -189,45 +285,77 @@ void flushChannel (void* p)
+@@ -189,45 +332,77 @@ void flushChannel (void* p)
  			LeaveCriticalSection(&ch[channel].csEXCH);
  			LeaveCriticalSection(&ch[channel].csDSP);
  			InterlockedBitTestAndReset(&ch[channel].flushflag, 0);
@@ -89374,14 +89447,6 @@ index 47085a6e9..7215f35c0 100644
  	}
  	InterlockedBitTestAndReset(&a->flush_bypass, 0);
 +	SetEvent (a->Evt_FlushExited);
-+}
-+
-+static int end_rebuild (int channel, int oldstate)
-+{
-+	if (_InterlockedAnd (&ch[channel].thread_failed, 3))
-+		return WDSP_ERR_THREAD;
-+	SetChannelState (channel, oldstate, 0);
-+	return WDSP_OK;
  }
  
 -/********************************************************************************************************
@@ -89389,6 +89454,14 @@ index 47085a6e9..7215f35c0 100644
 -*										Channel Properties												*
 -*																										*
 -********************************************************************************************************/
++static int end_rebuild (int channel, int oldstate)
++{
++	if (_InterlockedAnd (&ch[channel].thread_failed, 3))
++		return WDSP_ERR_THREAD;
++	SetChannelState (channel, oldstate, 0);
++	return WDSP_OK;
++}
++
 +static int threads_failed (int channel)
 +{
 +	return _InterlockedAnd (&ch[channel].thread_failed, 3) != 0;
@@ -89457,7 +89530,7 @@ index 47085a6e9..7215f35c0 100644
  	{
  		int oldstate = SetChannelState (channel, 0, 1);
  		pre_main_destroy (channel);
-@@ -236,28 +364,42 @@ void SetDSPBuffsize (int channel, int dsp_size)
+@@ -236,28 +411,42 @@ void SetDSPBuffsize (int channel, int dsp_size)
  		pre_main_build (channel);
  		setDSPBuffsize_main (channel);
  		post_main_build (channel);
@@ -89506,7 +89579,7 @@ index 47085a6e9..7215f35c0 100644
  	{
  		int oldstate = SetChannelState (channel, 0, 1);
  		pre_main_destroy (channel);
-@@ -266,29 +408,45 @@ void SetDSPSamplerate (int channel, int dsp_rate)
+@@ -266,29 +455,45 @@ void SetDSPSamplerate (int channel, int dsp_rate)
  		pre_main_build (channel);
  		setDSPSamplerate_main (channel);
  		post_main_build (channel);
@@ -89558,7 +89631,7 @@ index 47085a6e9..7215f35c0 100644
  		pre_main_destroy (channel);
  		post_main_destroy (channel);
  		ch[channel].in_rate  = in_rate;
-@@ -299,18 +457,91 @@ void SetAllRates (int channel, int in_rate, int dsp_rate, int out_rate)
+@@ -299,18 +504,91 @@ void SetAllRates (int channel, int in_rate, int dsp_rate, int out_rate)
  		setDSPSamplerate_main (channel);
  		setOutputSamplerate_main (channel);
  		post_main_build (channel);
@@ -89652,7 +89725,7 @@ index 47085a6e9..7215f35c0 100644
  	if (ch[channel].state != state)
  	{
  		ch[channel].state = state;
-@@ -329,7 +560,7 @@ int SetChannelState (int channel, int state, int dmode)
+@@ -329,7 +607,7 @@ int SetChannelState (int channel, int state, int dmode)
  			LeaveCriticalSection (&ch[channel].csEXCH);
  			if (dmode)
  			{
@@ -89661,7 +89734,7 @@ index 47085a6e9..7215f35c0 100644
  				{
  					Sleep(1);
  					count++;
-@@ -367,60 +598,106 @@ int SetChannelState (int channel, int state, int dmode)
+@@ -367,60 +645,106 @@ int SetChannelState (int channel, int state, int dmode)
  			}
  			break;
  		case 1:
@@ -93257,7 +93330,7 @@ index 4c4da0b15..c393dfb80 100644
  #endif
 \ No newline at end of file
 diff --git a/third_party/wdsp/src/emnr.c b/third_party/wdsp/src/emnr.c
-index 88668f3ae..883366dc6 100644
+index 88668f3ae..28f37ab68 100644
 --- a/third_party/wdsp/src/emnr.c
 +++ b/third_party/wdsp/src/emnr.c
 @@ -20,33 +20,189 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
@@ -94100,7 +94173,7 @@ index 88668f3ae..883366dc6 100644
  {
  	int k;
  	for (k = 0; k < a->g.msize; k++)
-@@ -1306,21 +1435,31 @@ void setSize_emnr (EMNR a, int size)
+@@ -1306,21 +1435,30 @@ void setSize_emnr (EMNR a, int size)
  	calc_emnr (a);
  }
  
@@ -94132,13 +94205,12 @@ index 88668f3ae..883366dc6 100644
  		EnterCriticalSection (&ch[channel].csDSP);
  		a->run = run;
 -		RXAbp1Check (channel);
-+		RXAbp1Update (channel);
 +		if (run)
 +			flush_emnr (a);
  		RXAbp1Set (channel);
  		LeaveCriticalSection (&ch[channel].csDSP);
  	}
-@@ -1329,6 +1468,8 @@ void SetRXAEMNRRun (int channel, int run)
+@@ -1329,6 +1467,8 @@ void SetRXAEMNRRun (int channel, int run)
  PORT
  void SetRXAEMNRgainMethod (int channel, int method)
  {
@@ -94147,7 +94219,7 @@ index 88668f3ae..883366dc6 100644
  	EnterCriticalSection (&ch[channel].csDSP);
  	rxa[channel].emnr.p->g.gain_method = method;
  	LeaveCriticalSection (&ch[channel].csDSP);
-@@ -1337,6 +1478,8 @@ void SetRXAEMNRgainMethod (int channel, int method)
+@@ -1337,6 +1477,8 @@ void SetRXAEMNRgainMethod (int channel, int method)
  PORT
  void SetRXAEMNRnpeMethod (int channel, int method)
  {
@@ -94156,7 +94228,7 @@ index 88668f3ae..883366dc6 100644
  	EnterCriticalSection (&ch[channel].csDSP);
  	rxa[channel].emnr.p->g.npe_method = method;
  	LeaveCriticalSection (&ch[channel].csDSP);
-@@ -1345,6 +1488,7 @@ void SetRXAEMNRnpeMethod (int channel, int method)
+@@ -1345,6 +1487,7 @@ void SetRXAEMNRnpeMethod (int channel, int method)
  PORT
  void SetRXAEMNRaeRun (int channel, int run)
  {
@@ -94164,7 +94236,7 @@ index 88668f3ae..883366dc6 100644
  	EnterCriticalSection (&ch[channel].csDSP);
  	rxa[channel].emnr.p->g.ae_run = run;
  	LeaveCriticalSection (&ch[channel].csDSP);
-@@ -1353,11 +1497,14 @@ void SetRXAEMNRaeRun (int channel, int run)
+@@ -1353,11 +1496,14 @@ void SetRXAEMNRaeRun (int channel, int run)
  PORT
  void SetRXAEMNRPosition (int channel, int position)
  {
@@ -94181,7 +94253,7 @@ index 88668f3ae..883366dc6 100644
  	a->post2.olddmag = 0.0;
  	LeaveCriticalSection (&ch[channel].csDSP);
  }
-@@ -1365,6 +1512,8 @@ void SetRXAEMNRPosition (int channel, int position)
+@@ -1365,6 +1511,8 @@ void SetRXAEMNRPosition (int channel, int position)
  PORT
  void SetRXAEMNRaeZetaThresh (int channel, double zetathresh)
  {
@@ -94190,7 +94262,7 @@ index 88668f3ae..883366dc6 100644
  	EnterCriticalSection (&ch[channel].csDSP);
  	rxa[channel].emnr.p->ae.zetaThresh = zetathresh;
  	LeaveCriticalSection (&ch[channel].csDSP);
-@@ -1373,6 +1522,10 @@ void SetRXAEMNRaeZetaThresh (int channel, double zetathresh)
+@@ -1373,6 +1521,10 @@ void SetRXAEMNRaeZetaThresh (int channel, double zetathresh)
  PORT
  void SetRXAEMNRaePsi (int channel, double psi)
  {
@@ -94201,7 +94273,7 @@ index 88668f3ae..883366dc6 100644
  	EnterCriticalSection (&ch[channel].csDSP);
  	rxa[channel].emnr.p->ae.psi = psi;
  	LeaveCriticalSection (&ch[channel].csDSP);
-@@ -1381,6 +1534,8 @@ void SetRXAEMNRaePsi (int channel, double psi)
+@@ -1381,6 +1533,8 @@ void SetRXAEMNRaePsi (int channel, double psi)
  PORT
  void SetRXAEMNRtrainZetaThresh(int channel, double thresh)
  {
@@ -94210,7 +94282,7 @@ index 88668f3ae..883366dc6 100644
  	EnterCriticalSection(&ch[channel].csDSP);
  	rxa[channel].emnr.p->g.zeta_thresh = thresh;
  	LeaveCriticalSection(&ch[channel].csDSP);
-@@ -1389,6 +1544,8 @@ void SetRXAEMNRtrainZetaThresh(int channel, double thresh)
+@@ -1389,6 +1543,8 @@ void SetRXAEMNRtrainZetaThresh(int channel, double thresh)
  PORT
  void SetRXAEMNRtrainT2(int channel, double t2)
  {
@@ -101540,6 +101612,28 @@ index b6cca2e3c..c45774776 100644
  }
  
  PORT
+diff --git a/third_party/wdsp/src/impulse_cache.h b/third_party/wdsp/src/impulse_cache.h
+index abcfc4882..98a12eaa0 100644
+--- a/third_party/wdsp/src/impulse_cache.h
++++ b/third_party/wdsp/src/impulse_cache.h
+@@ -74,11 +74,11 @@ mw0lge@grange-lane.co.uk
+ double* get_impulse_cache_entry(size_t bucket, HASH_T hash, int N);
+ void add_impulse_to_cache(size_t bucket, HASH_T hash, int N, double* impulse);
+ 
+-__declspec (dllexport) int save_impulse_cache(const char* path);
+-__declspec (dllexport) int read_impulse_cache(const char* path);
+-__declspec (dllexport) void use_impulse_cache(int use);
++extern PORT int save_impulse_cache(const char* path);
++extern PORT int read_impulse_cache(const char* path);
++extern PORT void use_impulse_cache(int use);
+ 
+-__declspec (dllexport) void init_impulse_cache(int use);
+-__declspec (dllexport) void destroy_impulse_cache(void);
++extern PORT void init_impulse_cache(int use);
++extern PORT void destroy_impulse_cache(void);
+ 
+ #endif
+\ No newline at end of file
 diff --git a/third_party/wdsp/src/iobuffs.c b/third_party/wdsp/src/iobuffs.c
 index 72894ee12..67a6b572b 100644
 --- a/third_party/wdsp/src/iobuffs.c
@@ -102077,7 +102171,7 @@ index e2f29d5a5..17f61e6c5 100644
  #endif
 \ No newline at end of file
 diff --git a/third_party/wdsp/src/iqc.c b/third_party/wdsp/src/iqc.c
-index c309c1eb0..a7f0984c6 100644
+index c309c1eb0..0a536a7a8 100644
 --- a/third_party/wdsp/src/iqc.c
 +++ b/third_party/wdsp/src/iqc.c
 @@ -107,7 +107,31 @@ warren@pratt.one
@@ -102208,6 +102302,25 @@ index c309c1eb0..a7f0984c6 100644
  
  void GetTXAiqcValues (int channel, NS_Spline** m_spline, CurveEMA* m_calavg, double *m_prev_y,
  	                               NS_Spline** c_spline, CurveEMA* c_calavg, double *c_prev_y,
+@@ -561,3 +612,18 @@ int GetPSCorrectionState (int channel, int* run, int* busy)
+ 	LeaveCriticalSection (&ch[channel].csDSP);
+ 	return 1;
+ }
++
++#ifdef NEREUS_BUILD_TESTS
++// Probe helper for tst_ps3_tx_lane_deadlock; read the TX IQC state through
++// the Core DLL instead of pulling a second WDSP copy from wdsp_static.
++int NereusPsIqcState (int channel)
++{
++	IQC a = txa[channel].iqc.p;
++	int state;
++	if (a == 0) return -1;
++	EnterCriticalSection (&ch[channel].csDSP);
++	state = a->state;
++	LeaveCriticalSection (&ch[channel].csDSP);
++	return state;
++}
++#endif
 diff --git a/third_party/wdsp/src/iqc.h b/third_party/wdsp/src/iqc.h
 index 98491c7ed..1db042028 100644
 --- a/third_party/wdsp/src/iqc.h
@@ -382735,19 +382848,21 @@ index 64b7238be..d592c0333 100644
  
  #endif
 diff --git a/third_party/wdsp/src/rnnr.c b/third_party/wdsp/src/rnnr.c
-index 4fb1e947a..89827830a 100644
+index 4fb1e947a..b30dd3630 100644
 --- a/third_party/wdsp/src/rnnr.c
 +++ b/third_party/wdsp/src/rnnr.c
-@@ -201,7 +201,7 @@ void SetRXARNNRRun (int channel, int run)
+@@ -201,7 +201,9 @@ void SetRXARNNRRun (int channel, int run)
  	{
  		EnterCriticalSection (&ch[channel].csDSP);
  		a->run = run;
 -		RXAbp1Check (channel); // NR3 + NR4 support [original inline comment from rnnr.c:169]
-+		RXAbp1Update (channel); // NR3 + NR4 support [original inline comment from rnnr.c:169]
++		RXAbp1Check (channel, getRun_amd (rxa[channel].amd.p), getRun_snba (rxa[channel].snba.p),
++			getRun_emnr (rxa[channel].emnr.p), getRun_nnrbypass (rxa[channel].nnrbypass.p),
++			getRun_anf (rxa[channel].anf.p), getRun_anr (rxa[channel].anr.p)); // NR3 + NR4 support [original inline comment from rnnr.c:169]
  		RXAbp1Set (channel);
  		LeaveCriticalSection (&ch[channel].csDSP);
  	}
-@@ -425,7 +425,7 @@ void SetRXARNNRPosition(int channel, int position)
+@@ -425,7 +427,7 @@ void SetRXARNNRPosition(int channel, int position)
  {
      EnterCriticalSection(&ch[channel].csDSP);
      rxa[channel].rnnr.p->position = position;
@@ -382757,19 +382872,21 @@ index 4fb1e947a..89827830a 100644
  }
  
 diff --git a/third_party/wdsp/src/sbnr.c b/third_party/wdsp/src/sbnr.c
-index 2f9aa1c46..1dd4a81f3 100644
+index 2f9aa1c46..a38b87a67 100644
 --- a/third_party/wdsp/src/sbnr.c
 +++ b/third_party/wdsp/src/sbnr.c
-@@ -180,7 +180,7 @@ void SetRXASBNRRun (int channel, int run)
+@@ -180,7 +180,9 @@ void SetRXASBNRRun (int channel, int run)
  	{
  		EnterCriticalSection (&ch[channel].csDSP);
  		a->run = run;
 -		RXAbp1Check (channel);
-+		RXAbp1Update (channel);
++		RXAbp1Check (channel, getRun_amd (rxa[channel].amd.p), getRun_snba (rxa[channel].snba.p),
++			getRun_emnr (rxa[channel].emnr.p), getRun_nnrbypass (rxa[channel].nnrbypass.p),
++			getRun_anf (rxa[channel].anf.p), getRun_anr (rxa[channel].anr.p));
  		RXAbp1Set (channel);
  		LeaveCriticalSection (&ch[channel].csDSP);
  	}
-@@ -274,6 +274,6 @@ void SetRXASBNRPosition(int channel, int position)
+@@ -274,6 +276,6 @@ void SetRXASBNRPosition(int channel, int position)
  {
      EnterCriticalSection(&ch[channel].csDSP);
      rxa[channel].sbnr.p->position = position;
@@ -383828,7 +383945,7 @@ index cc749d64a..33e33bc3b 100644
  extern USLEW create_uslew (int channel, volatile long *ch_upslew, int size, double* in, double* out, double rate, double tdelay, double tupslew);
  
 diff --git a/third_party/wdsp/src/snb.c b/third_party/wdsp/src/snb.c
-index c0ddc7fe7..526070b69 100644
+index c0ddc7fe7..cb5675e73 100644
 --- a/third_party/wdsp/src/snb.c
 +++ b/third_party/wdsp/src/snb.c
 @@ -2,7 +2,7 @@
@@ -384102,7 +384219,7 @@ index c0ddc7fe7..526070b69 100644
  	{
  		int i;
  		xresample (d->inresamp);
-@@ -572,25 +669,136 @@ void xsnba (SNBA d)
+@@ -572,25 +669,135 @@ void xsnba (SNBA d)
  		}
  		xresample (d->outresamp);
  	}
@@ -384237,7 +384354,6 @@ index c0ddc7fe7..526070b69 100644
  		EnterCriticalSection (&ch[channel].csDSP);
  		a->run = run;
 -		RXAbp1Check (channel);
-+		RXAbp1Update (channel);
 +		if (run)
 +		{
 +			flush_snba (a);
@@ -384246,7 +384362,7 @@ index c0ddc7fe7..526070b69 100644
  		RXAbp1Set (channel);
  		RXAbpsnbaSet (channel);
  		LeaveCriticalSection (&ch[channel].csDSP);
-@@ -599,6 +807,8 @@ PORT void SetRXASNBARun (int channel, int run)
+@@ -599,6 +806,8 @@ PORT void SetRXASNBARun (int channel, int run)
  
  PORT void SetRXASNBAovrlp (int channel, int ovrlp)
  {
@@ -384255,7 +384371,7 @@ index c0ddc7fe7..526070b69 100644
  	EnterCriticalSection (&ch[channel].csDSP);
  	decalc_snba (rxa[channel].snba.p);
  	rxa[channel].snba.p->ovrlp = ovrlp;
-@@ -608,6 +818,10 @@ PORT void SetRXASNBAovrlp (int channel, int ovrlp)
+@@ -608,6 +817,10 @@ PORT void SetRXASNBAovrlp (int channel, int ovrlp)
  
  PORT void SetRXASNBAasize (int channel, int size)
  {
@@ -384266,7 +384382,7 @@ index c0ddc7fe7..526070b69 100644
  	EnterCriticalSection (&ch[channel].csDSP);
  	rxa[channel].snba.p->exec.asize = size;
  	LeaveCriticalSection (&ch[channel].csDSP);
-@@ -615,6 +829,9 @@ PORT void SetRXASNBAasize (int channel, int size)
+@@ -615,6 +828,9 @@ PORT void SetRXASNBAasize (int channel, int size)
  
  PORT void SetRXASNBAnpasses (int channel, int npasses)
  {
@@ -384276,7 +384392,7 @@ index c0ddc7fe7..526070b69 100644
  	EnterCriticalSection (&ch[channel].csDSP);
  	rxa[channel].snba.p->exec.npasses = npasses;
  	LeaveCriticalSection (&ch[channel].csDSP);
-@@ -622,6 +839,8 @@ PORT void SetRXASNBAnpasses (int channel, int npasses)
+@@ -622,6 +838,8 @@ PORT void SetRXASNBAnpasses (int channel, int npasses)
  
  PORT void SetRXASNBAk1 (int channel, double k1)
  {
@@ -384285,7 +384401,7 @@ index c0ddc7fe7..526070b69 100644
  	EnterCriticalSection (&ch[channel].csDSP);
  	rxa[channel].snba.p->sdet.k1 = k1;
  	LeaveCriticalSection (&ch[channel].csDSP);
-@@ -629,6 +848,8 @@ PORT void SetRXASNBAk1 (int channel, double k1)
+@@ -629,6 +847,8 @@ PORT void SetRXASNBAk1 (int channel, double k1)
  
  PORT void SetRXASNBAk2 (int channel, double k2)
  {
@@ -384294,7 +384410,7 @@ index c0ddc7fe7..526070b69 100644
  	EnterCriticalSection (&ch[channel].csDSP);
  	rxa[channel].snba.p->sdet.k2 = k2;
  	LeaveCriticalSection (&ch[channel].csDSP);
-@@ -636,6 +857,7 @@ PORT void SetRXASNBAk2 (int channel, double k2)
+@@ -636,6 +856,7 @@ PORT void SetRXASNBAk2 (int channel, double k2)
  
  PORT void SetRXASNBAbridge (int channel, int bridge)
  {
@@ -384302,7 +384418,7 @@ index c0ddc7fe7..526070b69 100644
  	EnterCriticalSection (&ch[channel].csDSP);
  	rxa[channel].snba.p->sdet.b = bridge;
  	LeaveCriticalSection (&ch[channel].csDSP);
-@@ -643,6 +865,9 @@ PORT void SetRXASNBAbridge (int channel, int bridge)
+@@ -643,6 +864,9 @@ PORT void SetRXASNBAbridge (int channel, int bridge)
  
  PORT void SetRXASNBApresamps (int channel, int presamps)
  {
@@ -384312,7 +384428,7 @@ index c0ddc7fe7..526070b69 100644
  	EnterCriticalSection (&ch[channel].csDSP);
  	rxa[channel].snba.p->sdet.pre = presamps;
  	LeaveCriticalSection (&ch[channel].csDSP);
-@@ -650,6 +875,9 @@ PORT void SetRXASNBApresamps (int channel, int presamps)
+@@ -650,6 +874,9 @@ PORT void SetRXASNBApresamps (int channel, int presamps)
  
  PORT void SetRXASNBApostsamps (int channel, int postsamps)
  {
@@ -384322,7 +384438,7 @@ index c0ddc7fe7..526070b69 100644
  	EnterCriticalSection (&ch[channel].csDSP);
  	rxa[channel].snba.p->sdet.post = postsamps;
  	LeaveCriticalSection (&ch[channel].csDSP);
-@@ -657,6 +885,10 @@ PORT void SetRXASNBApostsamps (int channel, int postsamps)
+@@ -657,6 +884,10 @@ PORT void SetRXASNBApostsamps (int channel, int postsamps)
  
  PORT void SetRXASNBApmultmin (int channel, double pmultmin)
  {
@@ -384333,7 +384449,7 @@ index c0ddc7fe7..526070b69 100644
  	EnterCriticalSection (&ch[channel].csDSP);
  	rxa[channel].snba.p->scan.pmultmin = pmultmin;
  	LeaveCriticalSection (&ch[channel].csDSP);
-@@ -664,6 +896,8 @@ PORT void SetRXASNBApmultmin (int channel, double pmultmin)
+@@ -664,6 +895,8 @@ PORT void SetRXASNBApmultmin (int channel, double pmultmin)
  
  PORT void SetRXASNBAOutputBandwidth (int channel, double flow, double fhigh)
  {
@@ -384342,7 +384458,7 @@ index c0ddc7fe7..526070b69 100644
  	SNBA a;
  	RESAMPLE d;
  	double f_low, f_high;
-@@ -692,7 +926,7 @@ PORT void SetRXASNBAOutputBandwidth (int channel, double flow, double fhigh)
+@@ -692,7 +925,7 @@ PORT void SetRXASNBAOutputBandwidth (int channel, double flow, double fhigh)
  		f_low = a->out_low_cut;
  		f_high = min (a->out_high_cut, absmax);
  	}
@@ -384351,7 +384467,7 @@ index c0ddc7fe7..526070b69 100644
  	{
  		f_low = a->out_low_cut;
  		f_high = a->out_high_cut;
-@@ -703,17 +937,7 @@ PORT void SetRXASNBAOutputBandwidth (int channel, double flow, double fhigh)
+@@ -703,17 +936,7 @@ PORT void SetRXASNBAOutputBandwidth (int channel, double flow, double fhigh)
  }
  
  
@@ -384370,7 +384486,7 @@ index c0ddc7fe7..526070b69 100644
  {
  	a->buff = (double *) malloc0 (a->size * sizeof (complex));
  	a->bpsnba = create_nbp (
-@@ -762,7 +986,7 @@ BPSNBA create_bpsnba (int run, int run_notches, int position, int size, int nc,
+@@ -762,7 +985,7 @@ BPSNBA create_bpsnba (int run, int run_notches, int position, int size, int nc,
  	return a;
  }
  
@@ -384379,7 +384495,7 @@ index c0ddc7fe7..526070b69 100644
  {
  	destroy_nbp (a->bpsnba);
  	_aligned_free (a->buff);
-@@ -805,7 +1029,18 @@ void setSize_bpsnba (BPSNBA a, int size)
+@@ -805,7 +1028,18 @@ void setSize_bpsnba (BPSNBA a, int size)
  void xbpsnbain (BPSNBA a, int position)
  {
  	if (a->run && a->position == position)
@@ -384399,7 +384515,7 @@ index c0ddc7fe7..526070b69 100644
  }
  
  void xbpsnbaout (BPSNBA a, int position)
-@@ -816,50 +1051,50 @@ void xbpsnbaout (BPSNBA a, int position)
+@@ -816,50 +1050,50 @@ void xbpsnbaout (BPSNBA a, int position)
  
  void recalc_bpsnba_filter (BPSNBA a, int update)
  {
@@ -389140,10 +389256,10 @@ index 000000000..c757fe59f
 +#endif
 diff --git a/third_party/wdsp/src/wdsp_platform.h b/third_party/wdsp/src/wdsp_platform.h
 new file mode 100644
-index 000000000..7584812f1
+index 000000000..705d0e354
 --- /dev/null
 +++ b/third_party/wdsp/src/wdsp_platform.h
-@@ -0,0 +1,535 @@
+@@ -0,0 +1,541 @@
 +/*  wdsp_platform.h
 +
 +This file is part of a program that implements a Software-Defined Radio.
@@ -389346,7 +389462,11 @@ index 000000000..7584812f1
 +// PORT marks a function that the DLL exports.  [Spelled exactly as before, and as
 +// in ChannelMaster's obbuffs.h, so the two definitions never conflict.]
 +#ifndef PORT
++#ifdef WDSP_STATIC_BUILD
++#define PORT
++#else
 +#define PORT							__declspec( dllexport )
++#endif
 +#endif
 +
 +// FFTW's header:  WDSP's own copy (see the top of this file).
@@ -389502,11 +389622,13 @@ index 000000000..7584812f1
 +#endif
 +
 +// [Windows.h defines these as macros (unless NOMINMAX is defined).]
++#ifndef __cplusplus
 +#ifndef min
 +#define min(a, b)						(((a) < (b)) ? (a) : (b))
 +#endif
 +#ifndef max
 +#define max(a, b)						(((a) > (b)) ? (a) : (b))
++#endif
 +#endif
 +
 +// ---------------------------------------- critical sections ------------------------------------------

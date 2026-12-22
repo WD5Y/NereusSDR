@@ -8047,7 +8047,7 @@ index 000000000..18b5d2ce1
 +
 +} // namespace NereusSDR
 diff --git a/src/gui/applets/TxCfcDialog.cpp b/src/gui/applets/TxCfcDialog.cpp
-index 262c06766..a4f92478c 100644
+index 262c06766..05d23d1b3 100644
 --- a/src/gui/applets/TxCfcDialog.cpp
 +++ b/src/gui/applets/TxCfcDialog.cpp
 @@ -4,7 +4,7 @@
@@ -8231,15 +8231,21 @@ index 262c06766..a4f92478c 100644
      // combos, radios, checkboxes, group-boxes, labels) render with the
      // system default theme inside an otherwise-dark dialog, producing the
      // dark-on-dark "invisible boxes" reported during the 3M-3a-ii
-@@ -220,6 +315,7 @@ TxCfcDialog::TxCfcDialog(TransmitModel* tm,
-     buildUi();
+@@ -221,6 +316,13 @@ TxCfcDialog::TxCfcDialog(TransmitModel* tm,
      wireSignals();
      seedWidgetsFromTransmitModel();
-+    loadDisplaySettings();
      rebaseEditHistory();
++    {
++        // Display ranges/overlays are presentation, not operator edits: do
++        // not let setup signals commit a replacement profile while seeding.
++        const QScopedValueRollback<bool> seeding(m_updatingFromModel, true);
++        loadDisplaySettings();
++    }
++    rebaseEditHistory();
      updateSelectedRowEnable();
  
-@@ -270,11 +366,11 @@ void TxCfcDialog::setSettingsPermitted(bool permitted, const QString& reason)
+     // Bar chart timer.  Started in showEvent, stopped in hideEvent.
+@@ -270,11 +372,11 @@ void TxCfcDialog::setSettingsPermitted(bool permitted, const QString& reason)
      }
  }
  
@@ -8253,7 +8259,7 @@ index 262c06766..a4f92478c 100644
  
  void TxCfcDialog::buildUi()
  {
-@@ -302,7 +398,7 @@ void TxCfcDialog::buildUi()
+@@ -302,7 +404,7 @@ void TxCfcDialog::buildUi()
          result->setAutoDefault(false);
          return result;
      };
@@ -8262,12 +8268,12 @@ index 262c06766..a4f92478c 100644
      outer->addWidget(title);
      auto* toolbar = new QHBoxLayout;
      toolbar->addWidget(new QLabel(tr("Bands"), this));
-@@ -323,11 +419,49 @@ void TxCfcDialog::buildUi()
+@@ -323,11 +425,49 @@ void TxCfcDialog::buildUi()
      m_redoBtn = button(tr("Redo"), "TxCfcRedo");
      toolbar->addWidget(m_undoBtn);
      toolbar->addWidget(m_redoBtn);
 -    auto* advancedToggle = button(tr("Advanced ▸"), "TxCfcAdvanced");
-+    auto* advancedToggle = button(tr("Advanced Ã¢â€“Â¸"), "TxCfcAdvanced");
++    auto* advancedToggle = button(tr("Advanced \u25B8"), "TxCfcAdvanced");
      advancedToggle->setCheckable(true);
      advancedToggle->setSizePolicy(QSizePolicy::Maximum, QSizePolicy::Fixed);
      toolbar->addWidget(advancedToggle);
@@ -8313,7 +8319,7 @@ index 262c06766..a4f92478c 100644
      auto* advancedScroll = new QScrollArea(this);
      advancedScroll->setObjectName(QStringLiteral("TxCfcAdvancedScroll"));
      advancedScroll->setWidgetResizable(true);
-@@ -380,11 +514,137 @@ void TxCfcDialog::buildUi()
+@@ -380,11 +520,137 @@ void TxCfcDialog::buildUi()
                                      m_postEqWidget->width() - m_postEqWidget->plotRect().right()));
      m_compWidget->setMinimumPlotGutters(left, right);
      m_postEqWidget->setMinimumPlotGutters(left, right);
@@ -8453,7 +8459,7 @@ index 262c06766..a4f92478c 100644
      auto* selectorScroll = new QScrollArea(this);
      selectorScroll->setWidgetResizable(false);
      selectorScroll->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
-@@ -487,7 +747,7 @@ void TxCfcDialog::buildUi()
+@@ -487,7 +753,7 @@ void TxCfcDialog::buildUi()
      m_qGuidance->setWordWrap(true);
      qRow->addWidget(m_qGuidance, 1);
      controlLayout->addLayout(qRow);
@@ -8462,7 +8468,7 @@ index 262c06766..a4f92478c 100644
      guidance->setWordWrap(true);
      controlLayout->addWidget(guidance);
      m_precompSpin = spin("TxCfcPrecompSpin", kPrecompDbMin, kPrecompDbMax, 1, tr("Global pre-compression in dB"));
-@@ -512,31 +772,26 @@ void TxCfcDialog::buildUi()
+@@ -512,31 +778,26 @@ void TxCfcDialog::buildUi()
      advanced->setObjectName(QStringLiteral("TxCfcAdvancedControls"));
      auto* advancedLayout = new QGridLayout(advanced);
      advancedLayout->setContentsMargins(0, 0, 0, 0);
@@ -8490,7 +8496,7 @@ index 262c06766..a4f92478c 100644
          advancedScroll->setFixedHeight(qMin(180, advanced->sizeHint().height()));
          advancedScroll->setVisible(on);
 -        advancedToggle->setText(on ? tr("Advanced ▾") : tr("Advanced ▸"));
-+        advancedToggle->setText(on ? tr("Advanced Ã¢â€“Â¾") : tr("Advanced Ã¢â€“Â¸"));
++        advancedToggle->setText(on ? tr("Advanced \u25BE") : tr("Advanced \u25B8"));
      });
      controlLayout->addStretch();
      const QRect available = screen()->availableGeometry();
@@ -8501,7 +8507,7 @@ index 262c06766..a4f92478c 100644
  }
  
  void TxCfcDialog::wireSignals()
-@@ -559,6 +814,10 @@ void TxCfcDialog::wireSignals()
+@@ -559,6 +820,10 @@ void TxCfcDialog::wireSignals()
      m_redoBtn->setEnabled(false);
      connect(m_lowSpin, qOverload<int>(&QSpinBox::valueChanged), this, &TxCfcDialog::onLowFreqChanged);
      connect(m_highSpin, qOverload<int>(&QSpinBox::valueChanged), this, &TxCfcDialog::onHighFreqChanged);
@@ -8512,7 +8518,7 @@ index 262c06766..a4f92478c 100644
      connect(m_selectedBandSpin, qOverload<int>(&QSpinBox::valueChanged), this, &TxCfcDialog::onSelectedBandChanged);
      connect(m_freqSpin, qOverload<int>(&QSpinBox::valueChanged), this, &TxCfcDialog::onFreqSpinChanged);
      connect(m_precompSpin, qOverload<double>(&QDoubleSpinBox::valueChanged), this, &TxCfcDialog::onPrecompSpinChanged);
-@@ -569,11 +828,54 @@ void TxCfcDialog::wireSignals()
+@@ -569,11 +834,54 @@ void TxCfcDialog::wireSignals()
      connect(m_eqQSpin, qOverload<double>(&QDoubleSpinBox::valueChanged), this, &TxCfcDialog::onEqQSpinChanged);
      connect(m_useQFactorsChk, &QCheckBox::toggled, this, &TxCfcDialog::onUseQFactorsToggled);
      connect(m_logScaleChk, &QCheckBox::toggled, this, &TxCfcDialog::onLogScaleToggled);
@@ -8568,7 +8574,7 @@ index 262c06766..a4f92478c 100644
          spin->installEventFilter(this);
          spin->findChild<QLineEdit*>()->installEventFilter(this);
          connect(spin, &QAbstractSpinBox::editingFinished, this, [this, spin] {
-@@ -1041,12 +1343,18 @@ void TxCfcDialog::refreshControls()
+@@ -1041,12 +1349,18 @@ void TxCfcDialog::refreshControls()
      blockers.reserve(14);
      for (QObject* control : QList<QObject*>{m_selectedBandSpin, m_freqSpin, m_compSpin, m_gainSpin,
                              m_compQSpin, m_eqQSpin, m_precompSpin, m_postEqGainSpin, m_lowSpin, m_highSpin,
@@ -8588,7 +8594,7 @@ index 262c06766..a4f92478c 100644
      m_useQFactorsChk->setChecked(m_compUseQ && m_eqUseQ);
      m_logScaleChk->setChecked(m_compWidget->logScale());
      const int index = selectedIndex();
-@@ -1061,7 +1369,7 @@ void TxCfcDialog::refreshControls()
+@@ -1061,7 +1375,7 @@ void TxCfcDialog::refreshControls()
          m_eqQSpin->setValue(eq.q);
          m_compQSlider->setValue(qRound(1000 * std::log(comp.q / kQMin) / std::log(kQMax / kQMin)));
          m_eqQSlider->setValue(qRound(1000 * std::log(eq.q / kQMin) / std::log(kQMax / kQMin)));
@@ -8597,7 +8603,7 @@ index 262c06766..a4f92478c 100644
      } else { m_selectedSummary->setText(tr("Select a band to edit")); }
  
      for (int i = 0; i < currentBandCount() && i < m_bandSelectors->count(); ++i) {
-@@ -1124,7 +1432,7 @@ void TxCfcDialog::onBandCountChanged()
+@@ -1124,7 +1438,7 @@ void TxCfcDialog::onBandCountChanged()
          QSignalBlocker blocker(m_bandCountGroup);
          m_bandCountGroup->button(currentBandCount())->setChecked(true);
      }
@@ -8606,7 +8612,7 @@ index 262c06766..a4f92478c 100644
                             .arg(currentBandCount()).arg(requested));
      m_applyBandsBtn->setText(tr("Apply %1 bands").arg(requested));
      m_countNotice->show();
-@@ -1155,7 +1463,7 @@ void TxCfcDialog::applyBandCount()
+@@ -1155,7 +1469,7 @@ void TxCfcDialog::applyBandCount()
      finishEdit();
  }
  
@@ -8615,7 +8621,7 @@ index 262c06766..a4f92478c 100644
  void TxCfcDialog::onLowFreqChanged(int hz)
  {
      if (m_ignoreUpdates) { return; }
-@@ -1163,6 +1471,10 @@ void TxCfcDialog::onLowFreqChanged(int hz)
+@@ -1163,6 +1477,10 @@ void TxCfcDialog::onLowFreqChanged(int hz)
      hz = std::min(hz, static_cast<int>(std::floor(m_compWidget->frequencyMaxHz() - kMinFreqSpreadHz)));
      { QSignalBlocker c(m_compWidget), e(m_postEqWidget);
        m_compWidget->setFrequencyMinHz(hz); m_postEqWidget->setFrequencyMinHz(hz); }
@@ -8626,7 +8632,7 @@ index 262c06766..a4f92478c 100644
      changed();
  }
  void TxCfcDialog::onHighFreqChanged(int hz)
-@@ -1172,6 +1484,10 @@ void TxCfcDialog::onHighFreqChanged(int hz)
+@@ -1172,6 +1490,10 @@ void TxCfcDialog::onHighFreqChanged(int hz)
      hz = std::max(hz, static_cast<int>(std::ceil(m_compWidget->frequencyMinHz() + kMinFreqSpreadHz)));
      { QSignalBlocker c(m_compWidget), e(m_postEqWidget);
        m_compWidget->setFrequencyMaxHz(hz); m_postEqWidget->setFrequencyMaxHz(hz); }
@@ -8637,7 +8643,7 @@ index 262c06766..a4f92478c 100644
      changed();
  }
  
-@@ -1196,6 +1512,188 @@ void TxCfcDialog::onLogScaleToggled(bool on)
+@@ -1196,6 +1518,190 @@ void TxCfcDialog::onLogScaleToggled(bool on)
      if (!m_history->canUndo() && !m_history->canRedo()) { rebaseEditHistory(); }
  }
  
@@ -8699,10 +8705,10 @@ index 262c06766..a4f92478c 100644
 +    }
 +}
 +
-+void TxCfcDialog::applyFilterEdges()
++void TxCfcDialog::applyFilterEdges(bool writeProfile)
 +{
 +    if (!m_tm || !m_followFilterChk || !m_followFilterChk->isChecked()
-+        || m_updatingFromModel || m_ignoreUpdates) {
++        || (writeProfile && (m_updatingFromModel || m_ignoreUpdates))) {
 +        return;
 +    }
 +    int lowHz = std::min(qAbs(m_tm->filterLow()), qAbs(m_tm->filterHigh()));
@@ -8724,7 +8730,7 @@ index 262c06766..a4f92478c 100644
 +    m_postEqWidget->setFrequencyMinHz(lowHz);
 +    m_postEqWidget->setFrequencyMaxHz(highHz);
 +    refreshControls();
-+    pushCfcProfileToModel();
++    if (writeProfile) { pushCfcProfileToModel(); }
 +}
 +
 +void TxCfcDialog::loadDisplaySettings()
@@ -8817,16 +8823,18 @@ index 262c06766..a4f92478c 100644
 +    updateFollowEnabled();
 +    if (following) {
 +        if (m_followFilterTimer) { m_followFilterTimer->start(); }
-+        applyFilterEdges();
++        // Seeding the dialog from the model is not an operator edit: show
++        // the filter range without writing a replacement profile.
++        applyFilterEdges(false);
 +    } else {
-+        applyManualRange(m_manualRangeLowHz, m_manualRangeHighHz, true);
++        applyManualRange(m_manualRangeLowHz, m_manualRangeHighHz, false);
 +    }
 +}
 +
  void TxCfcDialog::resetCurve(ParametricEqWidget* widget)
  {
      beginEdit();
-@@ -1374,12 +1872,12 @@ void TxCfcDialog::keyPressEvent(QKeyEvent* event)
+@@ -1374,12 +1880,12 @@ void TxCfcDialog::keyPressEvent(QKeyEvent* event)
      QDialog::keyPressEvent(event);
  }
  
@@ -8842,7 +8850,7 @@ index 262c06766..a4f92478c 100644
  //   binsPerHz = kCfcDisplayBinCount / 48000
  //   startIdx  = (int)(FrequencyMinHz * binsPerHz)
  //   endIdx    = (int)(FrequencyMaxHz * binsPerHz)
-@@ -1389,7 +1887,7 @@ void TxCfcDialog::keyPressEvent(QKeyEvent* event)
+@@ -1389,7 +1895,7 @@ void TxCfcDialog::keyPressEvent(QKeyEvent* event)
  // The widget renders one bar per data point; the comp widget's internal
  // hit-test maps mouse-x to data-index via the same FrequencyMin/Max axis,
  // so each bar lines up with its corresponding frequency on the curve.
@@ -8851,7 +8859,7 @@ index 262c06766..a4f92478c 100644
  
  void TxCfcDialog::onBarChartTick()
  {
-@@ -1471,9 +1969,9 @@ void TxCfcDialog::setBarChartUnavailable(const QString& reason)
+@@ -1471,9 +1977,9 @@ void TxCfcDialog::setBarChartUnavailable(const QString& reason)
      m_barChartReasonLabel->setVisible(!reason.isEmpty());
  }
  
@@ -8864,7 +8872,7 @@ index 262c06766..a4f92478c 100644
  
  void TxCfcDialog::showEvent(QShowEvent* event)
  {
-@@ -1486,6 +1984,10 @@ void TxCfcDialog::showEvent(QShowEvent* event)
+@@ -1486,6 +1992,10 @@ void TxCfcDialog::showEvent(QShowEvent* event)
      if (m_barChartTimer && !m_barChartTimer->isActive()) {
          m_barChartTimer->start();
      }
@@ -8875,7 +8883,7 @@ index 262c06766..a4f92478c 100644
  }
  
  void TxCfcDialog::hideEvent(QHideEvent* event)
-@@ -1494,6 +1996,9 @@ void TxCfcDialog::hideEvent(QHideEvent* event)
+@@ -1494,6 +2004,9 @@ void TxCfcDialog::hideEvent(QHideEvent* event)
      if (m_barChartTimer) {
          m_barChartTimer->stop();
      }
@@ -8885,7 +8893,7 @@ index 262c06766..a4f92478c 100644
      // Parity Task 33: closed, the window lets the Core stop reading.
      if (m_stationBarChart) {
          m_stationBarChart(false);
-@@ -1509,7 +2014,7 @@ void TxCfcDialog::hideEvent(QHideEvent* event)
+@@ -1509,7 +2022,7 @@ void TxCfcDialog::hideEvent(QHideEvent* event)
  
  void TxCfcDialog::closeEvent(QCloseEvent* event)
  {
@@ -8894,7 +8902,7 @@ index 262c06766..a4f92478c 100644
      // and hide instead.  TxApplet keeps the dialog instance alive for
      // fast re-show.
      event->ignore();
-@@ -1517,3 +2022,6 @@ void TxCfcDialog::closeEvent(QCloseEvent* event)
+@@ -1517,3 +2030,6 @@ void TxCfcDialog::closeEvent(QCloseEvent* event)
  }
  
  } // namespace NereusSDR
@@ -8902,7 +8910,7 @@ index 262c06766..a4f92478c 100644
 +
 +
 diff --git a/src/gui/applets/TxCfcDialog.h b/src/gui/applets/TxCfcDialog.h
-index a3ec33230..463b5f76a 100644
+index a3ec33230..5602d292d 100644
 --- a/src/gui/applets/TxCfcDialog.h
 +++ b/src/gui/applets/TxCfcDialog.h
 @@ -130,6 +130,7 @@ class ParametricEqWidget;
@@ -8919,7 +8927,7 @@ index a3ec33230..463b5f76a 100644
  
 +    // Display controls shared with the RX/TX EQ panels.
 +    void onFollowFilterToggled(bool on);
-+    void applyFilterEdges();
++    void applyFilterEdges(bool writeProfile = true);
 +    void updateFollowEnabled();
 +    void applyManualRange(int lowHz, int highHz, bool writeProfile);
 +    void loadDisplaySettings();
@@ -8953,7 +8961,7 @@ index a3ec33230..463b5f76a 100644
      QPushButton*    m_resetEqBtn       = nullptr;
      QPushButton*    m_ogGuideLink      = nullptr;
 diff --git a/src/gui/applets/TxEqDialog.cpp b/src/gui/applets/TxEqDialog.cpp
-index f9e9c2bec..235d5e49f 100644
+index f9e9c2bec..ba05885aa 100644
 --- a/src/gui/applets/TxEqDialog.cpp
 +++ b/src/gui/applets/TxEqDialog.cpp
 @@ -3,19 +3,19 @@
@@ -9520,7 +9528,7 @@ index f9e9c2bec..235d5e49f 100644
 +
      enableRow->addStretch();
 -    auto* advancedToggle = new QPushButton(tr("Advanced ▸"), this);
-+    auto* advancedToggle = new QPushButton(tr("Advanced Ã¢â€“Â¸"), this);
++    auto* advancedToggle = new QPushButton(tr("Advanced \u25B8"), this);
      advancedToggle->setObjectName(QStringLiteral("TxEqAdvancedToggle"));
      advancedToggle->setCheckable(true); advancedToggle->setAutoDefault(false);
      advancedToggle->setSizePolicy(QSizePolicy::Maximum, QSizePolicy::Fixed);
@@ -9529,7 +9537,7 @@ index f9e9c2bec..235d5e49f 100644
          refreshAdvancedHeight();
          m_advancedScroll->setVisible(on);
 -        advancedToggle->setText(on ? tr("Advanced ▾") : tr("Advanced ▸"));
-+        advancedToggle->setText(on ? tr("Advanced Ã¢â€“Â¾") : tr("Advanced Ã¢â€“Â¸"));
++        advancedToggle->setText(on ? tr("Advanced \u25BE") : tr("Advanced \u25B8"));
      });
  
 -    // ── Top strip: Enable + WDSP filter combos ──────────────────────

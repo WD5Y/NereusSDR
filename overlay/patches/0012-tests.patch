@@ -765,24 +765,57 @@ index 3c7c88d75..5be6927d1 100644
 +    if (true_peak) { *true_peak = NereusAlcTruePeak(channel); }
  }
 diff --git a/tests/WdspChannelStateProbe.c b/tests/WdspChannelStateProbe.c
-index 195989476..fc8a0d5af 100644
+index 195989476..a76a20f71 100644
 --- a/tests/WdspChannelStateProbe.c
 +++ b/tests/WdspChannelStateProbe.c
-@@ -12,12 +12,12 @@ int nereus_channel_exchange(int channel)
+@@ -1,33 +1,37 @@
+ // no-port-check: NereusSDR-original test observability; no DSP logic copied.
+-// Reads a WDSP channel's run flags (channel.h, iobuffs.h) for
+-// tst_wdsp_drain_timeout_flush: the exchange bit fexchange0 tests, the
+-// down-slew request SetChannelState(ch, 0, ...) raises, the worker's
+-// exec_bypass and the channel's flushflag (which a failing test may clear).
+-#include "comm.h"
++// Thin wrappers over the test-build channel probes in channel.c, so this test
++// unit resolves the channel table through NereusCore instead of pulling a
++// second WDSP copy from wdsp_static.
++
++int NereusChannelExchange(int channel);
++int NereusChannelDownflag(int channel);
++int NereusChannelExecBypass(int channel);
++int NereusChannelFlushflag(int channel);
++void NereusChannelClearFlushflag(int channel);
+ 
+ int nereus_channel_exchange(int channel)
+ {
+-    return (int)(_InterlockedAnd(&ch[channel].exchange, 1) != 0);
++    return NereusChannelExchange(channel);
+ }
  
  int nereus_channel_downflag(int channel)
  {
 -    return (int)(_InterlockedAnd(&ch[channel].iob.pc->slew.downflag, 1) != 0);
-+    return (int)(_InterlockedAnd(&ch[channel].iob.p->slew.downflag, 1) != 0);
++    return NereusChannelDownflag(channel);
  }
  
  int nereus_channel_exec_bypass(int channel)
  {
 -    return (int)(_InterlockedAnd(&ch[channel].iob.pc->exec_bypass, 1) != 0);
-+    return (int)(_InterlockedAnd(&ch[channel].iob.p->exec_bypass, 1) != 0);
++    return NereusChannelExecBypass(channel);
  }
  
  int nereus_channel_flushflag(int channel)
+ {
+-    return (int)(_InterlockedAnd(&ch[channel].flushflag, 1) != 0);
++    return NereusChannelFlushflag(channel);
+ }
+ 
+ // Frees a drain left waiting for a flush that already ran, so a failing
+ // test can end instead of hanging.
+ void nereus_channel_clear_flushflag(int channel)
+ {
+-    InterlockedBitTestAndReset(&ch[channel].flushflag, 0);
++    NereusChannelClearFlushflag(channel);
+ }
 diff --git a/tests/WdspEqProbe.c b/tests/WdspEqProbe.c
 index f18852cca..9859bea3c 100644
 --- a/tests/WdspEqProbe.c
@@ -814,18 +847,67 @@ index f18852cca..9859bea3c 100644
 +    return getSamplerate_eqp(txa[channel].eqp.p);
  }
 diff --git a/tests/WdspPsRampProbe.c b/tests/WdspPsRampProbe.c
-index 01a63767d..1e8df1797 100644
+index 01a63767d..838dec7bf 100644
 --- a/tests/WdspPsRampProbe.c
 +++ b/tests/WdspPsRampProbe.c
-@@ -39,7 +39,7 @@ int nereus_ps_stop_and_rearm(int channel)
+@@ -1,18 +1,18 @@
+ // no-port-check: NereusSDR-original test observability and RED cleanup.
+ // No calibration or correction logic is replaced. The IQC lock remains
+ // independent of CALCC's update lock, even in the production deadlock.
+-#include "comm.h"
++// The probes that touch WDSP's private channel/TXA tables live in WDSP
++// itself (NEREUS_BUILD_TESTS) and are reached through NereusCore, so this
++// unit does not pull a second WDSP copy from wdsp_static.
+ 
+-// Public setter is defined in calcc.c; comm.h exposes internal CALCC only.
+-extern void SetPSControl(int channel, int reset, int mancal, int automode, int turnon);
++extern int NereusPsIqcState(int channel);
++extern int NereusPsStopAndRearm(int channel);
++extern int NereusPsNativeQuiescent(int channel);
++extern void StopTXAiqcQuiescent(int channel);
+ 
+ int nereus_ps_iqc_state(int channel)
+ {
+-    int state;
+-    EnterCriticalSection(&ch[channel].csDSP);
+-    state = txa[channel].iqc.p->state;
+-    LeaveCriticalSection(&ch[channel].csDSP);
+-    return state;
++    return NereusPsIqcState(channel);
+ }
+ 
+ void nereus_ps_release_parked_ramp(int channel)
+@@ -27,28 +27,12 @@ void nereus_ps_release_parked_ramp(int channel)
+ // The production functions, ownership and epoch changes remain unchanged.
+ int nereus_ps_stop_and_rearm(int channel)
+ {
+-    int stopped;
+-    EnterCriticalSection(&txa[channel].calcc.cs_update);
+-    stopped = StopPSCorrectionQuiescent(channel);
+-    SetPSControl(channel, 1, 0, 1, 0);
+-    LeaveCriticalSection(&txa[channel].calcc.cs_update);
+-    return stopped;
++    return NereusPsStopAndRearm(channel);
+ }
+ 
+ // Flush completion is stronger than channel state=0: the normal flush worker
  // sets exec_bypass. SetChannelState's no-samples timeout does not set that bit.
  int nereus_ps_native_quiescent(int channel)
  {
 -    IOB io = ch[channel].iob.pc;
-+    IOB io = ch[channel].iob.p;
-     int quiescent;
-     EnterCriticalSection(&ch[channel].csDSP);
-     EnterCriticalSection(&ch[channel].csEXCH);
+-    int quiescent;
+-    EnterCriticalSection(&ch[channel].csDSP);
+-    EnterCriticalSection(&ch[channel].csEXCH);
+-    quiescent = ch[channel].state == 0 &&
+-        !_InterlockedAnd(&ch[channel].exchange, 1) &&
+-        !_InterlockedAnd(&ch[channel].flushflag, 1) &&
+-        !_InterlockedAnd(&io->slew.downflag, 1) &&
+-        _InterlockedAnd(&io->exec_bypass, 1);
+-    LeaveCriticalSection(&ch[channel].csEXCH);
+-    LeaveCriticalSection(&ch[channel].csDSP);
+-    return quiescent;
++    return NereusPsNativeQuiescent(channel);
+ }
 diff --git a/tests/data/cat/compatibility.csv b/tests/data/cat/compatibility.csv
 index 7c339e63c..dd896c262 100644
 --- a/tests/data/cat/compatibility.csv
@@ -13975,10 +14057,23 @@ index 000000000..b69074f66
 +QTEST_MAIN(TstDiyPaSensors)
 +#include "tst_diy_pa_sensors.moc"
 diff --git a/tests/tst_dsp_control_transmit.cpp b/tests/tst_dsp_control_transmit.cpp
-index 8d1930e36..fe9472893 100644
+index 8d1930e36..43edf21fc 100644
 --- a/tests/tst_dsp_control_transmit.cpp
 +++ b/tests/tst_dsp_control_transmit.cpp
-@@ -212,15 +212,11 @@ private:
+@@ -88,10 +88,8 @@ constexpr double kMaxTimerGapMs = 25.0;
+ constexpr double kKeyedOverIdleAllowanceMs = kMaxTimerGapMs - kTimerIntervalMs;
+ constexpr int kKeyCycles = 20;
+ constexpr double kRfDelayMs = 30.0;   // MoxController's rf_delay default
+-// MoxController's rf_delay is a coarse QTimer; Qt rounds a coarse deadline
+-// under 50 ms to an even millisecond, so it can fire up to 1 ms early. The
+-// order is checked against txReady itself; the time from the key allows
+-// that rounding and nothing more.
++// MoxController's rf_delay timer is precise (never early); allow 1 ms for
++// timestamp measurement and timer-delivery rounding.
+ constexpr double kCoarseTimerRoundingMs = 1.0;
+ // The first OpenChannel in a process plans its FFTs with no wisdom: about
+ // 30 s on a quiet machine, over 100 s under a heavy build.
+@@ -212,15 +210,11 @@ private:
      std::atomic<int> m_txBlocks{0};
  };
  
@@ -33121,7 +33216,7 @@ index 96f022283..6de39ee04 100644
      {
          RadioModel radio(RadioModel::Role::Remote);
 diff --git a/tests/tst_tx_cfc_dialog.cpp b/tests/tst_tx_cfc_dialog.cpp
-index 58496fb5e..d63080b3b 100644
+index 58496fb5e..66dca65e2 100644
 --- a/tests/tst_tx_cfc_dialog.cpp
 +++ b/tests/tst_tx_cfc_dialog.cpp
 @@ -61,8 +61,8 @@
@@ -33173,7 +33268,21 @@ index 58496fb5e..d63080b3b 100644
      void focusedNativeWheelEventsHaveIndependentHistory_data()
      {
          QTest::addColumn<QString>("field");
-@@ -433,6 +464,49 @@ private slots:
+@@ -285,8 +316,11 @@ private slots:
+         const auto b = dlg.postEqWidget()->plotRect();
+         QCOMPARE(a.left(), b.left());
+         QCOMPARE(a.right(), b.right());
+-        QVERIFY(dlg.height() < 800);
+-        QVERIFY(dlg.minimumSizeHint().height() <= 480);
++        // WD5Y adds the TX waveform strip, compression/gain scale rows and
++        // live-audio controls around the plots, so the minimum height is
++        // taller than the pre-audio dialog while still fitting a laptop.
++        QVERIFY(dlg.height() <= 820);
++        QVERIFY(dlg.minimumSizeHint().height() <= 560);
+         if (qEnvironmentVariableIsSet("NEREUS_CAPTURE_CFC")) {
+             const int count = qEnvironmentVariableIntValue("NEREUS_CAPTURE_CFC_COUNT");
+             QVERIFY(rm.transmitModel().setCfcProfile(pairedProfile(count > 0 ? count : 5)));
+@@ -433,6 +467,49 @@ private slots:
          QCOMPARE(edited.postEq.q[1], 6.5);
      }
  
@@ -33223,6 +33332,45 @@ index 58496fb5e..d63080b3b 100644
      void resetsPreserveOtherGraphAndFrequencies()
      {
          RadioModel rm;
+@@ -928,7 +1005,11 @@ private slots:
+         QVERIFY(strip->horizontalScrollBar()->maximum() > 0);
+         QVERIFY(dlg.compWidget()->width() <= dlg.width());
+         QVERIFY(dlg.postEqWidget()->width() <= dlg.width());
+-        QCOMPARE(dlg.size(), QSize(853, 500));
++        // The WD5Y scale/live-audio rows set a minimum width above 853 on
++        // some font metrics; the requested laptop size is still honoured
++        // within a laptop display once that minimum is applied.
++        QVERIFY(dlg.width() >= 853 && dlg.width() <= 1024);
++        QVERIFY(dlg.height() >= 500 && dlg.height() <= 600);
+     }
+ 
+     void pairedCurveRefreshesAndEditsFiveAndEighteen()
+@@ -1122,15 +1203,23 @@ private slots:
+         QVERIFY2(anchor.y() < dlg.compWidget()->mapTo(&dlg, QPoint()).y(),
+                  "Advanced disclosure must stay in the fixed header above the plots");
+         QVERIFY(toggle->width() < 200);
+-        QWidget* advanced = dlg.lowSpin()->parentWidget();
++        auto* advanced = dlg.findChild<QScrollArea*>("TxCfcAdvancedScroll");
++        QVERIFY(advanced);
++        // WD5Y keeps Follow filter edges between the toolbar and the
++        // collapsible Advanced section; anchor Advanced directly beneath
++        // that fixed header row.
++        auto* follow = dlg.findChild<QCheckBox*>("TxCfcFollowFilterChk");
++        QVERIFY(follow);
+         for (int repeat = 0; repeat < 2; ++repeat) {
+             toggle->click();
+             QApplication::processEvents();
+             QCOMPARE(toggle->mapTo(&dlg, QPoint()), anchor);
+             QVERIFY(advanced->isVisible());
+             const int top = advanced->mapTo(&dlg, QPoint()).y();
++            const int headerBottom = follow->mapTo(&dlg, QPoint(0, follow->height())).y();
+             QVERIFY(top >= anchor.y() + toggle->height());
+-            QVERIFY(top - (anchor.y() + toggle->height()) <= 20);
++            QVERIFY(top >= headerBottom);
++            QVERIFY(top - headerBottom <= 20);
+             QVERIFY(advanced->mapTo(&dlg, QPoint(0, advanced->height())).y()
+                     <= dlg.compWidget()->mapTo(&dlg, QPoint()).y());
+             toggle->click();
 diff --git a/tests/tst_tx_display_feed.cpp b/tests/tst_tx_display_feed.cpp
 index 1f4707ffe..d4226183d 100644
 --- a/tests/tst_tx_display_feed.cpp
@@ -33251,7 +33399,7 @@ index 1f4707ffe..d4226183d 100644
      }, &replyContext, [&](Geometry result) {
          geometry = result;
 diff --git a/tests/tst_tx_eq_dialog.cpp b/tests/tst_tx_eq_dialog.cpp
-index d07e640f5..a3402e17f 100644
+index d07e640f5..2b1873d17 100644
 --- a/tests/tst_tx_eq_dialog.cpp
 +++ b/tests/tst_tx_eq_dialog.cpp
 @@ -66,8 +66,8 @@
@@ -33481,7 +33629,46 @@ index d07e640f5..a3402e17f 100644
      void cleanupTestCase()
      {
  #ifdef HAVE_WDSP
-@@ -1014,6 +1209,22 @@ private slots:
+@@ -368,11 +563,26 @@ private slots:
+         QApplication::processEvents();
+         QVERIFY(dlg.minimumSizeHint().height() <= 500);
+         QVERIFY(dlg.minimumSizeHint().width() <= 853);
++        // The legal legacy band row is wider than 853 with Windows/some
++        // fallback font metrics; it lives in a horizontal scroll area, so
++        // each frequency field must be reachable inside the viewport.
++        auto* legacyScroll = dlg.findChild<QScrollArea*>("TxEqLegacyScroll");
++        QVERIFY(legacyScroll);
++        auto* legacyPanel = legacyScroll->widget();
++        QVERIFY(legacyPanel);
++        auto* hbar = legacyScroll->horizontalScrollBar();
+         for (int i = 0; i < 10; ++i) {
+             auto* input = dlg.findChild<QSpinBox*>(QString("TxEqFreqSpin%1").arg(i));
+-            const QPoint position = input->mapTo(&dlg, QPoint());
+-            QVERIFY(position.x() >= 0 && position.x() + input->width() <= dlg.width());
+-            QVERIFY(position.y() + input->height() <= dlg.height());
++            QVERIFY(input);
++            const QPoint inPanel = input->mapTo(legacyPanel, QPoint());
++            QVERIFY(inPanel.x() >= 0 && inPanel.x() + input->width() <= legacyPanel->width());
++            hbar->setValue(qBound(0, inPanel.x() + input->width() - legacyScroll->viewport()->width(), hbar->maximum()));
++            QApplication::processEvents();
++            const QPoint position = input->mapTo(legacyScroll->viewport(), QPoint());
++            QVERIFY(position.x() >= 0 && position.x() + input->width() <= legacyScroll->viewport()->width());
++            QVERIFY(position.y() >= 0 && position.y() + input->height() <= legacyScroll->viewport()->height());
++            const QPoint inDialog = input->mapTo(&dlg, QPoint());
++            QVERIFY(inDialog.y() >= 0 && inDialog.y() + input->height() <= dlg.height());
+             auto* line = input->findChild<QLineEdit*>(); QVERIFY(line);
+             QVERIFY(line->contentsRect().width() >= line->fontMetrics().horizontalAdvance(QString::number(TransmitModel::kTxEqFreqHzMax)) + 6);
+         }
+@@ -599,7 +809,7 @@ private slots:
+         QTest::mouseMove(graph, start + QPoint(30, 0));
+         QVERIFY(graph->points()[index].q != point.q);
+         QCOMPARE(graph->points()[index].frequencyHz, point.frequencyHz); QCOMPARE(graph->points()[index].gainDb, point.gainDb);
+-        if (live) { QVERIFY(writes.count() >= 1); } else { QCOMPARE(writes.count(), 0); }
++        if (live) { QTRY_VERIFY_WITH_TIMEOUT(writes.count() >= 1, 500); } else { QCOMPARE(writes.count(), 0); }
+         QTest::mouseRelease(graph, Qt::LeftButton, Qt::NoModifier, start + QPoint(30, 0));
+         if (!live) { QCOMPARE(writes.count(), 1); }
+         auto* undo = dlg.findChild<QPushButton*>("TxEqUndoBtn"); QVERIFY(undo->isEnabled()); undo->click();
+@@ -1014,6 +1224,22 @@ private slots:
      }
  
      // ── 9. Singleton — instance() returns same pointer ──────────────

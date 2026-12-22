@@ -1760,10 +1760,21 @@ index 84f98d410..e9f2e36f5 100644
  
  // Runtime-manageable logging category metadata.
 diff --git a/src/core/MoxController.cpp b/src/core/MoxController.cpp
-index 6a80b358b..b673fd85b 100644
+index 6a80b358b..3ee9e5715 100644
 --- a/src/core/MoxController.cpp
 +++ b/src/core/MoxController.cpp
-@@ -2297,8 +2297,27 @@ void MoxController::clearPttSources()
+@@ -289,6 +289,10 @@ MoxController::MoxController(QObject* parent)
+     // Set default intervals from Thetis constants.
+     // From Thetis console.cs:19718 — private int rf_delay = 30 [v2.10.3.15]
+     m_rfDelayTimer.setInterval(kRfDelayMs);
++    // The RF gate and TX channel must not open before rf_delay has
++    // actually elapsed. Windows coarse timers can fire several ms early
++    // (observed +21 ms for a 30 ms interval), so keep this one precise.
++    m_rfDelayTimer.setTimerType(Qt::PreciseTimer);
+     // From Thetis console.cs:19690 — private int mox_delay = 10 [v2.10.3.15]
+     m_moxDelayTimer.setInterval(kMoxDelayMs);
+     // From Thetis console.cs:19700 — private int space_mox_delay = 0 [v2.10.3.15]
+@@ -2297,8 +2301,27 @@ void MoxController::clearPttSources()
  // checks it before it sends anything to the amplifier or the tuner, and the
  // Tuner applet's TUNE shows it (transmitBlockChanged).
  // ---------------------------------------------------------------------------
@@ -1791,7 +1802,7 @@ index 6a80b358b..b673fd85b 100644
      // iPhone app plan Task 34: transmitBlockReason's gate as a TxRefusal,
      // in the same order.
      if (m_radioLinkDown) {
-@@ -2312,6 +2331,9 @@ TxRefusal MoxController::transmitBlockRefusal() const
+@@ -2312,6 +2335,9 @@ TxRefusal MoxController::transmitBlockRefusal() const
          refusal.text = m_rxOnlyReason;
          return refusal;
      }
@@ -1801,7 +1812,7 @@ index 6a80b358b..b673fd85b 100644
      if (m_txInhibited) {
          TxRefusal refusal = TxRefusals::txInhibited();
          if (!m_txInhibitReason.isEmpty()) {
-@@ -2319,11 +2341,19 @@ TxRefusal MoxController::transmitBlockRefusal() const
+@@ -2319,11 +2345,19 @@ TxRefusal MoxController::transmitBlockRefusal() const
          }
          return refusal;
      }
@@ -1821,7 +1832,7 @@ index 6a80b358b..b673fd85b 100644
      if (m_radioLinkDown) {
          return TxRefusals::radioLinkDown().text;
      }
-@@ -2333,12 +2363,20 @@ QString MoxController::transmitBlockReason() const
+@@ -2333,12 +2367,20 @@ QString MoxController::transmitBlockReason() const
      if (m_rxOnly) {
          return m_rxOnlyReason;
      }
@@ -1842,7 +1853,7 @@ index 6a80b358b..b673fd85b 100644
      return QString();
  }
  
-@@ -2370,6 +2408,43 @@ void MoxController::setTxInhibited(bool on, const QString& reason)
+@@ -2370,6 +2412,43 @@ void MoxController::setTxInhibited(bool on, const QString& reason)
      }
  }
  
