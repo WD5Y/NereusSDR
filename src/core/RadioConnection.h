@@ -7,6 +7,8 @@
 // reproduced in this header.
 //
 // Modification history (NereusSDR):
+//   2026-12-22: Preserve pending playback when a drift trim would
+//               starve the sender. J.J. Boyd (KG4VCF), assisted by OpenAI Codex.
 //   2026-12-22: Exclude pending P2 speaker packets from drift detection.
 //               J.J. Boyd (KG4VCF), AI-assisted via OpenAI Codex.
 //   2026-12-22: Record the age of mixer output at radio underrun.
@@ -1530,7 +1532,7 @@ protected:
     // than the cushion plus another block and 20 ms is cut back to the
     // cushion, dropping the oldest audio.
     // During steady playback, compare against the depth just before
-    // the last packet due on this pass. Startup and re-prime still
+    // the last read already due. Startup and re-prime still
     // evaluate the entire queue.
     bool takeRadioAudio(float* stereo, int frames, int otherDueFrames = 0) noexcept
     {
@@ -1540,10 +1542,15 @@ protected:
         const int highWater = cushion + m_radioAudioLargestBlock.load(std::memory_order_relaxed)
             + kRadioAudioMarginFrames;
         if (queued > highWater && (!m_radioAudioFlowing || queued - otherDueFrames > highWater)) {
-            m_radioAudioRing.dropOldest(size_t(queued - cushion) * kRadioAudioFrameBytes);
-            m_radioAudioTrimmedFrames.fetch_add(quint64(queued - cushion),
-                                                std::memory_order_relaxed);
-            queued = cushion;
+            // A long P1 catch-up can consume more than a whole cushion.
+            // In that case trim to the cushion at the last due read.
+            // The drift test above guarantees the extra frames fit.
+            const bool wouldStarve = m_radioAudioFlowing && otherDueFrames > cushion - frames;
+            const int keep = wouldStarve ? cushion + otherDueFrames : cushion;
+            const int discard = queued - keep;
+            m_radioAudioRing.dropOldest(size_t(discard) * kRadioAudioFrameBytes);
+            m_radioAudioTrimmedFrames.fetch_add(quint64(discard), std::memory_order_relaxed);
+            queued = keep;
         }
         if (!m_radioAudioFlowing) {
             // Initial clocked silence is normal. Count only demand the
