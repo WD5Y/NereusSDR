@@ -193,3 +193,11 @@ set_source_files_properties(${WDSP_SOURCES}
     PROPERTIES COMPILE_OPTIONS
         "$<$<C_COMPILER_ID:GNU,Clang,AppleClang>:-w>;$<$<C_COMPILER_ID:MSVC>:/W0>"
 )
+# Schedule the specialized NNR kernels for the Pi 4. GCC also improved on
+# Pi 5 with these settings. Keep the target ISA and floating-point rules
+# unchanged. See docs/architecture/wdsp220-verification/pi4-cw-premium.md.
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND CMAKE_SYSTEM_PROCESSOR MATCHES "^(aarch64|arm64)$"
+   AND CMAKE_C_COMPILER_ID STREQUAL "GNU")
+    set_property(SOURCE src/nnet.c TARGET_DIRECTORY wdsp_static APPEND PROPERTY COMPILE_OPTIONS
+        "$<$<CONFIG:Release,RelWithDebInfo>:-fno-schedule-insns;-mtune=cortex-a72;-frename-registers>")
+endif()
