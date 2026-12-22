@@ -78,6 +78,10 @@ extern void setMaxGain_wcpagc (WCPAGC a, double max_gain);
 
 extern int* getRunPtr_wcpagc (WCPAGC a);
 
+extern int getTruePeakRun_wcpagc (WCPAGC a);
+
+extern int NereusAlcTruePeak (int channel);
+
 extern double* getGainPtr_wcpagc (WCPAGC a);
 
 #endif

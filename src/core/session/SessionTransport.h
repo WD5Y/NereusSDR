@@ -214,7 +214,7 @@ signals:
 /// this object then owns (Qt parent-ownership). Used by StationServer for
 /// each accepted connection and by StationClient for its one outbound
 /// connection.
-class WebSocketTransport : public SessionTransport {
+class NEREUS_CORE_EXPORT WebSocketTransport : public SessionTransport {
     Q_OBJECT
 
 public:

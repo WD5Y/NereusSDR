@@ -451,22 +451,24 @@ private slots:
         SetupDescriptionService service;
         const QString dsp = service.dsp();
         QVERIFY(!dsp.isEmpty());
-        // Version 13 and older keep what they had: 105 controls on 9 pages,
-        // version 3, the old coverage words.
+        // Version 13 and older keep what they had: WD5Y's Auto AGC floor
+        // calibration row plus the 105 upstream v3 controls on 9 pages, version
+        // 3, the old coverage words.
         const QJsonObject v13 = projectedCategory(dsp, 13);
         QCOMPARE(v13.value("version"), QJsonValue(3));
-        QCOMPARE(controlCount(v13, 0), 105);
+        QCOMPARE(controlCount(v13, 0), 106);
         QCOMPARE(controlCount(v13, 15), 0);
         QVERIFY(!pageIdsOf(v13).contains("dsp.filterPresets"));
         QVERIFY(!QJsonDocument(v13).toJson().contains("coverageV15"));
         QVERIFY(v13.value("coverage").toString().startsWith("partial: Filter Presets"));
-        // Version 15 includes the two new NNR availability readouts.
+        // Version 15 includes WD5Y's Auto AGC floor calibration row plus the
+        // 138 upstream non-versioned rows and the new NNR availability readouts.
         const QJsonObject v15 = projectedCategory(dsp, 15);
         QCOMPARE(v15.value("version"), QJsonValue(15));
-        QCOMPARE(controlCount(v15, 0), 138);
+        QCOMPARE(controlCount(v15, 0), 139);
         QCOMPARE(controlCount(v15, 15), 33);
         QCOMPARE(controlById(v15, "dsp.nrAnf.nnrModelSlot").value("choices").toArray(),
-                 (QJsonArray{"Standard", "Premium", "Model 2", "Model 3"}));
+                 (QJsonArray{"Voice Standard", "Voice Premium", "CW Standard", "CW Premium"}));
         for (int slot : {2, 3}) {
             const QString name = QStringLiteral("nnrModel%1Available").arg(slot);
             const auto readout = controlById(v15, QStringLiteral("dsp.nrAnf.") + name);
@@ -3847,7 +3849,7 @@ private slots:
                 }
             }
         }
-        QCOMPARE(count, 63);
+        QCOMPARE(count, 64);
         QCOMPARE(transmitCount, 14);
         QCOMPARE(settingCount, 23);
         QCOMPARE(notchCount, 1);

@@ -33,8 +33,10 @@ class TestWdspNnr : public QObject {
 private slots:
     void linkedReleaseAndChannelValidation()
     {
+        fprintf(stderr, "DBG linked start\n"); fflush(stderr);
         // TAPR WDSP 2.2.0 version.c and channel.h [@92e842f].
         QCOMPARE(GetWDSPVersion(), 220);
+        fprintf(stderr, "DBG linked version ok\n"); fflush(stderr);
         char info[128]{};
         QVERIFY(GetWDSPBuildInfo(info, sizeof(info)) > 0);
         QVERIFY(QByteArray(info).startsWith("WDSP 2.2.0 (release 2.2.0,"));
@@ -45,16 +47,21 @@ private slots:
 
     void initTestCase()
     {
+        fprintf(stderr, "DBG init start\n"); fflush(stderr);
         QVERIFY(m_directory.isValid());
         m_engine = std::make_unique<WdspEngine>();
         QString reason;
         QVERIFY(!m_engine->setNnrModelPaths({QString(512, 'a'), QString{}}, &reason));
         m_engine->setSynchronousInitForTest(true);
         QVERIFY(m_engine->initialize(m_directory.path() + '/'));
+        fprintf(stderr, "DBG init initialized\n"); fflush(stderr);
         m_a = m_engine->createRxChannel(0, 256, 1024, 48000, 48000, 48000);
+        fprintf(stderr, "DBG init ch0=%p\n", (void*)m_a); fflush(stderr);
         m_b = m_engine->createRxChannel(2, 256, 1024, 48000, 48000, 48000);
+        fprintf(stderr, "DBG init ch2=%p\n", (void*)m_b); fflush(stderr);
         QVERIFY(m_a);
         QVERIFY(m_b);
+        fprintf(stderr, "DBG init done\n"); fflush(stderr);
     }
 
     void radeBypassesOnlyTheModemReceiver()
@@ -741,9 +748,11 @@ private slots:
 
     void cleanupTestCase()
     {
+        fprintf(stderr, "DBG cleanup start\n"); fflush(stderr);
         m_a = nullptr;
         m_b = nullptr;
         m_engine.reset();
+        fprintf(stderr, "DBG cleanup done\n"); fflush(stderr);
     }
 
 private:

@@ -25,6 +25,7 @@
 // =================================================================
 
 #include "core/HpsdrModel.h"
+#include "core/NereusCoreExport.h"
 
 #include <QObject>
 #include <QPointer>
@@ -36,7 +37,7 @@ namespace NereusSDR {
 
 class PaProfileManager;
 
-class PaProfilesFacade final : public QObject {
+class NEREUS_CORE_EXPORT PaProfilesFacade final : public QObject {
     Q_OBJECT
     Q_PROPERTY(QString json READ json NOTIFY changed)
     Q_PROPERTY(quint32 revision READ revision NOTIFY changed)

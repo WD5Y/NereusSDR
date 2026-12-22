@@ -5,14 +5,12 @@
 int nereus_copy_cfc_profile(int channel, double* compression, double* post_eq,
                             int capacity)
 {
-    CFCOMP profile = txa[channel].cfcomp.p;
-    const int count = getMsize_cfcomp(profile);
-    if (!profile || !compression || !post_eq || capacity < count) {
-        return 0;
-    }
-    EnterCriticalSection(&ch[channel].csDSP);
-    memcpy(compression, getComp_cfcomp(profile), (size_t)count * sizeof(double));
-    memcpy(post_eq, getPeq_cfcomp(profile), (size_t)count * sizeof(double));
-    LeaveCriticalSection(&ch[channel].csDSP);
-    return count;
+    return NereusCopyCfcProfile(channel, compression, post_eq, capacity);
+}
+
+// Test-only readback of the actual TXA settings, independent of Qt caches.
+void nereus_read_tx_options(int channel, int* size, int* true_peak)
+{
+    if (size) { *size = NereusCfcFsize(channel); }
+    if (true_peak) { *true_peak = NereusAlcTruePeak(channel); }
 }

@@ -961,7 +961,7 @@
             {
               "id": "dsp.nrAnf.nnrModelSlot",
               "label": "Model",
-              "tooltip": "This preference remains editable while offline.",
+              "tooltip": "CW and other modes remember separate model choices, even offline.",
               "kind": "choice",
               "binding": {
                 "property": {
@@ -975,10 +975,10 @@
                 "min": 1
               },
               "choices": [
-                "Standard",
-                "Premium",
-                "Model 2",
-                "Model 3"
+                "Voice Standard",
+                "Voice Premium",
+                "CW Standard",
+                "CW Premium"
               ]
             },
             {
@@ -1278,7 +1278,7 @@
             },
             {
               "id": "dsp.nrAnf.nnrStandardAvailable",
-              "label": "Standard model",
+              "label": "Voice Standard",
               "tooltip": "",
               "kind": "readout",
               "binding": {
@@ -1296,7 +1296,7 @@
             },
             {
               "id": "dsp.nrAnf.nnrPremiumAvailable",
-              "label": "Premium model",
+              "label": "Voice Premium",
               "tooltip": "",
               "kind": "readout",
               "binding": {
@@ -1314,7 +1314,7 @@
             },
             {
               "id": "dsp.nrAnf.nnrModel2Available",
-              "label": "Model 2",
+              "label": "CW Standard",
               "tooltip": "",
               "kind": "readout",
               "binding": {
@@ -1332,7 +1332,7 @@
             },
             {
               "id": "dsp.nrAnf.nnrModel3Available",
-              "label": "Model 3",
+              "label": "CW Premium",
               "tooltip": "",
               "kind": "readout",
               "binding": {

@@ -40,6 +40,8 @@
 //                                    Anthropic Claude Code.
 // =================================================================
 
+#include "core/NereusCoreExport.h"
+
 #include <QByteArray>
 #include <QList>
 #include <QObject>
@@ -53,7 +55,7 @@ namespace NereusSDR {
 
 class IoBoardHl2;
 
-class IoBoardHl2Facade final : public QObject {
+class NEREUS_CORE_EXPORT IoBoardHl2Facade final : public QObject {
     Q_OBJECT
     // Reported by the Core; never written from a window.
     Q_PROPERTY(bool detected READ detected NOTIFY detectedChanged)

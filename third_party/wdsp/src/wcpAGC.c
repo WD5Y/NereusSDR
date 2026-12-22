@@ -876,3 +876,16 @@ SetTXALevelerTop (int channel, double maxgain)
 	loadWcpAGC(txa[channel].leveler.p);
 	LeaveCriticalSection (&ch[channel].csDSP);
 }
+
+int getTruePeakRun_wcpagc (WCPAGC a)
+{
+	return a ? a->tp_run : 0;
+}
+
+int NereusAlcTruePeak (int channel)
+{
+	WCPAGC agc;
+	if (!unit_open (channel, 1)) return 0;
+	agc = txa[channel].alc.p;
+	return agc ? agc->tp_run : 0;
+}

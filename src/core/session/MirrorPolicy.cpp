@@ -317,7 +317,7 @@ namespace {
 // WRITE. Listing them keeps the table total, so the guard can name a
 // newly added property instead of silently accepting it.
 const MirrorPolicy::Entry kEntries[] = {
-    // ---- SliceModel (155 entries) ----
+    // ---- SliceModel (156 entries) ----
     { "SliceModel", "frequency", MirrorDirection::Bidirectional },
     { "SliceModel", "dspMode", MirrorDirection::Bidirectional },
     { "SliceModel", "filterLow", MirrorDirection::Bidirectional },
@@ -382,6 +382,8 @@ const MirrorPolicy::Entry kEntries[] = {
     { "SliceModel", "agcDecay", MirrorDirection::Bidirectional },
     { "SliceModel", "autoAgcEnabled", MirrorDirection::Bidirectional },
     { "SliceModel", "autoAgcOffset", MirrorDirection::Bidirectional },
+    // WD5Y overlay: Auto AGC-Level floor calibration is a live slice setting.
+    { "SliceModel", "autoAgcFloorCalDb", MirrorDirection::Bidirectional },
     { "SliceModel", "agcFixedGain", MirrorDirection::Bidirectional },
     { "SliceModel", "agcHangThreshold", MirrorDirection::Bidirectional },
     { "SliceModel", "agcMaxGain", MirrorDirection::Bidirectional },
@@ -422,6 +424,8 @@ const MirrorPolicy::Entry kEntries[] = {
     // StationServer leaves it out for peers below minor 11.
     { "SliceModel", "nnrLimit", MirrorDirection::Outbound },
     { "SliceModel", "nnrLoadWarning", MirrorDirection::Outbound },
+    // WD5Y overlay: measured receiver DSP load for the NNR load display.
+    { "SliceModel", "nnrDspLoadPercent", MirrorDirection::Outbound },
     { "SliceModel", "nr1Taps", MirrorDirection::Bidirectional },
     { "SliceModel", "nr1Delay", MirrorDirection::Bidirectional },
     { "SliceModel", "nr1Gain", MirrorDirection::Bidirectional },
@@ -572,6 +576,8 @@ const MirrorPolicy::Entry kEntries[] = {
     { "TransmitModel", "voxHangTimeMs", MirrorDirection::Bidirectional },
     { "TransmitModel", "monEnabled", MirrorDirection::Bidirectional },
     { "TransmitModel", "monitorVolume", MirrorDirection::Bidirectional },
+    // WD5Y overlay: TX audio check state, mirrored to the offending window.
+    { "TransmitModel", "txAudioCheckEnabled", MirrorDirection::Outbound },
     { "TransmitModel", "txLevelerOn", MirrorDirection::Bidirectional },
     { "TransmitModel", "txEqEnabled", MirrorDirection::Bidirectional },
     { "TransmitModel", "cfcEnabled", MirrorDirection::Bidirectional },

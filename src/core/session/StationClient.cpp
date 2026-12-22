@@ -5690,6 +5690,8 @@ bool StationClient::applyOne(QObject* target, const MirrorProperty& prop,
         QByteArrayLiteral("SliceModel.stationAutoAgcNoiseFloorGeneration"),
         QByteArrayLiteral("SliceModel.streamCtunPinned"),
         QByteArrayLiteral("SliceModel.streamEpoch"),
+        // WD5Y overlay: the Core's measured NNR load reading.
+        QByteArrayLiteral("SliceModel.nnrDspLoadPercent"),
     };
     if (kClientStateApplyHooks.contains(skewKey(className, prop.name))) {
         QString hookReason;

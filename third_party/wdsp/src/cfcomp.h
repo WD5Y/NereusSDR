@@ -52,6 +52,10 @@ extern int* getRunPtr_cfcomp (CFCOMP a);
 extern double* getGainPtr_cfcomp (CFCOMP a);
 
 extern int getMsize_cfcomp (CFCOMP a);
+extern int getFsize_cfcomp (CFCOMP a);
+extern int NereusCopyCfcProfile (int channel, double* compression, double* post_eq,
+                                 int capacity);
+extern int NereusCfcFsize (int channel);
 extern double* getComp_cfcomp (CFCOMP a);
 extern double* getPeq_cfcomp (CFCOMP a);
 

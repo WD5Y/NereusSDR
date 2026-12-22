@@ -1035,6 +1035,40 @@ int getMsize_cfcomp (CFCOMP a)
 	return a ? a->msize : 0;
 }
 
+int getFsize_cfcomp (CFCOMP a)
+{
+	return a ? a->fsize : 0;
+}
+
+int NereusCopyCfcProfile (int channel, double* compression, double* post_eq,
+                          int capacity)
+{
+	CFCOMP profile;
+	int count;
+	if (!unit_open (channel, 1)) return 0;
+	profile = txa[channel].cfcomp.p;
+	if (!profile || !compression || !post_eq) return 0;
+	EnterCriticalSection (&ch[channel].csDSP);
+	count = profile->msize;
+	if (capacity < count)
+	{
+		LeaveCriticalSection (&ch[channel].csDSP);
+		return 0;
+	}
+	memcpy (compression, profile->comp, (size_t)count * sizeof (double));
+	memcpy (post_eq, profile->peq, (size_t)count * sizeof (double));
+	LeaveCriticalSection (&ch[channel].csDSP);
+	return count;
+}
+
+int NereusCfcFsize (int channel)
+{
+	CFCOMP profile;
+	if (!unit_open (channel, 1)) return 0;
+	profile = txa[channel].cfcomp.p;
+	return profile ? profile->fsize : 0;
+}
+
 double* getComp_cfcomp (CFCOMP a)
 {
 	return a ? a->comp : NULL;

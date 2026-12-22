@@ -45,6 +45,7 @@
 //               implementation via Anthropic Claude Code.
 // =================================================================
 
+#include "core/NereusCoreExport.h"
 #include "core/WdspTypes.h"
 #include "core/session/MirrorSchema.h"
 #include "models/Band.h"
@@ -64,7 +65,7 @@ class RadioModel;
 class SliceModel;
 class StateMirror;
 
-class SliceMarker : public QObject {
+class NEREUS_CORE_EXPORT SliceMarker : public QObject {
     Q_OBJECT
     Q_PROPERTY(int sliceId READ sliceId CONSTANT)
     Q_PROPERTY(QString ownerDeviceId READ ownerDeviceId NOTIFY ownerChanged)
@@ -135,7 +136,7 @@ private:
     Owner m_owner;
 };
 
-class SliceMarkerSet : public QObject {
+class NEREUS_CORE_EXPORT SliceMarkerSet : public QObject {
     Q_OBJECT
 
 public:
