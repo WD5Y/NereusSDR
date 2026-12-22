@@ -500,6 +500,26 @@ int SetChannelSizesAndRates (int channel, int in_size, int dsp_size, int in_rate
 	return WDSP_OK;
 }
 
+// WD5Y 2026.12.21: NereusSDR adapters to TAPR 2.2.0 channel.c check_config
+// and SetChannelSizesAndRates (from upstream PR #916). Core validates before
+// publishing a wrapper or retiring a live channel.
+PORT
+int WdspCheckChannelConfig (int channel, int in_size, int dsp_size, int in_rate, int dsp_rate, int out_rate)
+{
+	if (channel < 0 || channel >= MAX_CHANNELS) return WDSP_ERR_CHANNEL;
+	return check_config (in_size, dsp_size, in_rate, dsp_rate, out_rate);
+}
+
+// Apply the pair atomically using the channel's current DSP and output geometry.
+PORT
+int WdspSetInputSizeAndRate (int channel, int in_size, int in_rate)
+{
+	int rc = check_channel (channel, 1);
+	if (rc != WDSP_OK) return rc;
+	return SetChannelSizesAndRates (channel, in_size, ch[channel].dsp_size,
+		in_rate, ch[channel].dsp_rate, ch[channel].out_rate);
+}
+
 // NereusSDR (2026-10-27): drain flag ordering and pending-flush wait.
 // Upstream sets downflag and flushflag unlocked; a down-slew that ended
 // between them asked for a flush before flushflag was set, and nothing would

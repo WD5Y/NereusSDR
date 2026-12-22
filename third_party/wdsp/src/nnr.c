@@ -194,7 +194,7 @@ static void nnr_copy_status (NNR a, NNRRuntimeStatus* out)
 	out->ready = nnr_copy_configuration (a, &out->configuration);
 	out->running = a->run != 0;
 	out->rate_supported = nnr_rate_supported (a);
-	for (int k = 0; k < 2; ++k)
+	for (int k = 0; k < NNR_MODEL_COUNT; ++k)
 	{
 		out->model_available[k] = ok_nnet (a->nets[k]);
 		out->model_source[k] = getSource_nnet (a->nets[k]);
@@ -220,7 +220,7 @@ static int nnr_between (double value, double lo, double hi)
 
 static int nnr_configuration_valid (const NNRConfiguration* p)
 {
-	return p && p->model_slot >= 0 && p->model_slot < 2
+	return p && p->model_slot >= 0 && p->model_slot < NNR_MODEL_COUNT
 		&& (p->position == 0 || p->position == 1)
 		&& nnr_between (p->mask_floor_db, -50.0, -10.0)
 		&& nnr_between (p->alpha, 0.0, 4.0)

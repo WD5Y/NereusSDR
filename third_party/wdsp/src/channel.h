@@ -108,6 +108,10 @@ PORT int SetAllRates (int channel, int in_rate, int dsp_rate, int out_rate);
 
 PORT int SetChannelSizesAndRates (int channel, int in_size, int dsp_size, int in_rate, int dsp_rate, int out_rate);
 
+// NereusSDR adapters to TAPR 2.2.0 check_config / SetChannelSizesAndRates.
+PORT int WdspCheckChannelConfig (int channel, int in_size, int dsp_size, int in_rate, int dsp_rate, int out_rate);
+PORT int WdspSetInputSizeAndRate (int channel, int in_size, int in_rate);
+
 PORT int SetChannelState (int channel, int state, int dmode);
 
 PORT int SetChannelTDelayUp (int channel, double time);

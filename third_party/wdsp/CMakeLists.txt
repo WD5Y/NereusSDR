@@ -158,6 +158,7 @@ endif()
 # Static build: WDSP_API/PORT are empty (no dllexport)
 target_compile_definitions(wdsp_static PRIVATE
     WDSP_STATIC_BUILD
+    NNET_NSLOTS=4
     "PORT="
     "WDSP_API="
     "WDSP_BUILD"

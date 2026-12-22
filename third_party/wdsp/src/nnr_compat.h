@@ -26,6 +26,8 @@
 extern "C" {
 #endif
 
+enum { NNR_MODEL_COUNT = 4 };
+
 typedef struct NNRConfiguration {
     int model_slot;
     int position;
@@ -43,8 +45,8 @@ typedef struct NNRRuntimeStatus {
     int ready;
     int running;
     int rate_supported;
-    int model_available[2];
-    int model_source[2]; /* 0 unavailable, 1 bundled, 2 file */
+    int model_available[NNR_MODEL_COUNT];
+    int model_source[NNR_MODEL_COUNT]; /* 0 unavailable, 1 bundled, 2 file */
     int dsp_rate_hz;
     int network_rate_hz;
     int delay_samples;
