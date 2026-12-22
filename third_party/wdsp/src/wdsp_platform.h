@@ -200,7 +200,11 @@ static __inline void wdsp_thread_name (char* s, const char* name, int index)
 // PORT marks a function that the DLL exports.  [Spelled exactly as before, and as
 // in ChannelMaster's obbuffs.h, so the two definitions never conflict.]
 #ifndef PORT
+#ifdef WDSP_STATIC_BUILD
+#define PORT
+#else
 #define PORT							__declspec( dllexport )
+#endif
 #endif
 
 // FFTW's header:  WDSP's own copy (see the top of this file).
@@ -356,11 +360,13 @@ typedef unsigned char					byte;
 #endif
 
 // [Windows.h defines these as macros (unless NOMINMAX is defined).]
+#ifndef __cplusplus
 #ifndef min
 #define min(a, b)						(((a) < (b)) ? (a) : (b))
 #endif
 #ifndef max
 #define max(a, b)						(((a) > (b)) ? (a) : (b))
+#endif
 #endif
 
 // ---------------------------------------- critical sections ------------------------------------------

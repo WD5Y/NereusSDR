@@ -1,18 +1,18 @@
 // no-port-check: NereusSDR-original test observability and RED cleanup.
 // No calibration or correction logic is replaced. The IQC lock remains
 // independent of CALCC's update lock, even in the production deadlock.
-#include "comm.h"
+// The probes that touch WDSP's private channel/TXA tables live in WDSP
+// itself (NEREUS_BUILD_TESTS) and are reached through NereusCore, so this
+// unit does not pull a second WDSP copy from wdsp_static.
 
-// Public setter is defined in calcc.c; comm.h exposes internal CALCC only.
-extern void SetPSControl(int channel, int reset, int mancal, int automode, int turnon);
+extern int NereusPsIqcState(int channel);
+extern int NereusPsStopAndRearm(int channel);
+extern int NereusPsNativeQuiescent(int channel);
+extern void StopTXAiqcQuiescent(int channel);
 
 int nereus_ps_iqc_state(int channel)
 {
-    int state;
-    EnterCriticalSection(&ch[channel].csDSP);
-    state = txa[channel].iqc.p->state;
-    LeaveCriticalSection(&ch[channel].csDSP);
-    return state;
+    return NereusPsIqcState(channel);
 }
 
 void nereus_ps_release_parked_ramp(int channel)
@@ -27,28 +27,12 @@ void nereus_ps_release_parked_ramp(int channel)
 // The production functions, ownership and epoch changes remain unchanged.
 int nereus_ps_stop_and_rearm(int channel)
 {
-    int stopped;
-    EnterCriticalSection(&txa[channel].calcc.cs_update);
-    stopped = StopPSCorrectionQuiescent(channel);
-    SetPSControl(channel, 1, 0, 1, 0);
-    LeaveCriticalSection(&txa[channel].calcc.cs_update);
-    return stopped;
+    return NereusPsStopAndRearm(channel);
 }
 
 // Flush completion is stronger than channel state=0: the normal flush worker
 // sets exec_bypass. SetChannelState's no-samples timeout does not set that bit.
 int nereus_ps_native_quiescent(int channel)
 {
-    IOB io = ch[channel].iob.p;
-    int quiescent;
-    EnterCriticalSection(&ch[channel].csDSP);
-    EnterCriticalSection(&ch[channel].csEXCH);
-    quiescent = ch[channel].state == 0 &&
-        !_InterlockedAnd(&ch[channel].exchange, 1) &&
-        !_InterlockedAnd(&ch[channel].flushflag, 1) &&
-        !_InterlockedAnd(&io->slew.downflag, 1) &&
-        _InterlockedAnd(&io->exec_bypass, 1);
-    LeaveCriticalSection(&ch[channel].csEXCH);
-    LeaveCriticalSection(&ch[channel].csDSP);
-    return quiescent;
+    return NereusPsNativeQuiescent(channel);
 }

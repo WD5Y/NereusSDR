@@ -217,7 +217,6 @@ SetRXAANFRun (int channel, int run)
 			run, getRun_anr (rxa[channel].anr.p));
 		EnterCriticalSection (&ch[channel].csDSP);
 		a->run = run;
-		RXAbp1Update (channel);
 		RXAbp1Set (channel);
 		flush_anf (a);
 		LeaveCriticalSection (&ch[channel].csDSP);

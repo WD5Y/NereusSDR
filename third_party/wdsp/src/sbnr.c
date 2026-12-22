@@ -180,7 +180,9 @@ void SetRXASBNRRun (int channel, int run)
 	{
 		EnterCriticalSection (&ch[channel].csDSP);
 		a->run = run;
-		RXAbp1Update (channel);
+		RXAbp1Check (channel, getRun_amd (rxa[channel].amd.p), getRun_snba (rxa[channel].snba.p),
+			getRun_emnr (rxa[channel].emnr.p), getRun_nnrbypass (rxa[channel].nnrbypass.p),
+			getRun_anf (rxa[channel].anf.p), getRun_anr (rxa[channel].anr.p));
 		RXAbp1Set (channel);
 		LeaveCriticalSection (&ch[channel].csDSP);
 	}

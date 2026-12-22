@@ -158,6 +158,32 @@ static DP display_of (int disp)
 	return (disp >= 0 && disp < dMAX_DISPLAYS) ? pdisp[disp] : NULL;
 }
 
+#ifdef NEREUS_BUILD_TESTS
+// Read-only views of the first subspan for NereusSDR's quiescent TX
+// analyzer probes. Keep the dispatcher and the display table private.
+int WdspTestAnalyzerBlock (int disp)
+{
+	DP a = display_of (disp);
+	return a ? a->buff_size : -1;
+}
+
+int WdspTestAnalyzerIndex (int disp, int* capacity)
+{
+	DP a = display_of (disp);
+	if (!a) return -1;
+	*capacity = a->bsize;
+	return a->IQin_index[0];
+}
+
+void WdspTestAnalyzerSample (int disp, int index, double* i, double* q)
+{
+	DP a = display_of (disp);
+	if (!a || index < 0 || index >= a->bsize) return;
+	*i = a->I_samples[0][index];
+	*q = a->Q_samples[0][index];
+}
+#endif
+
 static CRITICAL_SECTION disp_lock[dMAX_DISPLAYS];
 static volatile LONG disp_lock_state;
 

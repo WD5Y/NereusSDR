@@ -267,7 +267,54 @@ int CloseChannel (int channel)
 	return WDSP_OK;
 }
 
-void flushChannel (void* p)
+#ifdef NEREUS_BUILD_TESTS
+// Probe helpers for tst_wdsp_drain_timeout_flush. They live with the WDSP
+// channel table so the test resolves them through NereusCore instead of
+// pulling a second WDSP copy from wdsp_static.
+int NereusChannelExchange (int channel)
+{
+	return (int)(_InterlockedAnd (&ch[channel].exchange, 1) != 0);
+}
+
+int NereusChannelDownflag (int channel)
+{
+	return (int)(_InterlockedAnd (&ch[channel].iob.p->slew.downflag, 1) != 0);
+}
+
+int NereusChannelExecBypass (int channel)
+{
+	return (int)(_InterlockedAnd (&ch[channel].iob.p->exec_bypass, 1) != 0);
+}
+
+int NereusChannelFlushflag (int channel)
+{
+	return (int)(_InterlockedAnd (&ch[channel].flushflag, 1) != 0);
+}
+
+void NereusChannelClearFlushflag (int channel)
+{
+	InterlockedBitTestAndReset (&ch[channel].flushflag, 0);
+}
+
+int NereusPsNativeQuiescent (int channel)
+{
+	IOB io = ch[channel].iob.p;
+	int quiescent;
+	EnterCriticalSection (&ch[channel].csDSP);
+	EnterCriticalSection (&ch[channel].csEXCH);
+	quiescent = ch[channel].state == 0 &&
+		!_InterlockedAnd (&ch[channel].exchange, 1) &&
+		!_InterlockedAnd (&ch[channel].flushflag, 1) &&
+		!_InterlockedAnd (&io->slew.downflag, 1) &&
+		_InterlockedAnd (&io->exec_bypass, 1);
+	LeaveCriticalSection (&ch[channel].csEXCH);
+	LeaveCriticalSection (&ch[channel].csDSP);
+	return quiescent;
+}
+#endif
+
+void
+flushChannel (void* p)
 {
 	int channel = (int)(uintptr_t)p;
 	IOB a = ch[channel].iob.p;

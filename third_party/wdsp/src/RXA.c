@@ -1173,17 +1173,6 @@ void RXAbp1Check (int channel, int amd_run, int snba_run,
 	setGain_bp1 (rxa[channel].bp1.p, nr_run, 0);
 }
 
-void RXAbp1Update (int channel)
-{
-	RXAbp1Check (channel,
-		getRun_amd (rxa[channel].amd.p),
-		getRun_snba (rxa[channel].snba.p),
-		getRun_emnr (rxa[channel].emnr.p),
-		getRun_nnrbypass (rxa[channel].nnrbypass.p),
-		getRun_anf (rxa[channel].anf.p),
-		getRun_anr (rxa[channel].anr.p));
-}
-
 static int RXAbp1Position(int channel)
 {
 	int position = 0;

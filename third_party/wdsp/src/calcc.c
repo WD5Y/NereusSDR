@@ -3204,3 +3204,17 @@ void print_EQ_Samples(CALCC a)
 	}
 }
 
+#ifdef NEREUS_BUILD_TESTS
+// Probe helper for tst_ps3_tx_lane_deadlock: group the native stop and rearm
+// under CALCC's update lock inside the Core DLL.
+int NereusPsStopAndRearm (int channel)
+{
+	int stopped;
+	EnterCriticalSection (&txa[channel].calcc.cs_update);
+	stopped = StopPSCorrectionQuiescent (channel);
+	SetPSControl (channel, 1, 0, 1, 0);
+	LeaveCriticalSection (&txa[channel].calcc.cs_update);
+	return stopped;
+}
+#endif
+

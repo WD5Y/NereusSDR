@@ -201,7 +201,9 @@ void SetRXARNNRRun (int channel, int run)
 	{
 		EnterCriticalSection (&ch[channel].csDSP);
 		a->run = run;
-		RXAbp1Update (channel); // NR3 + NR4 support [original inline comment from rnnr.c:169]
+		RXAbp1Check (channel, getRun_amd (rxa[channel].amd.p), getRun_snba (rxa[channel].snba.p),
+			getRun_emnr (rxa[channel].emnr.p), getRun_nnrbypass (rxa[channel].nnrbypass.p),
+			getRun_anf (rxa[channel].anf.p), getRun_anr (rxa[channel].anr.p)); // NR3 + NR4 support [original inline comment from rnnr.c:169]
 		RXAbp1Set (channel);
 		LeaveCriticalSection (&ch[channel].csDSP);
 	}

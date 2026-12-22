@@ -612,3 +612,18 @@ int GetPSCorrectionState (int channel, int* run, int* busy)
 	LeaveCriticalSection (&ch[channel].csDSP);
 	return 1;
 }
+
+#ifdef NEREUS_BUILD_TESTS
+// Probe helper for tst_ps3_tx_lane_deadlock; read the TX IQC state through
+// the Core DLL instead of pulling a second WDSP copy from wdsp_static.
+int NereusPsIqcState (int channel)
+{
+	IQC a = txa[channel].iqc.p;
+	int state;
+	if (a == 0) return -1;
+	EnterCriticalSection (&ch[channel].csDSP);
+	state = a->state;
+	LeaveCriticalSection (&ch[channel].csDSP);
+	return state;
+}
+#endif

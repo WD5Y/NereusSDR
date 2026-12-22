@@ -236,10 +236,8 @@ extern void setDSPBuffsize_rxa (int channel);
 
 extern int getMinNC_rxa (int channel);
 
-extern void RXAbp1Check (int channel, int amd_run, int snba_run,
+extern void RXAbp1Check (int channel, int amd_run, int snba_run, 
 	int emnr_run, int nnrbypass_run, int anf_run, int anr_run);
-
-extern void RXAbp1Update (int channel);
 
 extern void RXAbp1Set (int channel);
 
