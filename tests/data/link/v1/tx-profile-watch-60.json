@@ -370,7 +370,7 @@
                     {
                         "kind": "i64",
                         "name": "micGainDb",
-                        "ordinal": 27,
+                        "ordinal": 28,
                         "value": -3
                     }
                 ],
@@ -383,7 +383,7 @@
                     {
                         "kind": "i64",
                         "name": "micGainDb",
-                        "ordinal": 27,
+                        "ordinal": 28,
                         "value": -3
                     }
                 ],
@@ -400,7 +400,7 @@
                     {
                         "kind": "bool",
                         "name": "micBoost",
-                        "ordinal": 30,
+                        "ordinal": 31,
                         "value": false
                     }
                 ],
@@ -413,7 +413,7 @@
                     {
                         "kind": "bool",
                         "name": "micBoost",
-                        "ordinal": 30,
+                        "ordinal": 31,
                         "value": false
                     }
                 ],
@@ -430,7 +430,7 @@
                     {
                         "kind": "bool",
                         "name": "micXlr",
-                        "ordinal": 31,
+                        "ordinal": 32,
                         "value": false
                     }
                 ],
@@ -443,7 +443,7 @@
                     {
                         "kind": "bool",
                         "name": "micXlr",
-                        "ordinal": 31,
+                        "ordinal": 32,
                         "value": false
                     }
                 ],
@@ -460,7 +460,7 @@
                     {
                         "kind": "bool",
                         "name": "lineIn",
-                        "ordinal": 35,
+                        "ordinal": 36,
                         "value": true
                     }
                 ],
@@ -473,7 +473,7 @@
                     {
                         "kind": "bool",
                         "name": "lineIn",
-                        "ordinal": 35,
+                        "ordinal": 36,
                         "value": true
                     }
                 ],
@@ -490,7 +490,7 @@
                     {
                         "kind": "f64",
                         "name": "lineInBoost",
-                        "ordinal": 36,
+                        "ordinal": 37,
                         "value": -12
                     },
                     {
@@ -509,7 +509,7 @@
                     {
                         "kind": "f64",
                         "name": "lineInBoost",
-                        "ordinal": 36,
+                        "ordinal": 37,
                         "value": -12
                     }
                 ],
@@ -526,7 +526,7 @@
                     {
                         "kind": "bool",
                         "name": "micTipRing",
-                        "ordinal": 32,
+                        "ordinal": 33,
                         "value": false
                     }
                 ],
@@ -539,7 +539,7 @@
                     {
                         "kind": "bool",
                         "name": "micTipRing",
-                        "ordinal": 32,
+                        "ordinal": 33,
                         "value": false
                     }
                 ],
@@ -556,7 +556,7 @@
                     {
                         "kind": "bool",
                         "name": "micBias",
-                        "ordinal": 33,
+                        "ordinal": 34,
                         "value": true
                     }
                 ],
@@ -569,7 +569,7 @@
                     {
                         "kind": "bool",
                         "name": "micBias",
-                        "ordinal": 33,
+                        "ordinal": 34,
                         "value": true
                     }
                 ],
@@ -586,7 +586,7 @@
                     {
                         "kind": "bool",
                         "name": "micPttDisabled",
-                        "ordinal": 34,
+                        "ordinal": 35,
                         "value": true
                     }
                 ],
@@ -599,7 +599,7 @@
                     {
                         "kind": "bool",
                         "name": "micPttDisabled",
-                        "ordinal": 34,
+                        "ordinal": 35,
                         "value": true
                     }
                 ],
@@ -676,7 +676,7 @@
                     {
                         "kind": "i64",
                         "name": "antiVoxGainDb",
-                        "ordinal": 76,
+                        "ordinal": 77,
                         "value": 3
                     }
                 ],
@@ -689,7 +689,7 @@
                     {
                         "kind": "i64",
                         "name": "antiVoxGainDb",
-                        "ordinal": 76,
+                        "ordinal": 77,
                         "value": 3
                     }
                 ],
@@ -706,7 +706,7 @@
                     {
                         "kind": "f64",
                         "name": "monitorVolume",
-                        "ordinal": 19,
+                        "ordinal": 20,
                         "value": 0.625
                     }
                 ],
@@ -719,7 +719,7 @@
                     {
                         "kind": "f64",
                         "name": "monitorVolume",
-                        "ordinal": 19,
+                        "ordinal": 20,
                         "value": 0.625
                     }
                 ],
@@ -736,7 +736,7 @@
                     {
                         "kind": "i64",
                         "name": "amCarrierLevel",
-                        "ordinal": 25,
+                        "ordinal": 26,
                         "value": 75
                     }
                 ],
@@ -749,7 +749,7 @@
                     {
                         "kind": "i64",
                         "name": "amCarrierLevel",
-                        "ordinal": 25,
+                        "ordinal": 26,
                         "value": 75
                     }
                 ],
@@ -796,7 +796,7 @@
                     {
                         "kind": "bool",
                         "name": "txEqEnabled",
-                        "ordinal": 21,
+                        "ordinal": 22,
                         "value": true
                     }
                 ],
@@ -809,7 +809,7 @@
                     {
                         "kind": "bool",
                         "name": "txEqEnabled",
-                        "ordinal": 21,
+                        "ordinal": 22,
                         "value": true
                     }
                 ],
@@ -826,7 +826,7 @@
                     {
                         "kind": "i64",
                         "name": "txEqPreamp",
-                        "ordinal": 40,
+                        "ordinal": 41,
                         "value": 5
                     }
                 ],
@@ -839,7 +839,7 @@
                     {
                         "kind": "i64",
                         "name": "txEqPreamp",
-                        "ordinal": 40,
+                        "ordinal": 41,
                         "value": 5
                     }
                 ],
@@ -856,7 +856,7 @@
                     {
                         "kind": "utf8",
                         "name": "txEqBandsJson",
-                        "ordinal": 41,
+                        "ordinal": 42,
                         "value": "[-8,-12,-12,-1,1,4,9,12,-10,7]"
                     }
                 ],
@@ -869,7 +869,7 @@
                     {
                         "kind": "utf8",
                         "name": "txEqBandsJson",
-                        "ordinal": 41,
+                        "ordinal": 42,
                         "value": "[-8,-12,-12,-1,1,4,9,12,-10,7]"
                     }
                 ],
@@ -895,7 +895,7 @@
                     {
                         "kind": "utf8",
                         "name": "txEqFreqsJson",
-                        "ordinal": 42,
+                        "ordinal": 43,
                         "value": "[50,63,125,250,500,1000,2000,4000,8000,14000]"
                     }
                 ],
@@ -908,7 +908,7 @@
                     {
                         "kind": "utf8",
                         "name": "txEqFreqsJson",
-                        "ordinal": 42,
+                        "ordinal": 43,
                         "value": "[50,63,125,250,500,1000,2000,4000,8000,14000]"
                     }
                 ],
@@ -934,7 +934,7 @@
                     {
                         "kind": "utf8",
                         "name": "txEqParaEqData",
-                        "ordinal": 47,
+                        "ordinal": 48,
                         "value": "H4sIAAAAAAACAJ3RwQ6CIBjA8btP4TyrQ9AOvUpzDJDMTTEJt8r57qEOS1OXcYLvv_HboLFsvRxKRIJZWQvlHO3IHYZnyauaC_bABbnjy1MnBAD4rpkYamRampeU5DgluiRUFw_65tYrkaTgSmYM80onJWtuUpkJddOzU3_uVjPuZugEHPuHeJilzgr8aBy27o8IAusKWkDgfiKAG4YXmLebMOF-BoYbTLhgoL9ea90AS3_yNvpdbLXWCyXP9vuWAgAA"
                     }
                 ],
@@ -947,7 +947,7 @@
                     {
                         "kind": "utf8",
                         "name": "txEqParaEqData",
-                        "ordinal": 47,
+                        "ordinal": 48,
                         "value": "H4sIAAAAAAACAJ3RwQ6CIBjA8btP4TyrQ9AOvUpzDJDMTTEJt8r57qEOS1OXcYLvv_HboLFsvRxKRIJZWQvlHO3IHYZnyauaC_bABbnjy1MnBAD4rpkYamRampeU5DgluiRUFw_65tYrkaTgSmYM80onJWtuUpkJddOzU3_uVjPuZugEHPuHeJilzgr8aBy27o8IAusKWkDgfiKAG4YXmLebMOF-BoYbTLhgoL9ea90AS3_yNvpdbLXWCyXP9vuWAgAA"
                     }
                 ],
@@ -964,7 +964,7 @@
                     {
                         "kind": "bool",
                         "name": "txEqUseLegacy",
-                        "ordinal": 39,
+                        "ordinal": 40,
                         "value": false
                     }
                 ],
@@ -977,7 +977,7 @@
                     {
                         "kind": "bool",
                         "name": "txEqUseLegacy",
-                        "ordinal": 39,
+                        "ordinal": 40,
                         "value": false
                     }
                 ],
@@ -994,7 +994,7 @@
                     {
                         "kind": "bool",
                         "name": "txLevelerOn",
-                        "ordinal": 20,
+                        "ordinal": 21,
                         "value": false
                     }
                 ],
@@ -1007,7 +1007,7 @@
                     {
                         "kind": "bool",
                         "name": "txLevelerOn",
-                        "ordinal": 20,
+                        "ordinal": 21,
                         "value": false
                     }
                 ],
@@ -1024,7 +1024,7 @@
                     {
                         "kind": "i64",
                         "name": "txLevelerMaxGain",
-                        "ordinal": 60,
+                        "ordinal": 61,
                         "value": 8
                     }
                 ],
@@ -1037,7 +1037,7 @@
                     {
                         "kind": "i64",
                         "name": "txLevelerMaxGain",
-                        "ordinal": 60,
+                        "ordinal": 61,
                         "value": 8
                     }
                 ],
@@ -1054,7 +1054,7 @@
                     {
                         "kind": "i64",
                         "name": "txLevelerDecay",
-                        "ordinal": 61,
+                        "ordinal": 62,
                         "value": 250
                     }
                 ],
@@ -1067,7 +1067,7 @@
                     {
                         "kind": "i64",
                         "name": "txLevelerDecay",
-                        "ordinal": 61,
+                        "ordinal": 62,
                         "value": 250
                     }
                 ],
@@ -1084,7 +1084,7 @@
                     {
                         "kind": "i64",
                         "name": "txAlcMaxGain",
-                        "ordinal": 62,
+                        "ordinal": 63,
                         "value": 20
                     }
                 ],
@@ -1097,7 +1097,7 @@
                     {
                         "kind": "i64",
                         "name": "txAlcMaxGain",
-                        "ordinal": 62,
+                        "ordinal": 63,
                         "value": 20
                     }
                 ],
@@ -1114,7 +1114,7 @@
                     {
                         "kind": "i64",
                         "name": "txAlcDecay",
-                        "ordinal": 63,
+                        "ordinal": 64,
                         "value": 25
                     }
                 ],
@@ -1127,7 +1127,7 @@
                     {
                         "kind": "i64",
                         "name": "txAlcDecay",
-                        "ordinal": 63,
+                        "ordinal": 64,
                         "value": 25
                     }
                 ],
@@ -1144,7 +1144,7 @@
                     {
                         "kind": "bool",
                         "name": "phaseRotatorEnabled",
-                        "ordinal": 55,
+                        "ordinal": 56,
                         "value": true
                     }
                 ],
@@ -1157,7 +1157,7 @@
                     {
                         "kind": "bool",
                         "name": "phaseRotatorEnabled",
-                        "ordinal": 55,
+                        "ordinal": 56,
                         "value": true
                     }
                 ],
@@ -1174,7 +1174,7 @@
                     {
                         "kind": "bool",
                         "name": "phaseReverseEnabled",
-                        "ordinal": 58,
+                        "ordinal": 59,
                         "value": true
                     }
                 ],
@@ -1187,7 +1187,7 @@
                     {
                         "kind": "bool",
                         "name": "phaseReverseEnabled",
-                        "ordinal": 58,
+                        "ordinal": 59,
                         "value": true
                     }
                 ],
@@ -1204,7 +1204,7 @@
                     {
                         "kind": "i64",
                         "name": "phaseRotatorFreqHz",
-                        "ordinal": 56,
+                        "ordinal": 57,
                         "value": 500
                     }
                 ],
@@ -1217,7 +1217,7 @@
                     {
                         "kind": "i64",
                         "name": "phaseRotatorFreqHz",
-                        "ordinal": 56,
+                        "ordinal": 57,
                         "value": 500
                     }
                 ],
@@ -1234,7 +1234,7 @@
                     {
                         "kind": "i64",
                         "name": "phaseRotatorStages",
-                        "ordinal": 57,
+                        "ordinal": 58,
                         "value": 10
                     }
                 ],
@@ -1247,7 +1247,7 @@
                     {
                         "kind": "i64",
                         "name": "phaseRotatorStages",
-                        "ordinal": 57,
+                        "ordinal": 58,
                         "value": 10
                     }
                 ],
@@ -1264,7 +1264,7 @@
                     {
                         "kind": "bool",
                         "name": "cfcEnabled",
-                        "ordinal": 22,
+                        "ordinal": 23,
                         "value": true
                     }
                 ],
@@ -1277,7 +1277,7 @@
                     {
                         "kind": "bool",
                         "name": "cfcEnabled",
-                        "ordinal": 22,
+                        "ordinal": 23,
                         "value": true
                     }
                 ],
@@ -1294,7 +1294,7 @@
                     {
                         "kind": "bool",
                         "name": "cfcPostEqEnabled",
-                        "ordinal": 51,
+                        "ordinal": 52,
                         "value": true
                     }
                 ],
@@ -1307,7 +1307,7 @@
                     {
                         "kind": "bool",
                         "name": "cfcPostEqEnabled",
-                        "ordinal": 51,
+                        "ordinal": 52,
                         "value": true
                     }
                 ],
@@ -1324,7 +1324,7 @@
                     {
                         "kind": "i64",
                         "name": "cfcPrecompDb",
-                        "ordinal": 53,
+                        "ordinal": 54,
                         "value": 3
                     }
                 ],
@@ -1337,7 +1337,7 @@
                     {
                         "kind": "i64",
                         "name": "cfcPrecompDb",
-                        "ordinal": 53,
+                        "ordinal": 54,
                         "value": 3
                     }
                 ],
@@ -1354,7 +1354,7 @@
                     {
                         "kind": "i64",
                         "name": "cfcPostEqGainDb",
-                        "ordinal": 52,
+                        "ordinal": 53,
                         "value": -2
                     }
                 ],
@@ -1367,7 +1367,7 @@
                     {
                         "kind": "i64",
                         "name": "cfcPostEqGainDb",
-                        "ordinal": 52,
+                        "ordinal": 53,
                         "value": -2
                     }
                 ],
@@ -1384,7 +1384,7 @@
                     {
                         "kind": "utf8",
                         "name": "cfcEqFreqJson",
-                        "ordinal": 49,
+                        "ordinal": 50,
                         "value": "[0,150,300,600,1200,2400,3600,4500,5500,11000]"
                     }
                 ],
@@ -1397,7 +1397,7 @@
                     {
                         "kind": "utf8",
                         "name": "cfcEqFreqJson",
-                        "ordinal": 49,
+                        "ordinal": 50,
                         "value": "[0,150,300,600,1200,2400,3600,4500,5500,11000]"
                     }
                 ],
@@ -1423,7 +1423,7 @@
                     {
                         "kind": "utf8",
                         "name": "cfcCompressionJson",
-                        "ordinal": 48,
+                        "ordinal": 49,
                         "value": "[6,6,6,6,6,6,6,6,6,6]"
                     }
                 ],
@@ -1436,7 +1436,7 @@
                     {
                         "kind": "utf8",
                         "name": "cfcCompressionJson",
-                        "ordinal": 48,
+                        "ordinal": 49,
                         "value": "[6,6,6,6,6,6,6,6,6,6]"
                     }
                 ],
@@ -1462,7 +1462,7 @@
                     {
                         "kind": "utf8",
                         "name": "cfcPostEqBandGainJson",
-                        "ordinal": 50,
+                        "ordinal": 51,
                         "value": "[1,1,1,1,1,1,1,1,1,1]"
                     }
                 ],
@@ -1475,7 +1475,7 @@
                     {
                         "kind": "utf8",
                         "name": "cfcPostEqBandGainJson",
-                        "ordinal": 50,
+                        "ordinal": 51,
                         "value": "[1,1,1,1,1,1,1,1,1,1]"
                     }
                 ],
@@ -1501,7 +1501,7 @@
                     {
                         "kind": "utf8",
                         "name": "cfcParaEqData",
-                        "ordinal": 54,
+                        "ordinal": 55,
                         "value": "H4sIAAAAAAACAN3WQWvCMBgG4Ht_hXjW0q9N2jrGbrsLHkVCWrNa0HR2LajF_75UMRM3ZIf4HgwU0u89PJDDy9d5A3OGmdRLkVetboYvA0pH5-lHrbat0vlebOROrA59lgRB8Dsu9Tm-RMW6yuRaFNIEy-wq-JS13KimLnOhtmbe1K26RFWpmy8zm5_--9PZ2w14jdn4R4t8zm7CHiM_jBi38-PonxCF3DcfQ3mhfePHWxHQYkCLA60YaCVAKwVaE6BFARIjJIasDkJ2ByHLg5DtQcj6IBf9cbotvKP3OnufvnVPuUKM2d9vEfrmKeIH7BCuwbtN4BqLkBhDYhyJxUgsQWIpEpsgsfvLhHONoBq0RAjaIgStEYL2CEGLhJw0iV0qvgFpYnMjkxAAAA"
                     }
                 ],
@@ -1514,7 +1514,7 @@
                     {
                         "kind": "utf8",
                         "name": "cfcParaEqData",
-                        "ordinal": 54,
+                        "ordinal": 55,
                         "value": "H4sIAAAAAAACAN3WQWvCMBgG4Ht_hXjW0q9N2jrGbrsLHkVCWrNa0HR2LajF_75UMRM3ZIf4HgwU0u89PJDDy9d5A3OGmdRLkVetboYvA0pH5-lHrbat0vlebOROrA59lgRB8Dsu9Tm-RMW6yuRaFNIEy-wq-JS13KimLnOhtmbe1K26RFWpmy8zm5_--9PZ2w14jdn4R4t8zm7CHiM_jBi38-PonxCF3DcfQ3mhfePHWxHQYkCLA60YaCVAKwVaE6BFARIjJIasDkJ2ByHLg5DtQcj6IBf9cbotvKP3OnufvnVPuUKM2d9vEfrmKeIH7BCuwbtN4BqLkBhDYhyJxUgsQWIpEpsgsfvLhHONoBq0RAjaIgStEYL2CEGLhJw0iV0qvgFpYnMjkxAAAA"
                     }
                 ],
@@ -1531,7 +1531,7 @@
                     {
                         "kind": "i64",
                         "name": "cpdrLevelDb",
-                        "ordinal": 24,
+                        "ordinal": 25,
                         "value": 5
                     }
                 ],
@@ -1544,7 +1544,7 @@
                     {
                         "kind": "i64",
                         "name": "cpdrLevelDb",
-                        "ordinal": 24,
+                        "ordinal": 25,
                         "value": 5
                     }
                 ],
@@ -1561,7 +1561,7 @@
                     {
                         "kind": "bool",
                         "name": "cessbOn",
-                        "ordinal": 59,
+                        "ordinal": 60,
                         "value": true
                     }
                 ],
@@ -1574,7 +1574,7 @@
                     {
                         "kind": "bool",
                         "name": "cessbOn",
-                        "ordinal": 59,
+                        "ordinal": 60,
                         "value": true
                     }
                 ],
@@ -1663,7 +1663,7 @@
                     {
                         "kind": "bool",
                         "name": "dexpEnabled",
-                        "ordinal": 26,
+                        "ordinal": 27,
                         "value": true
                     }
                 ],
@@ -1676,7 +1676,7 @@
                     {
                         "kind": "bool",
                         "name": "dexpEnabled",
-                        "ordinal": 26,
+                        "ordinal": 27,
                         "value": true
                     }
                 ],
@@ -1693,7 +1693,7 @@
                     {
                         "kind": "f64",
                         "name": "dexpDetectorTauMs",
-                        "ordinal": 67,
+                        "ordinal": 68,
                         "value": 35
                     }
                 ],
@@ -1706,7 +1706,7 @@
                     {
                         "kind": "f64",
                         "name": "dexpDetectorTauMs",
-                        "ordinal": 67,
+                        "ordinal": 68,
                         "value": 35
                     }
                 ],
@@ -1723,7 +1723,7 @@
                     {
                         "kind": "f64",
                         "name": "dexpAttackTimeMs",
-                        "ordinal": 66,
+                        "ordinal": 67,
                         "value": 8
                     }
                 ],
@@ -1736,7 +1736,7 @@
                     {
                         "kind": "f64",
                         "name": "dexpAttackTimeMs",
-                        "ordinal": 66,
+                        "ordinal": 67,
                         "value": 8
                     }
                 ],
@@ -1753,7 +1753,7 @@
                     {
                         "kind": "f64",
                         "name": "dexpReleaseTimeMs",
-                        "ordinal": 74,
+                        "ordinal": 75,
                         "value": 250
                     }
                 ],
@@ -1766,7 +1766,7 @@
                     {
                         "kind": "f64",
                         "name": "dexpReleaseTimeMs",
-                        "ordinal": 74,
+                        "ordinal": 75,
                         "value": 250
                     }
                 ],
@@ -1783,7 +1783,7 @@
                     {
                         "kind": "f64",
                         "name": "dexpExpansionRatioDb",
-                        "ordinal": 68,
+                        "ordinal": 69,
                         "value": 20
                     }
                 ],
@@ -1796,7 +1796,7 @@
                     {
                         "kind": "f64",
                         "name": "dexpExpansionRatioDb",
-                        "ordinal": 68,
+                        "ordinal": 69,
                         "value": 20
                     }
                 ],
@@ -1813,7 +1813,7 @@
                     {
                         "kind": "f64",
                         "name": "dexpHysteresisRatioDb",
-                        "ordinal": 70,
+                        "ordinal": 71,
                         "value": 5
                     }
                 ],
@@ -1826,7 +1826,7 @@
                     {
                         "kind": "f64",
                         "name": "dexpHysteresisRatioDb",
-                        "ordinal": 70,
+                        "ordinal": 71,
                         "value": 5
                     }
                 ],
@@ -1843,7 +1843,7 @@
                     {
                         "kind": "bool",
                         "name": "dexpLookAheadEnabled",
-                        "ordinal": 71,
+                        "ordinal": 72,
                         "value": false
                     }
                 ],
@@ -1856,7 +1856,7 @@
                     {
                         "kind": "bool",
                         "name": "dexpLookAheadEnabled",
-                        "ordinal": 71,
+                        "ordinal": 72,
                         "value": false
                     }
                 ],
@@ -1873,7 +1873,7 @@
                     {
                         "kind": "f64",
                         "name": "dexpLookAheadMs",
-                        "ordinal": 72,
+                        "ordinal": 73,
                         "value": 120
                     }
                 ],
@@ -1886,7 +1886,7 @@
                     {
                         "kind": "f64",
                         "name": "dexpLookAheadMs",
-                        "ordinal": 72,
+                        "ordinal": 73,
                         "value": 120
                     }
                 ],
@@ -1903,7 +1903,7 @@
                     {
                         "kind": "f64",
                         "name": "dexpLowCutHz",
-                        "ordinal": 73,
+                        "ordinal": 74,
                         "value": 300
                     }
                 ],
@@ -1916,7 +1916,7 @@
                     {
                         "kind": "f64",
                         "name": "dexpLowCutHz",
-                        "ordinal": 73,
+                        "ordinal": 74,
                         "value": 300
                     }
                 ],
@@ -1933,7 +1933,7 @@
                     {
                         "kind": "f64",
                         "name": "dexpHighCutHz",
-                        "ordinal": 69,
+                        "ordinal": 70,
                         "value": 2800
                     }
                 ],
@@ -1946,7 +1946,7 @@
                     {
                         "kind": "f64",
                         "name": "dexpHighCutHz",
-                        "ordinal": 69,
+                        "ordinal": 70,
                         "value": 2800
                     }
                 ],
@@ -1963,7 +1963,7 @@
                     {
                         "kind": "bool",
                         "name": "dexpSideChannelFilterEnabled",
-                        "ordinal": 75,
+                        "ordinal": 76,
                         "value": false
                     }
                 ],
@@ -1976,7 +1976,7 @@
                     {
                         "kind": "bool",
                         "name": "dexpSideChannelFilterEnabled",
-                        "ordinal": 75,
+                        "ordinal": 76,
                         "value": false
                     }
                 ],
@@ -2087,344 +2087,349 @@
                     "ordinal": 18
                 },
                 {
-                    "kind": "f64",
-                    "name": "monitorVolume",
+                    "kind": "bool",
+                    "name": "txAudioCheckEnabled",
                     "ordinal": 19
                 },
                 {
-                    "kind": "bool",
-                    "name": "txLevelerOn",
+                    "kind": "f64",
+                    "name": "monitorVolume",
                     "ordinal": 20
                 },
                 {
                     "kind": "bool",
-                    "name": "txEqEnabled",
+                    "name": "txLevelerOn",
                     "ordinal": 21
                 },
                 {
                     "kind": "bool",
-                    "name": "cfcEnabled",
+                    "name": "txEqEnabled",
                     "ordinal": 22
                 },
                 {
                     "kind": "bool",
-                    "name": "cpdrOn",
+                    "name": "cfcEnabled",
                     "ordinal": 23
                 },
                 {
-                    "kind": "i64",
-                    "name": "cpdrLevelDb",
+                    "kind": "bool",
+                    "name": "cpdrOn",
                     "ordinal": 24
                 },
                 {
                     "kind": "i64",
-                    "name": "amCarrierLevel",
+                    "name": "cpdrLevelDb",
                     "ordinal": 25
+                },
+                {
+                    "kind": "i64",
+                    "name": "amCarrierLevel",
+                    "ordinal": 26
                 },
                 {
                     "kind": "bool",
                     "name": "dexpEnabled",
-                    "ordinal": 26
-                },
-                {
-                    "kind": "i64",
-                    "name": "micGainDb",
                     "ordinal": 27
                 },
                 {
                     "kind": "i64",
-                    "name": "tunePowerForTxBand",
+                    "name": "micGainDb",
                     "ordinal": 28
+                },
+                {
+                    "kind": "i64",
+                    "name": "tunePowerForTxBand",
+                    "ordinal": 29
                 },
                 {
                     "kind": "enum",
                     "name": "tuneDrivePowerSource",
-                    "ordinal": 29
-                },
-                {
-                    "kind": "bool",
-                    "name": "micBoost",
                     "ordinal": 30
                 },
                 {
                     "kind": "bool",
-                    "name": "micXlr",
+                    "name": "micBoost",
                     "ordinal": 31
                 },
                 {
                     "kind": "bool",
-                    "name": "micTipRing",
+                    "name": "micXlr",
                     "ordinal": 32
                 },
                 {
                     "kind": "bool",
-                    "name": "micBias",
+                    "name": "micTipRing",
                     "ordinal": 33
                 },
                 {
                     "kind": "bool",
-                    "name": "micPttDisabled",
+                    "name": "micBias",
                     "ordinal": 34
                 },
                 {
                     "kind": "bool",
-                    "name": "lineIn",
+                    "name": "micPttDisabled",
                     "ordinal": 35
+                },
+                {
+                    "kind": "bool",
+                    "name": "lineIn",
+                    "ordinal": 36
                 },
                 {
                     "kind": "f64",
                     "name": "lineInBoost",
-                    "ordinal": 36
-                },
-                {
-                    "kind": "utf8",
-                    "name": "activeTxProfile",
                     "ordinal": 37
                 },
                 {
                     "kind": "utf8",
-                    "name": "txProfilesJson",
+                    "name": "activeTxProfile",
                     "ordinal": 38
+                },
+                {
+                    "kind": "utf8",
+                    "name": "txProfilesJson",
+                    "ordinal": 39
                 },
                 {
                     "kind": "bool",
                     "name": "txEqUseLegacy",
-                    "ordinal": 39
+                    "ordinal": 40
                 },
                 {
                     "kind": "i64",
                     "name": "txEqPreamp",
-                    "ordinal": 40
-                },
-                {
-                    "kind": "utf8",
-                    "name": "txEqBandsJson",
                     "ordinal": 41
                 },
                 {
                     "kind": "utf8",
-                    "name": "txEqFreqsJson",
+                    "name": "txEqBandsJson",
                     "ordinal": 42
+                },
+                {
+                    "kind": "utf8",
+                    "name": "txEqFreqsJson",
+                    "ordinal": 43
                 },
                 {
                     "kind": "i64",
                     "name": "txEqNc",
-                    "ordinal": 43
+                    "ordinal": 44
                 },
                 {
                     "kind": "bool",
                     "name": "txEqMp",
-                    "ordinal": 44
-                },
-                {
-                    "kind": "i64",
-                    "name": "txEqCtfmode",
                     "ordinal": 45
                 },
                 {
                     "kind": "i64",
-                    "name": "txEqWintype",
+                    "name": "txEqCtfmode",
                     "ordinal": 46
                 },
                 {
-                    "kind": "utf8",
-                    "name": "txEqParaEqData",
+                    "kind": "i64",
+                    "name": "txEqWintype",
                     "ordinal": 47
                 },
                 {
                     "kind": "utf8",
-                    "name": "cfcCompressionJson",
+                    "name": "txEqParaEqData",
                     "ordinal": 48
                 },
                 {
                     "kind": "utf8",
-                    "name": "cfcEqFreqJson",
+                    "name": "cfcCompressionJson",
                     "ordinal": 49
                 },
                 {
                     "kind": "utf8",
-                    "name": "cfcPostEqBandGainJson",
+                    "name": "cfcEqFreqJson",
                     "ordinal": 50
+                },
+                {
+                    "kind": "utf8",
+                    "name": "cfcPostEqBandGainJson",
+                    "ordinal": 51
                 },
                 {
                     "kind": "bool",
                     "name": "cfcPostEqEnabled",
-                    "ordinal": 51
-                },
-                {
-                    "kind": "i64",
-                    "name": "cfcPostEqGainDb",
                     "ordinal": 52
                 },
                 {
                     "kind": "i64",
-                    "name": "cfcPrecompDb",
+                    "name": "cfcPostEqGainDb",
                     "ordinal": 53
+                },
+                {
+                    "kind": "i64",
+                    "name": "cfcPrecompDb",
+                    "ordinal": 54
                 },
                 {
                     "kind": "utf8",
                     "name": "cfcParaEqData",
-                    "ordinal": 54
+                    "ordinal": 55
                 },
                 {
                     "kind": "bool",
                     "name": "phaseRotatorEnabled",
-                    "ordinal": 55
-                },
-                {
-                    "kind": "i64",
-                    "name": "phaseRotatorFreqHz",
                     "ordinal": 56
                 },
                 {
                     "kind": "i64",
-                    "name": "phaseRotatorStages",
+                    "name": "phaseRotatorFreqHz",
                     "ordinal": 57
                 },
                 {
-                    "kind": "bool",
-                    "name": "phaseReverseEnabled",
+                    "kind": "i64",
+                    "name": "phaseRotatorStages",
                     "ordinal": 58
                 },
                 {
                     "kind": "bool",
-                    "name": "cessbOn",
+                    "name": "phaseReverseEnabled",
                     "ordinal": 59
                 },
                 {
-                    "kind": "i64",
-                    "name": "txLevelerMaxGain",
+                    "kind": "bool",
+                    "name": "cessbOn",
                     "ordinal": 60
                 },
                 {
                     "kind": "i64",
-                    "name": "txLevelerDecay",
+                    "name": "txLevelerMaxGain",
                     "ordinal": 61
                 },
                 {
                     "kind": "i64",
-                    "name": "txAlcMaxGain",
+                    "name": "txLevelerDecay",
                     "ordinal": 62
                 },
                 {
                     "kind": "i64",
-                    "name": "txAlcDecay",
+                    "name": "txAlcMaxGain",
                     "ordinal": 63
                 },
                 {
-                    "kind": "utf8",
-                    "name": "powerByBandJson",
+                    "kind": "i64",
+                    "name": "txAlcDecay",
                     "ordinal": 64
                 },
                 {
                     "kind": "utf8",
-                    "name": "tunePowerByBandJson",
+                    "name": "powerByBandJson",
                     "ordinal": 65
                 },
                 {
-                    "kind": "f64",
-                    "name": "dexpAttackTimeMs",
+                    "kind": "utf8",
+                    "name": "tunePowerByBandJson",
                     "ordinal": 66
                 },
                 {
                     "kind": "f64",
-                    "name": "dexpDetectorTauMs",
+                    "name": "dexpAttackTimeMs",
                     "ordinal": 67
                 },
                 {
                     "kind": "f64",
-                    "name": "dexpExpansionRatioDb",
+                    "name": "dexpDetectorTauMs",
                     "ordinal": 68
                 },
                 {
                     "kind": "f64",
-                    "name": "dexpHighCutHz",
+                    "name": "dexpExpansionRatioDb",
                     "ordinal": 69
                 },
                 {
                     "kind": "f64",
-                    "name": "dexpHysteresisRatioDb",
+                    "name": "dexpHighCutHz",
                     "ordinal": 70
+                },
+                {
+                    "kind": "f64",
+                    "name": "dexpHysteresisRatioDb",
+                    "ordinal": 71
                 },
                 {
                     "kind": "bool",
                     "name": "dexpLookAheadEnabled",
-                    "ordinal": 71
-                },
-                {
-                    "kind": "f64",
-                    "name": "dexpLookAheadMs",
                     "ordinal": 72
                 },
                 {
                     "kind": "f64",
-                    "name": "dexpLowCutHz",
+                    "name": "dexpLookAheadMs",
                     "ordinal": 73
                 },
                 {
                     "kind": "f64",
-                    "name": "dexpReleaseTimeMs",
+                    "name": "dexpLowCutHz",
                     "ordinal": 74
+                },
+                {
+                    "kind": "f64",
+                    "name": "dexpReleaseTimeMs",
+                    "ordinal": 75
                 },
                 {
                     "kind": "bool",
                     "name": "dexpSideChannelFilterEnabled",
-                    "ordinal": 75
-                },
-                {
-                    "kind": "i64",
-                    "name": "antiVoxGainDb",
                     "ordinal": 76
                 },
                 {
                     "kind": "i64",
-                    "name": "twoToneFreq1",
+                    "name": "antiVoxGainDb",
                     "ordinal": 77
                 },
                 {
                     "kind": "i64",
-                    "name": "twoToneFreq2",
+                    "name": "twoToneFreq1",
                     "ordinal": 78
+                },
+                {
+                    "kind": "i64",
+                    "name": "twoToneFreq2",
+                    "ordinal": 79
                 },
                 {
                     "kind": "f64",
                     "name": "twoToneLevel",
-                    "ordinal": 79
+                    "ordinal": 80
                 },
                 {
                     "kind": "i64",
                     "name": "twoTonePower",
-                    "ordinal": 80
-                },
-                {
-                    "kind": "bool",
-                    "name": "twoTonePulsed",
                     "ordinal": 81
                 },
                 {
                     "kind": "bool",
-                    "name": "twoToneInvert",
+                    "name": "twoTonePulsed",
                     "ordinal": 82
+                },
+                {
+                    "kind": "bool",
+                    "name": "twoToneInvert",
+                    "ordinal": 83
                 },
                 {
                     "kind": "i64",
                     "name": "twoToneFreq2Delay",
-                    "ordinal": 83
+                    "ordinal": 84
                 },
                 {
                     "kind": "enum",
                     "name": "twoToneDrivePowerSource",
-                    "ordinal": 84
-                },
-                {
-                    "kind": "bool",
-                    "name": "voxEnabled",
                     "ordinal": 85
                 },
                 {
                     "kind": "bool",
-                    "name": "micMuted",
+                    "name": "voxEnabled",
                     "ordinal": 86
+                },
+                {
+                    "kind": "bool",
+                    "name": "micMuted",
+                    "ordinal": 87
                 }
             ],
             "type": "schema"
@@ -2548,411 +2553,417 @@
                     "value": false
                 },
                 {
+                    "kind": "bool",
+                    "name": "txAudioCheckEnabled",
+                    "ordinal": 19,
+                    "value": false
+                },
+                {
                     "kind": "f64",
                     "name": "monitorVolume",
-                    "ordinal": 19,
+                    "ordinal": 20,
                     "value": 0.5
                 },
                 {
                     "kind": "bool",
                     "name": "txLevelerOn",
-                    "ordinal": 20,
+                    "ordinal": 21,
                     "value": true
                 },
                 {
                     "kind": "bool",
                     "name": "txEqEnabled",
-                    "ordinal": 21,
-                    "value": false
-                },
-                {
-                    "kind": "bool",
-                    "name": "cfcEnabled",
                     "ordinal": 22,
                     "value": false
                 },
                 {
                     "kind": "bool",
-                    "name": "cpdrOn",
+                    "name": "cfcEnabled",
                     "ordinal": 23,
+                    "value": false
+                },
+                {
+                    "kind": "bool",
+                    "name": "cpdrOn",
+                    "ordinal": 24,
                     "value": false
                 },
                 {
                     "kind": "i64",
                     "name": "cpdrLevelDb",
-                    "ordinal": 24,
+                    "ordinal": 25,
                     "value": 2
                 },
                 {
                     "kind": "i64",
                     "name": "amCarrierLevel",
-                    "ordinal": 25,
+                    "ordinal": 26,
                     "value": 100
                 },
                 {
                     "kind": "bool",
                     "name": "dexpEnabled",
-                    "ordinal": 26,
+                    "ordinal": 27,
                     "value": false
                 },
                 {
                     "kind": "i64",
                     "name": "micGainDb",
-                    "ordinal": 27,
+                    "ordinal": 28,
                     "value": -6
                 },
                 {
                     "kind": "i64",
                     "name": "tunePowerForTxBand",
-                    "ordinal": 28,
+                    "ordinal": 29,
                     "value": 50
                 },
                 {
                     "kind": "enum",
                     "name": "tuneDrivePowerSource",
-                    "ordinal": 29,
+                    "ordinal": 30,
                     "value": 0
                 },
                 {
                     "kind": "bool",
                     "name": "micBoost",
-                    "ordinal": 30,
-                    "value": true
-                },
-                {
-                    "kind": "bool",
-                    "name": "micXlr",
                     "ordinal": 31,
                     "value": true
                 },
                 {
                     "kind": "bool",
-                    "name": "micTipRing",
+                    "name": "micXlr",
                     "ordinal": 32,
                     "value": true
                 },
                 {
                     "kind": "bool",
-                    "name": "micBias",
+                    "name": "micTipRing",
                     "ordinal": 33,
-                    "value": false
+                    "value": true
                 },
                 {
                     "kind": "bool",
-                    "name": "micPttDisabled",
+                    "name": "micBias",
                     "ordinal": 34,
                     "value": false
                 },
                 {
                     "kind": "bool",
-                    "name": "lineIn",
+                    "name": "micPttDisabled",
                     "ordinal": 35,
+                    "value": false
+                },
+                {
+                    "kind": "bool",
+                    "name": "lineIn",
+                    "ordinal": 36,
                     "value": false
                 },
                 {
                     "kind": "f64",
                     "name": "lineInBoost",
-                    "ordinal": 36,
+                    "ordinal": 37,
                     "value": 0
                 },
                 {
                     "kind": "utf8",
                     "name": "activeTxProfile",
-                    "ordinal": 37,
+                    "ordinal": 38,
                     "value": "Alpha"
                 },
                 {
                     "kind": "utf8",
                     "name": "txProfilesJson",
-                    "ordinal": 38,
+                    "ordinal": 39,
                     "value": "[\"AM\",\"AM 10k CFC\",\"Alpha\",\"Baseline\",\"Beta\",\"Conventional\",\"D-104\",\"D-104+CPDR\",\"D-104+EQ\",\"DX / Contest\",\"Default\",\"Default DX\",\"Digi 1K@1500\",\"Digi 1K@2210\",\"ESSB\",\"Edited\",\"HC4-5\",\"HC4-5+CPDR\",\"PR40+W2IHY\",\"PR40+W2IHY+CPDR\",\"PR781+EQ\",\"PR781+EQ+CPDR\",\"RADE\",\"SSB 2.8k CFC\",\"SSB 3.0k CFC\",\"SSB 3.3k CFC\"]"
                 },
                 {
                     "kind": "bool",
                     "name": "txEqUseLegacy",
-                    "ordinal": 39,
+                    "ordinal": 40,
                     "value": true
                 },
                 {
                     "kind": "i64",
                     "name": "txEqPreamp",
-                    "ordinal": 40,
+                    "ordinal": 41,
                     "value": 0
                 },
                 {
                     "kind": "utf8",
                     "name": "txEqBandsJson",
-                    "ordinal": 41,
+                    "ordinal": 42,
                     "value": "[-12,-12,-12,-1,1,4,9,12,-10,-10]"
                 },
                 {
                     "kind": "utf8",
                     "name": "txEqFreqsJson",
-                    "ordinal": 42,
+                    "ordinal": 43,
                     "value": "[32,63,125,250,500,1000,2000,4000,8000,16000]"
                 },
                 {
                     "kind": "i64",
                     "name": "txEqNc",
-                    "ordinal": 43,
+                    "ordinal": 44,
                     "value": 2048
                 },
                 {
                     "kind": "bool",
                     "name": "txEqMp",
-                    "ordinal": 44,
+                    "ordinal": 45,
                     "value": false
                 },
                 {
                     "kind": "i64",
                     "name": "txEqCtfmode",
-                    "ordinal": 45,
+                    "ordinal": 46,
                     "value": 0
                 },
                 {
                     "kind": "i64",
                     "name": "txEqWintype",
-                    "ordinal": 46,
+                    "ordinal": 47,
                     "value": 0
                 },
                 {
                     "kind": "utf8",
                     "name": "txEqParaEqData",
-                    "ordinal": 47,
+                    "ordinal": 48,
                     "value": ""
                 },
                 {
                     "kind": "utf8",
                     "name": "cfcCompressionJson",
-                    "ordinal": 48,
+                    "ordinal": 49,
                     "value": "[5,5,5,5,5,5,5,5,5,5]"
                 },
                 {
                     "kind": "utf8",
                     "name": "cfcEqFreqJson",
-                    "ordinal": 49,
+                    "ordinal": 50,
                     "value": "[0,125,250,500,1000,2000,3000,4000,5000,10000]"
                 },
                 {
                     "kind": "utf8",
                     "name": "cfcPostEqBandGainJson",
-                    "ordinal": 50,
+                    "ordinal": 51,
                     "value": "[0,0,0,0,0,0,0,0,0,0]"
                 },
                 {
                     "kind": "bool",
                     "name": "cfcPostEqEnabled",
-                    "ordinal": 51,
+                    "ordinal": 52,
                     "value": false
                 },
                 {
                     "kind": "i64",
                     "name": "cfcPostEqGainDb",
-                    "ordinal": 52,
+                    "ordinal": 53,
                     "value": 0
                 },
                 {
                     "kind": "i64",
                     "name": "cfcPrecompDb",
-                    "ordinal": 53,
+                    "ordinal": 54,
                     "value": 0
                 },
                 {
                     "kind": "utf8",
                     "name": "cfcParaEqData",
-                    "ordinal": 54,
+                    "ordinal": 55,
                     "value": ""
                 },
                 {
                     "kind": "bool",
                     "name": "phaseRotatorEnabled",
-                    "ordinal": 55,
+                    "ordinal": 56,
                     "value": false
                 },
                 {
                     "kind": "i64",
                     "name": "phaseRotatorFreqHz",
-                    "ordinal": 56,
+                    "ordinal": 57,
                     "value": 338
                 },
                 {
                     "kind": "i64",
                     "name": "phaseRotatorStages",
-                    "ordinal": 57,
+                    "ordinal": 58,
                     "value": 8
                 },
                 {
                     "kind": "bool",
                     "name": "phaseReverseEnabled",
-                    "ordinal": 58,
+                    "ordinal": 59,
                     "value": false
                 },
                 {
                     "kind": "bool",
                     "name": "cessbOn",
-                    "ordinal": 59,
+                    "ordinal": 60,
                     "value": false
                 },
                 {
                     "kind": "i64",
                     "name": "txLevelerMaxGain",
-                    "ordinal": 60,
+                    "ordinal": 61,
                     "value": 15
                 },
                 {
                     "kind": "i64",
                     "name": "txLevelerDecay",
-                    "ordinal": 61,
+                    "ordinal": 62,
                     "value": 100
                 },
                 {
                     "kind": "i64",
                     "name": "txAlcMaxGain",
-                    "ordinal": 62,
+                    "ordinal": 63,
                     "value": 3
                 },
                 {
                     "kind": "i64",
                     "name": "txAlcDecay",
-                    "ordinal": 63,
+                    "ordinal": 64,
                     "value": 10
                 },
                 {
                     "kind": "utf8",
                     "name": "powerByBandJson",
-                    "ordinal": 64,
+                    "ordinal": 65,
                     "value": "{\"10m\":50,\"12m\":50,\"15m\":50,\"160m\":50,\"17m\":50,\"20m\":50,\"30m\":50,\"40m\":50,\"60m\":50,\"6m\":50,\"80m\":50,\"GEN\":50,\"WWV\":50,\"XVTR\":50}"
                 },
                 {
                     "kind": "utf8",
                     "name": "tunePowerByBandJson",
-                    "ordinal": 65,
+                    "ordinal": 66,
                     "value": "{\"10m\":50,\"12m\":50,\"15m\":50,\"160m\":50,\"17m\":50,\"20m\":50,\"30m\":50,\"40m\":50,\"60m\":50,\"6m\":50,\"80m\":50,\"GEN\":50,\"WWV\":50,\"XVTR\":50}"
                 },
                 {
                     "kind": "f64",
                     "name": "dexpAttackTimeMs",
-                    "ordinal": 66,
+                    "ordinal": 67,
                     "value": 2
                 },
                 {
                     "kind": "f64",
                     "name": "dexpDetectorTauMs",
-                    "ordinal": 67,
+                    "ordinal": 68,
                     "value": 20
                 },
                 {
                     "kind": "f64",
                     "name": "dexpExpansionRatioDb",
-                    "ordinal": 68,
+                    "ordinal": 69,
                     "value": 10
                 },
                 {
                     "kind": "f64",
                     "name": "dexpHighCutHz",
-                    "ordinal": 69,
+                    "ordinal": 70,
                     "value": 1500
                 },
                 {
                     "kind": "f64",
                     "name": "dexpHysteresisRatioDb",
-                    "ordinal": 70,
+                    "ordinal": 71,
                     "value": 2
                 },
                 {
                     "kind": "bool",
                     "name": "dexpLookAheadEnabled",
-                    "ordinal": 71,
+                    "ordinal": 72,
                     "value": true
                 },
                 {
                     "kind": "f64",
                     "name": "dexpLookAheadMs",
-                    "ordinal": 72,
+                    "ordinal": 73,
                     "value": 60
                 },
                 {
                     "kind": "f64",
                     "name": "dexpLowCutHz",
-                    "ordinal": 73,
+                    "ordinal": 74,
                     "value": 500
                 },
                 {
                     "kind": "f64",
                     "name": "dexpReleaseTimeMs",
-                    "ordinal": 74,
+                    "ordinal": 75,
                     "value": 100
                 },
                 {
                     "kind": "bool",
                     "name": "dexpSideChannelFilterEnabled",
-                    "ordinal": 75,
+                    "ordinal": 76,
                     "value": true
                 },
                 {
                     "kind": "i64",
                     "name": "antiVoxGainDb",
-                    "ordinal": 76,
+                    "ordinal": 77,
                     "value": 0
                 },
                 {
                     "kind": "i64",
                     "name": "twoToneFreq1",
-                    "ordinal": 77,
+                    "ordinal": 78,
                     "value": 700
                 },
                 {
                     "kind": "i64",
                     "name": "twoToneFreq2",
-                    "ordinal": 78,
+                    "ordinal": 79,
                     "value": 1900
                 },
                 {
                     "kind": "f64",
                     "name": "twoToneLevel",
-                    "ordinal": 79,
+                    "ordinal": 80,
                     "value": 0
                 },
                 {
                     "kind": "i64",
                     "name": "twoTonePower",
-                    "ordinal": 80,
+                    "ordinal": 81,
                     "value": 10
                 },
                 {
                     "kind": "bool",
                     "name": "twoTonePulsed",
-                    "ordinal": 81,
+                    "ordinal": 82,
                     "value": false
                 },
                 {
                     "kind": "bool",
                     "name": "twoToneInvert",
-                    "ordinal": 82,
+                    "ordinal": 83,
                     "value": true
                 },
                 {
                     "kind": "i64",
                     "name": "twoToneFreq2Delay",
-                    "ordinal": 83,
+                    "ordinal": 84,
                     "value": 0
                 },
                 {
                     "kind": "enum",
                     "name": "twoToneDrivePowerSource",
-                    "ordinal": 84,
+                    "ordinal": 85,
                     "value": 0
                 },
                 {
                     "kind": "bool",
                     "name": "voxEnabled",
-                    "ordinal": 85,
+                    "ordinal": 86,
                     "value": false
                 },
                 {
                     "kind": "bool",
                     "name": "micMuted",
-                    "ordinal": 86,
+                    "ordinal": 87,
                     "value": false
                 }
             ],

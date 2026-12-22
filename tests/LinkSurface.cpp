@@ -758,7 +758,7 @@ std::optional<QList<QByteArray>> liveSessionWire(
                                   // Phone wire batch: each slice's
                                   // diversityPattern.
                                   {"diversityPattern", 1},
-                                  {"diversityControl", 1},
+                                  {"diversityControl", 2},
                                   // Phone wire batch: radio's
                                   // logCategoryList.
                                   {"logCategoryList", 1},
@@ -904,7 +904,7 @@ QJsonArray captureCapabilities()
     caps.band2mVersion = 1;
     // Phone wire batch: sent to a peer that declared diversityPattern.
     caps.diversityPatternVersion = 1;
-    caps.diversityControlVersion = 1;
+    caps.diversityControlVersion = 2;
     // Phone wire batch: sent to a peer that declared logCategoryList.
     caps.logCategoryListVersion = 1;
     // Phone wire batch: sent to a peer that declared radioModels.
@@ -1463,7 +1463,9 @@ QJsonObject declaredOp(const QString& capability, const QStringList& fields,
     if (!nested.isEmpty()) {
         QJsonObject map;
         for (const auto& [field, keys] : nested) {
-            map.insert(field, QJsonArray{sortedArray(keys)});
+            QJsonArray variants;
+            variants.append(sortedArray(keys));
+            map.insert(field, variants);
         }
         op.insert(QStringLiteral("nested"), map);
     }

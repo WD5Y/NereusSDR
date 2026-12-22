@@ -2644,6 +2644,9 @@ public:
     bool canSetDiversityAutoNull() const;
     bool diversityAutoNull() const { return m_diversityAutoNull; }
     void setDiversityAutoNull(bool enabled);
+    QString diversityAutoNullStatus() const;
+    void applyStationDiversityState(const QString& state);
+    void setStationDiversityController(const QString& device);
 
     /// R-R3-40: the DSP load of the slice with this ID over the latest
     /// ReceiverDspLoadSampler::kSampleIntervalMs interval, or nullopt when
@@ -6988,6 +6991,8 @@ public slots:
 
 signals:
     void diversityStateChanged(const QString& state);
+    void stationAutoNullRequested(bool enabled, int sliceId, qint64 revision,
+                                  qint64 incarnation, qint64 controlRevision);
     // Radio speaker (R-SPK-11).
     void radioSpeakerVolumeChanged(int volume);
     void radioSpeakerMutedChanged(bool muted);
@@ -8268,7 +8273,7 @@ public:
     bool diversityActive() const;
     bool diversityPairAssigned() const;
     QString diversityState() const;
-    QString diversityStateForPeer(bool includePattern) const;
+    QString diversityStateForPeer(bool includePattern, bool includeAutoNull = false) const;
     quint64 diversityStateRevision() const { return m_diversityStateRevision; }
     /// Fixed station requester, synchronous on a Local model's thread.
     /// Does not create a host, listener, network identity or session.
@@ -8312,6 +8317,9 @@ public:
     /// external-diversity slot.
     void configureExternalDiversityRotation(const SliceModel* target);
     void updateDiversityAutoNull(const SliceModel* target, bool restart = false);
+    void sampleAutoNull();
+    bool autoNullPairReady() const;
+    void commitAutoNull(bool enabled);
 
     // Phase 3F Sub-Epic I Task 7b: publish a computed assignment onto the
     // client-side model. Routes each stream's hardware DDC to its logical
@@ -9199,6 +9207,11 @@ private:
     QByteArray m_diversityStateShape;
     bool m_externalDiversityRouteActive{false};
     bool m_diversityAutoNull{false}; // Session only. Retained through a PS pause.
+    QString m_stationDiversityState;
+    QString m_stationDiversityController;
+    int m_autoNullState{0};
+    bool m_autoNullPollPending{false};
+    quint64 m_autoNullGeneration{0};
     int m_externalDiversityRateHz{0};
     // R-R3-39: bumped by every route start and stop, so a lane answer about
     // an older start is ignored.
