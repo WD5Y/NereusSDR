@@ -159,6 +159,7 @@
 #include "core/AppSettings.h"
 #include "core/BoardCapabilities.h"
 #include "core/platform/HybridCpu.h"
+#include "core/platform/ProcessPriority.h"
 #include "core/PureSignal.h"
 #include "core/StepAttenuatorController.h"
 #include "core/StepAttenuatorFacade.h"
@@ -979,6 +980,44 @@ void GeneralOptionsPage::buildOptionsGroup()
     pcoreHint->setStyleSheet(QStringLiteral(
         "QLabel { color: #8090a0; font-size: 10px; background: transparent; }"));
     vbox->addWidget(pcoreHint);
+
+    // Optional high CPU/GPU scheduling priority.  Persisted per computer
+    // as GeneralHighPriority; main.cpp reapplies it at startup, and the
+    // toggle applies or restores it live.  High is the highest safe CPU
+    // class and WDDM GPU scheduling class; Realtime is deliberately not
+    // used because it can starve audio and display drivers.
+    m_chkHighPriority = new QCheckBox(
+        tr("Highest CPU and GPU priority (best NereusSDR performance)"), group);
+    m_chkHighPriority->setObjectName(QStringLiteral("chkGeneralHighPriority"));
+    m_chkHighPriority->setProperty("nereusSetupId", "general.options.highPriority");
+    const QString highPriorityTooltip = tr(
+        "Runs NereusSDR at the highest safe scheduling priority for both the "
+        "CPU and GPU. Windows uses the High CPU class and the High WDDM GPU "
+        "scheduling class; Realtime is not used because it can starve audio "
+        "and display drivers. Turn off if other applications become sluggish.");
+    m_chkHighPriority->setToolTip(highPriorityTooltip);
+    const bool highPriorityOn =
+        AppSettings::instance().value(QStringLiteral("GeneralHighPriority"),
+                                      QStringLiteral("False")).toString()
+        == QStringLiteral("True");
+    m_chkHighPriority->setChecked(highPriorityOn);
+    connect(m_chkHighPriority, &QCheckBox::toggled, this,
+            [this, highPriorityTooltip](bool on) {
+        AppSettings::instance().setValue(
+            QStringLiteral("GeneralHighPriority"),
+            on ? QStringLiteral("True") : QStringLiteral("False"));
+        const NereusSDR::ProcessPriorityStatus status =
+            NereusSDR::setHighProcessPriority(on);
+        if (on && (!status.cpuHigh || (status.gpuSupported && !status.gpuHigh))) {
+            m_chkHighPriority->setToolTip(status.detail);
+        } else if (on) {
+            m_chkHighPriority->setToolTip(highPriorityTooltip
+                                          + QLatin1Char('\n') + status.detail);
+        } else {
+            m_chkHighPriority->setToolTip(highPriorityTooltip);
+        }
+    });
+    vbox->addWidget(m_chkHighPriority);
 
     // Thetis's TX audio check / TX-N console button (Setup > Audio >
     // Recording in Thetis). Runs the TX chain locally with no RF, so EQ,

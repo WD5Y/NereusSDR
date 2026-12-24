@@ -25,6 +25,7 @@
 #include "core/audio/RealtimeAudioPriority.h"
 #include "core/RadioConnection.h"
 #include "core/platform/HybridCpu.h"
+#include "core/platform/ProcessPriority.h"
 #include "core/mmio/ExternalVariableEngine.h"
 #include "core/station/StationHandover.h"
 
@@ -395,6 +396,20 @@ int main(int argc, char* argv[])
             qInfo() << "Intel P-Core enable:" << pcoreMessage;
         } else {
             qWarning() << "Intel P-Core enable:" << pcoreMessage;
+        }
+    }
+
+    // Setup > General > Options: optional high CPU and GPU scheduling
+    // priority for this desktop process, persisted as GeneralHighPriority.
+    if (NereusSDR::AppSettings::instance()
+            .value(QStringLiteral("GeneralHighPriority"), QStringLiteral("False"))
+            .toString() == QStringLiteral("True")) {
+        const NereusSDR::ProcessPriorityStatus priority =
+            NereusSDR::setHighProcessPriority(true);
+        if (priority.cpuHigh && (!priority.gpuSupported || priority.gpuHigh)) {
+            qInfo().noquote() << "High CPU/GPU priority:" << priority.detail;
+        } else {
+            qWarning().noquote() << "High CPU/GPU priority:" << priority.detail;
         }
     }
 

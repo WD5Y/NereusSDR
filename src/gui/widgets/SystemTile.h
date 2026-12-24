@@ -37,8 +37,9 @@ public:
     void setPaTempCelsius(double celsius);
     void clearPaTemp();
     void setCpuPercent(double percent);
-    /// GPU utilization for this process, or a negative value to hide the
-    /// reading (non-Windows, or counters unavailable).
+    /// GPU utilization for this process, or a negative/NaN value to show
+    /// "NA" while the CPU handles rendering (no GPU detected, or counters
+    /// unavailable). The GPU badge is always visible.
     void setGpuPercent(double percent);
 
     /// "PA" on most boards, "PSU" on the ANAN-G2E supply_volts path.

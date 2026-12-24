@@ -2,6 +2,26 @@
 
 ## [2026.12.21] - 2026-12-21
 
+### Follow-up 2026-12-24
+
+- **Highest CPU and GPU priority option:** Setup > General > Options adds
+  **Highest CPU and GPU priority (best NereusSDR performance)**
+  (`GeneralHighPriority`, applied at app startup and live on toggle). On
+  Windows it raises the process to the High CPU priority class and the High
+  WDDM GPU scheduling class (the highest safe classes below Realtime) and
+  restores the previous classes when unchecked. Settings live in this
+  computer's settings; the Core daemon is unchanged.
+- **GPU badge shows NA without a GPU:** the console/status tile's GPU badge is
+  always visible. When no hardware GPU is detected (or the process has no GPU
+  engine activity, so rendering is on the CPU), it shows `NA` instead of
+  hiding or showing 0%; with a GPU it continues to show this process's busiest
+  engine utilization.
+- **All four NNR models at every selection point:** DSP > NR now expands NNR
+  into **NNR Voice Standard**, **NNR Voice Premium**, **NNR CW Standard**, and
+  **NNR CW Premium**, matching the Model selector in Setup > DSP > NNR and the
+  VFO flag's NNR popup. The NNR Model Files dialog labels its two replaceable
+  voice slots **Voice Standard model** and **Voice Premium model**.
+
 ### WD5Y overlay
 
 - **2026.12.21-wd5y: reviewed J.J. Boyd upstream branches and retained the

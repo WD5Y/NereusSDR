@@ -131,6 +131,11 @@ Check-Contains "src/gui/widgets/VfoWidget.cpp" "followWheelDigit" "VFO wheel-dig
 Check-Contains "src/gui/widgets/VfoWidget.cpp" "muteChanged" "VFO mute/audio icon"
 Check-Contains "src/gui/MainWindow.cpp" "readGpuPercent" "GPU usage readout"
 Check-Contains "src/gui/widgets/SystemTile.cpp" "setGpuPercent" "GPU tile row"
+Check-Contains "src/gui/widgets/SystemTile.cpp" "No GPU detected" "GPU badge NA without GPU"
+Check-Exists "src/core/platform/ProcessPriority.cpp" "High CPU/GPU priority option"
+Check-Contains "src/core/platform/ProcessPriority.cpp" "HIGH_PRIORITY_CLASS" "Windows High CPU priority"
+Check-Contains "src/gui/setup/GeneralOptionsPage.cpp" "chkGeneralHighPriority" "High priority checkbox"
+Check-Contains "src/gui/MainWindow.cpp" "nnrModelMenuEntries" "Four NNR menu model entries"
 Check-Exists "src/gui/SystemUsageDialog.cpp" "process CPU/GPU usage window"
 Check-Exists "src/core/platform/HybridCpu.cpp" "Intel P-core support"
 

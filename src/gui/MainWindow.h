@@ -765,8 +765,14 @@ public:
     // shown; a VFO flag click shows its own.
     static QString applyNrMenuChoice(SliceModel* slice, NereusSDR::NrSlot slot);
     // R-R3-49, Sub-epic C-1 (tx-followup-4): the DSP > NR menu's entries
-    // (label, slot) in order. BNR is not among them.
+    // (label, slot) in order. BNR is not among them.  The NNR slot expands
+    // to the four model actions from nnrModelMenuEntries().
     static QList<std::pair<QString, NereusSDR::NrSlot>> nrMenuEntries();
+    // The four NNR model choices (label, model slot) in table order, so the
+    // DSP > NR menu offers the same full four-model suite as the NNR Model
+    // selector in Setup and the VFO flag's NNR popup.
+    static QList<std::pair<QString, int>> nnrModelMenuEntries();
+    static constexpr int kNnrModelActionDataBase = 1000;
     static void refreshNoiseMenu(const RadioModel& model, const SliceModel* slice,
                                  QActionGroup& nr, QAction& anf, QAction& snb);
     // R-R3-43 / R-R3-44: the VAX page's note about the Core's receiver

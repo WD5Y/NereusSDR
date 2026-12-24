@@ -250,6 +250,8 @@ private:
     // Intel hybrid CPU option (Thetis chkGeneralPcoresOnly): keep the
     // process, including its audio callback threads, on the P-cores.
     QCheckBox* m_chkPcoresOnly{nullptr};
+    // Optional high CPU and GPU scheduling priority for this process.
+    QCheckBox* m_chkHighPriority{nullptr};
     // Thetis's TX audio check (TX/N): runs the TX chain with no RF; the
     // console button in the TX applet mirrors this option.
     QCheckBox* m_chkTxAudioCheck{nullptr};

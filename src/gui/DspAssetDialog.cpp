@@ -209,7 +209,11 @@ void DspAssetDialog::buildUi()
         auto* selectionGroup = new QGroupBox(tr("Model selection"), this);
         selectionGroup->setObjectName(QStringLiteral("nnrAssetSelectionGroup"));
         auto* form = new QFormLayout(selectionGroup);
-        const std::array<QString, 2> names{tr("Standard model"), tr("Premium model")};
+        // The asset store overrides the two voice NNR model slots (0 and 1).
+        // Use the full model names so the rows match the four-model selector
+        // in Setup > DSP > NNR and the VFO flag's NNR popup.
+        const std::array<QString, 2> names{tr("Voice Standard model"),
+                                           tr("Voice Premium model")};
         for (int slot = 0; slot < 2; ++slot) {
             auto* row = new QWidget(selectionGroup);
             auto* rowLayout = new QHBoxLayout(row);

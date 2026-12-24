@@ -2027,6 +2027,7 @@ warren@wpratt.com
 #endif
 #ifdef Q_OS_WIN
 #include <windows.h>
+#include <dxgi.h>
 #include <pdh.h>
 #include <pdhmsg.h>
 #endif
@@ -9531,7 +9532,17 @@ QList<std::pair<QString, NereusSDR::NrSlot>> MainWindow::nrMenuEntries()
     };
 }
 
-static constexpr int kNnrPremiumActionData = 1000;
+QList<std::pair<QString, int>> MainWindow::nnrModelMenuEntries()
+{
+    QList<std::pair<QString, int>> entries;
+    entries.reserve(static_cast<qsizetype>(ControlRanges::kNnrModels.size()));
+    for (std::size_t i = 0; i < ControlRanges::kNnrModels.size(); ++i) {
+        entries.emplace_back(
+            QStringLiteral("NNR %1").arg(QString::fromLatin1(ControlRanges::kNnrModels[i].label)),
+            static_cast<int>(i));
+    }
+    return entries;
+}
 
 void MainWindow::refreshNoiseMenu(const RadioModel& model, const SliceModel* slice,
                                   QActionGroup& nr, QAction& anf, QAction& snb)
@@ -9540,16 +9551,20 @@ void MainWindow::refreshNoiseMenu(const RadioModel& model, const SliceModel* sli
     const QString reason = bypass
         ? tr("Bypassed during RADE to protect the modem signal. Your settings are saved.")
         : QString();
+    const int modelCount = static_cast<int>(ControlRanges::kNnrModels.size());
     for (QAction* action : nr.actions()) {
         const int data = action->data().toInt();
-        if (data == kNnrPremiumActionData) {
+        if (data >= kNnrModelActionDataBase && data < kNnrModelActionDataBase + modelCount) {
+            const int modelSlot = data - kNnrModelActionDataBase;
             const QString cannot = bypass ? reason : model.nrCannotRunReason(NrSlot::NNR);
             const QSignalBlocker blocker(action);
             action->setChecked(slice && !bypass && slice->activeNr() == NrSlot::NNR
-                               && slice->nnrModelSlot() == 1);
+                               && slice->nnrModelSlot() == modelSlot);
             action->setEnabled(slice && cannot.isEmpty() && slice->nnrAvailable());
             action->setToolTip(cannot.isEmpty()
-                ? QStringLiteral("Neural noise reduction, premium model") : cannot);
+                ? tr("Neural noise reduction using the %1 model")
+                      .arg(QString::fromLatin1(ControlRanges::kNnrModels[modelSlot].label))
+                : cannot);
             continue;
         }
         const NrSlot slot = static_cast<NrSlot>(data);
@@ -9557,8 +9572,7 @@ void MainWindow::refreshNoiseMenu(const RadioModel& model, const SliceModel* sli
             && !slice->isReadOnlyListener();
         const QString cannot = bypass && !clearSaved ? reason : model.nrCannotRunReason(slot);
         const QSignalBlocker blocker(action);
-        bool checked = slice && (bypass ? NrSlot::Off : slice->activeNr()) == slot;
-        if (slot == NrSlot::NNR && !bypass) { checked = checked && slice->nnrModelSlot() == 0; }
+        const bool checked = slice && (bypass ? NrSlot::Off : slice->activeNr()) == slot;
         action->setChecked(checked);
         action->setEnabled(slice && cannot.isEmpty()
                            && (slot != NrSlot::NNR || slice->nnrAvailable()));
@@ -16695,25 +16709,56 @@ void MainWindow::buildMenuBar()
         m_nrGroup->setExclusive(true);
 
         using Slot = NereusSDR::NrSlot;
-        constexpr int kNnrPremiumActionData = 1000;
+        // A refused choice leaves the check on the reducer the receiver
+        // still runs, including the active NNR model slot.
+        const auto restoreChecks = [this](SliceModel* slice) {
+            for (QAction* action : m_nrGroup->actions()) {
+                QSignalBlocker blocker(action);
+                const int data = action->data().toInt();
+                const bool isNnrModel = data >= kNnrModelActionDataBase
+                    && data < kNnrModelActionDataBase
+                           + static_cast<int>(ControlRanges::kNnrModels.size());
+                const bool checked = isNnrModel
+                    ? (slice->activeNr() == Slot::NNR
+                       && data - kNnrModelActionDataBase == slice->nnrModelSlot())
+                    : data == static_cast<int>(slice->activeNr());
+                action->setChecked(checked);
+            }
+        };
         for (const auto& nr : nrMenuEntries()) {
             Slot slot = nr.second;
+            if (slot == Slot::NNR) {
+                // The NNR slot expands to the four WDSP model choices, using
+                // the same labels as the Model selector in Setup and the VFO
+                // flag's NNR popup instead of the old NNR / NNR-P pair.
+                for (const auto& model : nnrModelMenuEntries()) {
+                    const int modelSlot = model.second;
+                    QAction* a = nrMenu->addAction(model.first,
+                        this, [this, modelSlot, restoreChecks]() {
+                            SliceModel* slice = activeSliceForWindow();
+                            if (!slice) { return; }
+                            slice->setNnrModelSlot(modelSlot);
+                            const QString refused = applyNrMenuChoice(slice, Slot::NNR);
+                            if (slice->activeNr() != Slot::NNR) {
+                                restoreChecks(slice);
+                            }
+                            if (!refused.isEmpty()) {
+                                showToast(refused, ToastSeverity::Warning, 3000);
+                            }
+                        });
+                    a->setData(kNnrModelActionDataBase + modelSlot);
+                    a->setCheckable(true);
+                    m_nrGroup->addAction(a);
+                }
+                continue;
+            }
             QAction* a = nrMenu->addAction(nr.first,
-                this, [this, slot]() {
+                this, [this, slot, restoreChecks]() {
                     SliceModel* slice = activeSliceForWindow();
                     if (!slice) { return; }
-                    // Plain NNR is the standard model; NNR-P below selects
-                    // the premium one, so the two menu entries stay distinct.
-                    if (slot == Slot::NNR) { slice->setNnrModelSlot(0); }
                     const QString refused = applyNrMenuChoice(slice, slot);
-                    // Fix wave I3: a refused choice leaves the check on the
-                    // reducer the receiver still runs.
                     if (slice->activeNr() != slot) {
-                        for (QAction* action : m_nrGroup->actions()) {
-                            QSignalBlocker blocker(action);
-                            action->setChecked(action->data().toInt()
-                                               == static_cast<int>(slice->activeNr()));
-                        }
+                        restoreChecks(slice);
                     }
                     if (!refused.isEmpty()) {
                         showToast(refused, ToastSeverity::Warning, 3000);
@@ -16731,29 +16776,6 @@ void MainWindow::buildMenuBar()
         dspMenu->setToolTipsVisible(true);
         connect(dspMenu, &QMenu::aboutToShow, this, refreshNoise);
         connect(nrMenu, &QMenu::aboutToShow, this, refreshNoise);
-
-        // NNR-P: the same neural reducer on the premium model, listed right
-        // below NNR so the choice is one click instead of NNR + Model.
-        QAction* nnrPremium = nrMenu->addAction(
-            QStringLiteral("NNR-&P (Premium)"), this, [this] {
-                SliceModel* slice = activeSliceForWindow();
-                if (!slice) { return; }
-                slice->setNnrModelSlot(1);
-                const QString refused = applyNrMenuChoice(slice, Slot::NNR);
-                if (slice->activeNr() != Slot::NNR) {
-                    for (QAction* action : m_nrGroup->actions()) {
-                        QSignalBlocker blocker(action);
-                        action->setChecked(action->data().toInt()
-                                           == static_cast<int>(slice->activeNr()));
-                    }
-                }
-                if (!refused.isEmpty()) {
-                    showToast(refused, ToastSeverity::Warning, 3000);
-                }
-            });
-        nnrPremium->setData(kNnrPremiumActionData);
-        nnrPremium->setCheckable(true);
-        m_nrGroup->addAction(nnrPremium);
     }
 
     // Ã¢â€â‚¬Ã¢â€â‚¬ NB submenu Ã¢â‚¬â€ Off/NB/NB2 mutual exclusion Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
@@ -22242,12 +22264,57 @@ double MainWindow::readSystemCpuPercent()
                               / static_cast<double>(totalDelta));
 }
 
+#ifdef Q_OS_WIN
+namespace {
+// True when Windows exposes at least one non-software adapter.  A machine
+// with only the Microsoft Basic Render Driver has no GPU to drive the GPU
+// rendering path, so the console badge says NA while the CPU does the work.
+bool windowsHasHardwareGpu()
+{
+    static const bool present = [] {
+        IDXGIFactory1* factory = nullptr;
+        const HRESULT hr = CreateDXGIFactory1(
+            __uuidof(IDXGIFactory1), reinterpret_cast<void**>(&factory));
+        if (FAILED(hr) || factory == nullptr) {
+            return false;
+        }
+        bool found = false;
+        for (UINT i = 0;; ++i) {
+            IDXGIAdapter1* adapter = nullptr;
+            const HRESULT next = factory->EnumAdapters1(i, &adapter);
+            if (next == DXGI_ERROR_NOT_FOUND) {
+                break;
+            }
+            if (FAILED(next) || adapter == nullptr) {
+                continue;
+            }
+            DXGI_ADAPTER_DESC1 desc{};
+            if (SUCCEEDED(adapter->GetDesc1(&desc))
+                && (desc.Flags & DXGI_ADAPTER_FLAG_SOFTWARE) == 0
+                && desc.VendorId != 0) {
+                found = true;
+            }
+            adapter->Release();
+            if (found) {
+                break;
+            }
+        }
+        factory->Release();
+        return found;
+    }();
+    return present;
+}
+} // namespace
+#endif
+
 double MainWindow::readGpuPercent()
 {
 #ifdef Q_OS_WIN
     // Windows GPU Engine counters, the same source Task Manager's overall GPU
     // figure uses. Only this process's instances count, and the busiest engine
     // is reported (engines run in parallel, so a sum would exceed 100%).
+    // Without a hardware GPU the badge shows NA (CPU rendering).
+    if (!windowsHasHardwareGpu()) { return -1.0; }
     struct GpuCounters {
         PDH_HQUERY query{nullptr};
         PDH_HCOUNTER counter{nullptr};
@@ -22281,7 +22348,7 @@ double MainWindow::readGpuPercent()
     DWORD count = 0;
     PdhGetFormattedCounterArrayW(gpu.counter, PDH_FMT_DOUBLE,
                                  &bytes, &count, nullptr);
-    if (bytes == 0 || count == 0) { return 0.0; }
+    if (bytes == 0 || count == 0) { return -1.0; }
     QVector<BYTE> buffer(static_cast<int>(bytes));
     auto* items = reinterpret_cast<PDH_FMT_COUNTERVALUE_ITEM_W*>(buffer.data());
     if (PdhGetFormattedCounterArrayW(gpu.counter, PDH_FMT_DOUBLE,
@@ -22291,6 +22358,7 @@ double MainWindow::readGpuPercent()
 
     const QString pidTag = QStringLiteral("pid_%1_").arg(GetCurrentProcessId());
     double busiest = 0.0;
+    bool matched = false;
     for (DWORD i = 0; i < count; ++i) {
         const wchar_t* name = items[i].szName;
         if (name == nullptr
@@ -22302,9 +22370,12 @@ double MainWindow::readGpuPercent()
             && value.CStatus != PDH_CSTATUS_NEW_DATA) {
             continue;
         }
+        matched = true;
         busiest = std::max(busiest, value.doubleValue);
     }
-    return std::clamp(busiest, 0.0, 100.0);
+    // No GPU-engine instance for this process: it is not using the GPU
+    // (for example CPU-only rendering), so let the badge show NA.
+    return matched ? std::clamp(busiest, 0.0, 100.0) : -1.0;
 #else
     return -1.0;
 #endif

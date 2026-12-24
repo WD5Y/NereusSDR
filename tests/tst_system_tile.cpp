@@ -101,6 +101,21 @@ private slots:
         t.clearPaVolts();
         QVERIFY(!t.hasPaRow());
     }
+
+    // The GPU badge is always present.  Without a detected GPU (negative or
+    // NaN reading) it says NA because the CPU handles rendering then.
+    void gpuBadgeShowsNaWithoutGpu() {
+        SystemTile t;
+        QCOMPARE(t.gpuRowText(), QStringLiteral("NA"));
+        t.setGpuPercent(-1.0);
+        QCOMPARE(t.gpuRowText(), QStringLiteral("NA"));
+        t.setGpuPercent(qQNaN());
+        QCOMPARE(t.gpuRowText(), QStringLiteral("NA"));
+        t.setGpuPercent(37.4);
+        QCOMPARE(t.gpuRowText(), QStringLiteral("37%"));
+        t.setGpuPercent(-1.0);
+        QCOMPARE(t.gpuRowText(), QStringLiteral("NA"));
+    }
 };
 QTEST_MAIN(TstSystemTile)
 #include "tst_system_tile.moc"

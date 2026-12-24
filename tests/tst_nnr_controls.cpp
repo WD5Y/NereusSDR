@@ -15,6 +15,8 @@
 #include "models/RadioModel.h"
 #include "models/SliceModel.h"
 
+#include <algorithm>
+
 #include <QComboBox>
 #include <QApplication>
 #include <QDir>
@@ -83,6 +85,7 @@ private slots:
     void contextOpeningDoesNotEnableNnr();
     void refusedNrChoiceSnapsBackAndSaysWhy();
     void refusedNrChoiceIsShownOnceWhereItWasAsked();
+    void nnrMenuOffersAllFourModelsAcrossSelectionPoints();
     void radeBypassFollowsTheSelectedReceiverInTheDspMenu();
     void bindingStaysWithOpenerAndInvalidatesOnDestruction();
     void stationSessionChangeInvalidatesBinding();
@@ -571,6 +574,69 @@ void TestNnrControls::radeBypassFollowsTheSelectedReceiverInTheDspMenu()
     QCOMPARE(voice.activeNr(), NrSlot::NR2);
     QVERIFY(modem.anfEnabled());
     QVERIFY(modem.snbEnabled());
+}
+
+void TestNnrControls::nnrMenuOffersAllFourModelsAcrossSelectionPoints()
+{
+    // The DSP > NR menu offers the same four-label suite as the Model
+    // selector in Setup > DSP > NNR and the VFO flag's NNR popup.
+    const auto entries = MainWindow::nnrModelMenuEntries();
+    QCOMPARE(entries.size(), 4);
+    QCOMPARE(entries.size(), static_cast<qsizetype>(ControlRanges::kNnrModels.size()));
+    const int entryCount = static_cast<int>(entries.size());
+    for (int i = 0; i < entryCount; ++i) {
+        QCOMPARE(entries.at(i).second, i);
+        QCOMPARE(entries.at(i).first,
+                 QStringLiteral("NNR %1")
+                     .arg(QString::fromLatin1(ControlRanges::kNnrModels[std::size_t(i)].label)));
+    }
+    QCOMPARE(entries.at(0).first, QStringLiteral("NNR Voice Standard"));
+    QCOMPARE(entries.at(1).first, QStringLiteral("NNR Voice Premium"));
+    QCOMPARE(entries.at(2).first, QStringLiteral("NNR CW Standard"));
+    QCOMPARE(entries.at(3).first, QStringLiteral("NNR CW Premium"));
+    // The base placeholder also remains for callers that list reducer slots.
+    const auto slotEntries = MainWindow::nrMenuEntries();
+    QCOMPARE(slotEntries.size(), 8);
+    QVERIFY(std::any_of(slotEntries.cbegin(), slotEntries.cend(), [](const auto& entry) {
+        return entry.second == NrSlot::NNR;
+    }));
+
+    // Every model action reflects the selected model slot in refreshNoiseMenu.
+    RadioModel radio;
+    const int id = radio.addSlice();
+    SliceModel* slice = radio.sliceById(id);
+    QVERIFY(slice);
+    NnrDiagnostics diagnostics;
+    diagnostics.available = true;
+    diagnostics.ready = true;
+    diagnostics.rateSupported = true;
+    diagnostics.modelAvailable = {true, true, true, true};
+    slice->updateNnrDiagnostics(diagnostics);
+    QActionGroup nr(nullptr);
+    QAction anf(QStringLiteral("ANF"));
+    QAction snb(QStringLiteral("SNB"));
+    anf.setCheckable(true);
+    snb.setCheckable(true);
+    QVector<QAction*> modelActions;
+    for (int i = 0; i < entries.size(); ++i) {
+        auto* action = new QAction(entries.at(i).first, &nr);
+        action->setCheckable(true);
+        action->setData(MainWindow::kNnrModelActionDataBase + i);
+        nr.addAction(action);
+        modelActions.append(action);
+    }
+    for (int selected = 0; selected < entryCount; ++selected) {
+        slice->setNnrModelSlot(selected);
+        slice->setActiveNr(NrSlot::NNR);
+        MainWindow::refreshNoiseMenu(radio, slice, nr, anf, snb);
+        for (int i = 0; i < entryCount; ++i) {
+            QCOMPARE(modelActions.at(i)->isChecked(), i == selected);
+            QVERIFY2(modelActions.at(i)->isEnabled(),
+                     qPrintable(modelActions.at(i)->toolTip()));
+            QVERIFY(modelActions.at(i)->toolTip().contains(
+                QString::fromLatin1(ControlRanges::kNnrModels[std::size_t(i)].label)));
+        }
+    }
 }
 
 void TestNnrControls::refusedNrChoiceIsShownOnceWhereItWasAsked()

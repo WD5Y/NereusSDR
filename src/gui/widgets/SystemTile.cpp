@@ -21,6 +21,8 @@
 #include <QStringList>
 #include <QVBoxLayout>
 
+#include <cmath>
+
 namespace NereusSDR {
 
 SystemTile::SystemTile(QWidget* parent)
@@ -35,9 +37,9 @@ SystemTile::SystemTile(QWidget* parent)
     vbox->addWidget(m_paRow);
 
     m_cpuRow = new MetricLabel(QStringLiteral("CPU"), QStringLiteral("–"), this);
-    m_gpuRow = new MetricLabel(QStringLiteral("GPU"), QStringLiteral("--"), this);
-    m_gpuRow->setToolTip(tr("GPU utilization for this NereusSDR process"));
-    m_gpuRow->setVisible(false);
+    m_gpuRow = new MetricLabel(QStringLiteral("GPU"), QStringLiteral("NA"), this);
+    m_gpuRow->setToolTip(tr("No GPU detected — rendering is handled by the CPU"));
+    m_gpuRow->setVisible(true);
     // GPU sits beside CPU in the second row, so the tile stays two rows.
     auto* cpuGpuRow = new QWidget(this);
     auto* cpuGpuLayout = new QHBoxLayout(cpuGpuRow);
@@ -101,16 +103,17 @@ void SystemTile::setCpuPercent(double percent)
 
 void SystemTile::setGpuPercent(double percent)
 {
-    if (percent < 0.0) {
-        if (m_gpuRow->isVisible()) {
-            m_gpuRow->setVisible(false);
-        }
+    // No detected GPU (or no counters for a CPU-rendered process): keep
+    // the badge visible and say NA, because the CPU is doing the work then.
+    if (!std::isfinite(percent) || percent < 0.0) {
+        m_gpuRow->setVisible(true);
+        m_gpuRow->setValue(QStringLiteral("NA"));
+        m_gpuRow->setToolTip(tr("No GPU detected — rendering is handled by the CPU"));
         return;
     }
-    if (!m_gpuRow->isVisible()) {
-        m_gpuRow->setVisible(true);
-    }
+    m_gpuRow->setVisible(true);
     m_gpuRow->setValue(QString::asprintf("%.0f%%", percent));
+    m_gpuRow->setToolTip(tr("GPU utilization for this NereusSDR process"));
 }
 
 void SystemTile::setCpuRow(const CpuRowCycler::Row& row)

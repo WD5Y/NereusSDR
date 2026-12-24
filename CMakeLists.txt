@@ -3335,8 +3335,9 @@ function(nereus_apply_gui_deps target)
 
     if(WIN32)
         # The GPU load readout (SystemUsageDialog and MainWindow's
-        # readGpuPercent) uses the Performance Data Helper.
-        target_link_libraries(${target} PUBLIC pdh)
+        # readGpuPercent) uses the Performance Data Helper.  The GPU badge's
+        # hardware detection enumerates DXGI adapters (CreateDXGIFactory1).
+        target_link_libraries(${target} PUBLIC pdh dxgi)
     endif()
 
     nereus_apply_warnings(${target})
@@ -4360,6 +4361,8 @@ target_sources(NereusCore PRIVATE
     src/core/StageGuard.h
     src/core/audio/TxAudioRecorder.cpp
     src/core/platform/HybridCpu.cpp
+    src/core/platform/ProcessPriority.cpp
+    src/core/platform/ProcessPriority.h
     src/models/FrequencyMemoryStore.cpp
     src/models/RxEqModel.cpp
 )

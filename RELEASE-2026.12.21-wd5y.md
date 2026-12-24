@@ -41,3 +41,19 @@ not part of J.J. Boyd's upstream PRs; it remains in place in WD5Y 12.21:
 - Full WDSP 2.2.0 (version 220) and the full WD5Y overlay remain; overlay
   patch series, documentation, verify checks, local deploy tree, MSI, portable
   ZIP and local install move to 2026.12.21-wd5y.
+
+## Follow-up updates (2026-12-24)
+
+- **Highest CPU and GPU priority (Setup > General > Options):** an optional
+  persisted checkbox (`GeneralHighPriority`) raises NereusSDR to the Windows
+  High CPU priority class and High WDDM GPU scheduling class at startup and
+  live when toggled, restoring the prior classes when unchecked. Realtime is
+  deliberately not used because it can starve audio/display drivers.
+- **GPU badge NA on CPU-only systems:** the console GPU badge stays visible
+  and reads `NA` when no hardware GPU is detected or the process has no GPU
+  engine activity (CPU rendering), instead of disappearing or showing 0%.
+- **Four-model NNR selections everywhere:** DSP > NR now lists NNR Voice
+  Standard, NNR Voice Premium, NNR CW Standard and NNR CW Premium, matching
+  the Setup > DSP > NNR Model selector and the VFO flag's NNR popup. The NNR
+  Model Files dialog labels its replaceable slots Voice Standard model and
+  Voice Premium model.
