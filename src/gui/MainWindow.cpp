@@ -16,6 +16,10 @@
 //                 v2.10.4 dev19 host behavior by Richard Samphire (MW0LGE)
 //                 and Thetis contributors; integrated by J.J. Boyd (KG4VCF)
 //                 and contributors for the WD5Y overlay.
+//   2026-12-24 - The transmit audio meters follow the TX channel through
+//                every reconnect (RadioModel::txChannelChanged); they were
+//                bound once and stayed blank after the radio dropped. J.J.
+//                Boyd (KG4VCF), AI-assisted via Anthropic Claude Code.
 //   2026-12-17 - Blank Canvas: the applet controller pops an applet out of
 //                 the hidden Main Panel onto the canvas, Place Free
 //                 (setCanvasPopOut). Brian Sutton (W4KZO), AI-assisted via
@@ -2982,6 +2986,9 @@ MainWindow::~MainWindow()
         m_meterPoller->setMainPowerMeter(nullptr);
         m_meterPoller->setPaReadingsModel(nullptr);
         m_meterPoller->setRadioStatus(nullptr);
+        // Nor may the model's own disconnect reach the poller from there.
+        if (m_radioModel) { disconnect(m_radioModel, &RadioModel::txChannelChanged, m_meterPoller, nullptr); }
+        m_meterPoller->setTxChannel(nullptr);
     }
     if (m_radioModel && m_radioModel->meterPoller()==m_meterPoller) { m_radioModel->setMeterPoller(nullptr); }
     // Pan container plan: the containers go first, and each Panadapter item
@@ -14443,17 +14450,15 @@ void MainWindow::buildUI()
             } else {
                 qCWarning(lcMeter) << "MeterPoller: RxChannel 0 still null after WDSP init";
             }
-
-            // H.2 (Phase 3M-1a): wire TxChannel to MeterPoller for TX meters.
-            // TxChannel is valid after WDSP initialization via createTxChannel().
-            // Guard: txChannel() is null before initialization; null guard in
-            // pollTxMeters() handles the case where it isn't set yet.
-            if (TxChannel* txCh = m_radioModel->txChannel()) {
-                m_meterPoller->setTxChannel(txCh);
-                qCDebug(lcMeter) << "MeterPoller: TxChannel wired for TX meters";
-            }
         });
     });
+
+    // H.2 (Phase 3M-1a): wire TxChannel to MeterPoller for TX meters. Every
+    // connect builds a new TxChannel, and it can finish after the deferred
+    // pass above, so the poller follows the model's announcement of each one.
+    connect(m_radioModel, &RadioModel::txChannelChanged,
+            m_meterPoller, &MeterPoller::setTxChannel);
+    if (TxChannel* txCh = m_radioModel->txChannel()) { m_meterPoller->setTxChannel(txCh); }
 
     // Phase 3F Sub-Epic J Task 4: the container S-meter is attached to no
     // flag, so it must show the active slice, not always slice A. The
