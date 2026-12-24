@@ -1151,10 +1151,10 @@ index 000000000..937569984
 +remain untested. Keep parallel decoding out of the normal receive path.
 diff --git a/docs/architecture/2026-12-21-wdsp-2.2.0-upstream-integration-task.md b/docs/architecture/2026-12-21-wdsp-2.2.0-upstream-integration-task.md
 new file mode 100644
-index 000000000..4a002b2ad
+index 000000000..dbd3e6459
 --- /dev/null
 +++ b/docs/architecture/2026-12-21-wdsp-2.2.0-upstream-integration-task.md
-@@ -0,0 +1,172 @@
+@@ -0,0 +1,175 @@
 +# Separate task: bring J.J. Boyd's WDSP 2.2.0 integration changes into WD5Y
 +
 +Date opened: 2026-12-21
@@ -1190,8 +1190,11 @@ index 000000000..4a002b2ad
 +  signal and PureSignal-pause recovery), `a81e16ed3` (iOS station-contract
 +  tests adapted to the WD5Y surface and PureSignal wording), `cf14a5deb`
 +  (normal 48 kHz WDSP notch fixture, diversity-transition samples, setup
-+  tooltip), `ec2fff153` (remote playback backlog tracking), and
-+  `ae2fcd4b2` (live-bit-at-exit test coverage from `c4f1fbd6b`).
++  tooltip), `ec2fff153` (remote playback backlog tracking),
++  `ae2fcd4b2` (live-bit-at-exit test coverage from `c4f1fbd6b`),
++  `a5781a57d` (Windows test probes and static-build WDSP compatibility), and
++  `6b1748928` (WD5Y CFC/EQ dialog seeding/layout compatibility fixes and a
++  precise `rf_delay` timer so the TX channel cannot open early).
 +- **Retained:** complete WD5Y overlay, all WD5Y/Nereus WDSP extensions, and
 +  the fifth S-meter RX mode **Signal / Max Bin** (`SMeter_RxSelect = 4`).
 +

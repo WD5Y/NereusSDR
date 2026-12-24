@@ -292,7 +292,7 @@ index d8c860ac2..a68b41216 100644
      QComboBox*  m_rxLevelerMode{nullptr};
      QSpinBox*   m_rxLevelerTarget{nullptr};
 diff --git a/src/gui/setup/GeneralOptionsPage.cpp b/src/gui/setup/GeneralOptionsPage.cpp
-index a7c4dd57d..bd6401eeb 100644
+index a7c4dd57d..4d104fb2a 100644
 --- a/src/gui/setup/GeneralOptionsPage.cpp
 +++ b/src/gui/setup/GeneralOptionsPage.cpp
 @@ -99,6 +99,10 @@
@@ -306,7 +306,7 @@ index a7c4dd57d..bd6401eeb 100644
  // =================================================================
  
  //=================================================================
-@@ -147,17 +151,21 @@
+@@ -147,17 +151,22 @@
  //============================================================================================//
  
  #include "GeneralOptionsPage.h"
@@ -318,6 +318,7 @@ index a7c4dd57d..bd6401eeb 100644
  #include "core/AppSettings.h"
  #include "core/BoardCapabilities.h"
 +#include "core/platform/HybridCpu.h"
++#include "core/platform/ProcessPriority.h"
  #include "core/PureSignal.h"
  #include "core/StepAttenuatorController.h"
  #include "core/StepAttenuatorFacade.h"
@@ -328,7 +329,7 @@ index a7c4dd57d..bd6401eeb 100644
  #include "core/safety/BandPlanGuard.h"
  
  #include <algorithm>
-@@ -268,6 +276,9 @@ GeneralOptionsPage::GeneralOptionsPage(RadioModel* model, QWidget* parent)
+@@ -268,6 +277,9 @@ GeneralOptionsPage::GeneralOptionsPage(RadioModel* model, QWidget* parent)
                  syncPreventDifferentBandFromSetting();
                  refreshPreventDifferentBandAvailability();
              }
@@ -338,7 +339,7 @@ index a7c4dd57d..bd6401eeb 100644
          };
          connect(model, &RadioModel::stationSettingChanged, this, follow);
          connect(model, &RadioModel::transmitGateSettingChanged, this, follow);
-@@ -288,6 +299,9 @@ GeneralOptionsPage::GeneralOptionsPage(RadioModel* model, QWidget* parent)
+@@ -288,6 +300,9 @@ GeneralOptionsPage::GeneralOptionsPage(RadioModel* model, QWidget* parent)
                  syncPreventDifferentBandFromSetting();
                  refreshPreventDifferentBandAvailability();
              }
@@ -348,7 +349,7 @@ index a7c4dd57d..bd6401eeb 100644
          });
      }
  
-@@ -338,6 +352,11 @@ GeneralOptionsPage::GeneralOptionsPage(RadioModel* model, QWidget* parent)
+@@ -338,6 +353,11 @@ GeneralOptionsPage::GeneralOptionsPage(RadioModel* model, QWidget* parent)
          syncFromFacade();
          applyRadioHardwareAvailability();
      }
@@ -360,7 +361,7 @@ index a7c4dd57d..bd6401eeb 100644
  }
  
  void GeneralOptionsPage::setStationSettingsAvailable(bool available, const QString& reason)
-@@ -443,6 +462,16 @@ void GeneralOptionsPage::syncPreventDifferentBandFromSetting()
+@@ -443,6 +463,16 @@ void GeneralOptionsPage::syncPreventDifferentBandFromSetting()
      m_chkPreventTXonDifferentBandToRX->setChecked(RadioModel::preventTxOnDifferentBandSetting());
  }
  
@@ -377,7 +378,7 @@ index a7c4dd57d..bd6401eeb 100644
  void GeneralOptionsPage::refreshPreventDifferentBandAvailability()
  {
      if (!m_chkPreventTXonDifferentBandToRX) { return; }
-@@ -901,6 +930,114 @@ void GeneralOptionsPage::buildOptionsGroup()
+@@ -901,6 +931,152 @@ void GeneralOptionsPage::buildOptionsGroup()
      });
      vbox->addWidget(m_chkPreventTXonDifferentBandToRX);
  
@@ -430,6 +431,44 @@ index a7c4dd57d..bd6401eeb 100644
 +    pcoreHint->setStyleSheet(QStringLiteral(
 +        "QLabel { color: #8090a0; font-size: 10px; background: transparent; }"));
 +    vbox->addWidget(pcoreHint);
++
++    // Optional high CPU/GPU scheduling priority.  Persisted per computer
++    // as GeneralHighPriority; main.cpp reapplies it at startup, and the
++    // toggle applies or restores it live.  High is the highest safe CPU
++    // class and WDDM GPU scheduling class; Realtime is deliberately not
++    // used because it can starve audio and display drivers.
++    m_chkHighPriority = new QCheckBox(
++        tr("Highest CPU and GPU priority (best NereusSDR performance)"), group);
++    m_chkHighPriority->setObjectName(QStringLiteral("chkGeneralHighPriority"));
++    m_chkHighPriority->setProperty("nereusSetupId", "general.options.highPriority");
++    const QString highPriorityTooltip = tr(
++        "Runs NereusSDR at the highest safe scheduling priority for both the "
++        "CPU and GPU. Windows uses the High CPU class and the High WDDM GPU "
++        "scheduling class; Realtime is not used because it can starve audio "
++        "and display drivers. Turn off if other applications become sluggish.");
++    m_chkHighPriority->setToolTip(highPriorityTooltip);
++    const bool highPriorityOn =
++        AppSettings::instance().value(QStringLiteral("GeneralHighPriority"),
++                                      QStringLiteral("False")).toString()
++        == QStringLiteral("True");
++    m_chkHighPriority->setChecked(highPriorityOn);
++    connect(m_chkHighPriority, &QCheckBox::toggled, this,
++            [this, highPriorityTooltip](bool on) {
++        AppSettings::instance().setValue(
++            QStringLiteral("GeneralHighPriority"),
++            on ? QStringLiteral("True") : QStringLiteral("False"));
++        const NereusSDR::ProcessPriorityStatus status =
++            NereusSDR::setHighProcessPriority(on);
++        if (on && (!status.cpuHigh || (status.gpuSupported && !status.gpuHigh))) {
++            m_chkHighPriority->setToolTip(status.detail);
++        } else if (on) {
++            m_chkHighPriority->setToolTip(highPriorityTooltip
++                                          + QLatin1Char('\n') + status.detail);
++        } else {
++            m_chkHighPriority->setToolTip(highPriorityTooltip);
++        }
++    });
++    vbox->addWidget(m_chkHighPriority);
 +
 +    // Thetis's TX audio check / TX-N console button (Setup > Audio >
 +    // Recording in Thetis). Runs the TX chain locally with no RF, so EQ,
@@ -492,7 +531,7 @@ index a7c4dd57d..bd6401eeb 100644
      // ── Phase 3M-4 Task 11: PureSignal Info Bar checkboxes ─────────────────
      //
      // From Thetis setup.designer.cs:10567-10597 [v2.10.3.13] chkHideFeebackLevel:
-@@ -1018,6 +1155,23 @@ void GeneralOptionsPage::buildOptionsGroup()
+@@ -1018,6 +1194,23 @@ void GeneralOptionsPage::buildOptionsGroup()
          rateRow->addWidget(m_cpuMeterRateHz);
          rateRow->addStretch();
          vbox->addLayout(rateRow);
@@ -517,7 +556,7 @@ index a7c4dd57d..bd6401eeb 100644
  
      addContent(group);
 diff --git a/src/gui/setup/GeneralOptionsPage.h b/src/gui/setup/GeneralOptionsPage.h
-index 9b94c4b8c..6d2967034 100644
+index 9b94c4b8c..e6bb1fc62 100644
 --- a/src/gui/setup/GeneralOptionsPage.h
 +++ b/src/gui/setup/GeneralOptionsPage.h
 @@ -44,6 +44,9 @@
@@ -538,13 +577,15 @@ index 9b94c4b8c..6d2967034 100644
      // The shared gate of the Core's transmit-gate settings: usable where the
      // Core takes the change (this computer's own radio off the air with
      // nobody else holding transmit, or a Core at `version` that permits
-@@ -243,6 +247,13 @@ private:
+@@ -243,6 +247,15 @@ private:
      // Options group
      // From Thetis setup.designer.cs:9050-9059 [v2.10.3.13] (grpGeneralOptions)
      QCheckBox* m_chkPreventTXonDifferentBandToRX{nullptr};
 +    // Intel hybrid CPU option (Thetis chkGeneralPcoresOnly): keep the
 +    // process, including its audio callback threads, on the P-cores.
 +    QCheckBox* m_chkPcoresOnly{nullptr};
++    // Optional high CPU and GPU scheduling priority for this process.
++    QCheckBox* m_chkHighPriority{nullptr};
 +    // Thetis's TX audio check (TX/N): runs the TX chain with no RF; the
 +    // console button in the TX applet mirrors this option.
 +    QCheckBox* m_chkTxAudioCheck{nullptr};

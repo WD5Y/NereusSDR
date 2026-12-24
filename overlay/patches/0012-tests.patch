@@ -15507,6 +15507,85 @@ index 9b607d9ab..0174ebddd 100644
          // The lock comes back at the same SNR and offset: the Core sends
          // only the sync, and the flag shows the lock with both again.
          coreSlice->setRadeSynced(true);
+diff --git a/tests/tst_general_setup_options.cpp b/tests/tst_general_setup_options.cpp
+index a4289b6f3..418f9b890 100644
+--- a/tests/tst_general_setup_options.cpp
++++ b/tests/tst_general_setup_options.cpp
+@@ -10,6 +10,9 @@
+ #include <QtTest>
+ #include <QGroupBox>
+ #include <QCheckBox>
++#include <QScopeGuard>
++#include "core/AppSettings.h"
++#include "core/platform/ProcessPriority.h"
+ #include "gui/setup/GeneralOptionsPage.h"
+ 
+ using namespace NereusSDR;
+@@ -19,6 +22,7 @@ class TestGeneralSetupOptions : public QObject
+     Q_OBJECT
+ private slots:
+     void preventTxOnDifferentBand_present_unchecked();
++    void highPriorityOption_presentPersistsAndApplies();
+ };
+ 
+ void TestGeneralSetupOptions::preventTxOnDifferentBand_present_unchecked()
+@@ -36,5 +40,56 @@ void TestGeneralSetupOptions::preventTxOnDifferentBand_present_unchecked()
+     QVERIFY2(!chk->toolTip().isEmpty(), "chkPreventTXonDifferentBandToRX must have a tooltip");
+ }
+ 
++void TestGeneralSetupOptions::highPriorityOption_presentPersistsAndApplies()
++{
++    AppSettings& settings = AppSettings::instance();
++    const QString key = QStringLiteral("GeneralHighPriority");
++    const bool hadKey = settings.contains(key);
++    const QVariant oldValue = settings.value(key);
++    const auto cleanup = qScopeGuard([&settings, &key, hadKey, oldValue] {
++        NereusSDR::setHighProcessPriority(false);
++        if (hadKey) {
++            settings.setValue(key, oldValue);
++        } else {
++            settings.remove(key);
++        }
++    });
++    settings.setValue(key, QStringLiteral("False"));
++
++    GeneralOptionsPage page(/*model=*/nullptr);
++    auto* group = page.findChild<QGroupBox*>("grpGeneralOptions");
++    QVERIFY2(group, "grpGeneralOptions not found");
++    auto* chk = group->findChild<QCheckBox*>("chkGeneralHighPriority");
++    QVERIFY2(chk, "chkGeneralHighPriority not found in General Options");
++    QCOMPARE(chk->property("nereusSetupId").toString(),
++             QStringLiteral("general.options.highPriority"));
++    QVERIFY(!chk->isChecked());
++    QVERIFY2(chk->toolTip().contains(QStringLiteral("CPU"))
++                 && chk->toolTip().contains(QStringLiteral("GPU")),
++             "high priority option tooltip must name both CPU and GPU");
++
++    chk->setChecked(true);
++    QCOMPARE(settings.value(key).toString(), QStringLiteral("True"));
++#ifdef Q_OS_WIN
++    const NereusSDR::ProcessPriorityStatus status =
++        NereusSDR::queryProcessPriorityStatus();
++    QVERIFY2(status.cpuHigh, qPrintable(status.detail));
++    if (status.gpuSupported) {
++        QVERIFY2(status.gpuHigh, qPrintable(status.detail));
++    }
++#endif
++
++    chk->setChecked(false);
++    QCOMPARE(settings.value(key).toString(), QStringLiteral("False"));
++#ifdef Q_OS_WIN
++    const NereusSDR::ProcessPriorityStatus cleared =
++        NereusSDR::queryProcessPriorityStatus();
++    QVERIFY2(!cleared.cpuHigh, qPrintable(cleared.detail));
++    if (cleared.gpuSupported) {
++        QVERIFY2(!cleared.gpuHigh, qPrintable(cleared.detail));
++    }
++#endif
++}
++
+ QTEST_MAIN(TestGeneralSetupOptions)
+ #include "tst_general_setup_options.moc"
 diff --git a/tests/tst_hf_auto.cpp b/tests/tst_hf_auto.cpp
 new file mode 100644
 index 000000000..28011c88a
@@ -20628,10 +20707,19 @@ index 000000000..d9c4642f7
 +QTEST_GUILESS_MAIN(TstNewSliceBandNotice)
 +#include "tst_new_slice_band_notice.moc"
 diff --git a/tests/tst_nnr_controls.cpp b/tests/tst_nnr_controls.cpp
-index 50719d74b..22d197d4b 100644
+index 50719d74b..57a78396c 100644
 --- a/tests/tst_nnr_controls.cpp
 +++ b/tests/tst_nnr_controls.cpp
-@@ -78,10 +78,12 @@ class TestNnrControls final : public QObject
+@@ -15,6 +15,8 @@
+ #include "models/RadioModel.h"
+ #include "models/SliceModel.h"
+ 
++#include <algorithm>
++
+ #include <QComboBox>
+ #include <QApplication>
+ #include <QDir>
+@@ -78,10 +80,13 @@ class TestNnrControls final : public QObject
  private slots:
      void editsAllNineAcceptedPropertiesWithFractionalPrecision();
      void refusedEditSnapsBackToAcceptedReadback();
@@ -20640,11 +20728,12 @@ index 50719d74b..22d197d4b 100644
      void contextOpeningDoesNotEnableNnr();
      void refusedNrChoiceSnapsBackAndSaysWhy();
      void refusedNrChoiceIsShownOnceWhereItWasAsked();
++    void nnrMenuOffersAllFourModelsAcrossSelectionPoints();
 +    void radeBypassFollowsTheSelectedReceiverInTheDspMenu();
      void bindingStaysWithOpenerAndInvalidatesOnDestruction();
      void stationSessionChangeInvalidatesBinding();
      void diagnosticActionIsTemporaryAndRequiresReadyRuntime();
-@@ -124,6 +126,29 @@ void TestNnrControls::wrappedDiagnosticsRemainReadable()
+@@ -124,6 +129,29 @@ void TestNnrControls::wrappedDiagnosticsRemainReadable()
          .arg(status->height()).arg(required)));
  }
  
@@ -20674,7 +20763,7 @@ index 50719d74b..22d197d4b 100644
  void TestNnrControls::measuredWarningRetainsSelectionAndOffersExplicitActions()
  {
      SliceModel slice(0);
-@@ -446,7 +471,9 @@ void TestNnrControls::contextOpeningDoesNotEnableNnr()
+@@ -446,7 +474,9 @@ void TestNnrControls::contextOpeningDoesNotEnableNnr()
  
      QCOMPARE(slice.activeNr(), NrSlot::Off);
      QCOMPARE(selectionSpy.count(), 0);
@@ -20685,7 +20774,7 @@ index 50719d74b..22d197d4b 100644
  }
  
  // Fix wave I3: a noise reducer the receiver refuses (NR3 on a Core with no
-@@ -490,6 +517,62 @@ void TestNnrControls::refusedNrChoiceSnapsBackAndSaysWhy()
+@@ -490,6 +520,125 @@ void TestNnrControls::refusedNrChoiceSnapsBackAndSaysWhy()
  // that was clicked. A choice from the DSP > NR menu is answered by the menu
  // (the text it returns for its notice) and not by the VFO flag as well; a
  // flag click is answered at the flag. Both in plain words.
@@ -20743,6 +20832,69 @@ index 50719d74b..22d197d4b 100644
 +    QCOMPARE(voice.activeNr(), NrSlot::NR2);
 +    QVERIFY(modem.anfEnabled());
 +    QVERIFY(modem.snbEnabled());
++}
++
++void TestNnrControls::nnrMenuOffersAllFourModelsAcrossSelectionPoints()
++{
++    // The DSP > NR menu offers the same four-label suite as the Model
++    // selector in Setup > DSP > NNR and the VFO flag's NNR popup.
++    const auto entries = MainWindow::nnrModelMenuEntries();
++    QCOMPARE(entries.size(), 4);
++    QCOMPARE(entries.size(), static_cast<qsizetype>(ControlRanges::kNnrModels.size()));
++    const int entryCount = static_cast<int>(entries.size());
++    for (int i = 0; i < entryCount; ++i) {
++        QCOMPARE(entries.at(i).second, i);
++        QCOMPARE(entries.at(i).first,
++                 QStringLiteral("NNR %1")
++                     .arg(QString::fromLatin1(ControlRanges::kNnrModels[std::size_t(i)].label)));
++    }
++    QCOMPARE(entries.at(0).first, QStringLiteral("NNR Voice Standard"));
++    QCOMPARE(entries.at(1).first, QStringLiteral("NNR Voice Premium"));
++    QCOMPARE(entries.at(2).first, QStringLiteral("NNR CW Standard"));
++    QCOMPARE(entries.at(3).first, QStringLiteral("NNR CW Premium"));
++    // The base placeholder also remains for callers that list reducer slots.
++    const auto slotEntries = MainWindow::nrMenuEntries();
++    QCOMPARE(slotEntries.size(), 8);
++    QVERIFY(std::any_of(slotEntries.cbegin(), slotEntries.cend(), [](const auto& entry) {
++        return entry.second == NrSlot::NNR;
++    }));
++
++    // Every model action reflects the selected model slot in refreshNoiseMenu.
++    RadioModel radio;
++    const int id = radio.addSlice();
++    SliceModel* slice = radio.sliceById(id);
++    QVERIFY(slice);
++    NnrDiagnostics diagnostics;
++    diagnostics.available = true;
++    diagnostics.ready = true;
++    diagnostics.rateSupported = true;
++    diagnostics.modelAvailable = {true, true, true, true};
++    slice->updateNnrDiagnostics(diagnostics);
++    QActionGroup nr(nullptr);
++    QAction anf(QStringLiteral("ANF"));
++    QAction snb(QStringLiteral("SNB"));
++    anf.setCheckable(true);
++    snb.setCheckable(true);
++    QVector<QAction*> modelActions;
++    for (int i = 0; i < entries.size(); ++i) {
++        auto* action = new QAction(entries.at(i).first, &nr);
++        action->setCheckable(true);
++        action->setData(MainWindow::kNnrModelActionDataBase + i);
++        nr.addAction(action);
++        modelActions.append(action);
++    }
++    for (int selected = 0; selected < entryCount; ++selected) {
++        slice->setNnrModelSlot(selected);
++        slice->setActiveNr(NrSlot::NNR);
++        MainWindow::refreshNoiseMenu(radio, slice, nr, anf, snb);
++        for (int i = 0; i < entryCount; ++i) {
++            QCOMPARE(modelActions.at(i)->isChecked(), i == selected);
++            QVERIFY2(modelActions.at(i)->isEnabled(),
++                     qPrintable(modelActions.at(i)->toolTip()));
++            QVERIFY(modelActions.at(i)->toolTip().contains(
++                QString::fromLatin1(ControlRanges::kNnrModels[std::size_t(i)].label)));
++        }
++    }
 +}
 +
  void TestNnrControls::refusedNrChoiceIsShownOnceWhereItWasAsked()
@@ -32765,7 +32917,7 @@ index 15893dca1..1ae905573 100644
          QVERIFY(tools.contains(QStringLiteral("rotor")));
          QCOMPARE(tools.value(QStringLiteral("rotor")), false);
 diff --git a/tests/tst_system_tile.cpp b/tests/tst_system_tile.cpp
-index 996186b18..68f03233e 100644
+index 996186b18..e0be2210b 100644
 --- a/tests/tst_system_tile.cpp
 +++ b/tests/tst_system_tile.cpp
 @@ -1,4 +1,8 @@
@@ -32777,7 +32929,7 @@ index 996186b18..68f03233e 100644
  #include <QtTest/QtTest>
  #include "core/PaTempUnit.h"
  #include "gui/widgets/SystemTile.h"
-@@ -84,6 +88,19 @@ private slots:
+@@ -84,6 +88,34 @@ private slots:
          t.setPaVolts(13.4);
          QCOMPARE(t.paLabel(), QStringLiteral("PSU"));
      }
@@ -32793,6 +32945,21 @@ index 996186b18..68f03233e 100644
 +        QCOMPARE(t.paRowText(), QStringLiteral("13.8V"));
 +        t.clearPaVolts();
 +        QVERIFY(!t.hasPaRow());
++    }
++
++    // The GPU badge is always present.  Without a detected GPU (negative or
++    // NaN reading) it says NA because the CPU handles rendering then.
++    void gpuBadgeShowsNaWithoutGpu() {
++        SystemTile t;
++        QCOMPARE(t.gpuRowText(), QStringLiteral("NA"));
++        t.setGpuPercent(-1.0);
++        QCOMPARE(t.gpuRowText(), QStringLiteral("NA"));
++        t.setGpuPercent(qQNaN());
++        QCOMPARE(t.gpuRowText(), QStringLiteral("NA"));
++        t.setGpuPercent(37.4);
++        QCOMPARE(t.gpuRowText(), QStringLiteral("37%"));
++        t.setGpuPercent(-1.0);
++        QCOMPARE(t.gpuRowText(), QStringLiteral("NA"));
 +    }
  };
  QTEST_MAIN(TstSystemTile)

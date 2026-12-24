@@ -2,7 +2,7 @@
 
 Base: `9cf603d51`
 WD5Y tree: `HEAD`
-Generated: 2026-12-21 21:21
+Generated: 2026-12-24 10:57
 
 Apply in filename order with `git apply --3way` (or `overlay/apply.ps1`).
 
@@ -16,10 +16,10 @@ Apply in filename order with `git apply --3way` (or `overlay/apply.ps1`).
 | 6 | `0006-rx-tx-applets.patch` | 0006 `rx-tx-applets` | 15 |
 | 7 | `0007-audio-and-dsp.patch` | 0007 `audio-and-dsp` | 32 |
 | 8 | `0008-chrome-and-status.patch` | 0008 `chrome-and-status` | 19 |
-| 9 | `0009-models-and-core.patch` | 0009 `models-and-core` | 206 |
+| 9 | `0009-models-and-core.patch` | 0009 `models-and-core` | 208 |
 | 10 | `0010-meters-and-presets.patch` | 0010 `meters-and-presets` | 23 |
 | 11 | `0011-setup-and-dialogs.patch` | 0011 `setup-and-dialogs` | 33 |
-| 12 | `0012-tests.patch` | 0012 `tests` | 383 |
+| 12 | `0012-tests.patch` | 0012 `tests` | 384 |
 | 13 | `0013-third-party.patch` | 0013 `third-party` | 214 |
 | 14 | `0014-docs.patch` | 0014 `docs` | 56 |
-| 15 | `0015-misc-gui-and-root.patch` | 0015 `misc-gui-and-root` | 292 |
+| 15 | `0015-misc-gui-and-root.patch` | 0015 `misc-gui-and-root` | 293 |
