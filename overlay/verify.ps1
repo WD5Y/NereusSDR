@@ -166,7 +166,24 @@ Check-Contains "overlay/README.md" "WD5Y overlay addition: PureSignal 3.0 fine-t
 Check-Contains "overlay/README.md" "Warren Pratt, NR0V" "overlay README WDSP credit"
 Check-Contains "CHANGELOG.md" "WD5Y overlay integration" "CHANGELOG PS fine-tuning attribution"
 Check-Contains "RELEASE-2026.12.21-wd5y.md" "PureSignal 3.0 fine-tuning (2026-12-24)" "release note PS fine-tuning attribution"
+Check-Contains "RELEASE-2026.12.24-wd5y.md" "PureSignal 3.0 fine-tuning" "2026.12.24 release note PS fine-tuning attribution"
+Check-Contains "RELEASE-2026.12.24-wd5y.md" "manual/auto Auto-tune IMD3" "2026.12.24 release note auto-tune feature"
 Check-Contains "tests/tst_puresignal_hardware_peak.cpp" "tuningSettersReachNativeEngineAndResetToStock" "native PS tuning setter test"
+
+# --- WD5Y overlay addition: manual/auto Auto-tune IMD3 (bench two-tone) -----
+Check-Contains "src/models/PureSignalSettings.h" "imd3AutoTuneEnabled" "PS auto-tune persisted setting"
+Check-Contains "src/models/PureSignalSettings.cpp" "Imd3AutoTuneEnabled" "PS auto-tune persistence key"
+Check-Contains "src/core/session/MirrorPolicy.cpp" "imd3AutoTuneEnabled" "PS auto-tune mirror policy"
+Check-Contains "src/core/PureSignal.h" "reportImd3Measurement" "PS auto-tune measurement entry"
+Check-Contains "src/core/PureSignal.cpp" "IMD3 auto-tune: calibrating" "PS auto-tune bounded sweep state"
+Check-Contains "src/core/PureSignal.cpp" "baseline tuning restored" "PS auto-tune baseline restore"
+Check-Contains "src/core/PureSignal.cpp" "setImd3AutoTuneLocalGate" "PS auto-tune local-only gate"
+Check-Contains "src/gui/MainWindow.cpp" "reportImd3Measurement" "PS auto-tune measurement forwarding"
+Check-Contains "src/gui/PsForm.cpp" "chkPSImd3AutoTune" "PS auto-tune window control"
+Check-Contains "src/gui/PsForm.cpp" "lblPSImd3AutoTuneStatus" "PS auto-tune status label"
+Check-Contains "tests/tst_puresignal_coordinator.cpp" "imd3AutoTune_sweepsCandidatesAppliesBestAndKeepsAutoCalPreference" "PS auto-tune sweep test"
+Check-Contains "tests/tst_psform.cpp" "imd3AutoTuneControlRoundTripsManualAutoAndCancelsSweep" "PS auto-tune form control test"
+Check-Contains "tests/tst_ps3_settings_persistence.cpp" "imd3AutoTuneEnabled" "PS auto-tune persistence test"
 
 # --- EQ / CFC / guards / Power Hold ----------------------------------------
 Check-Contains "src/gui/applets/RxEqDialog.cpp" "setSpectrumSamples" "RX EQ live waveform"
@@ -253,16 +270,18 @@ Check-Contains "src/models/RadioModel.cpp" "m_txAudioCheckMuteSaved" "TX/N RX mu
 Check-Contains "src/gui/MainWindow.cpp" "scheduleAutoConnectRetry" "auto-connect retry"
 Check-Contains "src/models/RadioModel.cpp" "withDiscoveredWireFacts" "Anvelina wire facts"
 
-# --- 2026.12.21 release version and packaging ------------------------------
-Check-Contains "CMakeLists.txt" "VERSION 2026.12.21" "CMake project version 2026.12.21"
-Check-Contains "CMakeLists.txt" "2026.12.21-wd5y" "Display version 2026.12.21-wd5y"
-Check-Contains "packaging/windows/build-msi.ps1" '"2026.12.21"' "MSI release version 2026.12.21"
-Check-Contains "packaging/windows/build-msi.ps1" '"1.12.21.0"' "MSI product version 1.12.21.0"
-Check-Contains "packaging/windows/build-msi.ps1" "RELEASE-2026.12.21-wd5y.md" "MSI docs stage 2026.12.21 release note"
-Check-Contains "packaging/windows/build-portable.ps1" '"2026.12.21"' "Portable release version 2026.12.21"
-Check-Contains "RELEASE-2026.12.21-wd5y.md" "Reviewed J.J. Boyd upstream branches" "2026.12.21 release note upstream branch review"
-Check-Contains "RELEASE-2026.12.21-wd5y.md" "Signal / Max Bin RX meter selection retained" "2026.12.21 release note Signal / Max Bin retained"
-Check-Contains "RELEASE-2026.12.21-wd5y.md" "wd5y-2026.12.20" "2026.12.21 release note keeps 12.20 intact"
+# --- 2026.12.24 release version and packaging ------------------------------
+Check-Contains "CMakeLists.txt" "VERSION 2026.12.24" "CMake project version 2026.12.24"
+Check-Contains "CMakeLists.txt" "2026.12.24-wd5y" "Display version 2026.12.24-wd5y"
+Check-Contains "packaging/windows/build-msi.ps1" '"2026.12.24"' "MSI release version 2026.12.24"
+Check-Contains "packaging/windows/build-msi.ps1" '"1.12.24.0"' "MSI product version 1.12.24.0"
+Check-Contains "packaging/windows/build-msi.ps1" "RELEASE-2026.12.24-wd5y.md" "MSI docs stage 2026.12.24 release note"
+Check-Contains "packaging/windows/build-portable.ps1" '"2026.12.24"' "Portable release version 2026.12.24"
+Check-Contains "RELEASE-2026.12.24-wd5y.md" "Upstream features retained" "2026.12.24 release note upstream features retained"
+Check-Contains "RELEASE-2026.12.24-wd5y.md" "wd5y-2026.12.21" "2026.12.24 release note keeps 12.21 intact"
+Check-Contains "RELEASE-2026.12.24-wd5y.md" "Warren Pratt, NR0V" "2026.12.24 release note WDSP credit"
+Check-Contains "RELEASE-2026.12.24-wd5y.md" "Yurij (EU2AV)" "2026.12.24 release note Anvelina credit"
+Check-Contains "RELEASE-2026.12.24-wd5y.md" "1.12.24.0" "2026.12.24 release note MSI version"
 Check-Contains "src/gui/SpectrumWidget.cpp" "const WfRowColorMap rowColorMap = wfRowColorMap();" "recalled waterfall rows resolve palette once per row"
 Check-Contains "tests/tst_smeter_widget_face.cpp" "roundingAtS9" "S9 rounding regression test"
 Check-Contains "third_party/wdsp/src/main.c" "SetEvent (ch[channel].iob.p->Evt_MainExited);" "WDSP exit publication order fix"
@@ -388,7 +407,7 @@ if (-not $patches) {
                           "tst_pa_reading_smoother", "Text box",
                           "waveNodeItemsEdit", "editFaceEntryText",
                           "styleOverlay", "Edit text / box",
-                          "VERSION 2026.12.21", "RELEASE-2026.12.21-wd5y.md", "WDSP 2.2.0",
+                          "VERSION 2026.12.24", "RELEASE-2026.12.24-wd5y.md", "WDSP 2.2.0",
                           "Signal / Max Bin", "hybridDbmInPassband",
                           "tst_smeter_signal_maxbin", "measureHybridSignal",
                           "kHybridPeakDecayDbPerSec", "outside-passband",
@@ -409,7 +428,9 @@ if (-not $patches) {
                           "feedbackTargetOffsetDb", "chkPSStbl", "comboPSTint",
                           "udPSFBTargetOffset", "tuningSettersReachNativeEngineAndResetToStock",
                           "PureSignal 3.0 fine-tuning (2026-12-24)",
-                          "Warren Pratt, NR0V", "Yurij (EU2AV)")) {
+                          "Warren Pratt, NR0V", "Yurij (EU2AV)",
+                          "imd3AutoTuneEnabled", "chkPSImd3AutoTune",
+                          "reportImd3Measurement", "manual/auto Auto-tune IMD3")) {
         $checks++
         if (-not $all.Contains($needle)) {
             $failures.Add("overlay patch series lacks '$needle'")
@@ -440,8 +461,9 @@ if (-not $patches) {
     Check-Contains "overlay\patches\0003-wavenode.patch" "Text box" "WaveNode Text box catalog in group 0003"
     Check-Contains "overlay\patches\0002-containers-and-workspace.patch" "styleOverlay" "Container Text/Text box preset in group 0002"
     Check-Contains "overlay\patches\0002-containers-and-workspace.patch" "Edit text / box" "Container quick text/box edit in group 0002"
-    Check-Contains "overlay\patches\0001-version-and-packaging.patch" "VERSION 2026.12.21" "2026.12.21 version in group 0001"
-    Check-Contains "overlay\patches\0001-version-and-packaging.patch" "RELEASE-2026.12.21-wd5y.md" "2026.12.21 release note in group 0001"
+    Check-Contains "overlay\patches\0001-version-and-packaging.patch" "VERSION 2026.12.24" "2026.12.24 version in group 0001"
+    Check-Contains "overlay\patches\0001-version-and-packaging.patch" "RELEASE-2026.12.24-wd5y.md" "2026.12.24 release note in group 0001"
+    Check-Contains "overlay\patches\0001-version-and-packaging.patch" "RELEASE-2026.12.21-wd5y.md" "2026.12.21 release note kept in group 0001"
     Check-Contains "overlay\patches\0001-version-and-packaging.patch" "RELEASE-2026.12.20-wd5y.md" "2026.12.20 release note kept in group 0001"
     Check-Contains "overlay\patches\0001-version-and-packaging.patch" "49005f8ae" "2026.12.2 merge recorded in group 0001"
     Check-Contains "overlay\patches\0002-containers-and-workspace.patch" "placeNewCanvasPanel" "upstream placeNewCanvasPanel in group 0002"
@@ -470,6 +492,9 @@ if (-not $patches) {
     Check-Contains "overlay\patches\0015-misc-gui-and-root.patch" "chkPSStbl" "WD5Y PS tuning window controls in group 0015"
     Check-Contains "overlay\patches\0001-version-and-packaging.patch" "Warren Pratt" "WD5Y PS tuning attribution in group 0001"
     Check-Contains "overlay\patches\0014-docs.patch" "source-manifest.csv" "PR #916 source manifest in group 0014"
+    Check-Contains "overlay\patches\0012-tests.patch" "imd3AutoTune_sweepsCandidatesAppliesBestAndKeepsAutoCalPreference" "WD5Y PS auto-tune test in group 0012"
+    Check-Contains "overlay\patches\0009-models-and-core.patch" "reportImd3Measurement" "WD5Y PS auto-tune coordinator in group 0009"
+    Check-Contains "overlay\patches\0015-misc-gui-and-root.patch" "chkPSImd3AutoTune" "WD5Y PS auto-tune GUI in group 0015"
 }
 
 if ($failures.Count -eq 0) {

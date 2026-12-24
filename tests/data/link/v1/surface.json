@@ -7012,10 +7012,16 @@
                     "ordinal": 20
                 },
                 {
+                    "direction": "bidirectional",
+                    "kind": "bool",
+                    "name": "imd3AutoTuneEnabled",
+                    "ordinal": 21
+                },
+                {
                     "direction": "outbound",
                     "kind": "utf8",
                     "name": "lastLoadError",
-                    "ordinal": 21
+                    "ordinal": 22
                 }
             ]
         },

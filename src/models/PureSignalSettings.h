@@ -45,6 +45,9 @@ struct PureSignalSettingsValues {
     // default applies (10 dB on Anvelina Pro 3, 0 elsewhere).
     bool feedbackTargetOffsetOverrideEnabled{false};
     int feedbackTargetOffsetDb{0};
+    // WD5Y overlay: manual/auto IMD3 tuning. Off = Manual, the operator owns
+    // every tuning control. On = optional two-tone bench auto-tune sweep.
+    bool imd3AutoTuneEnabled{false};
 
     bool isValid(QString* reason = nullptr) const;
     bool operator==(const PureSignalSettingsValues&) const = default;
@@ -89,6 +92,8 @@ class NEREUS_CORE_EXPORT PureSignalSettings final : public QObject {
                NOTIFY feedbackTargetOffsetOverrideEnabledChanged)
     Q_PROPERTY(int feedbackTargetOffsetDb READ feedbackTargetOffsetDb
                WRITE setFeedbackTargetOffsetDb NOTIFY feedbackTargetOffsetDbChanged)
+    Q_PROPERTY(bool imd3AutoTuneEnabled READ imd3AutoTuneEnabled
+               WRITE setImd3AutoTuneEnabled NOTIFY imd3AutoTuneEnabledChanged)
     Q_PROPERTY(QString lastLoadError READ lastLoadError NOTIFY lastLoadErrorChanged)
 
 public:
@@ -128,6 +133,7 @@ public:
         return m_values.feedbackTargetOffsetOverrideEnabled;
     }
     int feedbackTargetOffsetDb() const noexcept { return m_values.feedbackTargetOffsetDb; }
+    bool imd3AutoTuneEnabled() const noexcept { return m_values.imd3AutoTuneEnabled; }
 
     void setAutoCalEnabled(bool value);
     void setRunCalibrationProcessing(bool value);
@@ -150,6 +156,7 @@ public:
     void setDcbCap(double value);
     void setFeedbackTargetOffsetOverrideEnabled(bool value);
     void setFeedbackTargetOffsetDb(int value);
+    void setImd3AutoTuneEnabled(bool value);
 
     void setRadioIdentity(const QString& mac);
     QString radioIdentity() const { return m_radioIdentity; }
@@ -182,6 +189,7 @@ signals:
     void dcbCapChanged(double);
     void feedbackTargetOffsetOverrideEnabledChanged(bool);
     void feedbackTargetOffsetDbChanged(int);
+    void imd3AutoTuneEnabledChanged(bool);
     void configurationChanged();
     void editRejected(const QString& reason);
     void lastLoadErrorChanged(const QString& error);

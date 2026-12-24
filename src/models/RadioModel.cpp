@@ -24040,6 +24040,11 @@ void RadioModel::connectToRadioImpl(const RadioInfo& info, bool preserveSlices)
             m_pureSignal->setOperationalReadinessPredicate([this]() {
                 return isConnected() && m_txChannel && boardCapabilities().hasPureSignal;
             });
+            // WD5Y overlay: IMD3 auto-tune is an explicit local bench
+            // function; a remote window's coordinator must never run it.
+            m_pureSignal->setImd3AutoTuneLocalGate([this]() {
+                return m_role == Role::Local;
+            });
             m_pureSignal->initializeAutoCalPreference(m_pureSignalSettings->autoCalEnabled());
 
             // From Thetis cmaster.cs:566 [v2.10.3.13-beta2] (mi0bot):
@@ -41457,6 +41462,9 @@ PureSignal* RadioModel::installPureSignalForTest(TxChannel* tx)
     // out, as before).
     m_pureSignal->setOperationalPermissionPredicate([this]() {
         return pureSignalOperationPermitted();
+    });
+    m_pureSignal->setImd3AutoTuneLocalGate([this]() {
+        return m_role == Role::Local;
     });
     connect(m_pureSignal.get(), &PureSignal::psEnabledChanged,
             this, &RadioModel::refreshDdcAssignmentForRadioState,

@@ -285,6 +285,13 @@ void PureSignalSettings::setFeedbackTargetOffsetDb(int value)
     apply(requested);
 }
 
+void PureSignalSettings::setImd3AutoTuneEnabled(bool value)
+{
+    auto requested = m_values;
+    requested.imd3AutoTuneEnabled = value;
+    apply(requested);
+}
+
 void PureSignalSettings::setRadioIdentity(const QString& mac)
 {
     m_radioIdentity = AppSettings::normalizedRadioMac(mac);
@@ -382,6 +389,7 @@ bool PureSignalSettings::load()
     restoreBool(QStringLiteral("FeedbackTargetOffsetOverrideEnabled"),
                 restored.feedbackTargetOffsetOverrideEnabled);
     restoreInt(QStringLiteral("FeedbackTargetOffsetDb"), restored.feedbackTargetOffsetDb);
+    restoreBool(QStringLiteral("Imd3AutoTuneEnabled"), restored.imd3AutoTuneEnabled);
     // Restore the value before the enabled flag so a valid enabled override
     // is assessed with its stored positive value.
     restoreDouble(QStringLiteral("HardwarePeakOverride"),
@@ -452,6 +460,8 @@ bool PureSignalSettings::save() const
                  settingsBool(m_values.feedbackTargetOffsetOverrideEnabled));
     app.setValue(prefix + QStringLiteral("FeedbackTargetOffsetDb"),
                  m_values.feedbackTargetOffsetDb);
+    app.setValue(prefix + QStringLiteral("Imd3AutoTuneEnabled"),
+                 settingsBool(m_values.imd3AutoTuneEnabled));
     return true;
 }
 
@@ -503,6 +513,8 @@ void PureSignalSettings::publishChanges(const PureSignalSettingsValues& before,
     }
     if (before.feedbackTargetOffsetDb != m_values.feedbackTargetOffsetDb)
         emit feedbackTargetOffsetDbChanged(m_values.feedbackTargetOffsetDb);
+    if (before.imd3AutoTuneEnabled != m_values.imd3AutoTuneEnabled)
+        emit imd3AutoTuneEnabledChanged(m_values.imd3AutoTuneEnabled);
     if (configurationEdit) emit configurationChanged();
 }
 

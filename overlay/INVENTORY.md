@@ -1,10 +1,11 @@
-# WD5Y Nereus overlay inventory — day one to 2026.12.21
+# WD5Y Nereus overlay inventory — day one to 2026.12.24
 
 This is the human-readable inventory of every WD5Y addition carried by the
-2026.12.21 WD5Y Nereus overlay (the 2026.12.20 tree with official WDSP 2.2.0,
-version 220, updated with compatible improvements from J.J. Boyd's reviewed
-upstream branches). It carries every item from the 2026.12.13 overlay plus the
-2026.12.14, 2026.12.17, 2026.12.19, 2026.12.20 and 2026.12.21 additions
+2026.12.24 WD5Y Nereus overlay (the 2026.12.21 tree with official WDSP 2.2.0,
+version 220, compatible improvements from J.J. Boyd's reviewed upstream
+branches, PureSignal 3.0 fine-tuning and manual/auto Auto-tune IMD3). It
+carries every item from the 2026.12.13 overlay plus the 2026.12.14,
+2026.12.17, 2026.12.19, 2026.12.20, 2026.12.21 and 2026.12.24 additions
 listed below.
 
 
@@ -22,6 +23,24 @@ history. This inventory is the feature map used by the overlay.
 
 ## Release timeline
 
+- **2026.12.24-wd5y - PureSignal 3.0 fine-tuning and optional manual/auto
+  Auto-tune IMD3.** Builds on 2026.12.21-wd5y and keeps published
+  `wd5y-2026.12.21`, `wd5y-2026.12.20` and earlier releases/tags intact.
+  Optional WDSP 2.2.0 `calcc.c` setters expose STBL, EMA alpha, Pin/Pin
+  alpha, TINT to NURBS fit resolution, Outlier, EQ density, DCB and
+  reset-to-defaults, with stock 2.2.0 defaults and PureSignal window controls.
+  Adds per-radio feedback-target offset scaling Auto-Attenuate target,
+  indicator zones and single-cal range (Anvelina Pro 3 default 10 dB, 0 dB
+  elsewhere, 0-20 dB override). Persists per radio and mirrors in station
+  links. Adds persisted `imd3AutoTuneEnabled` checkbox (Manual safe default):
+  Auto is local-only and requires active two-tone test, MOX, transmit
+  permission, calibration processing and valid IMD3 frames; it sweeps
+  bounded single-variable candidates, scores settled averaged
+  `worstImd3DBc`, restores baseline tuning on cancel/failure/gate loss/reset/
+  timeout, preserves Auto-Cal preference, and applies plus recalibrates the
+  winner. Version/title/package: `2026.12.24-wd5y`, MSI `1.12.24.0`; release
+  note `RELEASE-2026.12.24-wd5y.md`; overlay groups `0001`, `0007`, `0009`,
+  `0012`, `0013`, `0014`, `0015`.
 - **2026.12.21-wd5y - reviewed upstream branch updates.** Keeps the complete
   2026.12.20 WDSP 2.2.0 + WD5Y overlay tree and the published
   `wd5y-2026.12.20` tag/release intact. Adopted from J.J. Boyd's branches:

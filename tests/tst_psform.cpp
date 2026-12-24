@@ -189,6 +189,12 @@ private slots:
         QCOMPARE(form.findChild<QDoubleSpinBox*>(QStringLiteral("udPSDCBCap"))->value(), 0.25);
         QCOMPARE(form.findChild<QCheckBox*>(QStringLiteral("chkPSFBTargetOffsetOverride"))->isChecked(), false);
         QCOMPARE(form.findChild<QSpinBox*>(QStringLiteral("udPSFBTargetOffset"))->value(), 0);
+
+        // WD5Y overlay: optional manual/auto IMD3 auto-tune, Manual default.
+        QCOMPARE(form.findChild<QCheckBox*>(QStringLiteral("chkPSImd3AutoTune"))->isChecked(), false);
+        auto* autoTuneStatus = form.findChild<QLabel*>(QStringLiteral("lblPSImd3AutoTuneStatus"));
+        QVERIFY(autoTuneStatus);
+        QVERIFY(autoTuneStatus->text().contains(QStringLiteral("Manual")));
     }
 
     // ── Test 4: WD5Y overlay advanced tuning controls exist; PS2-only map /
@@ -208,6 +214,8 @@ private slots:
         QVERIFY(form.findChild<QComboBox*>(QStringLiteral("comboPSTint")));
         QVERIFY(form.findChild<QSpinBox*>(QStringLiteral("udPSFBTargetOffset")));
         QVERIFY(form.findChild<QPushButton*>(QStringLiteral("btnPSResetTuning")));
+        QVERIFY(form.findChild<QCheckBox*>(QStringLiteral("chkPSImd3AutoTune")));
+        QVERIFY(form.findChild<QLabel*>(QStringLiteral("lblPSImd3AutoTuneStatus")));
         QVERIFY(!form.findChild<QObject*>(QStringLiteral("chkPSMap")));
         QVERIFY(!form.findChild<QObject*>(QStringLiteral("chkPSRelaxPtol")));
         QVERIFY(!form.findChild<QObject*>(QStringLiteral("lblPSTint")));
@@ -709,6 +717,49 @@ private slots:
         auto* btn = form.findChild<QPushButton*>(QStringLiteral("btnPSSave"));
         QVERIFY(btn);
         QCOMPARE(btn->isEnabled(), false);
+    }
+
+    void imd3AutoTuneControlRoundTripsManualAutoAndCancelsSweep()
+    {
+        TxChannel tx(kTxChannelId);
+        PureSignal ps(nullptr, &tx, nullptr, nullptr, nullptr, nullptr);
+        ps.setTimersEnabled(false);
+        ps.setImd3AutoTuneConditionsForTest(true, true);
+        PsForm form(nullptr, &ps);
+        PureSignalSettings* settings = ps.settings();
+        QVERIFY(settings);
+
+        auto* autoTune = form.findChild<QCheckBox*>(QStringLiteral("chkPSImd3AutoTune"));
+        auto* status = form.findChild<QLabel*>(QStringLiteral("lblPSImd3AutoTuneStatus"));
+        auto* stbl = form.findChild<QCheckBox*>(QStringLiteral("chkPSStbl"));
+        QVERIFY(autoTune && status && stbl);
+        QVERIFY(!autoTune->isChecked());
+        QVERIFY(status->text().contains(QStringLiteral("Manual")));
+
+        // Explicit Auto preference is persisted through the settings model.
+        autoTune->setChecked(true);
+        QCOMPARE(settings->imd3AutoTuneEnabled(), true);
+        QVERIFY(status->text().contains(QStringLiteral("Auto")));
+
+        // First valid frame during the local two-tone/MOX bench starts the
+        // sweep; tuning controls lock while it runs.
+        ps.reportImd3Measurement(true, 55.0);
+        QVERIFY(ps.isImd3AutoTuneRunning());
+        QCOMPARE(ps.imd3AutoTuneCandidateIndex(), 0);
+        QVERIFY(status->text().contains(QStringLiteral("calibrating")));
+        QVERIFY(!stbl->isEnabled());
+        QVERIFY(autoTune->isEnabled());
+
+        // Unchecking is an explicit cancel: baseline tuning returns and
+        // Manual is the accepted preference again.
+        autoTune->setChecked(false);
+        QVERIFY(!ps.isImd3AutoTuneRunning());
+        QCOMPARE(settings->imd3AutoTuneEnabled(), false);
+        QCOMPARE(settings->tintIndex(), 0);
+        QCOMPARE(settings->dcbEnabled(), false);
+        QVERIFY(stbl->isEnabled());
+        QVERIFY(status->text().contains(QStringLiteral("Manual")));
+        ps.clearImd3AutoTuneTestOverrides();
     }
 
     void captureExpandedFormWhenRequested()

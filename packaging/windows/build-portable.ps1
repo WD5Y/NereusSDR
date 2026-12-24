@@ -10,7 +10,7 @@
 param(
     [string]$DeployDir = "",
     [string]$OutFile = "",
-    [string]$Version = "2026.12.21"
+    [string]$Version = "2026.12.24"
 )
 
 $ErrorActionPreference = "Stop"

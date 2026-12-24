@@ -1304,6 +1304,8 @@ const MirrorPolicy::Entry kEntries[] = {
     { "PureSignalSettings", "dcbCap", MirrorDirection::Bidirectional },
     { "PureSignalSettings", "feedbackTargetOffsetOverrideEnabled", MirrorDirection::Bidirectional },
     { "PureSignalSettings", "feedbackTargetOffsetDb", MirrorDirection::Bidirectional },
+    // WD5Y overlay: manual/auto IMD3 auto-tune preference (manual default).
+    { "PureSignalSettings", "imd3AutoTuneEnabled", MirrorDirection::Bidirectional },
     { "PureSignalSettings", "lastLoadError", MirrorDirection::Outbound },
 
     // ---- RadioModel (49 entries) ----

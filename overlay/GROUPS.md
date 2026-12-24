@@ -1,4 +1,4 @@
-# WD5Y Nereus overlay groups (2026.12.21)
+# WD5Y Nereus overlay groups (2026.12.24)
 
 Base anchor: upstream `9cf603d51`.
 WD5Y source: WD5Y 2026.12.14 (`2d3556d01`) plus the 2026.12.17 upstream merges
@@ -6,8 +6,11 @@ WD5Y source: WD5Y 2026.12.14 (`2d3556d01`) plus the 2026.12.17 upstream merges
 2026.12.17 version/documentation commit, the 2026-12-18 PA reading smoothing,
 the 2026-12-19 text/text-box items, and `upstream/main` `49005f8ae`
 (upstream 2026.12.2, 2026-12-19) merged with the 2026.12.19 version/docs
-updates, then upgraded to WDSP 2.2.0 and re-versioned as 2026.12.20. Every changed file belongs to exactly one group; the series applies
-in order.
+updates, then upgraded to WDSP 2.2.0 and re-versioned as 2026.12.20, updated with the
+reviewed upstream branch work and re-versioned as 2026.12.21, then given the
+WD5Y PureSignal 3.0 fine-tuning and manual/auto Auto-tune IMD3 additions and
+re-versioned as 2026.12.24. Every changed file belongs to exactly one group;
+the series applies in order.
 
 | Group | Feature | Patch | Files | Original era / release |
 |---|---|---|---:|---|
@@ -70,6 +73,15 @@ in order.
   and `RELEASE-2026.12.21-wd5y.md` in group `0001`. The fifth **Signal / Max
   Bin** S-meter mode (`SMeter_RxSelect = 4`) is not in J.J. Boyd's PRs and
   stays in the WD5Y series (groups `0008`, `0009`, `0010`, `0012`, `0015`).
+- **PureSignal 3.0 fine-tuning and manual/auto Auto-tune IMD3 (post-2026.12.21
+  WD5Y overlay additions):** optional WDSP 2.2.0 `calcc.c` setters and
+  PureSignal window tuning controls (`0007`, `0009`, `0012`, `0013`, `0015`),
+  accepted-value persistence and mirroring (`0009`), Anvelina Pro 3 +10 dB
+  feedback target default, the persisted `imd3AutoTuneEnabled` checkbox with
+  Manual safe default, local two-tone/MOX/valid-frame gating, bounded
+  candidate sweep, restore-on-cancel/failure and best-candidate recalibration.
+  Documentation, release note and version/packaging checks are in `0001`,
+  `0014` and `0015`; tests are in `0012`.
 - **PA Gain settings** (WD5Y): `src/gui/setup/PaSetupPages.cpp/.h` is in group
   `0011`; `CalibrationController.*` is in group `0009`; the RF Power/Tune Power
   LimitSlider rows are in groups `0006` and `0015`. The inventory lists the

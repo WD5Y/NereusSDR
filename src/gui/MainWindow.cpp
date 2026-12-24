@@ -24597,7 +24597,6 @@ QVector<PsForm*> MainWindow::allPsForms()
 void MainWindow::refreshImdMeasurementForwarding()
 {
     const QVector<PsForm*> forms = allPsForms();
-    if (forms.isEmpty()) { return; }
     ImdMeasurementFrame frame;
     if (m_moxDisplay) {
         frame.context.measurementsEnabled = m_moxDisplay->showIMDMeasurements();
@@ -24612,6 +24611,17 @@ void MainWindow::refreshImdMeasurementForwarding()
         SpectrumWidget* owner = m_panStack ? m_panStack->spectrum(m_moxDisplay->keyedPanId()) : nullptr;
         if (owner) { frame = owner->imdMeasurementFrame(); }
     }
+    // WD5Y overlay: optional manual/auto IMD3 auto-tune consumes the same
+    // accepted measurement frame, even when the PureSignal window is closed.
+    // The coordinator itself gates auto mode on local station, two-tone,
+    // MOX, valid frames and the explicit Auto-tune checkbox.
+    if (PureSignal* pureSignal = m_radioModel ? m_radioModel->pureSignal() : nullptr) {
+        const bool valid = frame.status == ImdStatus::Valid && frame.summary
+            && std::isfinite(frame.summary->worstImd3DBc);
+        pureSignal->reportImd3Measurement(valid,
+            valid ? static_cast<double>(frame.summary->worstImd3DBc) : 0.0);
+    }
+    if (forms.isEmpty()) { return; }
     for (PsForm* form : forms) { form->setImdMeasurementFrame(frame); }
 }
 

@@ -20,6 +20,36 @@ The Thetis work is older still, starting 2023-01-14.
 
 ---
 
+## 2026.12.24-wd5y (PureSignal 3.0 fine-tuning and Auto-tune IMD3)
+
+- Builds on **2026.12.21-wd5y** (official WDSP 2.2.0 + complete WD5Y overlay)
+  and keeps the published `wd5y-2026.12.21`, `wd5y-2026.12.20` and earlier
+  tags, releases, branches and artifacts intact. See
+  `RELEASE-2026.12.24-wd5y.md`.
+- **PureSignal 3.0 fine-tuning (WD5Y overlay integration):** optional WDSP
+  2.2.0 `calcc.c` setters expose STBL, EMA alpha, Pin/Pin alpha, TINT mapped
+  to NURBS fit resolution, Outlier enable/sigma, EQ density, DCB
+  enable/cap and a reset to stock defaults in the PureSignal window. Every
+  default reproduces stock WDSP 2.2.0. A per-radio feedback-target offset
+  scales the Auto-Attenuate target (`152.293 x 10^(-dB/20)`), indicator zones
+  and single-cal range; Anvelina Pro 3 defaults to 10 dB extra attenuation
+  and other models to 0 dB. This is a WD5Y integration, not a claim over
+  upstream work: PureSignal 3.0 is by Warren Pratt (NR0V) and WDSP
+  contributors; controls and model defaults follow Thetis by Richard Samphire
+  (MW0LGE), Thetis contributors and Yurij (EU2AV)'s Anvelina Pro 3 work;
+  NereusSDR is by J.J. Boyd (KG4VCF) and contributors.
+- **Auto-tune IMD3 (two-tone bench):** a persisted checkbox
+  (`imd3AutoTuneEnabled`, default Manual) offers an explicit optional Auto
+  mode. Auto runs only on the local station with an active two-tone test,
+  MOX, permitted transmit, calibration processing and valid IMD3 frames. It
+  calibrates and scores baseline plus bounded single-variable candidates,
+  averages settled valid readings, keeps baseline unless a candidate improves
+  by a small margin, applies and recalibrates the winner, and restores
+  baseline tuning on cancel, gate loss, reset or timeout. The operator's
+  Auto-Cal preference is preserved and tuning controls lock while running.
+- Version, title, MSI (`1.12.24.0`), portable ZIP, docs and overlay patch
+  series move to `2026.12.24-wd5y`.
+
 ## 2026.12.21-wd5y (reviewed upstream branch update)
 
 - Builds on **2026.12.20-wd5y** (WDSP 2.2.0 + complete WD5Y overlay) and keeps

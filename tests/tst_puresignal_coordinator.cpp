@@ -69,6 +69,23 @@ using namespace NereusSDR;
 // WDSP TX channel id — from Thetis cmaster.c:177-190 [v2.10.3.13].
 static constexpr int kTxChannelId = 1;
 
+namespace {
+// Drive one auto-tune candidate through fresh calibration (info[5] advance)
+// and a settled IMD3 sample burst.  Test-only helper for the bench tuner.
+void feedImd3AutoTuneCandidate(PureSignal& ps, int calibrationCount, double worstImd3Dbc)
+{
+    int info[16] = {};
+    info[5] = calibrationCount;
+    info[7] = calibrationCount;
+    ps.processNewInfo(info);
+    const int frames = PureSignal::kImd3AutoTuneSettleFrames
+        + PureSignal::kImd3AutoTuneSamples;
+    for (int i = 0; i < frames; ++i) {
+        ps.reportImd3Measurement(true, worstImd3Dbc);
+    }
+}
+} // namespace
+
 class TstPureSignalCoordinator : public QObject {
     Q_OBJECT
 
@@ -2074,6 +2091,251 @@ private slots:
                  "FB=181 must NOT retry (passes IsFeedbackLevelOKRange's <=181)");
         QVERIFY2( runAndCheckRetried(182),
                  "FB=182 must retry (fails IsFeedbackLevelOKRange's <=181)");
+    }
+
+
+    // =====================================================================
+    // WD5Y overlay: optional manual/auto IMD3 auto-tuning (bench two-tone)
+    // =====================================================================
+
+    void imd3AutoTune_manualDefaultNeverRuns()
+    {
+        TxChannel tx(kTxChannelId);
+        PureSignal ps(nullptr, &tx, nullptr, nullptr, nullptr, nullptr);
+        ps.setTimersEnabled(false);
+        ps.setImd3AutoTuneConditionsForTest(true, true);
+        const auto baseline = ps.settings()->values();
+        QVERIFY(!ps.settings()->imd3AutoTuneEnabled());
+        QVERIFY(!ps.isImd3AutoTuneRunning());
+        QVERIFY(ps.imd3AutoTuneStatus().contains(QStringLiteral("Manual")));
+
+        ps.reportImd3Measurement(true, 55.0);
+        QVERIFY(!ps.isImd3AutoTuneRunning());
+        QVERIFY(ps.settings()->values() == baseline);
+        ps.clearImd3AutoTuneTestOverrides();
+    }
+
+    void imd3AutoTune_gatedOnLocalTwoToneMoxAndValidFrames()
+    {
+        TxChannel tx(kTxChannelId);
+        PureSignal ps(nullptr, &tx, nullptr, nullptr, nullptr, nullptr);
+        ps.setTimersEnabled(false);
+        ps.settings()->setImd3AutoTuneEnabled(true);
+        ps.setImd3AutoTuneNowForTest(1000);
+
+        // No two-tone/MOX gate data: a valid frame must not start the sweep.
+        ps.reportImd3Measurement(true, 55.0);
+        QVERIFY(!ps.isImd3AutoTuneRunning());
+
+        // Two-tone without MOX stays idle.
+        ps.setImd3AutoTuneConditionsForTest(true, false);
+        ps.reportImd3Measurement(true, 55.0);
+        QVERIFY(!ps.isImd3AutoTuneRunning());
+
+        // MOX without two-tone stays idle.
+        ps.setImd3AutoTuneConditionsForTest(false, true);
+        ps.reportImd3Measurement(true, 55.0);
+        QVERIFY(!ps.isImd3AutoTuneRunning());
+
+        // Remote/non-local station gate blocks auto mode.
+        ps.setImd3AutoTuneConditionsForTest(true, true);
+        ps.setImd3AutoTuneLocalGate([]() { return false; });
+        ps.reportImd3Measurement(true, 55.0);
+        QVERIFY(!ps.isImd3AutoTuneRunning());
+
+        // Local + two-tone + MOX + valid frame starts the baseline candidate.
+        ps.setImd3AutoTuneLocalGate([]() { return true; });
+        ps.reportImd3Measurement(false, 0.0);
+        QVERIFY(!ps.isImd3AutoTuneRunning());
+        ps.reportImd3Measurement(true, 55.0);
+        QVERIFY(ps.isImd3AutoTuneRunning());
+        QCOMPARE(ps.imd3AutoTuneCandidateIndex(), 0);
+        QCOMPARE(ps.imd3AutoTuneCandidateName(), QStringLiteral("Baseline"));
+        ps.clearImd3AutoTuneTestOverrides();
+    }
+
+    void imd3AutoTune_sweepsCandidatesAppliesBestAndKeepsAutoCalPreference()
+    {
+        TxChannel tx(kTxChannelId);
+        PureSignal ps(nullptr, &tx, nullptr, nullptr, nullptr, nullptr);
+        ps.setTimersEnabled(false);
+        PureSignalSettings* settings = ps.settings();
+        settings->setAutoCalEnabled(true);
+        QVERIFY(settings->autoCalEnabled());
+        const auto baseline = settings->values();
+        settings->setImd3AutoTuneEnabled(true);
+        ps.setImd3AutoTuneConditionsForTest(true, true);
+        ps.setImd3AutoTuneNowForTest(1000);
+
+        QSignalSpy stateSpy(&ps, &PureSignal::imd3AutoTuneStateChanged);
+        ps.reportImd3Measurement(true, 50.0);
+        QVERIFY(ps.isImd3AutoTuneRunning());
+        QCOMPARE(ps.imd3AutoTuneCandidateIndex(), 0);
+        QVERIFY(stateSpy.count() >= 1);
+
+        // Stale valid frames while waiting for fresh calibration are ignored.
+        ps.reportImd3Measurement(true, 99.0);
+        QCOMPARE(ps.imd3AutoTuneCandidateIndex(), 0);
+        QVERIFY(ps.imd3AutoTuneStatus().contains(QStringLiteral("calibrating")));
+
+        // Candidate order: Baseline, TINT 8x512, TINT 4x1024, STBL off,
+        // Pin off, Outlier off, Outlier sigma 5, EQ off, DCB on,
+        // EMA alpha 0.50, Pin alpha 0.20.  Make DCB on (index 8) the clear
+        // winner at 72 dBc; baseline is 60 dBc and others 62 dBc.
+        int calibrationCount = 1;
+        for (int index = 0; index < PureSignal::kImd3AutoTuneCandidateCount; ++index) {
+            const double value = index == 0 ? 60.0 : (index == 8 ? 72.0 : 62.0);
+            feedImd3AutoTuneCandidate(ps, calibrationCount++, value);
+            if (index + 1 < PureSignal::kImd3AutoTuneCandidateCount) {
+                QVERIFY(ps.isImd3AutoTuneRunning());
+                QCOMPARE(ps.imd3AutoTuneCandidateIndex(), index + 1);
+            }
+        }
+        QVERIFY(!ps.isImd3AutoTuneRunning());
+        QCOMPARE(ps.imd3AutoTuneCandidateIndex(), 8);
+        QCOMPARE(ps.imd3AutoTuneCandidateName(), QStringLiteral("DCB on"));
+        QCOMPARE(ps.imd3AutoTuneBestImd3Dbc(), 72.0);
+        QVERIFY(ps.imd3AutoTuneStatus().contains(QStringLiteral("complete")));
+        QVERIFY(ps.imd3AutoTuneStatus().contains(QStringLiteral("DCB on")));
+        QVERIFY(ps.imd3AutoTuneStatus().contains(QStringLiteral("Recalibrating")));
+
+        // Best candidate is persisted and every other tuning value is baseline.
+        const auto winner = settings->values();
+        QCOMPARE(winner.dcbEnabled, true);
+        QCOMPARE(winner.stabilize, baseline.stabilize);
+        QCOMPARE(winner.emaAlpha, baseline.emaAlpha);
+        QCOMPARE(winner.pinEnabled, baseline.pinEnabled);
+        QCOMPARE(winner.pinAlpha, baseline.pinAlpha);
+        QCOMPARE(winner.tintIndex, baseline.tintIndex);
+        QCOMPARE(winner.outlierEnabled, baseline.outlierEnabled);
+        QCOMPARE(winner.outlierSigma, baseline.outlierSigma);
+        QCOMPARE(winner.eqEnabled, baseline.eqEnabled);
+        QCOMPARE(winner.dcbCap, baseline.dcbCap);
+        QCOMPARE(winner.imd3AutoTuneEnabled, true);
+        // Auto-Cal preference is preserved; the tuner does not turn it off.
+        QCOMPARE(winner.autoCalEnabled, true);
+        QVERIFY(settings->autoCalEnabled());
+
+        // The sweep is consumed: later valid frames do not restart it until a
+        // new two-tone test or an explicit Manual->Auto toggle re-arms.
+        ps.reportImd3Measurement(true, 75.0);
+        QVERIFY(!ps.isImd3AutoTuneRunning());
+        ps.clearImd3AutoTuneTestOverrides();
+    }
+
+    void imd3AutoTune_smallGainKeepsBaseline()
+    {
+        TxChannel tx(kTxChannelId);
+        PureSignal ps(nullptr, &tx, nullptr, nullptr, nullptr, nullptr);
+        ps.setTimersEnabled(false);
+        PureSignalSettings* settings = ps.settings();
+        const auto baseline = settings->values();
+        settings->setImd3AutoTuneEnabled(true);
+        ps.setImd3AutoTuneConditionsForTest(true, true);
+        ps.setImd3AutoTuneNowForTest(1000);
+
+        ps.reportImd3Measurement(true, 50.0);
+        int calibrationCount = 1;
+        for (int index = 0; index < PureSignal::kImd3AutoTuneCandidateCount; ++index) {
+            // Candidate 9 (EMA alpha) improves only 0.05 dB, under the 0.10 dB
+            // margin; all other variants are worse than baseline.
+            const double value = index == 0 ? 60.00 : (index == 9 ? 60.05 : 58.0);
+            feedImd3AutoTuneCandidate(ps, calibrationCount++, value);
+        }
+        QVERIFY(!ps.isImd3AutoTuneRunning());
+        QCOMPARE(ps.imd3AutoTuneCandidateIndex(), 0);
+        QCOMPARE(ps.imd3AutoTuneCandidateName(), QStringLiteral("Baseline"));
+        QVERIFY(ps.imd3AutoTuneStatus().contains(QStringLiteral("complete")));
+        QVERIFY(ps.imd3AutoTuneStatus().contains(QStringLiteral("Baseline")));
+        const auto after = settings->values();
+        QCOMPARE(after.stabilize, baseline.stabilize);
+        QCOMPARE(after.emaAlpha, baseline.emaAlpha);
+        QCOMPARE(after.dcbEnabled, baseline.dcbEnabled);
+        QCOMPARE(after.imd3AutoTuneEnabled, true);
+        ps.clearImd3AutoTuneTestOverrides();
+    }
+
+    void imd3AutoTune_cancelPrefRestoresBaselineTuning()
+    {
+        TxChannel tx(kTxChannelId);
+        PureSignal ps(nullptr, &tx, nullptr, nullptr, nullptr, nullptr);
+        ps.setTimersEnabled(false);
+        PureSignalSettings* settings = ps.settings();
+        const auto baseline = settings->values();
+        settings->setImd3AutoTuneEnabled(true);
+        ps.setImd3AutoTuneConditionsForTest(true, true);
+        ps.setImd3AutoTuneNowForTest(1000);
+
+        ps.reportImd3Measurement(true, 50.0);
+        feedImd3AutoTuneCandidate(ps, 1, 60.0);  // baseline done; candidate 1 applied
+        QVERIFY(ps.isImd3AutoTuneRunning());
+        QCOMPARE(ps.imd3AutoTuneCandidateIndex(), 1);
+        QCOMPARE(settings->tintIndex(), 1);   // TINT 8x512 is live during sweep
+
+        settings->setImd3AutoTuneEnabled(false); // operator unchecks Auto
+        QVERIFY(!ps.isImd3AutoTuneRunning());
+        QVERIFY(!ps.isImd3AutoTuneArmed());
+        QCOMPARE(settings->imd3AutoTuneEnabled(), false);
+        QCOMPARE(settings->tintIndex(), baseline.tintIndex);
+        QCOMPARE(settings->stabilize(), baseline.stabilize);
+        QCOMPARE(settings->emaAlpha(), baseline.emaAlpha);
+        QVERIFY(ps.imd3AutoTuneStatus().contains(QStringLiteral("Manual")));
+        ps.clearImd3AutoTuneTestOverrides();
+    }
+
+    void imd3AutoTune_gateLossCancelsAndRestoresBaseline()
+    {
+        TxChannel tx(kTxChannelId);
+        PureSignal ps(nullptr, &tx, nullptr, nullptr, nullptr, nullptr);
+        ps.setTimersEnabled(false);
+        PureSignalSettings* settings = ps.settings();
+        const auto baseline = settings->values();
+        settings->setImd3AutoTuneEnabled(true);
+        ps.setImd3AutoTuneConditionsForTest(true, true);
+        ps.setImd3AutoTuneNowForTest(1000);
+
+        ps.reportImd3Measurement(true, 50.0);
+        feedImd3AutoTuneCandidate(ps, 1, 60.0);
+        QCOMPARE(settings->tintIndex(), 1);
+
+        // MOX drops while candidate 1 is calibrating/collecting.
+        ps.setImd3AutoTuneConditionsForTest(true, false);
+        ps.reportImd3Measurement(true, 60.0);
+        QVERIFY(!ps.isImd3AutoTuneRunning());
+        QCOMPARE(settings->tintIndex(), baseline.tintIndex);
+        QCOMPARE(settings->imd3AutoTuneEnabled(), true);
+        QVERIFY(ps.imd3AutoTuneStatus().contains(QStringLiteral("baseline")));
+        ps.clearImd3AutoTuneTestOverrides();
+    }
+
+    void imd3AutoTune_calibrationTimeoutRestoresBaseline()
+    {
+        TxChannel tx(kTxChannelId);
+        PureSignal ps(nullptr, &tx, nullptr, nullptr, nullptr, nullptr);
+        ps.setTimersEnabled(false);
+        PureSignalSettings* settings = ps.settings();
+        const auto baseline = settings->values();
+        settings->setImd3AutoTuneEnabled(true);
+        ps.setImd3AutoTuneConditionsForTest(true, true);
+        ps.setImd3AutoTuneNowForTest(1000);
+
+        ps.reportImd3Measurement(true, 50.0);
+        QVERIFY(ps.isImd3AutoTuneRunning());
+        QCOMPARE(ps.imd3AutoTuneCandidateIndex(), 0);
+
+        // Advance past the calibration deadline without any successful
+        // calibration: the bounded timeout fails closed to baseline tuning.
+        ps.setImd3AutoTuneNowForTest(1000 + PureSignal::kImd3AutoTuneCalibrationTimeoutMs + 1);
+        ps.pollTimerTick();
+        QVERIFY(!ps.isImd3AutoTuneRunning());
+        QCOMPARE(ps.imd3AutoTuneCandidateIndex(), 0);
+        QVERIFY(ps.imd3AutoTuneStatus().contains(QStringLiteral("timed out")));
+        const auto after = settings->values();
+        QCOMPARE(after.stabilize, baseline.stabilize);
+        QCOMPARE(after.emaAlpha, baseline.emaAlpha);
+        QCOMPARE(after.tintIndex, baseline.tintIndex);
+        QCOMPARE(after.dcbEnabled, baseline.dcbEnabled);
+        ps.clearImd3AutoTuneTestOverrides();
     }
 
 };

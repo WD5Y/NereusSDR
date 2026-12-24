@@ -72,6 +72,7 @@
 #include <QObject>
 #include <QPointer>
 #include <QString>
+#include <QStringList>
 #include <QTimer>
 
 #include <atomic>
@@ -82,6 +83,7 @@
 
 #include "BoardCapabilities.h"
 #include "dsp/Ps3Snapshot.h"
+#include "models/PureSignalSettings.h"
 
 namespace NereusSDR {
 
@@ -154,6 +156,9 @@ public:
 
     void setOperationalPermissionPredicate(OperationalPredicate predicate);
     void setOperationalReadinessPredicate(OperationalPredicate predicate);
+    // WD5Y overlay: true only for a local station (not a remote window).
+    // Unset (unit-test construction) allows the bench auto-tuner to run.
+    void setImd3AutoTuneLocalGate(OperationalPredicate predicate);
     bool canActuate() const;
     void beginSettingsHydration();
     void endSettingsHydration();
@@ -380,6 +385,41 @@ public:
     //   ampDelay        default 150    (PSForm.designer.cs:409-413)
     //   loopback        default false  (PSForm.designer.cs:466-479)
     //   show2Tone       default false  (PSForm.designer.cs:846-857)
+    // WD5Y overlay: optional manual/auto IMD3 auto-tuning (bench two-tone).
+    // Manual (imd3AutoTuneEnabled false) is the safe default.  Auto is
+    // local-only and starts only while a two-tone test is active, MOX is
+    // keyed and valid IMD3 frames arrive.  The candidate sweep is bounded,
+    // restores baseline tuning on cancel/failure, and applies and
+    // recalibrates the winning candidate on completion.
+    static constexpr int kImd3AutoTuneSettleFrames = 2;
+    static constexpr int kImd3AutoTuneSamples = 3;
+    static constexpr int kImd3AutoTuneCandidateCount = 11;
+    static constexpr int kImd3AutoTuneCalibrationTimeoutMs = 15000;
+    static constexpr int kImd3AutoTuneCollectionTimeoutMs = 12000;
+    static constexpr int kImd3AutoTuneCandidateTimeoutMs = 30000;
+
+    // Called once per accepted IMD measurement frame from the receiving
+    // spectrum (MainWindow::refreshImdMeasurementForwarding).
+    void reportImd3Measurement(bool valid, double worstImd3Dbc);
+    bool isImd3AutoTuneRunning() const noexcept;
+    bool isImd3AutoTuneArmed() const noexcept { return m_autoTuneArmed; }
+    QString imd3AutoTuneStatus() const { return m_autoTuneStatus; }
+    int imd3AutoTuneCandidateIndex() const noexcept { return m_autoTuneIndex; }
+    int imd3AutoTuneCandidateCount() const noexcept { return kImd3AutoTuneCandidateCount; }
+    QString imd3AutoTuneCandidateName() const;
+    double imd3AutoTuneBestImd3Dbc() const noexcept { return m_autoTuneBestAvg; }
+    QStringList imd3AutoTuneCandidateNames() const { return m_autoTuneCandidateNames; }
+    // Operator cancel (e.g. unchecking Auto-tune or resetting PureSignal).
+    void cancelImd3AutoTune(const QString& reason = QString());
+
+#ifdef NEREUS_BUILD_TESTS
+    // Bench-test seams: override the two-tone/MOX gates and the clock so
+    // the bounded sweep, timeout and restore paths run without hardware.
+    void setImd3AutoTuneConditionsForTest(bool twoToneActive, bool mox);
+    void setImd3AutoTuneNowForTest(qint64 nowMs);
+    void clearImd3AutoTuneTestOverrides();
+#endif
+
     bool autoAttenuate() const noexcept;
     bool quickAttenuate() const noexcept;
     double moxDelay() const noexcept;
@@ -544,6 +584,9 @@ signals:
     // ── Calibration option change signals (Task 8) ─────────────────────────
     void autoAttenuateChanged(bool);
     void quickAttenuateChanged(bool);
+    // WD5Y overlay: emitted whenever the manual/auto IMD3 auto-tuner
+    // changes phase, candidate, measurement or status text.
+    void imd3AutoTuneStateChanged();
     void moxDelayChanged(double);
     void calDelayChanged(double);
     void ampDelayChanged(int);
@@ -596,6 +639,22 @@ private:
     QColor computeFeedbackColour(int level) const;
     void bindSettingsSignals();
     void applyTuningSettingsToEngine();
+    // WD5Y overlay: manual/auto IMD3 auto-tune state machine.
+    enum class AutoTunePhase { Idle, AwaitingCalibration, Collecting };
+    void buildImd3AutoTuneCandidates();
+    void startImd3AutoTune();
+    bool applyImd3AutoTuneCandidate(int index, QString* reason = nullptr);
+    bool triggerImd3AutoTuneCalibration(QString* reason = nullptr);
+    void onImd3AutoTuneCalibrationObserved();
+    void onImd3AutoTuneCandidateComplete(double averageImd3Dbc);
+    void onImd3AutoTunePreferenceChanged(bool enabled);
+    void onTwoToneActiveChangedForAutoTune(bool active);
+    void pollImd3AutoTune();
+    void failImd3AutoTune(const QString& reason);
+    void restoreImd3AutoTuneBaseline();
+    void setImd3AutoTuneStatus(const QString& status);
+    bool imd3AutoTuneGatesOk(QString* reason = nullptr) const;
+    qint64 imd3AutoTuneNowMs() const;
     void startAutomaticCalibration();
     void requestOperationalStop();
     void requestNativeCorrectionStop();
@@ -781,6 +840,29 @@ private:
     std::optional<Ps3Snapshot> m_cachedDisplaySnapshot;
 
     BoardCapabilities m_caps{};
+
+    // WD5Y overlay: manual/auto IMD3 auto-tuner (bench two-tone only).
+    OperationalPredicate m_imd3AutoTuneLocalGate;
+    AutoTunePhase m_autoTunePhase{AutoTunePhase::Idle};
+    bool m_autoTuneArmed{false};
+    PureSignalSettingsValues m_autoTuneBaseline;
+    QStringList m_autoTuneCandidateNames;
+    int m_autoTuneIndex{0};
+    int m_autoTuneBestIndex{-1};
+    double m_autoTuneBaselineAvg{0.0};
+    double m_autoTuneBestAvg{0.0};
+    double m_autoTuneSampleSum{0.0};
+    int m_autoTuneSampleCount{0};
+    int m_autoTuneSettleRemaining{0};
+    int m_autoTuneCalibrationBase{0};
+    qint64 m_autoTuneCandidateStartedMs{0};
+    qint64 m_autoTuneCollectStartedMs{0};
+    QString m_autoTuneStatus;
+#ifdef NEREUS_BUILD_TESTS
+    std::optional<bool> m_autoTuneTestTwoToneActive;
+    std::optional<bool> m_autoTuneTestMox;
+    std::optional<qint64> m_autoTuneTestNowMs;
+#endif
 };
 
 } // namespace NereusSDR

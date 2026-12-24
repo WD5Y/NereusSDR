@@ -755,6 +755,27 @@ void PsForm::buildUi()
         tuning->setColumnStretch(2, 1);
 
         calibrationLayout->addLayout(tuning);
+
+        // WD5Y overlay: optional manual/auto IMD3 auto-tuning.  Manual is the
+        // safe default; Auto only runs during a local two-tone bench test with
+        // MOX and valid IMD3 frames, sweeps bounded single-variable tuning
+        // candidates, and restores baseline tuning on cancel or failure.
+        m_chkImd3AutoTune = new QCheckBox(tr("Auto-tune IMD3 (two-tone bench)"), this);
+        m_chkImd3AutoTune->setObjectName(QStringLiteral("chkPSImd3AutoTune"));
+        m_chkImd3AutoTune->setChecked(false);
+        m_chkImd3AutoTune->setToolTip(tr(
+            "Manual is the safe default. Check to let PureSignal tune IMD3 on "
+            "the next local two-tone bench test: each candidate is calibrated "
+            "and scored, the best result is applied and recalibrated, and the "
+            "baseline tuning is restored on cancel or failure. Uncheck to cancel."));
+        calibrationLayout->addWidget(m_chkImd3AutoTune);
+
+        m_lblImd3AutoTuneStatus = new QLabel(
+            tr("IMD3 auto-tune: Manual (safe default)."), this);
+        m_lblImd3AutoTuneStatus->setObjectName(
+            QStringLiteral("lblPSImd3AutoTuneStatus"));
+        m_lblImd3AutoTuneStatus->setWordWrap(true);
+        calibrationLayout->addWidget(m_lblImd3AutoTuneStatus);
     }
 
     // ── Bottom row: Loopback (left) + Always On Top (right) ───────────────
@@ -876,6 +897,8 @@ void PsForm::buildUi()
     // WD5Y overlay: WDSP 2.2.0 PureSignal fine-tuning signals
     connect(m_btnResetTuning, &QPushButton::clicked,
             this, &PsForm::onResetTuningDefaults);
+    connect(m_chkImd3AutoTune, &QCheckBox::toggled,
+            this, &PsForm::onImd3AutoTuneToggled);
     connect(m_chkStabilize, &QCheckBox::toggled,
             this, &PsForm::onStabilizeToggled);
     connect(m_spinEmaAlpha,
@@ -1167,6 +1190,7 @@ void PsForm::wireToPureSignal()
         connect(m_settings, &PureSignalSettings::feedbackTargetOffsetOverrideEnabledChanged,
                 this, sync);
         connect(m_settings, &PureSignalSettings::feedbackTargetOffsetDbChanged, this, sync);
+        connect(m_settings, &PureSignalSettings::imd3AutoTuneEnabledChanged, this, sync);
         connect(m_settings, &PureSignalSettings::editRejected, this,
                 [this](const QString& reason) {
             syncAcceptedSettings();
@@ -1175,6 +1199,10 @@ void PsForm::wireToPureSignal()
                                                 .arg(OperatorReasonText::forDisplay(reason)));
             }
         });
+    }
+    if (m_pureSignal) {
+        connect(m_pureSignal, &PureSignal::imd3AutoTuneStateChanged,
+                this, &PsForm::refreshFacadeStatus);
     }
 }
 
@@ -1229,7 +1257,9 @@ void PsForm::syncAcceptedSettings()
         : (m_pureSignal ? m_pureSignal->feedbackTargetOffsetDb() : 0);
     m_spinFBTargetOffset->setValue(std::clamp(effectiveOffset, 0, 20));
     m_spinFBTargetOffset->setEnabled(m_settings->feedbackTargetOffsetOverrideEnabled());
+    m_chkImd3AutoTune->setChecked(m_settings->imd3AutoTuneEnabled());
     m_updatingFromModel = false;
+    refreshImd3AutoTuneStatus();
 }
 
 quint32 PsForm::requestAction(Ps3Action action, const QVariantMap& arguments)
@@ -1347,6 +1377,10 @@ void PsForm::refreshFacadeStatus()
     gateWithReason(m_btnApplyCurrent, canArm, armingRefusal);
     // The settings a Core offering arming takes only off the air.
     const QString settingsRefusal = m_facade ? m_facade->settingsRefusal() : QString();
+    const bool autoTuneRunning = m_pureSignal && m_pureSignal->isImd3AutoTuneRunning();
+    const QString tuningRefusal = autoTuneRunning
+        ? tr("IMD3 auto-tune is running; uncheck Auto-tune to cancel.")
+        : settingsRefusal;
     for (QWidget* control : {static_cast<QWidget*>(m_chkAutoAttenuate),
                              static_cast<QWidget*>(m_chkQuickAttenuate),
                              static_cast<QWidget*>(m_chkAutoCalEnabled),
@@ -1370,10 +1404,15 @@ void PsForm::refreshFacadeStatus()
                              static_cast<QWidget*>(m_chkFBTargetOverride),
                              static_cast<QWidget*>(m_spinFBTargetOffset),
                              static_cast<QWidget*>(m_btnResetTuning)}) {
-        if (control && (!settingsRefusal.isEmpty()
+        if (control && (!tuningRefusal.isEmpty()
                         || control->property("PsFormSavedTooltip").isValid())) {
-            gateWithReason(control, true, settingsRefusal);
+            gateWithReason(control, true, tuningRefusal);
         }
+    }
+    if (m_chkImd3AutoTune
+        && (!settingsRefusal.isEmpty()
+            || m_chkImd3AutoTune->property("PsFormSavedTooltip").isValid())) {
+        gateWithReason(m_chkImd3AutoTune, true, settingsRefusal);
     }
     if (m_btnTwoTone) {
         const QSignalBlocker blocker(m_btnTwoTone);
@@ -1411,6 +1450,7 @@ void PsForm::refreshFacadeStatus()
         }
     }
     refreshSaveRestoreButtons();
+    refreshImd3AutoTuneStatus();
 }
 
 // ─────────────────────────────────────────────────────────────────────────
@@ -1805,6 +1845,29 @@ void PsForm::onFBTargetOffsetChanged(int v)
     if (m_updatingFromModel || !m_settings) { return; }
     m_settings->setFeedbackTargetOffsetDb(v);
     syncAcceptedSettings();
+}
+
+void PsForm::onImd3AutoTuneToggled(bool on)
+{
+    if (m_updatingFromModel || !m_settings) { return; }
+    m_settings->setImd3AutoTuneEnabled(on);
+    syncAcceptedSettings();
+}
+
+void PsForm::refreshImd3AutoTuneStatus()
+{
+    if (!m_lblImd3AutoTuneStatus) { return; }
+    QString text = m_pureSignal ? m_pureSignal->imd3AutoTuneStatus() : QString();
+    if (text.isEmpty()) {
+        const bool autoOn = m_settings && m_settings->imd3AutoTuneEnabled();
+        text = autoOn
+            ? tr("IMD3 auto-tune: Auto armed; starts with a local two-tone test, "
+                 "MOX and a valid IMD3 reading.")
+            : tr("IMD3 auto-tune: Manual (safe default).");
+    }
+    if (m_lblImd3AutoTuneStatus->text() != text) {
+        m_lblImd3AutoTuneStatus->setText(text);
+    }
 }
 
 void PsForm::onResetTuningDefaults()

@@ -1,11 +1,11 @@
-# WD5Y Nereus overlay — 2026.12.21
+# WD5Y Nereus overlay — 2026.12.24
 
 This folder is the complete **WD5Y Nereus overlay**: the WD5Y delta organised
 as an ordered patch series against a clean upstream NereusSDR checkout. It is
-the WD5Y 2026.12.21 tree (the 2026.12.20 tree with official WDSP 2.2.0,
-release 2026-12-15, version 220, and the complete WD5Y overlay, updated with
-the reviewed upstream branch work), split into feature groups so it can be
-replayed onto a future upstream pull. See `GROUPS.md`, `INVENTORY.md` and
+the WD5Y 2026.12.24 tree (the 2026.12.21 tree with official WDSP 2.2.0,
+release 2026-12-15, version 220, the complete WD5Y overlay, PureSignal 3.0
+fine-tuning and optional manual/auto Auto-tune IMD3), split into feature
+groups so it can be replayed onto a future upstream pull. See `GROUPS.md`, `INVENTORY.md` and
 `UPSTREAM-PR.md`.
 
 ## Terms
@@ -28,10 +28,11 @@ replayed onto a future upstream pull. See `GROUPS.md`, `INVENTORY.md` and
 | Upstream merged in 2026.12.19 (upstream 2026.12.2) | `main` `49005f8ae` (RADE Auto/FreeDV RADE 2.5 refresh, Roundtable chat read/clear, dock Fit to dock/tabbed applets, Blank Canvas placement fixes, Andromeda/TCI fixes) |
 | WD5Y source | `wd5y/2026.12.14` (`2d3556d01`) + 2026.12.17 merges + 2026.12.19 upstream merge + 2026-12-18 PA reading smoothing + 2026-12-19 text/box items |
 | Re-versioned tree | `wd5y/2026.12.20` (`2026.12.20-wd5y`) |
-| Current tree (2026.12.21) | `wd5y/2026.12.21` (`2026.12.21-wd5y`): reviewed upstream branch updates; keeps `wd5y-2026.12.20` tag/release intact |
+| Current tree (2026.12.24) | `wd5y/2026.12.24` (`2026.12.24-wd5y`): PureSignal 3.0 fine-tuning and manual/auto Auto-tune IMD3 on top of 2026.12.21; keeps `wd5y-2026.12.21`, `wd5y-2026.12.20` and earlier tags/releases intact |
 | WDSP upgraded in 2026.12.20 | Official WDSP 2.2.0 (release 2026-12-15, version 220) with the retained Nereus/WD5Y extensions; 2026.12.21 integrates the remaining PR #916 WDSP 2.2.0 product features and verification |
 | Post-2026.12.20 WD5Y overlay addition | **Signal / Max Bin** fifth S-meter mode (linear, peak-responding in-filter channel-power + Max Bin hybrid, true -73 dBm S9 reference, S9 = -73 dBm), carried by overlay groups `0001`, `0008`, `0009`, `0010`, `0012`, `0015` |
 | Post-2026.12.21 WD5Y overlay addition | **PureSignal 3.0 fine-tuning (WDSP 2.2.0 optional calcc controls)** plus the Anvelina Pro 3 feedback-target offset, carried by overlay groups `0007`, `0009`, `0012`, `0013`, `0014`, `0015` |
+| Post-2026.12.21 WD5Y overlay addition | **Manual/auto Auto-tune IMD3 (two-tone bench)** with persisted `imd3AutoTuneEnabled`, Manual safe default, local two-tone/MOX/valid-frame gating, bounded candidate sweep, baseline restore on cancel/failure, best-candidate recalibration, carried by overlay groups `0001`, `0009`, `0012`, `0014`, `0015` |
 | Patch series | `overlay/patches/0001…0015` |
 | Verification | all patches apply to `9cf603d51`; the resulting code tree matches the WD5Y tree (the `overlay/` documentation folder is the series itself and is not part of the delta) |
 
@@ -105,6 +106,23 @@ single-cal range follow it). Defaults reproduce WDSP 2.2.0; the Anvelina Pro
 3 target default is 10 dB extra attenuation. All other WDSP 2.2.0 features
 (NNR, nulling, resamplers, CFC/ALC, routing and safety state machine) remain
 untouched.
+
+### WD5Y overlay addition: manual/auto Auto-tune IMD3 (2026-12-24)
+
+This is also a **WD5Y overlay integration** built on the same upstream
+PureSignal 3.0, Thetis and NereusSDR work credited above. The PureSignal
+window adds the persisted **Auto-tune IMD3 (two-tone bench)** checkbox
+(`imd3AutoTuneEnabled`), with **Manual** as the safe default. Auto is an
+explicit local bench choice gated on an active two-tone test, MOX, permitted
+transmit, calibration processing and valid IMD3 frames. It never runs from a
+remote window or during an ordinary QSO. The bounded sweep calibrates and
+scores baseline plus single-variable candidates (TINT 8x512/4x1024, STBL off,
+Pin off, Outlier off, Outlier sigma 5, EQ off, DCB on, EMA alpha 0.50, Pin
+alpha 0.20), using settle frames and averaged valid `worstImd3DBc` readings.
+Cancel, failure, gate loss, reset and timeouts restore baseline tuning; a
+winning candidate must clear a small improvement margin, then is applied and
+recalibrated. The operator's Auto-Cal preference is preserved and tuning
+controls lock while the sweep runs.
 
 ## Apply it
 

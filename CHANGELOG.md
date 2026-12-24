@@ -1,5 +1,48 @@
 # Changelog
 
+## [2026.12.24] - 2026-12-24
+
+### WD5Y overlay
+
+- **2026.12.24-wd5y: PureSignal 3.0 fine-tuning and optional manual/auto
+  Auto-tune IMD3.** New version on branch `wd5y/2026.12.24`,
+  keeping the published `wd5y-2026.12.21`, `wd5y-2026.12.20` and earlier
+  tags, branches, releases and artifacts intact; see
+  `RELEASE-2026.12.24-wd5y.md`. Official WDSP 2.2.0 behavior (PureSignal 3.0
+  NURBS default, NNR, nulling, Broadcast FM 384 kHz, half-band resampler,
+  CFC/ALC, safety state machine) and all WD5Y overlay features (including the
+  fifth **Signal / Max Bin** S-meter mode) remain in place.
+- **PureSignal 3.0 fine-tuning (WD5Y overlay integration).** Optional
+  `calcc.c` setters in the vendored WDSP 2.2.0 source expose STBL, EMA alpha,
+  Pin/Pin alpha, TINT mapped to NURBS fit resolution, Outlier enable/sigma,
+  EQ density, DCB enable/cap and a reset-to-defaults helper, with every
+  default equal to the stock WDSP 2.2.0 constant. The PureSignal window adds
+  these controls and a per-radio feedback-target offset. Effective
+  Auto-Attenuate target is `152.293 x 10^(-dB/20)`; indicator zones,
+  thresholds and single-cal range scale with it. Anvelina Pro 3 defaults to
+  10 dB extra feedback attenuation, overridable 0-20 dB per radio; all other
+  boards default to 0 dB. Values persist per radio and mirror over station
+  links. This is a **WD5Y overlay integration**, not a replacement of WDSP
+  2.2.0 or a claim over upstream work: PureSignal 3.0 is by Warren Pratt
+  (NR0V) and WDSP contributors; the control set and model defaults follow
+  Thetis by Richard Samphire (MW0LGE), Thetis contributors and Yurij
+  (EU2AV)'s Anvelina Pro 3 work; NereusSDR is by J.J. Boyd (KG4VCF) and
+  contributors.
+- **Manual/auto Auto-tune IMD3.** The PureSignal window gains a persisted
+  checkbox **Auto-tune IMD3 (two-tone bench)** (`imd3AutoTuneEnabled`) with
+  Manual as the safe default. Auto is an explicit local bench choice gated on
+  an active two-tone test, MOX, permitted transmit, calibration processing
+  and valid IMD3 frames. It runs a bounded sweep of baseline plus
+  single-variable candidates (TINT 8x512/4x1024, STBL off, Pin off, Outlier
+  off, Outlier sigma 5, EQ off, DCB on, EMA alpha 0.50, Pin alpha 0.20), with
+  two settle frames then three valid `worstImd3DBc` samples per candidate, a
+  small improvement margin over baseline, restoration of baseline tuning on
+  cancel/failure/gate loss/timeouts, and apply-plus-recalibrate of the winner
+  on completion. The Auto-Cal preference is preserved and tuning controls are
+  locked while running; the status label shows progress and results.
+- Version, title, MSI (`1.12.24.0`), portable ZIP, installer docs, overlay
+  patches and verification move to `2026.12.24-wd5y`.
+
 ## [2026.12.21] - 2026-12-21
 
 ### Follow-up 2026-12-24

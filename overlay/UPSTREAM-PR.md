@@ -1,14 +1,15 @@
-﻿# WD5Y overlay â€” upstream PR notes (2026.12.21)
+﻿# WD5Y overlay â€” upstream PR notes (2026.12.24)
 
 This branch is the **WD5Y Nereus overlay**: the complete WD5Y tree
-(`2026.12.21-wd5y`) organised as 15 ordered feature groups so J.J. Boyd can
+(`2026.12.24-wd5y`) organised as 15 ordered feature groups so J.J. Boyd can
 review the overlay, or take only the groups that are useful, without sorting
 through one large change.
 
-- Current release: `2026.12.21-wd5y`
-- Previous release kept intact: `2026.12.20-wd5y` (`wd5y-2026.12.20` tag)
-- Windows release assets: `NereusSDR-2026.12.21-wd5y-Windows-x64.msi` and
-  `NereusSDR-2026.12.21-wd5y-portable.zip`
+- Current release: `2026.12.24-wd5y`
+- Previous releases kept intact: `2026.12.21-wd5y` and `2026.12.20-wd5y`
+  (`wd5y-2026.12.21` and `wd5y-2026.12.20` tags)
+- Windows release assets: `NereusSDR-2026.12.24-wd5y-Windows-x64.msi` and
+  `NereusSDR-2026.12.24-wd5y-portable.zip`
 - Complete feature inventory: `overlay/INVENTORY.md`
 - Group map: `overlay/GROUPS.md`
 - Patch series: `overlay/patches/0001-version-and-packaging.patch` â€¦
@@ -23,7 +24,7 @@ through one large change.
 | Upstream merged in 2026.12.19 (upstream 2026.12.2) | `main` `49005f8ae` |
 | WD5Y source | 2026.12.14 WD5Y tree (`2d3556d01`) + 2026.12.17 merges + 2026.12.19 upstream merge + 2026-12-18 PA reading smoothing + 2026-12-19 text/text-box items |
 | WDSP upgraded in 2026.12.20 | Official WDSP 2.2.0 (release 2026-12-15, version 220), full WD5Y/Nereus extension set retained |
-| Release commit | `wd5y/2026.12.21` (`2026.12.21-wd5y`); previous `wd5y/2026.12.20` tag/release intact |
+| Release commit | `wd5y/2026.12.24` (`2026.12.24-wd5y`); previous `wd5y/2026.12.21` and `wd5y/2026.12.20` tags/releases intact |
 | Reviewed upstream branches (2026-12-21) | PR #917 `codex/wd5y-display-build`, PR #918 `codex/wd5y-pa-tile`, PR #916 `codex/wdsp-2.2.0-integration`, `codex/wdsp-2.2.0` |
 
 The patch series applies cleanly to `9cf603d51` and reconstructs the
@@ -90,6 +91,24 @@ helper panels and overlay comments. The relocated `fitNewCanvasPanel` /
 `tidyCanvas` copies carry upstream's new `placeNewCanvasPanel`, and container
 placement combines WD5Y's strip-edge guard with upstream's `!placedBelow`
 once-per-reconcile guard.
+
+## Post-2026.12.21 WD5Y overlay additions (2026.12.24-wd5y)
+
+- **PureSignal 3.0 fine-tuning:** optional WDSP 2.2.0 `calcc.c` setters and
+  PureSignal window controls (STBL, EMA alpha, Pin/Pin alpha, TINT, Outlier,
+  EQ density, DCB enable/cap, feedback target offset). Stock WDSP 2.2.0
+  defaults are preserved; Anvelina Pro 3 defaults to 10 dB extra feedback
+  attenuation; settings persist per radio and mirror in station links. This
+  is a WD5Y overlay integration crediting Warren Pratt (NR0V) and WDSP
+  contributors, Richard Samphire (MW0LGE) and Thetis contributors, Yurij
+  (EU2AV) and contributors, and J.J. Boyd (KG4VCF) and NereusSDR contributors.
+- **Manual/auto Auto-tune IMD3 (two-tone bench):** persisted
+  `imd3AutoTuneEnabled` checkbox, Manual safe default. Explicit Auto runs
+  only on the local station with an active two-tone test, MOX, permitted
+  transmit, calibration processing and valid IMD3 frames; it sweeps bounded
+  single-variable tuning candidates, scores settled averaged `worstImd3DBc`,
+  restores baseline tuning on cancel/failure/gate loss/timeout, and applies
+  and recalibrates the winner when it clears the improvement margin.
 
 ## Post-2026.12.20 WD5Y overlay addition â€” Signal / Max Bin S-meter
 

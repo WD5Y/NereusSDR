@@ -251,6 +251,7 @@ private slots:
     void onFBTargetOverrideToggled(bool on);
     void onFBTargetOffsetChanged(int v);
     void onResetTuningDefaults();
+    void onImd3AutoTuneToggled(bool on);
 
     // PureSignal -> UI sync
     void onFeedbackLevelChanged(int level);
@@ -266,6 +267,7 @@ private slots:
     // depends on the removed PS2 TINT geometry control.
     void refreshSaveRestoreButtons();
     void refreshFacadeStatus();
+    void refreshImd3AutoTuneStatus();
     void onActionResult(quint32 operationId, NereusSDR::Ps3ActionPhase phase,
                         const QString& reason, const QVariantMap& values);
     void onSessionInvalidated();
@@ -345,6 +347,9 @@ private:
     QCheckBox*      m_chkFBTargetOverride{nullptr};
     QSpinBox*       m_spinFBTargetOffset{nullptr};
     QPushButton*    m_btnResetTuning{nullptr};
+    // WD5Y overlay: manual/auto IMD3 auto-tune (bench two-tone only)
+    QCheckBox*      m_chkImd3AutoTune{nullptr};
+    QLabel*         m_lblImd3AutoTuneStatus{nullptr};
 
     // Bottom row
     QCheckBox* m_chkLoopback{nullptr};   // PSForm.designer.cs:466-479 checkLoopback
