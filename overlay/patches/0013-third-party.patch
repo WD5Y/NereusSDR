@@ -14879,7 +14879,7 @@ index d770a6a27..e6172058d 100644
  
  #endif
 diff --git a/third_party/wdsp/src/calcc.c b/third_party/wdsp/src/calcc.c
-index 1d1a83618..bd0784610 100644
+index 1d1a83618..f3c368ddc 100644
 --- a/third_party/wdsp/src/calcc.c
 +++ b/third_party/wdsp/src/calcc.c
 @@ -1,70 +1,3 @@
@@ -14988,7 +14988,28 @@ index 1d1a83618..bd0784610 100644
  #include "extrapolate.h"
  #include "nurbs_spline.h"
  #include "nurbs_fit.h"
-@@ -232,10 +141,17 @@ typedef struct _calcc
+@@ -140,6 +49,20 @@ typedef struct _calcc
+ 	double hw_scale;
+ 	double rx_scale;
+ 
++	/* WD5Y overlay: optional PureSignal 3.0 fine-tuning (WDSP 2.2.0 defaults).
++	   Every field below starts at the stock WDSP 2.2.0 value, so callers that
++	   never use the setters get the unmodified 2.2.0 calibration path. */
++	double ps_ema_alpha;
++	int    ps_stabilize;
++	int    ps_pin_enable;
++	double ps_pin_alpha;
++	int    ps_fit_n_ctrl;
++	int    ps_outlier_enable;
++	double ps_outlier_sigma;
++	int    ps_eq_enable;
++	int    ps_dcb_enable;
++	double ps_dcb_cap;
++
+ 	PSCOLLECTION ps_colct;
+ 
+ 	double* env_TX;
+@@ -232,10 +155,17 @@ typedef struct _calcc
  	int     s_y_pin_valid;
  	int     s_pin_cycle;
  
@@ -15010,7 +15031,7 @@ index 1d1a83618..bd0784610 100644
  
  	struct _ctrl
  	{
-@@ -299,9 +215,15 @@ typedef struct _calcc
+@@ -299,9 +229,15 @@ typedef struct _calcc
  		CurveEMA      m_calavg_save, c_calavg_save, s_calavg_save;
  	} util;
  	HANDLE hCorrChangeExited;
@@ -15027,7 +15048,7 @@ index 1d1a83618..bd0784610 100644
  
  void print_FitResult_and_Data(CALCC a, char* type, int printWhat);
  
-@@ -309,6 +231,8 @@ void print_OriginalAndFitSamples(CALCC a);
+@@ -309,6 +245,8 @@ void print_OriginalAndFitSamples(CALCC a);
  
  void print_EQ_Samples(CALCC a);
  
@@ -15036,7 +15057,7 @@ index 1d1a83618..bd0784610 100644
  #define SAMPLE_NBUCKS			  16           
  #define SAMPLE_ACCEPT_OVERRANGE	  1             
  #define SAMPLE_MIN_X              0.0050         
-@@ -377,6 +301,13 @@ void print_EQ_Samples(CALCC a);
+@@ -377,6 +315,13 @@ void print_EQ_Samples(CALCC a);
  #define PS_NF_IRLS_ITERS          2                          
  #define PS_NF_IRLS_EPSILON        1e-6                     
  
@@ -15050,7 +15071,46 @@ index 1d1a83618..bd0784610 100644
  #define PS_NF_MAG_YMIN            0.0                   
  #define PS_NF_MAG_YMAX            0.0
  #define PS_NF_PHS_YMIN           (-1.05)         
-@@ -397,7 +328,11 @@ void print_EQ_Samples(CALCC a);
+@@ -391,13 +336,50 @@ void print_EQ_Samples(CALCC a);
+ #define PS_NS_EMA_ALPHA_LO        0.30
+ #define PS_NS_EMA_X_BND           0.20
+ 
++/* WD5Y overlay: PureSignal 3.0 fine-tuning helpers.  Defaults mirror the
++   stock WDSP 2.2.0 constants above; the setters near the bottom of this file
++   change only this CALCC instance. */
++static void ps_advanced_defaults(CALCC a)
++{
++	a->ps_ema_alpha      = PS_NS_EMA_ALPHA;
++	a->ps_stabilize      = 1;
++	a->ps_pin_enable     = PS_NF_PIN_START;
++	a->ps_pin_alpha      = EXTP0_PIN_ALPHA;
++	a->ps_fit_n_ctrl     = PS_NF_N_CTRL;
++	a->ps_outlier_enable = 1;
++	a->ps_outlier_sigma  = PS_NF_OUTLIER_SIGMA;
++	a->ps_eq_enable      = EQ_ENABLE;
++	a->ps_dcb_enable     = DCB_ENABLED;
++	a->ps_dcb_cap        = DCB_CAP;
++}
++
++static double ps_curve_alpha(const CALCC a)
++{
++	/* STBL off bypasses CurveEMA smoothing, matching the Thetis control's
++	   documented "curve smoothing" meaning while leaving the scheck safety
++	   path in place. */
++	return a->ps_stabilize ? a->ps_ema_alpha : 1.0;
++}
++
++static double ps_pin_eff_alpha(const CALCC a, int cycle, int confident)
++{
++	const double warm = (a->ps_pin_alpha > EXTP0_PIN_WARMUP_ALPHA)
++		? a->ps_pin_alpha : EXTP0_PIN_WARMUP_ALPHA;
++	if (cycle <= EXTP0_PIN_WARMUP_CYCLES) return warm;
++	return confident ? a->ps_pin_alpha : a->ps_pin_alpha * 0.5;
++}
++
+ #define EXTREMA_CHECK             0.05		   
+ #define EXTREMA_STEPS             100		       
+ #define EXTREMA_X_LO              0.05		       
  #define EXTREMA_X_HI              0.85		       
  
  #define SCHECK_PTS                40             
@@ -15063,7 +15123,7 @@ index 1d1a83618..bd0784610 100644
  #define TOP_BUCKET_PTS            100          
  #define DEADLOCK_MIN_FRAC         0.06           
  #define SC_IDENTITY_PTS           20           
-@@ -878,33 +813,95 @@ static double detect_clean_boundary(DCBY a, const double* x, const double* y,
+@@ -878,33 +860,95 @@ static double detect_clean_boundary(DCBY a, const double* x, const double* y,
  	return result;
  }
  
@@ -15177,7 +15237,7 @@ index 1d1a83618..bd0784610 100644
  }
  
  static int sin_cos_identity_check(CALCC a)
-@@ -946,6 +943,8 @@ static double top_bucket_useful_frac(const CurveEMA* m, double bottom)
+@@ -946,6 +990,8 @@ static double top_bucket_useful_frac(const CurveEMA* m, double bottom)
  	return frac_top_bucket;
  }
  
@@ -15186,7 +15246,20 @@ index 1d1a83618..bd0784610 100644
  static void size_calcc (CALCC a)
  {
  	a->nsamps = a->ps_colct->nsamps;
-@@ -1052,6 +1051,13 @@ static void size_calcc (CALCC a)
+@@ -1017,9 +1063,9 @@ static void size_calcc (CALCC a)
+ 	a->c_anchor_valid = 0;
+ 	a->s_anchor_valid = 0;
+ 
+-	curve_ema_init2(&a->m_calavg, PS_NS_EMA_ALPHA, PS_NS_EMA_ALPHA_LO, PS_NS_EMA_X_BND,  0.1, 2.0);
+-	curve_ema_init2(&a->c_calavg, PS_NS_EMA_ALPHA, PS_NS_EMA_ALPHA_LO, PS_NS_EMA_X_BND, -1.1, 1.1);
+-	curve_ema_init2(&a->s_calavg, PS_NS_EMA_ALPHA, PS_NS_EMA_ALPHA_LO, PS_NS_EMA_X_BND, -1.1, 1.1);
++	curve_ema_init2(&a->m_calavg, a->ps_ema_alpha, a->ps_ema_alpha, PS_NS_EMA_X_BND,  0.1, 2.0);
++	curve_ema_init2(&a->c_calavg, a->ps_ema_alpha, a->ps_ema_alpha, PS_NS_EMA_X_BND, -1.1, 1.1);
++	curve_ema_init2(&a->s_calavg, a->ps_ema_alpha, a->ps_ema_alpha, PS_NS_EMA_X_BND, -1.1, 1.1);
+ 
+ 	a->m_fold_prev      = 0;
+ 	a->m_ctrl_n         = 0;
+@@ -1052,6 +1098,13 @@ static void size_calcc (CALCC a)
  	a->c_prev_sol  = (double*)malloc0(SCHECK_PTS * sizeof(double));
  	a->s_prev_sol  = (double*)malloc0(SCHECK_PTS * sizeof(double));
  	a->scheck_valid = 0;
@@ -15200,7 +15273,7 @@ index 1d1a83618..bd0784610 100644
  }
  
  static void desize_calcc (CALCC a)
-@@ -1113,6 +1119,9 @@ static void desize_calcc (CALCC a)
+@@ -1113,6 +1166,9 @@ static void desize_calcc (CALCC a)
  	_aligned_free(a->m_prev_sol); a->m_prev_sol = NULL;
  	_aligned_free(a->c_prev_sol); a->c_prev_sol = NULL;
  	_aligned_free(a->s_prev_sol); a->s_prev_sol = NULL;
@@ -15210,7 +15283,15 @@ index 1d1a83618..bd0784610 100644
  
  	_aligned_free(a->s_config);
  	_aligned_free(a->c_config);
-@@ -1186,7 +1195,9 @@ CALCC create_calcc (int channel, int runcal, int size, int rate, double hw_scale
+@@ -1159,6 +1215,7 @@ CALCC create_calcc (int channel, int runcal, int size, int rate, double hw_scale
+ 	a->ctrl.waitcount = 0;
+ 	a->ctrl.running = 0;
+ 	a->ctrl.current_state = 0;
++	ps_advanced_defaults(a);
+ 	InitializeCriticalSectionAndSpinCount (&txa[a->channel].calcc.cs_update, 2500);
+ 	a->rxdelay = create_delay (
+ 		1,
+@@ -1186,7 +1243,9 @@ CALCC create_calcc (int channel, int runcal, int size, int rate, double hw_scale
  		a->SemsPSCorr[i] = CreateSemaphoreW(0, 0, 1, 0);
  	}
  	a->hCorrChangeExited = CreateEvent(NULL, FALSE, FALSE, NULL);
@@ -15221,7 +15302,7 @@ index 1d1a83618..bd0784610 100644
  	return a;
  }
  
-@@ -1207,11 +1218,16 @@ void destroy_calcc (CALCC a)
+@@ -1207,11 +1266,16 @@ void destroy_calcc (CALCC a)
  	}
  	LeaveCriticalSection(&txa[a->channel].calcc.cs_update);
  
@@ -15243,7 +15324,7 @@ index 1d1a83618..bd0784610 100644
  
  	ns_free(a->util.m_spline_restore); a->util.m_spline_restore = NULL;
  	ns_free(a->util.c_spline_restore); a->util.c_spline_restore = NULL;
-@@ -1219,8 +1235,6 @@ void destroy_calcc (CALCC a)
+@@ -1219,8 +1283,6 @@ void destroy_calcc (CALCC a)
  	ns_free(a->util.m_spline_save);    a->util.m_spline_save = NULL;
  	ns_free(a->util.c_spline_save);    a->util.c_spline_save = NULL;
  	ns_free(a->util.s_spline_save);    a->util.s_spline_save = NULL;
@@ -15252,7 +15333,24 @@ index 1d1a83618..bd0784610 100644
  
  	ns_free(a->m_spline); a->m_spline = NULL;
  	ns_free(a->c_spline); a->c_spline = NULL;
-@@ -1260,13 +1274,18 @@ static void calc (CALCC a)
+@@ -1249,6 +1311,16 @@ static void calc (CALCC a)
+ {
+ 	PSCOLLECTION b = a->ps_colct;
+ 
++	/* WD5Y overlay: apply live tuning to the CurveEMA state before any
++	   blend/update this pass.  With stock settings this is 0.30/0.30, the
++	   untouched 2.2.0 constants. */
++	{
++		const double ca = ps_curve_alpha(a);
++		a->m_calavg.alpha = ca; a->m_calavg.alpha_lo = ca;
++		a->c_calavg.alpha = ca; a->c_calavg.alpha_lo = ca;
++		a->s_calavg.alpha = ca; a->s_calavg.alpha_lo = ca;
++	}
++
+ 	a->binfo[0] = 0b0000;
+ 	a->binfo[1] = 0x0000;
+ 	a->binfo[2] = 0x0000;
+@@ -1260,13 +1332,18 @@ static void calc (CALCC a)
  	a->c_nurb = NULL;
  	a->s_nurb = NULL;
  	
@@ -15277,7 +15375,46 @@ index 1d1a83618..bd0784610 100644
  	}
  
  	ExtrapolationResult Extrapolate_Res = extrapolate_y_at_1(a->m_extrap1, a->norm_TX, a->env_RX, a->nsamps);
-@@ -1332,6 +1351,8 @@ static void calc (CALCC a)
+@@ -1294,23 +1371,25 @@ static void calc (CALCC a)
+ 			        + b->smps[i].tx.Q * b->smps[i].rx.I) / norm;
+ 	}
+ 
+-	if (DCB_ENABLED)
++	if (a->ps_dcb_enable)
+ 	{
++		const double dcb_cap = a->ps_dcb_cap;
++		const double dcb_hi  = fmin(1.0, dcb_cap + 0.05);
+ 		for (int i = 0; i < a->nsamps; i++)
+ 			a->dcb_phasor_mag[i] = sqrt(a->yc[i]*a->yc[i] + a->ys[i]*a->ys[i]);
+ 
+ 		double m_anc = detect_clean_boundary(a->m_dcb, a->x, a->ym, NULL, a->nsamps,
+-		                   0.0, DCB_CAP + 0.05, DCB_NBINS,
++		                   0.0, dcb_hi, DCB_NBINS,
+ 		                   DCB_THRESH, DCB_CONFIRM,
+-		                   DCB_FLOOR, DCB_CAP, DCB_MIN_PER_BIN);
++		                   DCB_FLOOR, dcb_cap, DCB_MIN_PER_BIN);
+ 		double c_anc = detect_clean_boundary(a->c_dcb, a->x, a->yc, a->dcb_phasor_mag, a->nsamps,
+-		                   0.0, DCB_CAP + 0.05, DCB_NBINS,
++		                   0.0, dcb_hi, DCB_NBINS,
+ 						   DCB_THRESH, DCB_CONFIRM,
+-						   DCB_FLOOR, DCB_CAP, DCB_MIN_PER_BIN);
++						   DCB_FLOOR, dcb_cap, DCB_MIN_PER_BIN);
+ 		double s_anc = detect_clean_boundary(a->s_dcb, a->x, a->ys, a->dcb_phasor_mag, a->nsamps,
+-		                   0.0, DCB_CAP + 0.05, DCB_NBINS,
++		                   0.0, dcb_hi, DCB_NBINS,
+ 						   DCB_THRESH, DCB_CONFIRM,
+-						   DCB_FLOOR, DCB_CAP, DCB_MIN_PER_BIN);
++						   DCB_FLOOR, dcb_cap, DCB_MIN_PER_BIN);
+ 
+ 		if (!a->m_anchor_valid) { a->m_anchor_ema = m_anc; a->m_anchor_valid = 1; }
+ 		else a->m_anchor_ema = DCB_ALPHA * m_anc + (1.0 - DCB_ALPHA) * a->m_anchor_ema;
+@@ -1327,11 +1406,13 @@ static void calc (CALCC a)
+ 	}
+ 
+ 	int eq_used = 0;
+-	if (EQ_ENABLE)
++	if (a->ps_eq_enable)
+ 	{
  		a->eq_n = equalize_density(a);
  		if (a->eq_n >= EQ_MIN_PTS) eq_used = 1;
  	}
@@ -15286,7 +15423,50 @@ index 1d1a83618..bd0784610 100644
  
  	for (int k = 0; k < a->nsamps; k++)
  	{
-@@ -1396,6 +1417,9 @@ static void calc (CALCC a)
+@@ -1350,12 +1431,8 @@ static void calc (CALCC a)
+ 			a->m_pin_cycle   = 1;
+ 		} else
+ 		{
+-			double eff_alpha;
+-			if (a->m_pin_cycle <= EXTP0_PIN_WARMUP_CYCLES)
+-				eff_alpha = EXTP0_PIN_WARMUP_ALPHA;
+-			else
+-				eff_alpha = (pin_res.confidence == EXTRAP_CONFIDENT)
+-					? EXTP0_PIN_ALPHA : EXTP0_PIN_ALPHA * 0.5;
++			const double eff_alpha = ps_pin_eff_alpha(a, a->m_pin_cycle,
++				pin_res.confidence == EXTRAP_CONFIDENT);
+ 			a->m_y_pin_try = eff_alpha * y_pin_raw
+ 				+ (1.0 - eff_alpha) * a->m_y_pin_ema;
+ 			if (a->m_pin_cycle <= EXTP0_PIN_WARMUP_CYCLES) a->m_pin_cycle++;
+@@ -1364,14 +1441,14 @@ static void calc (CALCC a)
+ 
+ 	nf_default_config(a->m_config);
+ 	a->m_config->degree              = PS_NF_DEGREE;
+-	a->m_config->n_ctrl              = PS_NF_N_CTRL;
++	a->m_config->n_ctrl              = a->ps_fit_n_ctrl;
+ 	a->m_config->n_ctrl_max          = PS_NF_CTRL_MAX;
+ 	a->m_config->ordering_mode       = PS_NF_ORDERING_MODE;
+ 	a->m_config->spearman_threshold  = PS_NF_SPEARMAN_THRESH;
+ 	a->m_config->pre_filter_x_min    = PS_NF_MAG_PREFILT_XMIN;
+ 	a->m_config->pre_filter_y_max    = PS_NF_MAG_PREFILT_YMAX;
+ 	a->m_config->uniform_knots       = PS_NF_UNIFORM_KNOTS;
+-	a->m_config->pin_start           = PS_NF_PIN_START;
++	a->m_config->pin_start           = a->ps_pin_enable;
+ 	a->m_config->start_pt            = (NF_Point2){ PS_NF_PIN_START_X, a->m_y_pin_try };
+ 	a->m_config->pin_end             = PS_NF_MAG_PIN_END;
+ 	a->m_config->end_pt              = (NF_Point2){ PS_NF_MAG_END_X, PS_NF_MAG_END_Y };
+@@ -1380,8 +1457,8 @@ static void calc (CALCC a)
+ 	a->m_config->pin_end_flat2       = a->m_fold_prev;        
+ 	a->m_config->x_weight_x0         = PS_NF_XWEIGHT_X0;
+ 	a->m_config->x_weight_min        = PS_NF_XWEIGHT_MIN;
+-	a->m_config->outlier_iters       = PS_NF_OUTLIER_ITERS;
+-	a->m_config->outlier_sigma       = PS_NF_OUTLIER_SIGMA;
++	a->m_config->outlier_iters       = a->ps_outlier_enable ? PS_NF_OUTLIER_ITERS : 0;
++	a->m_config->outlier_sigma       = a->ps_outlier_enable ? a->ps_outlier_sigma : 0.0;
+ 	a->m_config->outlier_min_fraction= PS_NF_OUTLIER_MIN_FRAC;
+ 	a->m_config->cv_fraction         = PS_NF_CV_FRACTION;
+ 	a->m_config->cv_overfit_ratio    = PS_NF_CV_OVERFIT_RATIO;
+@@ -1396,6 +1473,9 @@ static void calc (CALCC a)
  	a->m_config->min_pts_per_ctrl    = PS_NF_MIN_PTS_PER_CTRL;
  	a->m_config->irls_iters          = PS_NF_IRLS_ITERS;
  	a->m_config->irls_epsilon        = PS_NF_IRLS_EPSILON;
@@ -15296,7 +15476,47 @@ index 1d1a83618..bd0784610 100644
  	a->m_config->y_min               = PS_NF_MAG_YMIN;
  	a->m_config->y_max               = PS_NF_MAG_YMAX;
  	a->m_ctrl_n = a->m_config->n_ctrl;
-@@ -1474,6 +1498,9 @@ static void calc (CALCC a)
+@@ -1432,12 +1512,8 @@ static void calc (CALCC a)
+ 			a->c_pin_cycle   = 1;
+ 		} else
+ 		{
+-			double eff_alpha;
+-			if (a->c_pin_cycle <= EXTP0_PIN_WARMUP_CYCLES)
+-				eff_alpha = EXTP0_PIN_WARMUP_ALPHA;
+-			else
+-				eff_alpha = (pin_res.confidence == EXTRAP_CONFIDENT)
+-					? EXTP0_PIN_ALPHA : EXTP0_PIN_ALPHA * 0.5;
++			const double eff_alpha = ps_pin_eff_alpha(a, a->c_pin_cycle,
++				pin_res.confidence == EXTRAP_CONFIDENT);
+ 			a->c_y_pin_try = eff_alpha * y_pin_raw
+ 				+ (1.0 - eff_alpha) * a->c_y_pin_ema;
+ 			if (a->c_pin_cycle <= EXTP0_PIN_WARMUP_CYCLES) a->c_pin_cycle++;
+@@ -1446,20 +1522,20 @@ static void calc (CALCC a)
+ 
+ 	nf_default_config(a->c_config);
+ 	a->c_config->degree              = PS_NF_DEGREE;
+-	a->c_config->n_ctrl              = PS_NF_N_CTRL;
++	a->c_config->n_ctrl              = a->ps_fit_n_ctrl;
+ 	a->c_config->n_ctrl_max          = PS_NF_CTRL_MAX;
+ 	a->c_config->ordering_mode       = PS_NF_ORDERING_MODE;
+ 	a->c_config->spearman_threshold  = PS_NF_SPEARMAN_THRESH;
+ 	a->c_config->pre_filter_x_min    = PS_NF_PHS_PREFILT_XMIN;
+ 	a->c_config->pre_filter_y_max    = PS_NF_PHS_PREFILT_YMAX;
+ 	a->c_config->uniform_knots       = PS_NF_UNIFORM_KNOTS;
+-	a->c_config->pin_start           = PS_NF_PIN_START;
++	a->c_config->pin_start           = a->ps_pin_enable;
+ 	a->c_config->start_pt            = (NF_Point2){ PS_NF_PIN_START_X, a->c_y_pin_try };
+ 	a->c_config->pin_end             = PS_NF_PHS_PIN_END;
+ 	a->c_config->x_weight_x0         = PS_NF_XWEIGHT_X0;
+ 	a->c_config->x_weight_min        = PS_NF_XWEIGHT_MIN;
+-	a->c_config->outlier_iters       = PS_NF_OUTLIER_ITERS;
+-	a->c_config->outlier_sigma       = PS_NF_OUTLIER_SIGMA;
++	a->c_config->outlier_iters       = a->ps_outlier_enable ? PS_NF_OUTLIER_ITERS : 0;
++	a->c_config->outlier_sigma       = a->ps_outlier_enable ? a->ps_outlier_sigma : 0.0;
+ 	a->c_config->outlier_min_fraction= PS_NF_OUTLIER_MIN_FRAC;
+ 	a->c_config->cv_fraction         = PS_NF_CV_FRACTION;
+ 	a->c_config->cv_overfit_ratio    = PS_NF_CV_OVERFIT_RATIO;
+@@ -1474,6 +1550,9 @@ static void calc (CALCC a)
  	a->c_config->min_pts_per_ctrl    = PS_NF_MIN_PTS_PER_CTRL;
  	a->c_config->irls_iters          = PS_NF_IRLS_ITERS;
  	a->c_config->irls_epsilon        = PS_NF_IRLS_EPSILON;
@@ -15306,7 +15526,47 @@ index 1d1a83618..bd0784610 100644
  	a->c_config->y_min               = PS_NF_PHS_YMIN;
  	a->c_config->y_max               = PS_NF_PHS_YMAX;
  	a->c_ctrl_n = a->c_config->n_ctrl;
-@@ -1552,6 +1579,9 @@ static void calc (CALCC a)
+@@ -1510,12 +1589,8 @@ static void calc (CALCC a)
+ 			a->s_pin_cycle   = 1;
+ 		} else
+ 		{
+-			double eff_alpha;
+-			if (a->s_pin_cycle <= EXTP0_PIN_WARMUP_CYCLES)
+-				eff_alpha = EXTP0_PIN_WARMUP_ALPHA;
+-			else
+-				eff_alpha = (pin_res.confidence == EXTRAP_CONFIDENT)
+-					? EXTP0_PIN_ALPHA : EXTP0_PIN_ALPHA * 0.5;
++			const double eff_alpha = ps_pin_eff_alpha(a, a->s_pin_cycle,
++				pin_res.confidence == EXTRAP_CONFIDENT);
+ 			a->s_y_pin_try = eff_alpha * y_pin_raw
+ 				+ (1.0 - eff_alpha) * a->s_y_pin_ema;
+ 			if (a->s_pin_cycle <= EXTP0_PIN_WARMUP_CYCLES) a->s_pin_cycle++;
+@@ -1524,20 +1599,20 @@ static void calc (CALCC a)
+ 
+ 	nf_default_config(a->s_config);
+ 	a->s_config->degree              = PS_NF_DEGREE;
+-	a->s_config->n_ctrl              = PS_NF_N_CTRL;
++	a->s_config->n_ctrl              = a->ps_fit_n_ctrl;
+ 	a->s_config->n_ctrl_max          = PS_NF_CTRL_MAX;
+ 	a->s_config->ordering_mode       = PS_NF_ORDERING_MODE;
+ 	a->s_config->spearman_threshold  = PS_NF_SPEARMAN_THRESH;
+ 	a->s_config->pre_filter_x_min    = PS_NF_PHS_PREFILT_XMIN;
+ 	a->s_config->pre_filter_y_max    = PS_NF_PHS_PREFILT_YMAX;
+ 	a->s_config->uniform_knots       = PS_NF_UNIFORM_KNOTS;
+-	a->s_config->pin_start           = PS_NF_PIN_START;
++	a->s_config->pin_start           = a->ps_pin_enable;
+ 	a->s_config->start_pt            = (NF_Point2){ PS_NF_PIN_START_X, a->s_y_pin_try };
+ 	a->s_config->pin_end             = PS_NF_PHS_PIN_END;
+ 	a->s_config->x_weight_x0         = PS_NF_XWEIGHT_X0;
+ 	a->s_config->x_weight_min        = PS_NF_XWEIGHT_MIN;
+-	a->s_config->outlier_iters       = PS_NF_OUTLIER_ITERS;
+-	a->s_config->outlier_sigma       = PS_NF_OUTLIER_SIGMA;
++	a->s_config->outlier_iters       = a->ps_outlier_enable ? PS_NF_OUTLIER_ITERS : 0;
++	a->s_config->outlier_sigma       = a->ps_outlier_enable ? a->ps_outlier_sigma : 0.0;
+ 	a->s_config->outlier_min_fraction= PS_NF_OUTLIER_MIN_FRAC;
+ 	a->s_config->cv_fraction         = PS_NF_CV_FRACTION;
+ 	a->s_config->cv_overfit_ratio    = PS_NF_CV_OVERFIT_RATIO;
+@@ -1552,6 +1627,9 @@ static void calc (CALCC a)
  	a->s_config->min_pts_per_ctrl    = PS_NF_MIN_PTS_PER_CTRL;
  	a->s_config->irls_iters          = PS_NF_IRLS_ITERS;
  	a->s_config->irls_epsilon        = PS_NF_IRLS_EPSILON;
@@ -15316,7 +15576,7 @@ index 1d1a83618..bd0784610 100644
  	a->s_config->y_min               = PS_NF_PHS_YMIN;
  	a->s_config->y_max               = PS_NF_PHS_YMAX;
  	a->s_ctrl_n = a->s_config->n_ctrl;
-@@ -1571,125 +1601,120 @@ static void calc (CALCC a)
+@@ -1571,125 +1649,120 @@ static void calc (CALCC a)
  	}
  
  	{
@@ -15398,7 +15658,7 @@ index 1d1a83618..bd0784610 100644
 -			a->m_ctrl_ema_valid = 1;
  		}
 -		else
-+		else if (a->m_ctrl_ema_valid && !reseed)
++		else if (a->ps_stabilize && a->m_ctrl_ema_valid && !reseed)
  		{
  			for (int k = 0; k < nc; k++)
  			{
@@ -15442,7 +15702,7 @@ index 1d1a83618..bd0784610 100644
 -			a->c_ctrl_ema_valid = 1;
  		}
 -		else
-+		else if (a->c_ctrl_ema_valid && !reseed)
++		else if (a->ps_stabilize && a->c_ctrl_ema_valid && !reseed)
  		{
  			for (int k = 0; k < nc; k++)
  			{
@@ -15486,7 +15746,7 @@ index 1d1a83618..bd0784610 100644
 -			a->s_ctrl_ema_valid = 1;
 -		} else
 +		}
-+		else if (a->s_ctrl_ema_valid && !reseed)
++		else if (a->ps_stabilize && a->s_ctrl_ema_valid && !reseed)
  		{
  			for (int k = 0; k < nc; k++)
  			{
@@ -15508,7 +15768,7 @@ index 1d1a83618..bd0784610 100644
  	}
  
  	{
-@@ -1775,10 +1800,64 @@ static void calc (CALCC a)
+@@ -1775,10 +1848,64 @@ static void calc (CALCC a)
  		goto cleanup;
  	}
  
@@ -15576,7 +15836,7 @@ index 1d1a83618..bd0784610 100644
  	}
  
  	curve_ema_update(&a->m_calavg, a->m_spline);
-@@ -1860,6 +1939,7 @@ cleanup:
+@@ -1860,6 +1987,7 @@ cleanup:
  		a->binfo[5]++;
  	return;
  }
@@ -15584,7 +15844,7 @@ index 1d1a83618..bd0784610 100644
  static uint64_t file_operation_epoch(CALCC a, int kind)
  {
  	uint64_t epoch;
-@@ -1915,18 +1995,19 @@ static void free_restore_values(CALCC a)
+@@ -1915,18 +2043,19 @@ static void free_restore_values(CALCC a)
  	ns_free(a->util.s_spline_restore); a->util.s_spline_restore = NULL;
  }
  
@@ -15607,7 +15867,7 @@ index 1d1a83618..bd0784610 100644
  			IQC b = NULL;
  			if (index != 4 && _InterlockedAnd(&a->stopping, 1))
  				continue;
-@@ -2100,7 +2181,12 @@ void __cdecl doPSCorrChange(void* arg)
+@@ -2100,7 +2229,12 @@ void __cdecl doPSCorrChange(void* arg)
  
  			case 4:
  				b = txa[a->channel].iqc.p;
@@ -15621,7 +15881,7 @@ index 1d1a83618..bd0784610 100644
  				SetEvent(a->hCorrChangeExited);
  				return;
  
-@@ -2129,13 +2215,14 @@ enum _calcc_state
+@@ -2129,13 +2263,14 @@ enum _calcc_state
  PORT
  void pscc (int channel, int size, double* tx, double* rx)
  {
@@ -15637,7 +15897,20 @@ index 1d1a83618..bd0784610 100644
  		{
  			SetDelayBuffs (a->rxdelay, a->size, rx, rx);
  			xdelay (a->rxdelay);
-@@ -2169,6 +2256,8 @@ void pscc (int channel, int size, double* tx, double* rx)
+@@ -2158,9 +2293,9 @@ void pscc (int channel, int size, double* tx, double* rx)
+ 					nf_curve_free(a->s_nurb); a->s_nurb = NULL;
+ 				}
+ 				a->m_prev_y = 1.0; a->c_prev_y = 1.0; a->s_prev_y = 0.0;
+-				curve_ema_init2(&a->m_calavg, PS_NS_EMA_ALPHA, PS_NS_EMA_ALPHA_LO, PS_NS_EMA_X_BND,  0.1, 2.0);
+-				curve_ema_init2(&a->c_calavg, PS_NS_EMA_ALPHA, PS_NS_EMA_ALPHA_LO, PS_NS_EMA_X_BND, -1.1, 1.1);
+-				curve_ema_init2(&a->s_calavg, PS_NS_EMA_ALPHA, PS_NS_EMA_ALPHA_LO, PS_NS_EMA_X_BND, -1.1, 1.1);
++				curve_ema_init2(&a->m_calavg, ps_curve_alpha(a), ps_curve_alpha(a), PS_NS_EMA_X_BND,  0.1, 2.0);
++				curve_ema_init2(&a->c_calavg, ps_curve_alpha(a), ps_curve_alpha(a), PS_NS_EMA_X_BND, -1.1, 1.1);
++				curve_ema_init2(&a->s_calavg, ps_curve_alpha(a), ps_curve_alpha(a), PS_NS_EMA_X_BND, -1.1, 1.1);
+ 				a->m_fold_prev      = 0;
+ 				a->m_ctrl_ema_valid = 0;
+ 				a->c_ctrl_ema_valid = 0;
+@@ -2169,6 +2304,8 @@ void pscc (int channel, int size, double* tx, double* rx)
  				a->c_y_pin_valid = 0; a->c_y_pin_ema = 1.0; a->c_pin_cycle = 0;
  				a->s_y_pin_valid = 0; a->s_y_pin_ema = 0.0; a->s_pin_cycle = 0;
  				a->scheck_valid = 0;
@@ -15646,7 +15919,7 @@ index 1d1a83618..bd0784610 100644
  				a->ctrl.reset = 0;
  				if (!a->ctrl.turnon)
  					if (InterlockedBitTestAndReset(&a->ctrl.running, 0))
-@@ -2209,6 +2298,12 @@ void pscc (int channel, int size, double* tx, double* rx)
+@@ -2209,6 +2346,12 @@ void pscc (int channel, int size, double* tx, double* rx)
  				a->ctrl.count = 0;
  				a->ctrl.waitcount = 0;
  				sampleCollectClear(a->ps_colct);
@@ -15659,7 +15932,7 @@ index 1d1a83618..bd0784610 100644
  				if (a->ctrl.reset)
  					a->ctrl.state = LRESET;
  				else if (a->ctrl.turnon)
-@@ -2230,6 +2325,29 @@ void pscc (int channel, int size, double* tx, double* rx)
+@@ -2230,6 +2373,29 @@ void pscc (int channel, int size, double* tx, double* rx)
  					if (full) break;
  				}
  				a->ctrl.count += a->size;
@@ -15689,7 +15962,7 @@ index 1d1a83618..bd0784610 100644
  				if (a->ctrl.reset)
  					a->ctrl.state = LRESET;
  				else if (a->ctrl.turnon)
-@@ -2248,6 +2366,10 @@ void pscc (int channel, int size, double* tx, double* rx)
+@@ -2248,6 +2414,10 @@ void pscc (int channel, int size, double* tx, double* rx)
  				{
  					a->ctrl.count = 0;
  					sampleCollectClear(a->ps_colct);
@@ -15700,7 +15973,7 @@ index 1d1a83618..bd0784610 100644
  				}
  				break;
  			case MOXCHECK:
-@@ -2278,19 +2400,14 @@ void pscc (int channel, int size, double* tx, double* rx)
+@@ -2278,19 +2448,14 @@ void pscc (int channel, int size, double* tx, double* rx)
  						a->ctrl.state = LRESET;
  					else if (a->ctrl.turnon)
  						a->ctrl.state = LTURNON;
@@ -15726,7 +15999,7 @@ index 1d1a83618..bd0784610 100644
  					}
  					else if (++(a->ctrl.bs_count) >= 3)
  						a->ctrl.state = LRESET;
-@@ -2341,7 +2458,7 @@ void PSSaveCorr (int channel, char* filename)
+@@ -2341,7 +2506,7 @@ void PSSaveCorr (int channel, char* filename)
  {
  	CALCC a;
  	size_t length;
@@ -15735,7 +16008,7 @@ index 1d1a83618..bd0784610 100644
  	a = txa[channel].calcc.p;
  	if (a == 0) return;
  	EnterCriticalSection (&txa[channel].calcc.cs_update);
-@@ -2375,7 +2492,7 @@ void PSRestoreCorr (int channel, char* filename)
+@@ -2375,7 +2540,7 @@ void PSRestoreCorr (int channel, char* filename)
  {
  	CALCC a;
  	size_t length;
@@ -15744,7 +16017,37 @@ index 1d1a83618..bd0784610 100644
  	a = txa[channel].calcc.p;
  	if (a == 0) return;
  	EnterCriticalSection (&txa[channel].calcc.cs_update);
-@@ -2609,31 +2726,33 @@ int GetPSCorrectionAvailable (int channel, int* available)
+@@ -2479,6 +2644,29 @@ int GetPSCalculationStateForTest(int channel, int* running, int* done,
+ 	LeaveCriticalSection(&txa[channel].calcc.cs_update);
+ 	return 1;
+ }
++
++int GetPSAdvancedParamsForTest(int channel, double* ema_alpha, int* stabilize,
++	int* pin_enable, double* pin_alpha, int* fit_n_ctrl, int* outlier_enable,
++	double* outlier_sigma, int* eq_enable, int* dcb_enable, double* dcb_cap)
++{
++	CALCC a;
++	if (channel < 0 || channel >= MAX_CHANNELS) return 0;
++	a = txa[channel].calcc.p;
++	if (a == 0) return 0;
++	EnterCriticalSection(&txa[channel].calcc.cs_update);
++	if (ema_alpha)      *ema_alpha      = a->ps_ema_alpha;
++	if (stabilize)      *stabilize      = a->ps_stabilize;
++	if (pin_enable)     *pin_enable     = a->ps_pin_enable;
++	if (pin_alpha)      *pin_alpha      = a->ps_pin_alpha;
++	if (fit_n_ctrl)     *fit_n_ctrl     = a->ps_fit_n_ctrl;
++	if (outlier_enable) *outlier_enable = a->ps_outlier_enable;
++	if (outlier_sigma)  *outlier_sigma  = a->ps_outlier_sigma;
++	if (eq_enable)      *eq_enable      = a->ps_eq_enable;
++	if (dcb_enable)     *dcb_enable     = a->ps_dcb_enable;
++	if (dcb_cap)        *dcb_cap        = a->ps_dcb_cap;
++	LeaveCriticalSection(&txa[channel].calcc.cs_update);
++	return 1;
++}
+ #endif
+ 
+ static void prepare_correction_stop_locked(CALCC a)
+@@ -2609,31 +2797,33 @@ int GetPSCorrectionAvailable (int channel, int* available)
  }
  
  PORT
@@ -15787,7 +16090,7 @@ index 1d1a83618..bd0784610 100644
  	CALCC a = txa[channel].calcc.p;;
  	if (mox)
  		InterlockedBitTestAndSet (&a->mox, 0);
-@@ -2644,6 +2763,7 @@ void SetPSMox (int channel, int mox)
+@@ -2644,6 +2834,7 @@ void SetPSMox (int channel, int mox)
  PORT
  void GetPSInfo (int channel, int *info)
  {
@@ -15795,7 +16098,7 @@ index 1d1a83618..bd0784610 100644
  	CALCC a;
  	EnterCriticalSection (&txa[channel].calcc.cs_update);
  	a = txa[channel].calcc.p;
-@@ -2654,6 +2774,7 @@ void GetPSInfo (int channel, int *info)
+@@ -2654,6 +2845,7 @@ void GetPSInfo (int channel, int *info)
  PORT
  void SetPSReset (int channel, int reset)
  {
@@ -15803,7 +16106,7 @@ index 1d1a83618..bd0784610 100644
  	CALCC a;
  	EnterCriticalSection (&txa[channel].calcc.cs_update);
  	a = txa[channel].calcc.p;
-@@ -2664,6 +2785,7 @@ void SetPSReset (int channel, int reset)
+@@ -2664,6 +2856,7 @@ void SetPSReset (int channel, int reset)
  PORT
  void SetPSMancal (int channel, int mancal)
  {
@@ -15811,7 +16114,7 @@ index 1d1a83618..bd0784610 100644
  	EnterCriticalSection (&txa[channel].calcc.cs_update);
  	txa[channel].calcc.p->ctrl.mancal = mancal;
  	if (mancal)
-@@ -2674,6 +2796,7 @@ void SetPSMancal (int channel, int mancal)
+@@ -2674,6 +2867,7 @@ void SetPSMancal (int channel, int mancal)
  PORT
  void SetPSAutomode (int channel, int automode)
  {
@@ -15819,7 +16122,7 @@ index 1d1a83618..bd0784610 100644
  	EnterCriticalSection (&txa[channel].calcc.cs_update);
  	txa[channel].calcc.p->ctrl.automode = automode;
  	if (automode)
-@@ -2684,6 +2807,7 @@ void SetPSAutomode (int channel, int automode)
+@@ -2684,6 +2878,7 @@ void SetPSAutomode (int channel, int automode)
  PORT
  void SetPSTurnon (int channel, int turnon)
  {
@@ -15827,7 +16130,7 @@ index 1d1a83618..bd0784610 100644
  	EnterCriticalSection (&txa[channel].calcc.cs_update);
  	txa[channel].calcc.p->ctrl.turnon = turnon;
  	LeaveCriticalSection (&txa[channel].calcc.cs_update);
-@@ -2692,6 +2816,7 @@ void SetPSTurnon (int channel, int turnon)
+@@ -2692,6 +2887,7 @@ void SetPSTurnon (int channel, int turnon)
  PORT
  void SetPSControl (int channel, int reset, int mancal, int automode, int turnon)
  {
@@ -15835,7 +16138,7 @@ index 1d1a83618..bd0784610 100644
  	CALCC a;
  	EnterCriticalSection (&txa[channel].calcc.cs_update);
  	a = txa[channel].calcc.p;
-@@ -2707,6 +2832,7 @@ void SetPSControl (int channel, int reset, int mancal, int automode, int turnon)
+@@ -2707,6 +2903,7 @@ void SetPSControl (int channel, int reset, int mancal, int automode, int turnon)
  PORT
  void SetPSLoopDelay (int channel, double delay)
  {
@@ -15843,7 +16146,7 @@ index 1d1a83618..bd0784610 100644
  	CALCC a;
  	EnterCriticalSection (&txa[channel].calcc.cs_update);
  	a = txa[channel].calcc.p;
-@@ -2718,6 +2844,7 @@ void SetPSLoopDelay (int channel, double delay)
+@@ -2718,6 +2915,7 @@ void SetPSLoopDelay (int channel, double delay)
  PORT
  void SetPSMoxDelay (int channel, double delay)
  {
@@ -15851,7 +16154,7 @@ index 1d1a83618..bd0784610 100644
  	CALCC a;
  	EnterCriticalSection (&txa[channel].calcc.cs_update);
  	a = txa[channel].calcc.p;
-@@ -2729,6 +2856,7 @@ void SetPSMoxDelay (int channel, double delay)
+@@ -2729,6 +2927,7 @@ void SetPSMoxDelay (int channel, double delay)
  PORT
  double SetPSTXDelay (int channel, double delay)
  {
@@ -15859,7 +16162,7 @@ index 1d1a83618..bd0784610 100644
  	CALCC a;
  	double adelay;
  	EnterCriticalSection (&txa[channel].calcc.cs_update);
-@@ -2751,6 +2879,7 @@ double SetPSTXDelay (int channel, double delay)
+@@ -2751,6 +2950,7 @@ double SetPSTXDelay (int channel, double delay)
  PORT
  void SetPSHWPeak (int channel, double peak)
  {
@@ -15867,7 +16170,7 @@ index 1d1a83618..bd0784610 100644
  	CALCC a;
  	EnterCriticalSection (&txa[channel].calcc.cs_update);
  	a = txa[channel].calcc.p;
-@@ -2761,6 +2890,7 @@ void SetPSHWPeak (int channel, double peak)
+@@ -2761,6 +2961,7 @@ void SetPSHWPeak (int channel, double peak)
  PORT
  void GetPSHWPeak (int channel, double* peak)
  {
@@ -15875,7 +16178,7 @@ index 1d1a83618..bd0784610 100644
  	EnterCriticalSection (&txa[channel].calcc.cs_update);
  	*peak = 1.0 / txa[channel].calcc.p->hw_scale;
  	LeaveCriticalSection (&txa[channel].calcc.cs_update);
-@@ -2769,6 +2899,7 @@ void GetPSHWPeak (int channel, double* peak)
+@@ -2769,6 +2970,7 @@ void GetPSHWPeak (int channel, double* peak)
  PORT
  void GetPSMaxTX (int channel, double* maxtx)
  {
@@ -15883,7 +16186,7 @@ index 1d1a83618..bd0784610 100644
  	EnterCriticalSection (&txa[channel].calcc.cs_update);
  	*maxtx = txa[channel].calcc.p->ctrl.env_maxtx;
  	LeaveCriticalSection (&txa[channel].calcc.cs_update);
-@@ -2808,6 +2939,7 @@ void GetPSDisp (int channel, double* x, double* ym, double* yc, double* ys,
+@@ -2808,6 +3010,7 @@ void GetPSDisp (int channel, double* x, double* ym, double* yc, double* ys,
  PORT
  void SetPSFeedbackRate (int channel, int rate)
  {
@@ -15891,7 +16194,7 @@ index 1d1a83618..bd0784610 100644
  	CALCC a = txa[channel].calcc.p;
  	EnterCriticalSection (&txa[channel].calcc.cs_update);
  	a->rate = rate;
-@@ -2822,7 +2954,7 @@ void SetPSFeedbackRate (int channel, int rate)
+@@ -2822,7 +3025,7 @@ void SetPSFeedbackRate (int channel, int rate)
  		0,
  		a->rate,
  		20.0e-09,
@@ -15900,16 +16203,172 @@ index 1d1a83618..bd0784610 100644
  	a->txdelay = create_delay (
  		1,
  		0,
-@@ -2830,7 +2962,7 @@ void SetPSFeedbackRate (int channel, int rate)
+@@ -2830,7 +3033,163 @@ void SetPSFeedbackRate (int channel, int rate)
  		0,
  		a->rate,
  		20.0e-09,
 -		a->txdel);
 +		(a->txdel > 0.0) ? a->txdel : 0.0);
++	LeaveCriticalSection (&txa[channel].calcc.cs_update);
++}
++
++/* ==========================================================================
++ * WD5Y overlay: optional PureSignal 3.0 fine-tuning, per channel.
++ *
++ * These setters exist only in the WD5Y overlay's WDSP 2.2.0 calcc.c.  Every
++ * field starts at the stock 2.2.0 constant (ps_advanced_defaults), so hosts
++ * that never call them get the untouched NURBS / PureSignal 3.0 path.  They
++ * change calibration internals only: NNR, nulling, resamplers, channel
++ * routing, safety state machine, API and file format are unaffected.
++ * ========================================================================== */
++
++PORT
++void SetPSEMAAlpha (int channel, double alpha)
++{
++	if (!unit_open (channel, 1)) return;
++	if (!isfinite (alpha)) return;
++	if (alpha < 0.0) alpha = 0.0;
++	if (alpha > 1.0) alpha = 1.0;
++	CALCC a;
++	EnterCriticalSection (&txa[channel].calcc.cs_update);
++	a = txa[channel].calcc.p;
++	a->ps_ema_alpha = alpha;
++	if (a->ps_stabilize)
++	{
++		a->m_calavg.alpha = a->m_calavg.alpha_lo = alpha;
++		a->c_calavg.alpha = a->c_calavg.alpha_lo = alpha;
++		a->s_calavg.alpha = a->s_calavg.alpha_lo = alpha;
++	}
++	LeaveCriticalSection (&txa[channel].calcc.cs_update);
++}
++
++PORT
++void SetPSStabilize (int channel, int enabled)
++{
++	if (!unit_open (channel, 1)) return;
++	CALCC a;
++	EnterCriticalSection (&txa[channel].calcc.cs_update);
++	a = txa[channel].calcc.p;
++	a->ps_stabilize = enabled ? 1 : 0;
++	{
++		const double ca = ps_curve_alpha(a);
++		a->m_calavg.alpha = a->m_calavg.alpha_lo = ca;
++		a->c_calavg.alpha = a->c_calavg.alpha_lo = ca;
++		a->s_calavg.alpha = a->s_calavg.alpha_lo = ca;
++	}
++	LeaveCriticalSection (&txa[channel].calcc.cs_update);
++}
++
++PORT
++void SetPSPinMode (int channel, int enabled)
++{
++	if (!unit_open (channel, 1)) return;
++	EnterCriticalSection (&txa[channel].calcc.cs_update);
++	txa[channel].calcc.p->ps_pin_enable = enabled ? 1 : 0;
++	LeaveCriticalSection (&txa[channel].calcc.cs_update);
++}
++
++PORT
++void SetPSPinAlpha (int channel, double alpha)
++{
++	if (!unit_open (channel, 1)) return;
++	if (!isfinite (alpha)) return;
++	if (alpha < 0.0) alpha = 0.0;
++	if (alpha > 1.0) alpha = 1.0;
++	EnterCriticalSection (&txa[channel].calcc.cs_update);
++	txa[channel].calcc.p->ps_pin_alpha = alpha;
++	LeaveCriticalSection (&txa[channel].calcc.cs_update);
++}
++
++PORT
++void SetPSIntsAndSpi (int channel, int ints, int spi)
++{
++	if (!unit_open (channel, 1)) return;
++	if (ints < 1) return;
++	/* Thetis TINT buckets map onto the 2.2.0 NURBS fit resolution:
++	   16 x 256 -> 20 control points (PS_NF_N_CTRL, stock), 8 x 512 -> 12,
++	   4 x 1024 -> 8.  The loop count is fixed by PureSignal 3.0 collection,
++	   so spi is accepted for API compatibility and not used. */
++	(void)spi;
++	int n_ctrl = ints + 4;
++	if (n_ctrl < PS_NF_DEGREE + 2) n_ctrl = PS_NF_DEGREE + 2;
++	if (n_ctrl > PS_NF_CTRL_MAX) n_ctrl = PS_NF_CTRL_MAX;
++	EnterCriticalSection (&txa[channel].calcc.cs_update);
++	txa[channel].calcc.p->ps_fit_n_ctrl = n_ctrl;
++	LeaveCriticalSection (&txa[channel].calcc.cs_update);
++}
++
++PORT
++void SetPSOutlierSigma (int channel, double sigma)
++{
++	if (!unit_open (channel, 1)) return;
++	if (!isfinite (sigma)) return;
++	CALCC a;
++	EnterCriticalSection (&txa[channel].calcc.cs_update);
++	a = txa[channel].calcc.p;
++	if (sigma <= 0.0)
++	{
++		a->ps_outlier_enable = 0;
++		a->ps_outlier_sigma = 0.0;
++	}
++	else
++	{
++		if (sigma < 0.1) sigma = 0.1;
++		if (sigma > 100.0) sigma = 100.0;
++		a->ps_outlier_enable = 1;
++		a->ps_outlier_sigma = sigma;
++	}
++	LeaveCriticalSection (&txa[channel].calcc.cs_update);
++}
++
++PORT
++void SetPSEQEnable (int channel, int enabled)
++{
++	if (!unit_open (channel, 1)) return;
++	EnterCriticalSection (&txa[channel].calcc.cs_update);
++	txa[channel].calcc.p->ps_eq_enable = enabled ? 1 : 0;
++	LeaveCriticalSection (&txa[channel].calcc.cs_update);
++}
++
++PORT
++void SetPSDCBEnable (int channel, int enabled)
++{
++	if (!unit_open (channel, 1)) return;
++	EnterCriticalSection (&txa[channel].calcc.cs_update);
++	txa[channel].calcc.p->ps_dcb_enable = enabled ? 1 : 0;
++	LeaveCriticalSection (&txa[channel].calcc.cs_update);
++}
++
++PORT
++void SetPSDCBCap (int channel, double cap)
++{
++	if (!unit_open (channel, 1)) return;
++	if (!isfinite (cap)) return;
++	if (cap < 0.0) cap = 0.0;
++	if (cap > 1.0) cap = 1.0;
++	EnterCriticalSection (&txa[channel].calcc.cs_update);
++	txa[channel].calcc.p->ps_dcb_cap = cap;
++	LeaveCriticalSection (&txa[channel].calcc.cs_update);
++}
++
++PORT
++void ResetPSAdvancedParams (int channel)
++{
++	if (!unit_open (channel, 1)) return;
++	CALCC a;
++	EnterCriticalSection (&txa[channel].calcc.cs_update);
++	a = txa[channel].calcc.p;
++	ps_advanced_defaults(a);
++	{
++		const double ca = ps_curve_alpha(a);
++		a->m_calavg.alpha = a->m_calavg.alpha_lo = ca;
++		a->c_calavg.alpha = a->c_calavg.alpha_lo = ca;
++		a->s_calavg.alpha = a->s_calavg.alpha_lo = ca;
++	}
  	LeaveCriticalSection (&txa[channel].calcc.cs_update);
  }
  
-@@ -3026,6 +3158,35 @@ void print_OriginalAndFitSamples (CALCC a)
+@@ -3026,6 +3385,35 @@ void print_OriginalAndFitSamples (CALCC a)
  	}
  }
  
@@ -15945,7 +16404,7 @@ index 1d1a83618..bd0784610 100644
  void print_EQ_Samples(CALCC a)
  {
  	FILE* f = NULL;
-@@ -3042,3 +3203,18 @@ void print_EQ_Samples(CALCC a)
+@@ -3042,3 +3430,18 @@ void print_EQ_Samples(CALCC a)
  		fclose(f);
  	}
  }
