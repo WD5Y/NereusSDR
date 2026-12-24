@@ -89,6 +89,7 @@ mw0lge@grange-lane.co.uk
 
 class QCheckBox;
 class QCloseEvent;
+class QComboBox;
 class QLineEdit;
 class QDoubleSpinBox;
 class QGroupBox;
@@ -236,6 +237,21 @@ private slots:
     void onCalDelayChanged(double v);
     void onAmpDelayChanged(int v);
 
+    // WD5Y overlay: WDSP 2.2.0 PureSignal fine-tuning controls
+    void onStabilizeToggled(bool on);
+    void onEmaAlphaChanged(double v);
+    void onPinEnabledToggled(bool on);
+    void onPinAlphaChanged(double v);
+    void onTintChanged(int index);
+    void onOutlierEnabledToggled(bool on);
+    void onOutlierSigmaChanged(double v);
+    void onEqEnabledToggled(bool on);
+    void onDcbEnabledToggled(bool on);
+    void onDcbCapChanged(double v);
+    void onFBTargetOverrideToggled(bool on);
+    void onFBTargetOffsetChanged(int v);
+    void onResetTuningDefaults();
+
     // PureSignal -> UI sync
     void onFeedbackLevelChanged(int level);
     // Codex Fix D: CO badge follows BOTH predicates per Thetis PSForm.cs:
@@ -314,6 +330,21 @@ private:
     QDoubleSpinBox* m_spinMoxDelay{nullptr}; // PSForm.designer.cs:344-373 udPSMoxDelay
     QDoubleSpinBox* m_spinCalDelay{nullptr}; // PSForm.designer.cs:776-806 udPSCalWait
     QSpinBox*       m_spinAmpDelay{nullptr}; // PSForm.designer.cs:386-414 udPSPhnum
+
+    // WD5Y overlay: WDSP 2.2.0 PureSignal fine-tuning
+    QCheckBox*      m_chkStabilize{nullptr};
+    QDoubleSpinBox* m_spinEmaAlpha{nullptr};
+    QCheckBox*      m_chkPinEnabled{nullptr};
+    QDoubleSpinBox* m_spinPinAlpha{nullptr};
+    QComboBox*      m_comboTint{nullptr};
+    QCheckBox*      m_chkOutlierEnabled{nullptr};
+    QDoubleSpinBox* m_spinOutlierSigma{nullptr};
+    QCheckBox*      m_chkEqEnabled{nullptr};
+    QCheckBox*      m_chkDcbEnabled{nullptr};
+    QDoubleSpinBox* m_spinDcbCap{nullptr};
+    QCheckBox*      m_chkFBTargetOverride{nullptr};
+    QSpinBox*       m_spinFBTargetOffset{nullptr};
+    QPushButton*    m_btnResetTuning{nullptr};
 
     // Bottom row
     QCheckBox* m_chkLoopback{nullptr};   // PSForm.designer.cs:466-479 checkLoopback

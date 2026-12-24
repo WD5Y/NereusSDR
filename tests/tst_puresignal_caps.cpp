@@ -50,6 +50,7 @@ private slots:
     void g2HasPureSignalAnd192kAnd0_6121Default();
     void hl2PsDefaultPeak0_233AndPsRate0();
     void atlasHasNoPureSignal();
+    void feedbackTargetOffsetModelDefaults();
 };
 
 void TstPureSignalCaps::g2HasPureSignalAnd192kAnd0_6121Default() {
@@ -78,6 +79,23 @@ void TstPureSignalCaps::hl2PsDefaultPeak0_233AndPsRate0() {
 void TstPureSignalCaps::atlasHasNoPureSignal() {
     const auto& caps = BoardCapsTable::forModel(HPSDRModel::HPSDR);
     QVERIFY(!caps.hasPureSignal);
+}
+
+void TstPureSignalCaps::feedbackTargetOffsetModelDefaults() {
+    // WD5Y overlay: Thetis PSForm.cs:1138-1146 [v2.10.3.13]:
+    // FBTargetDefaultOffset is 10 dB on Anvelina Pro 3 and 0 elsewhere.
+    QCOMPARE(BoardCapsTable::pureSignalFeedbackTargetOffsetForModel(
+                 HPSDRModel::ANVELINAPRO3), 10);
+    QCOMPARE(BoardCapsTable::pureSignalFeedbackTargetOffsetForModel(
+                 HPSDRModel::ANAN7000D), 0);
+    QCOMPARE(BoardCapsTable::pureSignalFeedbackTargetOffsetForModel(
+                 HPSDRModel::ANAN8000D), 0);
+    QCOMPARE(BoardCapsTable::pureSignalFeedbackTargetOffsetForModel(
+                 HPSDRModel::ORIONMKII), 0);
+    QCOMPARE(BoardCapsTable::pureSignalFeedbackTargetOffsetForModel(
+                 HPSDRModel::REDPITAYA), 0);
+    QCOMPARE(BoardCapsTable::pureSignalFeedbackTargetOffsetForModel(
+                 HPSDRModel::ANAN_G2), 0);
 }
 
 QTEST_MAIN(TstPureSignalCaps)

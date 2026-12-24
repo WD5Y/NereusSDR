@@ -27,6 +27,25 @@ struct PureSignalSettingsValues {
     bool hardwarePeakOverrideEnabled{false};
     double hardwarePeakOverride{0.0};
 
+    // WD5Y overlay PureSignal 3.0 fine-tuning (WDSP 2.2.0 calcc options).
+    // Defaults reproduce stock WDSP 2.2.0 calibration; the UI only changes
+    // behavior when the operator tunes them.
+    bool stabilize{true};
+    double emaAlpha{0.30};
+    bool pinEnabled{true};
+    double pinAlpha{0.10};
+    int tintIndex{0};                 // 0: 16x256, 1: 8x512, 2: 4x1024
+    bool outlierEnabled{true};
+    double outlierSigma{2.5};
+    bool eqEnabled{true};
+    bool dcbEnabled{false};
+    double dcbCap{0.25};
+    // Auto-Attenuate feedback target offset: extra attenuation in dB relative
+    // to stock target 152.293.  Per-radio override; otherwise the board
+    // default applies (10 dB on Anvelina Pro 3, 0 elsewhere).
+    bool feedbackTargetOffsetOverrideEnabled{false};
+    int feedbackTargetOffsetDb{0};
+
     bool isValid(QString* reason = nullptr) const;
     bool operator==(const PureSignalSettingsValues&) const = default;
 };
@@ -53,6 +72,23 @@ class NEREUS_CORE_EXPORT PureSignalSettings final : public QObject {
                NOTIFY hardwarePeakOverrideEnabledChanged)
     Q_PROPERTY(double hardwarePeakOverride READ hardwarePeakOverride
                WRITE setHardwarePeakOverride NOTIFY hardwarePeakOverrideChanged)
+    Q_PROPERTY(bool stabilize READ stabilize WRITE setStabilize NOTIFY stabilizeChanged)
+    Q_PROPERTY(double emaAlpha READ emaAlpha WRITE setEmaAlpha NOTIFY emaAlphaChanged)
+    Q_PROPERTY(bool pinEnabled READ pinEnabled WRITE setPinEnabled NOTIFY pinEnabledChanged)
+    Q_PROPERTY(double pinAlpha READ pinAlpha WRITE setPinAlpha NOTIFY pinAlphaChanged)
+    Q_PROPERTY(int tintIndex READ tintIndex WRITE setTintIndex NOTIFY tintIndexChanged)
+    Q_PROPERTY(bool outlierEnabled READ outlierEnabled WRITE setOutlierEnabled
+               NOTIFY outlierEnabledChanged)
+    Q_PROPERTY(double outlierSigma READ outlierSigma WRITE setOutlierSigma
+               NOTIFY outlierSigmaChanged)
+    Q_PROPERTY(bool eqEnabled READ eqEnabled WRITE setEqEnabled NOTIFY eqEnabledChanged)
+    Q_PROPERTY(bool dcbEnabled READ dcbEnabled WRITE setDcbEnabled NOTIFY dcbEnabledChanged)
+    Q_PROPERTY(double dcbCap READ dcbCap WRITE setDcbCap NOTIFY dcbCapChanged)
+    Q_PROPERTY(bool feedbackTargetOffsetOverrideEnabled READ feedbackTargetOffsetOverrideEnabled
+               WRITE setFeedbackTargetOffsetOverrideEnabled
+               NOTIFY feedbackTargetOffsetOverrideEnabledChanged)
+    Q_PROPERTY(int feedbackTargetOffsetDb READ feedbackTargetOffsetDb
+               WRITE setFeedbackTargetOffsetDb NOTIFY feedbackTargetOffsetDbChanged)
     Q_PROPERTY(QString lastLoadError READ lastLoadError NOTIFY lastLoadErrorChanged)
 
 public:
@@ -78,6 +114,20 @@ public:
         return m_values.hardwarePeakOverrideEnabled;
     }
     double hardwarePeakOverride() const noexcept { return m_values.hardwarePeakOverride; }
+    bool stabilize() const noexcept { return m_values.stabilize; }
+    double emaAlpha() const noexcept { return m_values.emaAlpha; }
+    bool pinEnabled() const noexcept { return m_values.pinEnabled; }
+    double pinAlpha() const noexcept { return m_values.pinAlpha; }
+    int tintIndex() const noexcept { return m_values.tintIndex; }
+    bool outlierEnabled() const noexcept { return m_values.outlierEnabled; }
+    double outlierSigma() const noexcept { return m_values.outlierSigma; }
+    bool eqEnabled() const noexcept { return m_values.eqEnabled; }
+    bool dcbEnabled() const noexcept { return m_values.dcbEnabled; }
+    double dcbCap() const noexcept { return m_values.dcbCap; }
+    bool feedbackTargetOffsetOverrideEnabled() const noexcept {
+        return m_values.feedbackTargetOffsetOverrideEnabled;
+    }
+    int feedbackTargetOffsetDb() const noexcept { return m_values.feedbackTargetOffsetDb; }
 
     void setAutoCalEnabled(bool value);
     void setRunCalibrationProcessing(bool value);
@@ -88,6 +138,18 @@ public:
     void setRequestedTxDelayNs(double value);
     void setHardwarePeakOverrideEnabled(bool value);
     void setHardwarePeakOverride(double value);
+    void setStabilize(bool value);
+    void setEmaAlpha(double value);
+    void setPinEnabled(bool value);
+    void setPinAlpha(double value);
+    void setTintIndex(int value);
+    void setOutlierEnabled(bool value);
+    void setOutlierSigma(double value);
+    void setEqEnabled(bool value);
+    void setDcbEnabled(bool value);
+    void setDcbCap(double value);
+    void setFeedbackTargetOffsetOverrideEnabled(bool value);
+    void setFeedbackTargetOffsetDb(int value);
 
     void setRadioIdentity(const QString& mac);
     QString radioIdentity() const { return m_radioIdentity; }
@@ -108,6 +170,18 @@ signals:
     void requestedTxDelayNsChanged(double);
     void hardwarePeakOverrideEnabledChanged(bool);
     void hardwarePeakOverrideChanged(double);
+    void stabilizeChanged(bool);
+    void emaAlphaChanged(double);
+    void pinEnabledChanged(bool);
+    void pinAlphaChanged(double);
+    void tintIndexChanged(int);
+    void outlierEnabledChanged(bool);
+    void outlierSigmaChanged(double);
+    void eqEnabledChanged(bool);
+    void dcbEnabledChanged(bool);
+    void dcbCapChanged(double);
+    void feedbackTargetOffsetOverrideEnabledChanged(bool);
+    void feedbackTargetOffsetDbChanged(int);
     void configurationChanged();
     void editRejected(const QString& reason);
     void lastLoadErrorChanged(const QString& error);

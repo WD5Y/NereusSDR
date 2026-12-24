@@ -51,6 +51,7 @@
 #include "core/AppSettings.h"
 
 #include <QCheckBox>
+#include <QComboBox>
 #include <QDoubleSpinBox>
 #include <QDir>
 #include <QGroupBox>
@@ -60,6 +61,8 @@
 #include <QSignalSpy>
 #include <QScopeGuard>
 #include <QSpinBox>
+
+#include <cmath>
 
 #include "core/PureSignal.h"
 #include "core/session/PureSignalSessionFacade.h"
@@ -171,19 +174,43 @@ private slots:
 
         // From PSForm.designer.cs:409-413 [v2.10.3.13] — udPSPhnum default 150
         QCOMPARE(form.findChild<QSpinBox*>(QStringLiteral("udPSPhnum"))->value(), 150);
+
+        // WD5Y overlay: WDSP 2.2.0 calibration tuning controls default to the
+        // stock 2.2.0 constants.
+        QCOMPARE(form.findChild<QCheckBox*>(QStringLiteral("chkPSStbl"))->isChecked(), true);
+        QCOMPARE(form.findChild<QDoubleSpinBox*>(QStringLiteral("udPSEMAAlpha"))->value(), 0.30);
+        QCOMPARE(form.findChild<QCheckBox*>(QStringLiteral("chkPSPin"))->isChecked(), true);
+        QCOMPARE(form.findChild<QDoubleSpinBox*>(QStringLiteral("udPSPinAlpha"))->value(), 0.10);
+        QCOMPARE(form.findChild<QComboBox*>(QStringLiteral("comboPSTint"))->currentIndex(), 0);
+        QCOMPARE(form.findChild<QCheckBox*>(QStringLiteral("chkPSOutlierEnable"))->isChecked(), true);
+        QCOMPARE(form.findChild<QDoubleSpinBox*>(QStringLiteral("udPSOutlierSigma"))->value(), 2.5);
+        QCOMPARE(form.findChild<QCheckBox*>(QStringLiteral("chkPSEQ"))->isChecked(), true);
+        QCOMPARE(form.findChild<QCheckBox*>(QStringLiteral("chkPSDCB"))->isChecked(), false);
+        QCOMPARE(form.findChild<QDoubleSpinBox*>(QStringLiteral("udPSDCBCap"))->value(), 0.25);
+        QCOMPARE(form.findChild<QCheckBox*>(QStringLiteral("chkPSFBTargetOffsetOverride"))->isChecked(), false);
+        QCOMPARE(form.findChild<QSpinBox*>(QStringLiteral("udPSFBTargetOffset"))->value(), 0);
     }
 
-    // ── Test 4: PS2-only controls are not exposed by the PS3 form ──────────
+    // ── Test 4: WD5Y overlay advanced tuning controls exist; PS2-only map /
+    // relax / old TINT label controls stay absent ──────────────────────────
 
-    void removedPs2ControlsAreNotExposed()
+    void advancedTuningControlsExistAndRemovedPs2ControlsStayAbsent()
     {
         PsForm form(nullptr, nullptr);
-        QVERIFY(!form.findChild<QObject*>(QStringLiteral("chkPSPin")));
+        for (const char* name : {"chkPSStbl", "chkPSPin", "chkPSOutlierEnable",
+                                 "chkPSEQ", "chkPSDCB", "chkPSFBTargetOffsetOverride"}) {
+            QVERIFY2(form.findChild<QCheckBox*>(QString::fromLatin1(name)), name);
+        }
+        for (const char* name : {"udPSEMAAlpha", "udPSPinAlpha",
+                                 "udPSOutlierSigma", "udPSDCBCap"}) {
+            QVERIFY2(form.findChild<QDoubleSpinBox*>(QString::fromLatin1(name)), name);
+        }
+        QVERIFY(form.findChild<QComboBox*>(QStringLiteral("comboPSTint")));
+        QVERIFY(form.findChild<QSpinBox*>(QStringLiteral("udPSFBTargetOffset")));
+        QVERIFY(form.findChild<QPushButton*>(QStringLiteral("btnPSResetTuning")));
         QVERIFY(!form.findChild<QObject*>(QStringLiteral("chkPSMap")));
-        QVERIFY(!form.findChild<QObject*>(QStringLiteral("chkPSStbl")));
         QVERIFY(!form.findChild<QObject*>(QStringLiteral("chkPSRelaxPtol")));
         QVERIFY(!form.findChild<QObject*>(QStringLiteral("lblPSTint")));
-        QVERIFY(!form.findChild<QObject*>(QStringLiteral("comboPSTint")));
     }
 
     // ── Test 5: Advanced toggle collapses + restores body widgets ────────────
@@ -439,6 +466,85 @@ private slots:
         QCOMPARE(settings->autoAttenuate(), false);
         QCOMPARE(settings->hardwarePeakOverrideEnabled(), true);
         QCOMPARE(settings->hardwarePeakOverride(), 0.42);
+    }
+
+    void advancedTuningControlsRoundTripThroughSettings()
+    {
+        TxChannel tx(kTxChannelId);
+        PureSignal ps(nullptr, &tx, nullptr, nullptr, nullptr, nullptr);
+        PsForm form(nullptr, &ps);
+        PureSignalSettings* settings = ps.settings();
+        QVERIFY(settings);
+
+        form.findChild<QCheckBox*>(QStringLiteral("chkPSStbl"))->setChecked(false);
+        form.findChild<QDoubleSpinBox*>(QStringLiteral("udPSEMAAlpha"))->setValue(0.75);
+        form.findChild<QCheckBox*>(QStringLiteral("chkPSPin"))->setChecked(false);
+        form.findChild<QDoubleSpinBox*>(QStringLiteral("udPSPinAlpha"))->setValue(0.25);
+        form.findChild<QComboBox*>(QStringLiteral("comboPSTint"))->setCurrentIndex(2);
+        form.findChild<QCheckBox*>(QStringLiteral("chkPSOutlierEnable"))->setChecked(false);
+        form.findChild<QDoubleSpinBox*>(QStringLiteral("udPSOutlierSigma"))->setValue(4.5);
+        form.findChild<QCheckBox*>(QStringLiteral("chkPSEQ"))->setChecked(false);
+        form.findChild<QCheckBox*>(QStringLiteral("chkPSDCB"))->setChecked(true);
+        form.findChild<QDoubleSpinBox*>(QStringLiteral("udPSDCBCap"))->setValue(0.40);
+
+        QCOMPARE(settings->stabilize(), false);
+        QCOMPARE(settings->emaAlpha(), 0.75);
+        QCOMPARE(settings->pinEnabled(), false);
+        QCOMPARE(settings->pinAlpha(), 0.25);
+        QCOMPARE(settings->tintIndex(), 2);
+        QCOMPARE(settings->outlierEnabled(), false);
+        QCOMPARE(settings->outlierSigma(), 4.5);
+        QCOMPARE(settings->eqEnabled(), false);
+        QCOMPARE(settings->dcbEnabled(), true);
+        QCOMPARE(settings->dcbCap(), 0.40);
+
+        form.findChild<QPushButton*>(QStringLiteral("btnPSResetTuning"))->click();
+        QCOMPARE(settings->stabilize(), true);
+        QCOMPARE(settings->emaAlpha(), 0.30);
+        QCOMPARE(settings->pinEnabled(), true);
+        QCOMPARE(settings->pinAlpha(), 0.10);
+        QCOMPARE(settings->tintIndex(), 0);
+        QCOMPARE(settings->outlierEnabled(), true);
+        QCOMPARE(settings->outlierSigma(), 2.5);
+        QCOMPARE(settings->eqEnabled(), true);
+        QCOMPARE(settings->dcbEnabled(), false);
+        QCOMPARE(settings->dcbCap(), 0.25);
+    }
+
+    void feedbackTargetOffsetDefaultsToAnvelinaPro3AndCanOverride()
+    {
+        TxChannel tx(kTxChannelId);
+        PureSignal ps(nullptr, &tx, nullptr, nullptr, nullptr, nullptr);
+        ps.applyBoardCapabilities(BoardCapsTable::forBoard(HPSDRHW::OrionMKII),
+                                  ProtocolVersion::Protocol2,
+                                  HPSDRModel::ANVELINAPRO3);
+        QCOMPARE(ps.feedbackTargetOffsetDb(), 10);
+        // target 152.293 * 10^(-10/20) ~= 48.17; stock ratio at 0 dB is 1.
+        QVERIFY(std::abs(ps.feedbackTargetLevel() - 152.293 * std::pow(10.0, -0.5)) < 1e-6);
+
+        PsForm form(nullptr, &ps);
+        auto* override = form.findChild<QCheckBox*>(
+            QStringLiteral("chkPSFBTargetOffsetOverride"));
+        auto* offset = form.findChild<QSpinBox*>(QStringLiteral("udPSFBTargetOffset"));
+        QVERIFY(override && offset);
+        QVERIFY(!override->isChecked());
+        QCOMPARE(offset->value(), 10);
+        QVERIFY(!offset->isEnabled());
+
+        override->setChecked(true);
+        QVERIFY(ps.settings()->feedbackTargetOffsetOverrideEnabled());
+        QCOMPARE(ps.settings()->feedbackTargetOffsetDb(), 10);
+        QCOMPARE(offset->value(), 10);
+        QVERIFY(offset->isEnabled());
+
+        offset->setValue(4);
+        QCOMPARE(ps.feedbackTargetOffsetDb(), 4);
+        QCOMPARE(ps.feedbackTargetLevel(), 152.293 * std::pow(10.0, -4.0 / 20.0));
+
+        override->setChecked(false);
+        QCOMPARE(ps.feedbackTargetOffsetDb(), 10);
+        QCOMPARE(offset->value(), 10);
+        QVERIFY(!offset->isEnabled());
     }
 
     void showTwoTonePreferenceEmitsGuiViewIntent()

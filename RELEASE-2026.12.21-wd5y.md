@@ -57,3 +57,36 @@ not part of J.J. Boyd's upstream PRs; it remains in place in WD5Y 12.21:
   the Setup > DSP > NNR Model selector and the VFO flag's NNR popup. The NNR
   Model Files dialog labels its replaceable slots Voice Standard model and
   Voice Premium model.
+
+## WD5Y overlay addition — PureSignal 3.0 fine-tuning (2026-12-24)
+
+This is a **WD5Y overlay addition**, combining optional WDSP 2.2.0 control
+hooks into one fine-tuning surface for the stock PureSignal 3.0 engine. It is
+an integration, not a replacement of WDSP 2.2.0, and it does not claim
+authorship of the upstream algorithms or controls:
+
+- **WDSP 2.2.0 PureSignal 3.0** remains the calibration engine, by **Warren
+  Pratt (NR0V)** and WDSP contributors (GPLv2-or-later). Optional per-channel
+  setters live only in the overlay's vendored `third_party/wdsp/src/calcc.c`;
+  every default is the stock 2.2.0 constant, so callers that do not use the
+  setters get the unmodified engine.
+- Controls and names follow **Thetis** by **Richard Samphire (MW0LGE)** and
+  Thetis contributors (STBL/EMA alpha, Pin/Pin alpha, TINT, Outlier, EQ/PSEQ,
+  DCB), plus custom WDSP/PSForm work; the Anvelina Pro 3 feedback-target
+  offset and advanced experiments follow **Yurij (EU2AV)** and contributors'
+  custom Thetis/WDSP work. Model defaults (10 dB feedback target offset on
+  Anvelina Pro 3, 0 dB elsewhere; hardware peak 0.2899; 192 kHz feedback) are
+  from Thetis `PSForm.cs` / `clsHardwareSpecific.cs`.
+- The host is **NereusSDR** by **J.J. Boyd (KG4VCF)** and contributors; the
+  overlay only exposes and persists these existing WDSP controls in the
+  PureSignal window.
+
+PureSignal window additions: STBL, EMA alpha, Pin, Pin alpha, TINT mapped to
+NURBS fit resolution (16x256 → 20 control points stock, 8x512 → 12, 4x1024 →
+8), Outlier enable/sigma, EQ density, DCB enable/cap, and the feedback-target
+offset (`target = 152.293 x 10^(-dB/20)`; indicator zones, Auto-Attenuate
+thresholds and single-cal range follow it). Anvelina Pro 3 defaults to 10 dB
+extra attenuation; a per-radio override allows 0–20 dB. All other WDSP 2.2.0
+features (NNR, adaptive/automatic nulling, 384 kHz Broadcast FM, half-band
+resampler, CFC/ALC, parameter checking, PureSignal glitch/operating-condition
+handling and the WD5Y extensions) are untouched.

@@ -139,6 +139,35 @@ Check-Contains "src/gui/MainWindow.cpp" "nnrModelMenuEntries" "Four NNR menu mod
 Check-Exists "src/gui/SystemUsageDialog.cpp" "process CPU/GPU usage window"
 Check-Exists "src/core/platform/HybridCpu.cpp" "Intel P-core support"
 
+# --- WD5Y overlay addition: PureSignal 3.0 fine-tuning (WDSP 2.2.0) ---------
+# Explicitly a WD5Y overlay integration: the stock WDSP 2.2.0 engine and its
+# original authors stay credited; these are optional WD5Y-added controls.
+Check-Contains "third_party/wdsp/src/calcc.c" "SetPSEMAAlpha" "WD5Y PS EMA alpha setter"
+Check-Contains "third_party/wdsp/src/calcc.c" "SetPSStabilize" "WD5Y PS stabilize setter"
+Check-Contains "third_party/wdsp/src/calcc.c" "SetPSPinMode" "WD5Y PS pin mode setter"
+Check-Contains "third_party/wdsp/src/calcc.c" "SetPSIntsAndSpi" "WD5Y PS TINT mapping setter"
+Check-Contains "third_party/wdsp/src/calcc.c" "SetPSOutlierSigma" "WD5Y PS outlier sigma setter"
+Check-Contains "third_party/wdsp/src/calcc.c" "SetPSEQEnable" "WD5Y PS EQ density setter"
+Check-Contains "third_party/wdsp/src/calcc.c" "SetPSDCBEnable" "WD5Y PS DCB enable setter"
+Check-Contains "third_party/wdsp/src/calcc.c" "ResetPSAdvancedParams" "WD5Y PS reset tuning setter"
+Check-Contains "third_party/wdsp/src/calcc.c" "Warren Pratt" "WDSP original author credit retained"
+Check-Contains "third_party/wdsp/src/calcc.c" "WD5Y overlay: optional PureSignal 3.0 fine-tuning" "WD5Y PS tuning provenance comment"
+Check-Contains "src/core/PureSignal.cpp" "feedbackTargetLevel" "PS feedback target offset helper"
+Check-Contains "src/core/PureSignal.cpp" "feedbackThresholdScale" "PS indicator zone scaling"
+Check-Contains "src/core/BoardCapabilities.cpp" "pureSignalFeedbackTargetOffsetForModel" "Anvelina Pro 3 feedback target default"
+Check-Contains "src/core/BoardCapabilities.cpp" "ANVELINAPRO3" "Anvelina Pro 3 model default"
+Check-Contains "src/models/PureSignalSettings.h" "feedbackTargetOffsetDb" "PS feedback target offset setting"
+Check-Contains "src/gui/PsForm.cpp" "chkPSStbl" "PureSignal window STBL control"
+Check-Contains "src/gui/PsForm.cpp" "comboPSTint" "PureSignal window TINT control"
+Check-Contains "src/gui/PsForm.cpp" "udPSFBTargetOffset" "PureSignal window feedback target offset control"
+Check-Contains "src/gui/PsForm.cpp" "Warren Pratt" "WDSP credit in PureSignal window provenance"
+Check-Contains "src/gui/PsForm.cpp" "Yurij" "Anvelina Pro 3 credit in PureSignal window provenance"
+Check-Contains "overlay/README.md" "WD5Y overlay addition: PureSignal 3.0 fine-tuning" "overlay README PS fine-tuning attribution"
+Check-Contains "overlay/README.md" "Warren Pratt, NR0V" "overlay README WDSP credit"
+Check-Contains "CHANGELOG.md" "WD5Y overlay integration" "CHANGELOG PS fine-tuning attribution"
+Check-Contains "RELEASE-2026.12.21-wd5y.md" "PureSignal 3.0 fine-tuning (2026-12-24)" "release note PS fine-tuning attribution"
+Check-Contains "tests/tst_puresignal_hardware_peak.cpp" "tuningSettersReachNativeEngineAndResetToStock" "native PS tuning setter test"
+
 # --- EQ / CFC / guards / Power Hold ----------------------------------------
 Check-Contains "src/gui/applets/RxEqDialog.cpp" "setSpectrumSamples" "RX EQ live waveform"
 Check-Contains "src/gui/applets/TxEqDialog.cpp" "setSpectrumSamples" "TX EQ live waveform"
@@ -371,7 +400,16 @@ if (-not $patches) {
                           "Voice Standard", "CW Standard", "WDSPGetTestLiveAtExit",
                           "remoteAutoNullNegotiatesAndRestoresManualMix", "source-manifest.csv",
                           "49005f8ae", "placeNewCanvasPanel", "setTabGroups",
-                          "m_fitDock", "applyHeldPowerValues", "restoreFitted")) {
+                          "m_fitDock", "applyHeldPowerValues", "restoreFitted",
+                          "SetPSEMAAlpha", "SetPSStabilize", "SetPSPinMode",
+                          "SetPSIntsAndSpi", "SetPSOutlierSigma", "SetPSEQEnable",
+                          "SetPSDCBEnable", "ResetPSAdvancedParams",
+                          "feedbackTargetLevel", "feedbackThresholdScale",
+                          "pureSignalFeedbackTargetOffsetForModel",
+                          "feedbackTargetOffsetDb", "chkPSStbl", "comboPSTint",
+                          "udPSFBTargetOffset", "tuningSettersReachNativeEngineAndResetToStock",
+                          "PureSignal 3.0 fine-tuning (2026-12-24)",
+                          "Warren Pratt, NR0V", "Yurij (EU2AV)")) {
         $checks++
         if (-not $all.Contains($needle)) {
             $failures.Add("overlay patch series lacks '$needle'")
@@ -427,6 +465,10 @@ if (-not $patches) {
     Check-Contains "overlay\patches\0009-models-and-core.patch" "txAudioCheckEnabled" "WD5Y TX audio check state in group 0009"
     Check-Contains "overlay\patches\0012-tests.patch" "remoteAutoNullNegotiatesAndRestoresManualMix" "PR #916 remote auto-null test in group 0012"
     Check-Contains "overlay\patches\0012-tests.patch" "tst_wdsp210_cfc_compat" "PR #916 CFC/true-peak compatibility test in group 0012"
+    Check-Contains "overlay\patches\0013-third-party.patch" "SetPSEMAAlpha" "WD5Y PS tuning setters in group 0013"
+    Check-Contains "overlay\patches\0009-models-and-core.patch" "feedbackTargetLevel" "WD5Y PS feedback target helper in group 0009"
+    Check-Contains "overlay\patches\0015-misc-gui-and-root.patch" "chkPSStbl" "WD5Y PS tuning window controls in group 0015"
+    Check-Contains "overlay\patches\0001-version-and-packaging.patch" "Warren Pratt" "WD5Y PS tuning attribution in group 0001"
     Check-Contains "overlay\patches\0014-docs.patch" "source-manifest.csv" "PR #916 source manifest in group 0014"
 }
 

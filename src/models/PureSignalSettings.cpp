@@ -71,6 +71,24 @@ bool PureSignalSettingsValues::isValid(QString* reason) const
     if (hardwarePeakOverride != 0.0 && !peakValid) {
         return reject(QStringLiteral("Hardware peak override must be zero or a positive finite value."));
     }
+    if (!std::isfinite(emaAlpha) || emaAlpha < 0.0 || emaAlpha > 1.0) {
+        return reject(QStringLiteral("EMA alpha must be finite and within 0 to 1."));
+    }
+    if (!std::isfinite(pinAlpha) || pinAlpha < 0.0 || pinAlpha > 1.0) {
+        return reject(QStringLiteral("Pin alpha must be finite and within 0 to 1."));
+    }
+    if (tintIndex < 0 || tintIndex > 2) {
+        return reject(QStringLiteral("TINT selection must be 0, 1 or 2."));
+    }
+    if (!std::isfinite(outlierSigma) || outlierSigma < 0.5 || outlierSigma > 10.0) {
+        return reject(QStringLiteral("Outlier sigma must be finite and within 0.5 to 10."));
+    }
+    if (!std::isfinite(dcbCap) || dcbCap < 0.0 || dcbCap > 1.0) {
+        return reject(QStringLiteral("DCB cap must be finite and within 0 to 1."));
+    }
+    if (feedbackTargetOffsetDb < 0 || feedbackTargetOffsetDb > 20) {
+        return reject(QStringLiteral("Feedback target offset must be within 0 to 20 dB."));
+    }
     if (reason) reason->clear();
     return true;
 }
@@ -183,6 +201,90 @@ void PureSignalSettings::setHardwarePeakOverride(double value)
     apply(requested);
 }
 
+void PureSignalSettings::setStabilize(bool value)
+{
+    auto requested = m_values;
+    requested.stabilize = value;
+    apply(requested);
+}
+
+void PureSignalSettings::setEmaAlpha(double value)
+{
+    auto requested = m_values;
+    requested.emaAlpha = value;
+    apply(requested);
+}
+
+void PureSignalSettings::setPinEnabled(bool value)
+{
+    auto requested = m_values;
+    requested.pinEnabled = value;
+    apply(requested);
+}
+
+void PureSignalSettings::setPinAlpha(double value)
+{
+    auto requested = m_values;
+    requested.pinAlpha = value;
+    apply(requested);
+}
+
+void PureSignalSettings::setTintIndex(int value)
+{
+    auto requested = m_values;
+    requested.tintIndex = value;
+    apply(requested);
+}
+
+void PureSignalSettings::setOutlierEnabled(bool value)
+{
+    auto requested = m_values;
+    requested.outlierEnabled = value;
+    apply(requested);
+}
+
+void PureSignalSettings::setOutlierSigma(double value)
+{
+    auto requested = m_values;
+    requested.outlierSigma = value;
+    apply(requested);
+}
+
+void PureSignalSettings::setEqEnabled(bool value)
+{
+    auto requested = m_values;
+    requested.eqEnabled = value;
+    apply(requested);
+}
+
+void PureSignalSettings::setDcbEnabled(bool value)
+{
+    auto requested = m_values;
+    requested.dcbEnabled = value;
+    apply(requested);
+}
+
+void PureSignalSettings::setDcbCap(double value)
+{
+    auto requested = m_values;
+    requested.dcbCap = value;
+    apply(requested);
+}
+
+void PureSignalSettings::setFeedbackTargetOffsetOverrideEnabled(bool value)
+{
+    auto requested = m_values;
+    requested.feedbackTargetOffsetOverrideEnabled = value;
+    apply(requested);
+}
+
+void PureSignalSettings::setFeedbackTargetOffsetDb(int value)
+{
+    auto requested = m_values;
+    requested.feedbackTargetOffsetDb = value;
+    apply(requested);
+}
+
 void PureSignalSettings::setRadioIdentity(const QString& mac)
 {
     m_radioIdentity = AppSettings::normalizedRadioMac(mac);
@@ -232,7 +334,24 @@ bool PureSignalSettings::load()
         if (leaf == QStringLiteral("MoxDelaySeconds")) member = &PureSignalSettingsValues::moxDelaySeconds;
         else if (leaf == QStringLiteral("LoopDelaySeconds")) member = &PureSignalSettingsValues::loopDelaySeconds;
         else if (leaf == QStringLiteral("RequestedTxDelayNs")) member = &PureSignalSettingsValues::requestedTxDelayNs;
+        else if (leaf == QStringLiteral("EmaAlpha")) member = &PureSignalSettingsValues::emaAlpha;
+        else if (leaf == QStringLiteral("PinAlpha")) member = &PureSignalSettingsValues::pinAlpha;
+        else if (leaf == QStringLiteral("OutlierSigma")) member = &PureSignalSettingsValues::outlierSigma;
+        else if (leaf == QStringLiteral("DcbCap")) member = &PureSignalSettingsValues::dcbCap;
         else member = &PureSignalSettingsValues::hardwarePeakOverride;
+        candidate.*member = value;
+        if (ok && candidate.isValid()) field = value;
+        else rejected.append(leaf);
+    };
+    const auto restoreInt = [&](const QString& leaf, int& field) {
+        const QString key = prefix + leaf;
+        if (!app.contains(key)) return;
+        bool ok = false;
+        const int value = app.value(key).toInt(&ok);
+        auto candidate = restored;
+        int PureSignalSettingsValues::* member = nullptr;
+        if (leaf == QStringLiteral("TintIndex")) member = &PureSignalSettingsValues::tintIndex;
+        else member = &PureSignalSettingsValues::feedbackTargetOffsetDb;
         candidate.*member = value;
         if (ok && candidate.isValid()) field = value;
         else rejected.append(leaf);
@@ -250,6 +369,19 @@ bool PureSignalSettings::load()
     restoreDouble(QStringLiteral("MoxDelaySeconds"), restored.moxDelaySeconds);
     restoreDouble(QStringLiteral("LoopDelaySeconds"), restored.loopDelaySeconds);
     restoreDouble(QStringLiteral("RequestedTxDelayNs"), restored.requestedTxDelayNs);
+    restoreBool(QStringLiteral("Stabilize"), restored.stabilize);
+    restoreDouble(QStringLiteral("EmaAlpha"), restored.emaAlpha);
+    restoreBool(QStringLiteral("PinEnabled"), restored.pinEnabled);
+    restoreDouble(QStringLiteral("PinAlpha"), restored.pinAlpha);
+    restoreInt(QStringLiteral("TintIndex"), restored.tintIndex);
+    restoreBool(QStringLiteral("OutlierEnabled"), restored.outlierEnabled);
+    restoreDouble(QStringLiteral("OutlierSigma"), restored.outlierSigma);
+    restoreBool(QStringLiteral("EqEnabled"), restored.eqEnabled);
+    restoreBool(QStringLiteral("DcbEnabled"), restored.dcbEnabled);
+    restoreDouble(QStringLiteral("DcbCap"), restored.dcbCap);
+    restoreBool(QStringLiteral("FeedbackTargetOffsetOverrideEnabled"),
+                restored.feedbackTargetOffsetOverrideEnabled);
+    restoreInt(QStringLiteral("FeedbackTargetOffsetDb"), restored.feedbackTargetOffsetDb);
     // Restore the value before the enabled flag so a valid enabled override
     // is assessed with its stored positive value.
     restoreDouble(QStringLiteral("HardwarePeakOverride"),
@@ -306,6 +438,20 @@ bool PureSignalSettings::save() const
                  settingsBool(m_values.hardwarePeakOverrideEnabled));
     app.setValue(prefix + QStringLiteral("HardwarePeakOverride"),
                  m_values.hardwarePeakOverride);
+    app.setValue(prefix + QStringLiteral("Stabilize"), settingsBool(m_values.stabilize));
+    app.setValue(prefix + QStringLiteral("EmaAlpha"), m_values.emaAlpha);
+    app.setValue(prefix + QStringLiteral("PinEnabled"), settingsBool(m_values.pinEnabled));
+    app.setValue(prefix + QStringLiteral("PinAlpha"), m_values.pinAlpha);
+    app.setValue(prefix + QStringLiteral("TintIndex"), m_values.tintIndex);
+    app.setValue(prefix + QStringLiteral("OutlierEnabled"), settingsBool(m_values.outlierEnabled));
+    app.setValue(prefix + QStringLiteral("OutlierSigma"), m_values.outlierSigma);
+    app.setValue(prefix + QStringLiteral("EqEnabled"), settingsBool(m_values.eqEnabled));
+    app.setValue(prefix + QStringLiteral("DcbEnabled"), settingsBool(m_values.dcbEnabled));
+    app.setValue(prefix + QStringLiteral("DcbCap"), m_values.dcbCap);
+    app.setValue(prefix + QStringLiteral("FeedbackTargetOffsetOverrideEnabled"),
+                 settingsBool(m_values.feedbackTargetOffsetOverrideEnabled));
+    app.setValue(prefix + QStringLiteral("FeedbackTargetOffsetDb"),
+                 m_values.feedbackTargetOffsetDb);
     return true;
 }
 
@@ -330,6 +476,33 @@ void PureSignalSettings::publishChanges(const PureSignalSettingsValues& before,
         emit hardwarePeakOverrideEnabledChanged(m_values.hardwarePeakOverrideEnabled);
     if (before.hardwarePeakOverride != m_values.hardwarePeakOverride)
         emit hardwarePeakOverrideChanged(m_values.hardwarePeakOverride);
+    if (before.stabilize != m_values.stabilize)
+        emit stabilizeChanged(m_values.stabilize);
+    if (before.emaAlpha != m_values.emaAlpha)
+        emit emaAlphaChanged(m_values.emaAlpha);
+    if (before.pinEnabled != m_values.pinEnabled)
+        emit pinEnabledChanged(m_values.pinEnabled);
+    if (before.pinAlpha != m_values.pinAlpha)
+        emit pinAlphaChanged(m_values.pinAlpha);
+    if (before.tintIndex != m_values.tintIndex)
+        emit tintIndexChanged(m_values.tintIndex);
+    if (before.outlierEnabled != m_values.outlierEnabled)
+        emit outlierEnabledChanged(m_values.outlierEnabled);
+    if (before.outlierSigma != m_values.outlierSigma)
+        emit outlierSigmaChanged(m_values.outlierSigma);
+    if (before.eqEnabled != m_values.eqEnabled)
+        emit eqEnabledChanged(m_values.eqEnabled);
+    if (before.dcbEnabled != m_values.dcbEnabled)
+        emit dcbEnabledChanged(m_values.dcbEnabled);
+    if (before.dcbCap != m_values.dcbCap)
+        emit dcbCapChanged(m_values.dcbCap);
+    if (before.feedbackTargetOffsetOverrideEnabled
+        != m_values.feedbackTargetOffsetOverrideEnabled) {
+        emit feedbackTargetOffsetOverrideEnabledChanged(
+            m_values.feedbackTargetOffsetOverrideEnabled);
+    }
+    if (before.feedbackTargetOffsetDb != m_values.feedbackTargetOffsetDb)
+        emit feedbackTargetOffsetDbChanged(m_values.feedbackTargetOffsetDb);
     if (configurationEdit) emit configurationChanged();
 }
 

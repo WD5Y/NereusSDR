@@ -85,6 +85,7 @@ mw0lge@grange-lane.co.uk
 
 #include <QCheckBox>
 #include <QCloseEvent>
+#include <QComboBox>
 #include <QDoubleSpinBox>
 #include <QFrame>
 #include <QGridLayout>
@@ -597,6 +598,165 @@ void PsForm::buildUi()
     calibrationLayout->addWidget(section(tr("Calibration processing")));
     calibrationLayout->addLayout(processing);
 
+    // ── WD5Y overlay: WDSP 2.2.0 PureSignal fine-tuning ──────────────────
+    // Optional per-channel adjustments implemented inside the vendored WDSP
+    // 2.2.0 calcc.c.  Defaults are the stock 2.2.0 constants, so nothing
+    // changes until the operator tunes a control here.
+    //
+    // WD5Y overlay addition (2026-12-24) — an integration, not a replacement
+    // or claim over upstream work. PureSignal 3.0 is by Warren Pratt, NR0V,
+    // and WDSP contributors; the control set and model defaults follow Thetis
+    // by Richard Samphire, MW0LGE, Thetis contributors, and Yurij (EU2AV)'s
+    // Anvelina Pro 3 work. NereusSDR is by J.J. Boyd, KG4VCF, and contributors.
+    {
+        auto* tuningHeader = new QHBoxLayout();
+        tuningHeader->setContentsMargins(0, 0, 0, 0);
+        tuningHeader->addWidget(section(tr("Advanced tuning (WDSP 2.2.0)")));
+        tuningHeader->addStretch();
+        m_btnResetTuning = new QPushButton(tr("WDSP 2.2.0 defaults"), this);
+        m_btnResetTuning->setObjectName(QStringLiteral("btnPSResetTuning"));
+        m_btnResetTuning->setToolTip(tr(
+            "Restore the stock WDSP 2.2.0 PureSignal tuning values and the "
+            "board-default feedback target offset."));
+        tuningHeader->addWidget(m_btnResetTuning);
+        calibrationLayout->addLayout(tuningHeader);
+
+        auto* tuning = new QGridLayout();
+        tuning->setContentsMargins(0, 0, 0, 0);
+        tuning->setHorizontalSpacing(8);
+        tuning->setVerticalSpacing(4);
+
+        m_chkStabilize = new QCheckBox(tr("STBL (curve smoothing)"), this);
+        m_chkStabilize->setObjectName(QStringLiteral("chkPSStbl"));
+        m_chkStabilize->setChecked(true);
+        m_chkStabilize->setToolTip(tr(
+            "Enable EMA smoothing of the calibration curves. Off bypasses "
+            "curved EMA smoothing but keeps the 2.2.0 solution check."));
+        tuning->addWidget(m_chkStabilize, 0, 0);
+
+        auto* lblEma = new QLabel(tr("EMA alpha"), this);
+        tuning->addWidget(lblEma, 0, 1);
+        m_spinEmaAlpha = new QDoubleSpinBox(this);
+        m_spinEmaAlpha->setObjectName(QStringLiteral("udPSEMAAlpha"));
+        m_spinEmaAlpha->setDecimals(2);
+        m_spinEmaAlpha->setSingleStep(0.05);
+        m_spinEmaAlpha->setRange(0.0, 1.0);
+        m_spinEmaAlpha->setValue(0.30);
+        m_spinEmaAlpha->setToolTip(tr(
+            "Calibration curve EMA smoothing: 0 = frozen, 1 = no smoothing. "
+            "WDSP 2.2.0 stock value is 0.30; ignored while STBL is off."));
+        tuning->addWidget(m_spinEmaAlpha, 0, 2);
+
+        m_chkPinEnabled = new QCheckBox(tr("Pin zero-drive start"), this);
+        m_chkPinEnabled->setObjectName(QStringLiteral("chkPSPin"));
+        m_chkPinEnabled->setChecked(true);
+        m_chkPinEnabled->setToolTip(tr(
+            "Pin the start of the magnitude, cosine and sine fits at zero "
+            "drive (2.2.0 stock: on)."));
+        tuning->addWidget(m_chkPinEnabled, 1, 0);
+
+        auto* lblPinAlpha = new QLabel(tr("Pin alpha"), this);
+        tuning->addWidget(lblPinAlpha, 1, 1);
+        m_spinPinAlpha = new QDoubleSpinBox(this);
+        m_spinPinAlpha->setObjectName(QStringLiteral("udPSPinAlpha"));
+        m_spinPinAlpha->setDecimals(2);
+        m_spinPinAlpha->setSingleStep(0.05);
+        m_spinPinAlpha->setRange(0.0, 1.0);
+        m_spinPinAlpha->setValue(0.10);
+        m_spinPinAlpha->setToolTip(tr(
+            "EMA rate for the extrapolated zero-drive pin point. "
+            "WDSP 2.2.0 stock value is 0.10."));
+        tuning->addWidget(m_spinPinAlpha, 1, 2);
+
+        auto* lblTint = new QLabel(tr("TINT fit resolution"), this);
+        tuning->addWidget(lblTint, 2, 0);
+        m_comboTint = new QComboBox(this);
+        m_comboTint->setObjectName(QStringLiteral("comboPSTint"));
+        m_comboTint->addItem(tr("16 x 256 (20 control points, stock)"));
+        m_comboTint->addItem(tr("8 x 512 (12 control points)"));
+        m_comboTint->addItem(tr("4 x 1024 (8 control points)"));
+        m_comboTint->setCurrentIndex(0);
+        m_comboTint->setToolTip(tr(
+            "Thetis TINT bucket choices mapped onto the WDSP 2.2.0 NURBS fit "
+            "resolution: 16 x 256 keeps stock 20 control points; 8 x 512 and "
+            "4 x 1024 use 12 and 8 for a smoother, lower-resolution fit."));
+        tuning->addWidget(m_comboTint, 2, 1, 1, 2);
+
+        m_chkOutlierEnabled = new QCheckBox(tr("Outlier rejection"), this);
+        m_chkOutlierEnabled->setObjectName(QStringLiteral("chkPSOutlierEnable"));
+        m_chkOutlierEnabled->setChecked(true);
+        m_chkOutlierEnabled->setToolTip(tr(
+            "Enable the 2.2.0 robust outlier pass before each fit (stock: on)."));
+        tuning->addWidget(m_chkOutlierEnabled, 3, 0);
+
+        auto* lblSigma = new QLabel(tr("Outlier sigma"), this);
+        tuning->addWidget(lblSigma, 3, 1);
+        m_spinOutlierSigma = new QDoubleSpinBox(this);
+        m_spinOutlierSigma->setObjectName(QStringLiteral("udPSOutlierSigma"));
+        m_spinOutlierSigma->setDecimals(1);
+        m_spinOutlierSigma->setSingleStep(0.1);
+        m_spinOutlierSigma->setRange(0.5, 10.0);
+        m_spinOutlierSigma->setValue(2.5);
+        m_spinOutlierSigma->setToolTip(tr(
+            "Outlier rejection threshold in robust sigmas. WDSP 2.2.0 stock "
+            "value is 2.5."));
+        tuning->addWidget(m_spinOutlierSigma, 3, 2);
+
+        m_chkEqEnabled = new QCheckBox(tr("EQ density"), this);
+        m_chkEqEnabled->setObjectName(QStringLiteral("chkPSEQ"));
+        m_chkEqEnabled->setChecked(true);
+        m_chkEqEnabled->setToolTip(tr(
+            "Equalise the point density before the NURBS fit "
+            "(WDSP 2.2.0 stock: on)."));
+        tuning->addWidget(m_chkEqEnabled, 4, 0);
+
+        m_chkDcbEnabled = new QCheckBox(tr("DCB low-level anchor"), this);
+        m_chkDcbEnabled->setObjectName(QStringLiteral("chkPSDCB"));
+        m_chkDcbEnabled->setChecked(false);
+        m_chkDcbEnabled->setToolTip(tr(
+            "Enable low-level DC-balance anchor detection. "
+            "WDSP 2.2.0 stock: off."));
+        tuning->addWidget(m_chkDcbEnabled, 5, 0);
+
+        auto* lblDcbCap = new QLabel(tr("DCB cap"), this);
+        tuning->addWidget(lblDcbCap, 5, 1);
+        m_spinDcbCap = new QDoubleSpinBox(this);
+        m_spinDcbCap->setObjectName(QStringLiteral("udPSDCBCap"));
+        m_spinDcbCap->setDecimals(2);
+        m_spinDcbCap->setSingleStep(0.01);
+        m_spinDcbCap->setRange(0.0, 1.0);
+        m_spinDcbCap->setValue(0.25);
+        m_spinDcbCap->setToolTip(tr(
+            "Maximum anchor magnitude for DCB low-level anchoring. "
+            "WDSP 2.2.0 stock value is 0.25."));
+        tuning->addWidget(m_spinDcbCap, 5, 2);
+
+        m_chkFBTargetOverride = new QCheckBox(tr("Override feedback target"), this);
+        m_chkFBTargetOverride->setObjectName(QStringLiteral("chkPSFBTargetOffsetOverride"));
+        m_chkFBTargetOverride->setChecked(false);
+        m_chkFBTargetOverride->setToolTip(tr(
+            "Use a per-radio feedback target offset instead of the board "
+            "default (0 dB stock; 10 dB on Anvelina Pro 3)."));
+        tuning->addWidget(m_chkFBTargetOverride, 6, 0);
+
+        auto* lblFbOffset = new QLabel(tr("FB target offset (extra ATT dB)"), this);
+        tuning->addWidget(lblFbOffset, 6, 1, 1, 2);
+        m_spinFBTargetOffset = new QSpinBox(this);
+        m_spinFBTargetOffset->setObjectName(QStringLiteral("udPSFBTargetOffset"));
+        m_spinFBTargetOffset->setRange(0, 20);
+        m_spinFBTargetOffset->setValue(0);
+        m_spinFBTargetOffset->setSuffix(tr(" dB"));
+        m_spinFBTargetOffset->setToolTip(tr(
+            "Extra attenuation in dB relative to the stock Auto-Attenuate "
+            "target (152.293): effective target = 152.293 x 10^(-dB/20). "
+            "Anvelina Pro 3 default is 10 dB; the indicator zones and "
+            "Auto-Attenuate thresholds follow it."));
+        tuning->addWidget(m_spinFBTargetOffset, 7, 1);
+        tuning->setColumnStretch(2, 1);
+
+        calibrationLayout->addLayout(tuning);
+    }
+
     // ── Bottom row: Loopback (left) + Always On Top (right) ───────────────
     auto* bottomRow = new QHBoxLayout();
     bottomRow->setContentsMargins(0, 0, 0, 0);
@@ -712,6 +872,40 @@ void PsForm::buildUi()
     connect(m_spinAmpDelay,
             QOverload<int>::of(&QSpinBox::valueChanged),
             this, &PsForm::onAmpDelayChanged);
+
+    // WD5Y overlay: WDSP 2.2.0 PureSignal fine-tuning signals
+    connect(m_btnResetTuning, &QPushButton::clicked,
+            this, &PsForm::onResetTuningDefaults);
+    connect(m_chkStabilize, &QCheckBox::toggled,
+            this, &PsForm::onStabilizeToggled);
+    connect(m_spinEmaAlpha,
+            QOverload<double>::of(&QDoubleSpinBox::valueChanged),
+            this, &PsForm::onEmaAlphaChanged);
+    connect(m_chkPinEnabled, &QCheckBox::toggled,
+            this, &PsForm::onPinEnabledToggled);
+    connect(m_spinPinAlpha,
+            QOverload<double>::of(&QDoubleSpinBox::valueChanged),
+            this, &PsForm::onPinAlphaChanged);
+    connect(m_comboTint,
+            QOverload<int>::of(&QComboBox::currentIndexChanged),
+            this, &PsForm::onTintChanged);
+    connect(m_chkOutlierEnabled, &QCheckBox::toggled,
+            this, &PsForm::onOutlierEnabledToggled);
+    connect(m_spinOutlierSigma,
+            QOverload<double>::of(&QDoubleSpinBox::valueChanged),
+            this, &PsForm::onOutlierSigmaChanged);
+    connect(m_chkEqEnabled, &QCheckBox::toggled,
+            this, &PsForm::onEqEnabledToggled);
+    connect(m_chkDcbEnabled, &QCheckBox::toggled,
+            this, &PsForm::onDcbEnabledToggled);
+    connect(m_spinDcbCap,
+            QOverload<double>::of(&QDoubleSpinBox::valueChanged),
+            this, &PsForm::onDcbCapChanged);
+    connect(m_chkFBTargetOverride, &QCheckBox::toggled,
+            this, &PsForm::onFBTargetOverrideToggled);
+    connect(m_spinFBTargetOffset,
+            QOverload<int>::of(&QSpinBox::valueChanged),
+            this, &PsForm::onFBTargetOffsetChanged);
 }
 
 // ─────────────────────────────────────────────────────────────────────────
@@ -960,6 +1154,19 @@ void PsForm::wireToPureSignal()
         connect(m_settings, &PureSignalSettings::requestedTxDelayNsChanged, this, sync);
         connect(m_settings, &PureSignalSettings::hardwarePeakOverrideEnabledChanged, this, sync);
         connect(m_settings, &PureSignalSettings::hardwarePeakOverrideChanged, this, sync);
+        connect(m_settings, &PureSignalSettings::stabilizeChanged, this, sync);
+        connect(m_settings, &PureSignalSettings::emaAlphaChanged, this, sync);
+        connect(m_settings, &PureSignalSettings::pinEnabledChanged, this, sync);
+        connect(m_settings, &PureSignalSettings::pinAlphaChanged, this, sync);
+        connect(m_settings, &PureSignalSettings::tintIndexChanged, this, sync);
+        connect(m_settings, &PureSignalSettings::outlierEnabledChanged, this, sync);
+        connect(m_settings, &PureSignalSettings::outlierSigmaChanged, this, sync);
+        connect(m_settings, &PureSignalSettings::eqEnabledChanged, this, sync);
+        connect(m_settings, &PureSignalSettings::dcbEnabledChanged, this, sync);
+        connect(m_settings, &PureSignalSettings::dcbCapChanged, this, sync);
+        connect(m_settings, &PureSignalSettings::feedbackTargetOffsetOverrideEnabledChanged,
+                this, sync);
+        connect(m_settings, &PureSignalSettings::feedbackTargetOffsetDbChanged, this, sync);
         connect(m_settings, &PureSignalSettings::editRejected, this,
                 [this](const QString& reason) {
             syncAcceptedSettings();
@@ -1006,6 +1213,22 @@ void PsForm::syncAcceptedSettings()
     m_chkHardwarePeakOverride->setChecked(m_settings->hardwarePeakOverrideEnabled());
     m_txtPSpeak->setText(QString::number(m_settings->hardwarePeakOverride(), 'f', 4));
     m_txtPSpeak->setEnabled(true);
+    m_chkStabilize->setChecked(m_settings->stabilize());
+    m_spinEmaAlpha->setValue(m_settings->emaAlpha());
+    m_chkPinEnabled->setChecked(m_settings->pinEnabled());
+    m_spinPinAlpha->setValue(m_settings->pinAlpha());
+    m_comboTint->setCurrentIndex(std::clamp(m_settings->tintIndex(), 0, 2));
+    m_chkOutlierEnabled->setChecked(m_settings->outlierEnabled());
+    m_spinOutlierSigma->setValue(m_settings->outlierSigma());
+    m_chkEqEnabled->setChecked(m_settings->eqEnabled());
+    m_chkDcbEnabled->setChecked(m_settings->dcbEnabled());
+    m_spinDcbCap->setValue(m_settings->dcbCap());
+    m_chkFBTargetOverride->setChecked(m_settings->feedbackTargetOffsetOverrideEnabled());
+    const int effectiveOffset = m_settings->feedbackTargetOffsetOverrideEnabled()
+        ? m_settings->feedbackTargetOffsetDb()
+        : (m_pureSignal ? m_pureSignal->feedbackTargetOffsetDb() : 0);
+    m_spinFBTargetOffset->setValue(std::clamp(effectiveOffset, 0, 20));
+    m_spinFBTargetOffset->setEnabled(m_settings->feedbackTargetOffsetOverrideEnabled());
     m_updatingFromModel = false;
 }
 
@@ -1133,7 +1356,20 @@ void PsForm::refreshFacadeStatus()
                              static_cast<QWidget*>(m_btnDefaultPeaks),
                              static_cast<QWidget*>(m_spinMoxDelay),
                              static_cast<QWidget*>(m_spinCalDelay),
-                             static_cast<QWidget*>(m_spinAmpDelay)}) {
+                             static_cast<QWidget*>(m_spinAmpDelay),
+                             static_cast<QWidget*>(m_chkStabilize),
+                             static_cast<QWidget*>(m_spinEmaAlpha),
+                             static_cast<QWidget*>(m_chkPinEnabled),
+                             static_cast<QWidget*>(m_spinPinAlpha),
+                             static_cast<QWidget*>(m_comboTint),
+                             static_cast<QWidget*>(m_chkOutlierEnabled),
+                             static_cast<QWidget*>(m_spinOutlierSigma),
+                             static_cast<QWidget*>(m_chkEqEnabled),
+                             static_cast<QWidget*>(m_chkDcbEnabled),
+                             static_cast<QWidget*>(m_spinDcbCap),
+                             static_cast<QWidget*>(m_chkFBTargetOverride),
+                             static_cast<QWidget*>(m_spinFBTargetOffset),
+                             static_cast<QWidget*>(m_btnResetTuning)}) {
         if (control && (!settingsRefusal.isEmpty()
                         || control->property("PsFormSavedTooltip").isValid())) {
             gateWithReason(control, true, settingsRefusal);
@@ -1471,6 +1707,123 @@ void PsForm::onAmpDelayChanged(int v)
 {
     if (m_updatingFromModel || !m_settings) { return; }
     m_settings->setRequestedTxDelayNs(v);
+    syncAcceptedSettings();
+}
+
+// WD5Y overlay: WDSP 2.2.0 PureSignal fine-tuning handlers.  Each edit goes
+// through the accepted-value settings model, then resyncs controls so the
+// display matches validation and accepted state.
+void PsForm::onStabilizeToggled(bool on)
+{
+    if (m_updatingFromModel || !m_settings) { return; }
+    m_settings->setStabilize(on);
+    syncAcceptedSettings();
+}
+
+void PsForm::onEmaAlphaChanged(double v)
+{
+    if (m_updatingFromModel || !m_settings) { return; }
+    m_settings->setEmaAlpha(v);
+    syncAcceptedSettings();
+}
+
+void PsForm::onPinEnabledToggled(bool on)
+{
+    if (m_updatingFromModel || !m_settings) { return; }
+    m_settings->setPinEnabled(on);
+    syncAcceptedSettings();
+}
+
+void PsForm::onPinAlphaChanged(double v)
+{
+    if (m_updatingFromModel || !m_settings) { return; }
+    m_settings->setPinAlpha(v);
+    syncAcceptedSettings();
+}
+
+void PsForm::onTintChanged(int index)
+{
+    if (m_updatingFromModel || !m_settings) { return; }
+    m_settings->setTintIndex(index);
+    syncAcceptedSettings();
+}
+
+void PsForm::onOutlierEnabledToggled(bool on)
+{
+    if (m_updatingFromModel || !m_settings) { return; }
+    m_settings->setOutlierEnabled(on);
+    syncAcceptedSettings();
+}
+
+void PsForm::onOutlierSigmaChanged(double v)
+{
+    if (m_updatingFromModel || !m_settings) { return; }
+    m_settings->setOutlierSigma(v);
+    syncAcceptedSettings();
+}
+
+void PsForm::onEqEnabledToggled(bool on)
+{
+    if (m_updatingFromModel || !m_settings) { return; }
+    m_settings->setEqEnabled(on);
+    syncAcceptedSettings();
+}
+
+void PsForm::onDcbEnabledToggled(bool on)
+{
+    if (m_updatingFromModel || !m_settings) { return; }
+    m_settings->setDcbEnabled(on);
+    syncAcceptedSettings();
+}
+
+void PsForm::onDcbCapChanged(double v)
+{
+    if (m_updatingFromModel || !m_settings) { return; }
+    m_settings->setDcbCap(v);
+    syncAcceptedSettings();
+}
+
+void PsForm::onFBTargetOverrideToggled(bool on)
+{
+    if (m_updatingFromModel || !m_settings) { return; }
+    auto values = m_settings->values();
+    if (on) {
+        // Seed the override with the offset the operator currently sees
+        // (board default when not overridden, e.g. 10 dB on Anvelina Pro 3).
+        const int current = m_spinFBTargetOffset
+            ? m_spinFBTargetOffset->value()
+            : (m_pureSignal ? m_pureSignal->feedbackTargetOffsetDb() : 0);
+        values.feedbackTargetOffsetDb = std::clamp(current, 0, 20);
+    }
+    values.feedbackTargetOffsetOverrideEnabled = on;
+    m_settings->apply(values);
+    syncAcceptedSettings();
+}
+
+void PsForm::onFBTargetOffsetChanged(int v)
+{
+    if (m_updatingFromModel || !m_settings) { return; }
+    m_settings->setFeedbackTargetOffsetDb(v);
+    syncAcceptedSettings();
+}
+
+void PsForm::onResetTuningDefaults()
+{
+    if (!m_settings) { return; }
+    auto values = m_settings->values();
+    values.stabilize = true;
+    values.emaAlpha = 0.30;
+    values.pinEnabled = true;
+    values.pinAlpha = 0.10;
+    values.tintIndex = 0;
+    values.outlierEnabled = true;
+    values.outlierSigma = 2.5;
+    values.eqEnabled = true;
+    values.dcbEnabled = false;
+    values.dcbCap = 0.25;
+    values.feedbackTargetOffsetOverrideEnabled = false;
+    values.feedbackTargetOffsetDb = 0;
+    m_settings->apply(values);
     syncAcceptedSettings();
 }
 

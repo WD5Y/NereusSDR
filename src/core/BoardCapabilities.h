@@ -527,6 +527,13 @@ struct BoardCapabilities {
     // PureSignal coordinator.
     int psSampleRate {192000};
 
+    // WD5Y overlay: Auto-Attenuate feedback target offset default for the
+    // connected model, in dB of extra attenuation vs stock target 152.293.
+    // Thetis PSForm.cs:1138-1146 [v2.10.3.13] uses 10 dB on Anvelina Pro 3
+    // and 0 elsewhere; applyBoardCapabilities(caps, protocol, model) fills
+    // this from BoardCapsTable::pureSignalFeedbackTargetOffsetForModel().
+    int psDefaultFeedbackTargetOffsetDb {0};
+
     bool hasDiversityReceiver;
     bool hasStepAttenuatorCal;
     bool hasPaProfile;
@@ -669,6 +676,13 @@ namespace BoardCapsTable {
     // Returns zero for a board without PS or an unsupported protocol value.
     double pureSignalDefaultPeakFor(const BoardCapabilities& caps,
                                    ProtocolVersion protocol) noexcept;
+
+    // WD5Y overlay: model-specific Auto-Attenuate feedback target offset
+    // (extra attenuation in dB).  From Thetis PSForm.cs:1138-1146
+    // [v2.10.3.13]: FBTargetDefaultOffset = 10 for ANVELINAPRO3, else 0.
+    // The value scales the stock target 152.293 by 10^(-dB/20); the user can
+    // override it per radio in PureSignalSettings.
+    int pureSignalFeedbackTargetOffsetForModel(HPSDRModel model) noexcept;
 
     // How many receive streams (independent DDCs) the board gives slices
     // over the protocol it is running. This is the one stream count: the

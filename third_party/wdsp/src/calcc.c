@@ -49,6 +49,20 @@ typedef struct _calcc
 	double hw_scale;
 	double rx_scale;
 
+	/* WD5Y overlay: optional PureSignal 3.0 fine-tuning (WDSP 2.2.0 defaults).
+	   Every field below starts at the stock WDSP 2.2.0 value, so callers that
+	   never use the setters get the unmodified 2.2.0 calibration path. */
+	double ps_ema_alpha;
+	int    ps_stabilize;
+	int    ps_pin_enable;
+	double ps_pin_alpha;
+	int    ps_fit_n_ctrl;
+	int    ps_outlier_enable;
+	double ps_outlier_sigma;
+	int    ps_eq_enable;
+	int    ps_dcb_enable;
+	double ps_dcb_cap;
+
 	PSCOLLECTION ps_colct;
 
 	double* env_TX;
@@ -321,6 +335,39 @@ static void capture_calibration (CALCC a, int eq_used);
 #define PS_NS_EMA_ALPHA           0.30
 #define PS_NS_EMA_ALPHA_LO        0.30
 #define PS_NS_EMA_X_BND           0.20
+
+/* WD5Y overlay: PureSignal 3.0 fine-tuning helpers.  Defaults mirror the
+   stock WDSP 2.2.0 constants above; the setters near the bottom of this file
+   change only this CALCC instance. */
+static void ps_advanced_defaults(CALCC a)
+{
+	a->ps_ema_alpha      = PS_NS_EMA_ALPHA;
+	a->ps_stabilize      = 1;
+	a->ps_pin_enable     = PS_NF_PIN_START;
+	a->ps_pin_alpha      = EXTP0_PIN_ALPHA;
+	a->ps_fit_n_ctrl     = PS_NF_N_CTRL;
+	a->ps_outlier_enable = 1;
+	a->ps_outlier_sigma  = PS_NF_OUTLIER_SIGMA;
+	a->ps_eq_enable      = EQ_ENABLE;
+	a->ps_dcb_enable     = DCB_ENABLED;
+	a->ps_dcb_cap        = DCB_CAP;
+}
+
+static double ps_curve_alpha(const CALCC a)
+{
+	/* STBL off bypasses CurveEMA smoothing, matching the Thetis control's
+	   documented "curve smoothing" meaning while leaving the scheck safety
+	   path in place. */
+	return a->ps_stabilize ? a->ps_ema_alpha : 1.0;
+}
+
+static double ps_pin_eff_alpha(const CALCC a, int cycle, int confident)
+{
+	const double warm = (a->ps_pin_alpha > EXTP0_PIN_WARMUP_ALPHA)
+		? a->ps_pin_alpha : EXTP0_PIN_WARMUP_ALPHA;
+	if (cycle <= EXTP0_PIN_WARMUP_CYCLES) return warm;
+	return confident ? a->ps_pin_alpha : a->ps_pin_alpha * 0.5;
+}
 
 #define EXTREMA_CHECK             0.05		   
 #define EXTREMA_STEPS             100		       
@@ -1016,9 +1063,9 @@ static void size_calcc (CALCC a)
 	a->c_anchor_valid = 0;
 	a->s_anchor_valid = 0;
 
-	curve_ema_init2(&a->m_calavg, PS_NS_EMA_ALPHA, PS_NS_EMA_ALPHA_LO, PS_NS_EMA_X_BND,  0.1, 2.0);
-	curve_ema_init2(&a->c_calavg, PS_NS_EMA_ALPHA, PS_NS_EMA_ALPHA_LO, PS_NS_EMA_X_BND, -1.1, 1.1);
-	curve_ema_init2(&a->s_calavg, PS_NS_EMA_ALPHA, PS_NS_EMA_ALPHA_LO, PS_NS_EMA_X_BND, -1.1, 1.1);
+	curve_ema_init2(&a->m_calavg, a->ps_ema_alpha, a->ps_ema_alpha, PS_NS_EMA_X_BND,  0.1, 2.0);
+	curve_ema_init2(&a->c_calavg, a->ps_ema_alpha, a->ps_ema_alpha, PS_NS_EMA_X_BND, -1.1, 1.1);
+	curve_ema_init2(&a->s_calavg, a->ps_ema_alpha, a->ps_ema_alpha, PS_NS_EMA_X_BND, -1.1, 1.1);
 
 	a->m_fold_prev      = 0;
 	a->m_ctrl_n         = 0;
@@ -1168,6 +1215,7 @@ CALCC create_calcc (int channel, int runcal, int size, int rate, double hw_scale
 	a->ctrl.waitcount = 0;
 	a->ctrl.running = 0;
 	a->ctrl.current_state = 0;
+	ps_advanced_defaults(a);
 	InitializeCriticalSectionAndSpinCount (&txa[a->channel].calcc.cs_update, 2500);
 	a->rxdelay = create_delay (
 		1,
@@ -1263,6 +1311,16 @@ static void calc (CALCC a)
 {
 	PSCOLLECTION b = a->ps_colct;
 
+	/* WD5Y overlay: apply live tuning to the CurveEMA state before any
+	   blend/update this pass.  With stock settings this is 0.30/0.30, the
+	   untouched 2.2.0 constants. */
+	{
+		const double ca = ps_curve_alpha(a);
+		a->m_calavg.alpha = ca; a->m_calavg.alpha_lo = ca;
+		a->c_calavg.alpha = ca; a->c_calavg.alpha_lo = ca;
+		a->s_calavg.alpha = ca; a->s_calavg.alpha_lo = ca;
+	}
+
 	a->binfo[0] = 0b0000;
 	a->binfo[1] = 0x0000;
 	a->binfo[2] = 0x0000;
@@ -1313,23 +1371,25 @@ static void calc (CALCC a)
 			        + b->smps[i].tx.Q * b->smps[i].rx.I) / norm;
 	}
 
-	if (DCB_ENABLED)
+	if (a->ps_dcb_enable)
 	{
+		const double dcb_cap = a->ps_dcb_cap;
+		const double dcb_hi  = fmin(1.0, dcb_cap + 0.05);
 		for (int i = 0; i < a->nsamps; i++)
 			a->dcb_phasor_mag[i] = sqrt(a->yc[i]*a->yc[i] + a->ys[i]*a->ys[i]);
 
 		double m_anc = detect_clean_boundary(a->m_dcb, a->x, a->ym, NULL, a->nsamps,
-		                   0.0, DCB_CAP + 0.05, DCB_NBINS,
+		                   0.0, dcb_hi, DCB_NBINS,
 		                   DCB_THRESH, DCB_CONFIRM,
-		                   DCB_FLOOR, DCB_CAP, DCB_MIN_PER_BIN);
+		                   DCB_FLOOR, dcb_cap, DCB_MIN_PER_BIN);
 		double c_anc = detect_clean_boundary(a->c_dcb, a->x, a->yc, a->dcb_phasor_mag, a->nsamps,
-		                   0.0, DCB_CAP + 0.05, DCB_NBINS,
+		                   0.0, dcb_hi, DCB_NBINS,
 						   DCB_THRESH, DCB_CONFIRM,
-						   DCB_FLOOR, DCB_CAP, DCB_MIN_PER_BIN);
+						   DCB_FLOOR, dcb_cap, DCB_MIN_PER_BIN);
 		double s_anc = detect_clean_boundary(a->s_dcb, a->x, a->ys, a->dcb_phasor_mag, a->nsamps,
-		                   0.0, DCB_CAP + 0.05, DCB_NBINS,
+		                   0.0, dcb_hi, DCB_NBINS,
 						   DCB_THRESH, DCB_CONFIRM,
-						   DCB_FLOOR, DCB_CAP, DCB_MIN_PER_BIN);
+						   DCB_FLOOR, dcb_cap, DCB_MIN_PER_BIN);
 
 		if (!a->m_anchor_valid) { a->m_anchor_ema = m_anc; a->m_anchor_valid = 1; }
 		else a->m_anchor_ema = DCB_ALPHA * m_anc + (1.0 - DCB_ALPHA) * a->m_anchor_ema;
@@ -1346,7 +1406,7 @@ static void calc (CALCC a)
 	}
 
 	int eq_used = 0;
-	if (EQ_ENABLE)
+	if (a->ps_eq_enable)
 	{
 		a->eq_n = equalize_density(a);
 		if (a->eq_n >= EQ_MIN_PTS) eq_used = 1;
@@ -1371,12 +1431,8 @@ static void calc (CALCC a)
 			a->m_pin_cycle   = 1;
 		} else
 		{
-			double eff_alpha;
-			if (a->m_pin_cycle <= EXTP0_PIN_WARMUP_CYCLES)
-				eff_alpha = EXTP0_PIN_WARMUP_ALPHA;
-			else
-				eff_alpha = (pin_res.confidence == EXTRAP_CONFIDENT)
-					? EXTP0_PIN_ALPHA : EXTP0_PIN_ALPHA * 0.5;
+			const double eff_alpha = ps_pin_eff_alpha(a, a->m_pin_cycle,
+				pin_res.confidence == EXTRAP_CONFIDENT);
 			a->m_y_pin_try = eff_alpha * y_pin_raw
 				+ (1.0 - eff_alpha) * a->m_y_pin_ema;
 			if (a->m_pin_cycle <= EXTP0_PIN_WARMUP_CYCLES) a->m_pin_cycle++;
@@ -1385,14 +1441,14 @@ static void calc (CALCC a)
 
 	nf_default_config(a->m_config);
 	a->m_config->degree              = PS_NF_DEGREE;
-	a->m_config->n_ctrl              = PS_NF_N_CTRL;
+	a->m_config->n_ctrl              = a->ps_fit_n_ctrl;
 	a->m_config->n_ctrl_max          = PS_NF_CTRL_MAX;
 	a->m_config->ordering_mode       = PS_NF_ORDERING_MODE;
 	a->m_config->spearman_threshold  = PS_NF_SPEARMAN_THRESH;
 	a->m_config->pre_filter_x_min    = PS_NF_MAG_PREFILT_XMIN;
 	a->m_config->pre_filter_y_max    = PS_NF_MAG_PREFILT_YMAX;
 	a->m_config->uniform_knots       = PS_NF_UNIFORM_KNOTS;
-	a->m_config->pin_start           = PS_NF_PIN_START;
+	a->m_config->pin_start           = a->ps_pin_enable;
 	a->m_config->start_pt            = (NF_Point2){ PS_NF_PIN_START_X, a->m_y_pin_try };
 	a->m_config->pin_end             = PS_NF_MAG_PIN_END;
 	a->m_config->end_pt              = (NF_Point2){ PS_NF_MAG_END_X, PS_NF_MAG_END_Y };
@@ -1401,8 +1457,8 @@ static void calc (CALCC a)
 	a->m_config->pin_end_flat2       = a->m_fold_prev;        
 	a->m_config->x_weight_x0         = PS_NF_XWEIGHT_X0;
 	a->m_config->x_weight_min        = PS_NF_XWEIGHT_MIN;
-	a->m_config->outlier_iters       = PS_NF_OUTLIER_ITERS;
-	a->m_config->outlier_sigma       = PS_NF_OUTLIER_SIGMA;
+	a->m_config->outlier_iters       = a->ps_outlier_enable ? PS_NF_OUTLIER_ITERS : 0;
+	a->m_config->outlier_sigma       = a->ps_outlier_enable ? a->ps_outlier_sigma : 0.0;
 	a->m_config->outlier_min_fraction= PS_NF_OUTLIER_MIN_FRAC;
 	a->m_config->cv_fraction         = PS_NF_CV_FRACTION;
 	a->m_config->cv_overfit_ratio    = PS_NF_CV_OVERFIT_RATIO;
@@ -1456,12 +1512,8 @@ static void calc (CALCC a)
 			a->c_pin_cycle   = 1;
 		} else
 		{
-			double eff_alpha;
-			if (a->c_pin_cycle <= EXTP0_PIN_WARMUP_CYCLES)
-				eff_alpha = EXTP0_PIN_WARMUP_ALPHA;
-			else
-				eff_alpha = (pin_res.confidence == EXTRAP_CONFIDENT)
-					? EXTP0_PIN_ALPHA : EXTP0_PIN_ALPHA * 0.5;
+			const double eff_alpha = ps_pin_eff_alpha(a, a->c_pin_cycle,
+				pin_res.confidence == EXTRAP_CONFIDENT);
 			a->c_y_pin_try = eff_alpha * y_pin_raw
 				+ (1.0 - eff_alpha) * a->c_y_pin_ema;
 			if (a->c_pin_cycle <= EXTP0_PIN_WARMUP_CYCLES) a->c_pin_cycle++;
@@ -1470,20 +1522,20 @@ static void calc (CALCC a)
 
 	nf_default_config(a->c_config);
 	a->c_config->degree              = PS_NF_DEGREE;
-	a->c_config->n_ctrl              = PS_NF_N_CTRL;
+	a->c_config->n_ctrl              = a->ps_fit_n_ctrl;
 	a->c_config->n_ctrl_max          = PS_NF_CTRL_MAX;
 	a->c_config->ordering_mode       = PS_NF_ORDERING_MODE;
 	a->c_config->spearman_threshold  = PS_NF_SPEARMAN_THRESH;
 	a->c_config->pre_filter_x_min    = PS_NF_PHS_PREFILT_XMIN;
 	a->c_config->pre_filter_y_max    = PS_NF_PHS_PREFILT_YMAX;
 	a->c_config->uniform_knots       = PS_NF_UNIFORM_KNOTS;
-	a->c_config->pin_start           = PS_NF_PIN_START;
+	a->c_config->pin_start           = a->ps_pin_enable;
 	a->c_config->start_pt            = (NF_Point2){ PS_NF_PIN_START_X, a->c_y_pin_try };
 	a->c_config->pin_end             = PS_NF_PHS_PIN_END;
 	a->c_config->x_weight_x0         = PS_NF_XWEIGHT_X0;
 	a->c_config->x_weight_min        = PS_NF_XWEIGHT_MIN;
-	a->c_config->outlier_iters       = PS_NF_OUTLIER_ITERS;
-	a->c_config->outlier_sigma       = PS_NF_OUTLIER_SIGMA;
+	a->c_config->outlier_iters       = a->ps_outlier_enable ? PS_NF_OUTLIER_ITERS : 0;
+	a->c_config->outlier_sigma       = a->ps_outlier_enable ? a->ps_outlier_sigma : 0.0;
 	a->c_config->outlier_min_fraction= PS_NF_OUTLIER_MIN_FRAC;
 	a->c_config->cv_fraction         = PS_NF_CV_FRACTION;
 	a->c_config->cv_overfit_ratio    = PS_NF_CV_OVERFIT_RATIO;
@@ -1537,12 +1589,8 @@ static void calc (CALCC a)
 			a->s_pin_cycle   = 1;
 		} else
 		{
-			double eff_alpha;
-			if (a->s_pin_cycle <= EXTP0_PIN_WARMUP_CYCLES)
-				eff_alpha = EXTP0_PIN_WARMUP_ALPHA;
-			else
-				eff_alpha = (pin_res.confidence == EXTRAP_CONFIDENT)
-					? EXTP0_PIN_ALPHA : EXTP0_PIN_ALPHA * 0.5;
+			const double eff_alpha = ps_pin_eff_alpha(a, a->s_pin_cycle,
+				pin_res.confidence == EXTRAP_CONFIDENT);
 			a->s_y_pin_try = eff_alpha * y_pin_raw
 				+ (1.0 - eff_alpha) * a->s_y_pin_ema;
 			if (a->s_pin_cycle <= EXTP0_PIN_WARMUP_CYCLES) a->s_pin_cycle++;
@@ -1551,20 +1599,20 @@ static void calc (CALCC a)
 
 	nf_default_config(a->s_config);
 	a->s_config->degree              = PS_NF_DEGREE;
-	a->s_config->n_ctrl              = PS_NF_N_CTRL;
+	a->s_config->n_ctrl              = a->ps_fit_n_ctrl;
 	a->s_config->n_ctrl_max          = PS_NF_CTRL_MAX;
 	a->s_config->ordering_mode       = PS_NF_ORDERING_MODE;
 	a->s_config->spearman_threshold  = PS_NF_SPEARMAN_THRESH;
 	a->s_config->pre_filter_x_min    = PS_NF_PHS_PREFILT_XMIN;
 	a->s_config->pre_filter_y_max    = PS_NF_PHS_PREFILT_YMAX;
 	a->s_config->uniform_knots       = PS_NF_UNIFORM_KNOTS;
-	a->s_config->pin_start           = PS_NF_PIN_START;
+	a->s_config->pin_start           = a->ps_pin_enable;
 	a->s_config->start_pt            = (NF_Point2){ PS_NF_PIN_START_X, a->s_y_pin_try };
 	a->s_config->pin_end             = PS_NF_PHS_PIN_END;
 	a->s_config->x_weight_x0         = PS_NF_XWEIGHT_X0;
 	a->s_config->x_weight_min        = PS_NF_XWEIGHT_MIN;
-	a->s_config->outlier_iters       = PS_NF_OUTLIER_ITERS;
-	a->s_config->outlier_sigma       = PS_NF_OUTLIER_SIGMA;
+	a->s_config->outlier_iters       = a->ps_outlier_enable ? PS_NF_OUTLIER_ITERS : 0;
+	a->s_config->outlier_sigma       = a->ps_outlier_enable ? a->ps_outlier_sigma : 0.0;
 	a->s_config->outlier_min_fraction= PS_NF_OUTLIER_MIN_FRAC;
 	a->s_config->cv_fraction         = PS_NF_CV_FRACTION;
 	a->s_config->cv_overfit_ratio    = PS_NF_CV_OVERFIT_RATIO;
@@ -1659,7 +1707,7 @@ static void calc (CALCC a)
 				a->m_nurb->ctrl_wy[k] = a->m_ctrl_ema_y[k];
 			}
 		}
-		else if (a->m_ctrl_ema_valid && !reseed)
+		else if (a->ps_stabilize && a->m_ctrl_ema_valid && !reseed)
 		{
 			for (int k = 0; k < nc; k++)
 			{
@@ -1682,7 +1730,7 @@ static void calc (CALCC a)
 				a->c_nurb->ctrl_wy[k] = a->c_ctrl_ema_y[k];
 			}
 		}
-		else if (a->c_ctrl_ema_valid && !reseed)
+		else if (a->ps_stabilize && a->c_ctrl_ema_valid && !reseed)
 		{
 			for (int k = 0; k < nc; k++)
 			{
@@ -1705,7 +1753,7 @@ static void calc (CALCC a)
 				a->s_nurb->ctrl_wy[k] = a->s_ctrl_ema_y[k];
 			}
 		}
-		else if (a->s_ctrl_ema_valid && !reseed)
+		else if (a->ps_stabilize && a->s_ctrl_ema_valid && !reseed)
 		{
 			for (int k = 0; k < nc; k++)
 			{
@@ -2245,9 +2293,9 @@ void pscc (int channel, int size, double* tx, double* rx)
 					nf_curve_free(a->s_nurb); a->s_nurb = NULL;
 				}
 				a->m_prev_y = 1.0; a->c_prev_y = 1.0; a->s_prev_y = 0.0;
-				curve_ema_init2(&a->m_calavg, PS_NS_EMA_ALPHA, PS_NS_EMA_ALPHA_LO, PS_NS_EMA_X_BND,  0.1, 2.0);
-				curve_ema_init2(&a->c_calavg, PS_NS_EMA_ALPHA, PS_NS_EMA_ALPHA_LO, PS_NS_EMA_X_BND, -1.1, 1.1);
-				curve_ema_init2(&a->s_calavg, PS_NS_EMA_ALPHA, PS_NS_EMA_ALPHA_LO, PS_NS_EMA_X_BND, -1.1, 1.1);
+				curve_ema_init2(&a->m_calavg, ps_curve_alpha(a), ps_curve_alpha(a), PS_NS_EMA_X_BND,  0.1, 2.0);
+				curve_ema_init2(&a->c_calavg, ps_curve_alpha(a), ps_curve_alpha(a), PS_NS_EMA_X_BND, -1.1, 1.1);
+				curve_ema_init2(&a->s_calavg, ps_curve_alpha(a), ps_curve_alpha(a), PS_NS_EMA_X_BND, -1.1, 1.1);
 				a->m_fold_prev      = 0;
 				a->m_ctrl_ema_valid = 0;
 				a->c_ctrl_ema_valid = 0;
@@ -2593,6 +2641,29 @@ int GetPSCalculationStateForTest(int channel, int* running, int* done,
 	*done = _InterlockedAnd(&a->ctrl.calcdone, 1) ? 1 : 0;
 	*in_progress = a->ctrl.calcinprogress;
 	*owns_curves = a->m_spline != NULL || a->c_spline != NULL || a->s_spline != NULL;
+	LeaveCriticalSection(&txa[channel].calcc.cs_update);
+	return 1;
+}
+
+int GetPSAdvancedParamsForTest(int channel, double* ema_alpha, int* stabilize,
+	int* pin_enable, double* pin_alpha, int* fit_n_ctrl, int* outlier_enable,
+	double* outlier_sigma, int* eq_enable, int* dcb_enable, double* dcb_cap)
+{
+	CALCC a;
+	if (channel < 0 || channel >= MAX_CHANNELS) return 0;
+	a = txa[channel].calcc.p;
+	if (a == 0) return 0;
+	EnterCriticalSection(&txa[channel].calcc.cs_update);
+	if (ema_alpha)      *ema_alpha      = a->ps_ema_alpha;
+	if (stabilize)      *stabilize      = a->ps_stabilize;
+	if (pin_enable)     *pin_enable     = a->ps_pin_enable;
+	if (pin_alpha)      *pin_alpha      = a->ps_pin_alpha;
+	if (fit_n_ctrl)     *fit_n_ctrl     = a->ps_fit_n_ctrl;
+	if (outlier_enable) *outlier_enable = a->ps_outlier_enable;
+	if (outlier_sigma)  *outlier_sigma  = a->ps_outlier_sigma;
+	if (eq_enable)      *eq_enable      = a->ps_eq_enable;
+	if (dcb_enable)     *dcb_enable     = a->ps_dcb_enable;
+	if (dcb_cap)        *dcb_cap        = a->ps_dcb_cap;
 	LeaveCriticalSection(&txa[channel].calcc.cs_update);
 	return 1;
 }
@@ -2963,6 +3034,162 @@ void SetPSFeedbackRate (int channel, int rate)
 		a->rate,
 		20.0e-09,
 		(a->txdel > 0.0) ? a->txdel : 0.0);
+	LeaveCriticalSection (&txa[channel].calcc.cs_update);
+}
+
+/* ==========================================================================
+ * WD5Y overlay: optional PureSignal 3.0 fine-tuning, per channel.
+ *
+ * These setters exist only in the WD5Y overlay's WDSP 2.2.0 calcc.c.  Every
+ * field starts at the stock 2.2.0 constant (ps_advanced_defaults), so hosts
+ * that never call them get the untouched NURBS / PureSignal 3.0 path.  They
+ * change calibration internals only: NNR, nulling, resamplers, channel
+ * routing, safety state machine, API and file format are unaffected.
+ * ========================================================================== */
+
+PORT
+void SetPSEMAAlpha (int channel, double alpha)
+{
+	if (!unit_open (channel, 1)) return;
+	if (!isfinite (alpha)) return;
+	if (alpha < 0.0) alpha = 0.0;
+	if (alpha > 1.0) alpha = 1.0;
+	CALCC a;
+	EnterCriticalSection (&txa[channel].calcc.cs_update);
+	a = txa[channel].calcc.p;
+	a->ps_ema_alpha = alpha;
+	if (a->ps_stabilize)
+	{
+		a->m_calavg.alpha = a->m_calavg.alpha_lo = alpha;
+		a->c_calavg.alpha = a->c_calavg.alpha_lo = alpha;
+		a->s_calavg.alpha = a->s_calavg.alpha_lo = alpha;
+	}
+	LeaveCriticalSection (&txa[channel].calcc.cs_update);
+}
+
+PORT
+void SetPSStabilize (int channel, int enabled)
+{
+	if (!unit_open (channel, 1)) return;
+	CALCC a;
+	EnterCriticalSection (&txa[channel].calcc.cs_update);
+	a = txa[channel].calcc.p;
+	a->ps_stabilize = enabled ? 1 : 0;
+	{
+		const double ca = ps_curve_alpha(a);
+		a->m_calavg.alpha = a->m_calavg.alpha_lo = ca;
+		a->c_calavg.alpha = a->c_calavg.alpha_lo = ca;
+		a->s_calavg.alpha = a->s_calavg.alpha_lo = ca;
+	}
+	LeaveCriticalSection (&txa[channel].calcc.cs_update);
+}
+
+PORT
+void SetPSPinMode (int channel, int enabled)
+{
+	if (!unit_open (channel, 1)) return;
+	EnterCriticalSection (&txa[channel].calcc.cs_update);
+	txa[channel].calcc.p->ps_pin_enable = enabled ? 1 : 0;
+	LeaveCriticalSection (&txa[channel].calcc.cs_update);
+}
+
+PORT
+void SetPSPinAlpha (int channel, double alpha)
+{
+	if (!unit_open (channel, 1)) return;
+	if (!isfinite (alpha)) return;
+	if (alpha < 0.0) alpha = 0.0;
+	if (alpha > 1.0) alpha = 1.0;
+	EnterCriticalSection (&txa[channel].calcc.cs_update);
+	txa[channel].calcc.p->ps_pin_alpha = alpha;
+	LeaveCriticalSection (&txa[channel].calcc.cs_update);
+}
+
+PORT
+void SetPSIntsAndSpi (int channel, int ints, int spi)
+{
+	if (!unit_open (channel, 1)) return;
+	if (ints < 1) return;
+	/* Thetis TINT buckets map onto the 2.2.0 NURBS fit resolution:
+	   16 x 256 -> 20 control points (PS_NF_N_CTRL, stock), 8 x 512 -> 12,
+	   4 x 1024 -> 8.  The loop count is fixed by PureSignal 3.0 collection,
+	   so spi is accepted for API compatibility and not used. */
+	(void)spi;
+	int n_ctrl = ints + 4;
+	if (n_ctrl < PS_NF_DEGREE + 2) n_ctrl = PS_NF_DEGREE + 2;
+	if (n_ctrl > PS_NF_CTRL_MAX) n_ctrl = PS_NF_CTRL_MAX;
+	EnterCriticalSection (&txa[channel].calcc.cs_update);
+	txa[channel].calcc.p->ps_fit_n_ctrl = n_ctrl;
+	LeaveCriticalSection (&txa[channel].calcc.cs_update);
+}
+
+PORT
+void SetPSOutlierSigma (int channel, double sigma)
+{
+	if (!unit_open (channel, 1)) return;
+	if (!isfinite (sigma)) return;
+	CALCC a;
+	EnterCriticalSection (&txa[channel].calcc.cs_update);
+	a = txa[channel].calcc.p;
+	if (sigma <= 0.0)
+	{
+		a->ps_outlier_enable = 0;
+		a->ps_outlier_sigma = 0.0;
+	}
+	else
+	{
+		if (sigma < 0.1) sigma = 0.1;
+		if (sigma > 100.0) sigma = 100.0;
+		a->ps_outlier_enable = 1;
+		a->ps_outlier_sigma = sigma;
+	}
+	LeaveCriticalSection (&txa[channel].calcc.cs_update);
+}
+
+PORT
+void SetPSEQEnable (int channel, int enabled)
+{
+	if (!unit_open (channel, 1)) return;
+	EnterCriticalSection (&txa[channel].calcc.cs_update);
+	txa[channel].calcc.p->ps_eq_enable = enabled ? 1 : 0;
+	LeaveCriticalSection (&txa[channel].calcc.cs_update);
+}
+
+PORT
+void SetPSDCBEnable (int channel, int enabled)
+{
+	if (!unit_open (channel, 1)) return;
+	EnterCriticalSection (&txa[channel].calcc.cs_update);
+	txa[channel].calcc.p->ps_dcb_enable = enabled ? 1 : 0;
+	LeaveCriticalSection (&txa[channel].calcc.cs_update);
+}
+
+PORT
+void SetPSDCBCap (int channel, double cap)
+{
+	if (!unit_open (channel, 1)) return;
+	if (!isfinite (cap)) return;
+	if (cap < 0.0) cap = 0.0;
+	if (cap > 1.0) cap = 1.0;
+	EnterCriticalSection (&txa[channel].calcc.cs_update);
+	txa[channel].calcc.p->ps_dcb_cap = cap;
+	LeaveCriticalSection (&txa[channel].calcc.cs_update);
+}
+
+PORT
+void ResetPSAdvancedParams (int channel)
+{
+	if (!unit_open (channel, 1)) return;
+	CALCC a;
+	EnterCriticalSection (&txa[channel].calcc.cs_update);
+	a = txa[channel].calcc.p;
+	ps_advanced_defaults(a);
+	{
+		const double ca = ps_curve_alpha(a);
+		a->m_calavg.alpha = a->m_calavg.alpha_lo = ca;
+		a->c_calavg.alpha = a->c_calavg.alpha_lo = ca;
+		a->s_calavg.alpha = a->s_calavg.alpha_lo = ca;
+	}
 	LeaveCriticalSection (&txa[channel].calcc.cs_update);
 }
 

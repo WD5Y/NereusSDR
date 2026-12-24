@@ -1763,6 +1763,23 @@ void GetPSDisp(int channel, double* x, double* ym, double* yc, double* ys,
                double* phaseReferenceDegrees);
 void SetPSFeedbackRate(int channel, int rate);
 
+// WD5Y overlay: optional per-channel PureSignal 3.0 fine-tuning in the
+// vendored WDSP 2.2.0 calcc.c.  Every option starts at the stock 2.2.0
+// constant, so callers that never use these setters keep the unmodified
+// NURBS / PureSignal 3.0 calibration path.  The setters change calibration
+// internals only; NNR, nulling, resamplers, routing and the safety state
+// machine are untouched.
+void SetPSEMAAlpha(int channel, double alpha);
+void SetPSStabilize(int channel, int enabled);
+void SetPSPinMode(int channel, int enabled);
+void SetPSPinAlpha(int channel, double alpha);
+void SetPSIntsAndSpi(int channel, int ints, int spi);
+void SetPSOutlierSigma(int channel, double sigma);
+void SetPSEQEnable(int channel, int enabled);
+void SetPSDCBEnable(int channel, int enabled);
+void SetPSDCBCap(int channel, double cap);
+void ResetPSAdvancedParams(int channel);
+
 // WDSP 2.10 supersedes the historical PS2 implementation described below:
 // these entry points queue work on CALCC's owned worker and use the version-2
 // text correction format. Completion is read through ps3_abi.h generations.

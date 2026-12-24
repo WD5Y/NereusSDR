@@ -1291,6 +1291,19 @@ const MirrorPolicy::Entry kEntries[] = {
     { "PureSignalSettings", "requestedTxDelayNs", MirrorDirection::Bidirectional },
     { "PureSignalSettings", "hardwarePeakOverrideEnabled", MirrorDirection::Bidirectional },
     { "PureSignalSettings", "hardwarePeakOverride", MirrorDirection::Bidirectional },
+    // WD5Y overlay: WDSP 2.2.0 PureSignal fine-tuning and Pro 3 target offset.
+    { "PureSignalSettings", "stabilize", MirrorDirection::Bidirectional },
+    { "PureSignalSettings", "emaAlpha", MirrorDirection::Bidirectional },
+    { "PureSignalSettings", "pinEnabled", MirrorDirection::Bidirectional },
+    { "PureSignalSettings", "pinAlpha", MirrorDirection::Bidirectional },
+    { "PureSignalSettings", "tintIndex", MirrorDirection::Bidirectional },
+    { "PureSignalSettings", "outlierEnabled", MirrorDirection::Bidirectional },
+    { "PureSignalSettings", "outlierSigma", MirrorDirection::Bidirectional },
+    { "PureSignalSettings", "eqEnabled", MirrorDirection::Bidirectional },
+    { "PureSignalSettings", "dcbEnabled", MirrorDirection::Bidirectional },
+    { "PureSignalSettings", "dcbCap", MirrorDirection::Bidirectional },
+    { "PureSignalSettings", "feedbackTargetOffsetOverrideEnabled", MirrorDirection::Bidirectional },
+    { "PureSignalSettings", "feedbackTargetOffsetDb", MirrorDirection::Bidirectional },
     { "PureSignalSettings", "lastLoadError", MirrorDirection::Outbound },
 
     // ---- RadioModel (49 entries) ----

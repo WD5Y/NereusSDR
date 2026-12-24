@@ -48,6 +48,8 @@
 #include <QLabel>
 #include <QSignalSpy>
 
+#include <cmath>
+
 #include "gui/PsaIndicatorWidget.h"
 
 using namespace NereusSDR;
@@ -383,6 +385,29 @@ private slots:
         QVERIFY(fb != nullptr);
         QVERIFY(fb->toolTip().contains(QStringLiteral("Blue 0-90, Yellow 91-128, "
                                 "Green 129-181, Red 182+")));
+    }
+
+    void feedbackZoneScale_followsPro3TargetOffset()
+    {
+        // WD5Y overlay: with a 10 dB feedback-target offset the scale is
+        // 10^(-10/20) = 0.3162; stock zones 90/128/181 become ~28/40/57.
+        PsaIndicatorWidget w(nullptr);
+        w.setPsEnabled(true);
+        w.setMox(true);
+        const double scale = std::pow(10.0, -10.0 / 20.0);
+        w.setFeedbackZoneScale(scale);
+        w.setFeedbackLevel(50);
+        QCOMPARE(w.fbBackgroundColor(), kLime);
+        w.setFeedbackLevel(70);
+        QCOMPARE(w.fbBackgroundColor(), kDodgerBlue);
+        w.setFeedbackLevel(35);
+        QCOMPARE(w.fbBackgroundColor(), kYellow);
+        w.setFeedbackLevel(20);
+        QCOMPARE(w.fbBackgroundColor(), kRed);
+        QLabel* fb = w.findChild<QLabel*>(QStringLiteral("lblPSFeedback"));
+        QVERIFY(fb != nullptr);
+        QVERIFY(fb->toolTip().contains(QStringLiteral(
+            "Red 0-28, Yellow 29-40, Green 41-57, Blue 58+")));
     }
 
     void tooltipPrefix_appearsWhenNotHidingFeedback()

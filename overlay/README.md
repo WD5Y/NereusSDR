@@ -31,6 +31,7 @@ replayed onto a future upstream pull. See `GROUPS.md`, `INVENTORY.md` and
 | Current tree (2026.12.21) | `wd5y/2026.12.21` (`2026.12.21-wd5y`): reviewed upstream branch updates; keeps `wd5y-2026.12.20` tag/release intact |
 | WDSP upgraded in 2026.12.20 | Official WDSP 2.2.0 (release 2026-12-15, version 220) with the retained Nereus/WD5Y extensions; 2026.12.21 integrates the remaining PR #916 WDSP 2.2.0 product features and verification |
 | Post-2026.12.20 WD5Y overlay addition | **Signal / Max Bin** fifth S-meter mode (linear, peak-responding in-filter channel-power + Max Bin hybrid, true -73 dBm S9 reference, S9 = -73 dBm), carried by overlay groups `0001`, `0008`, `0009`, `0010`, `0012`, `0015` |
+| Post-2026.12.21 WD5Y overlay addition | **PureSignal 3.0 fine-tuning (WDSP 2.2.0 optional calcc controls)** plus the Anvelina Pro 3 feedback-target offset, carried by overlay groups `0007`, `0009`, `0012`, `0013`, `0014`, `0015` |
 | Patch series | `overlay/patches/0001…0015` |
 | Verification | all patches apply to `9cf603d51`; the resulting code tree matches the WD5Y tree (the `overlay/` documentation folder is the series itself and is not part of the delta) |
 
@@ -66,6 +67,44 @@ compatibility), WD5Y-adapted safety fixes (`main.c`, `calcc.c`,
 station/iOS contract, fixture, remote-nulling and playback verification.
 All WD5Y WDSP extensions remain in place; the opt-in `codex/wdsp-2.2.0`
 backend is redundant because WD5Y already vendors WDSP 2.2.0.
+
+### WD5Y overlay addition: PureSignal 3.0 fine-tuning (2026-12-24)
+
+This is a **WD5Y overlay addition**: a WD5Y-authored integration that combines
+existing WDSP controls into one optional fine-tuning surface for the stock
+PureSignal 3.0 engine. It does not replace WDSP 2.2.0 or claim authorship of
+any upstream algorithm or control.
+
+Attribution and provenance:
+
+- The calibration engine remains official **TAPR WDSP 2.2.0 PureSignal 3.0**
+  (`calcc.c` / NURBS fit), by **Warren Pratt, NR0V**, and WDSP contributors,
+  GPLv2-or-later. The optional per-channel setters are additions in the
+  overlay's vendored `third_party/wdsp/src/calcc.c`; all defaults are the
+  stock 2.2.0 constants and callers that do not use the setters get the
+  unmodified 2.2.0 engine.
+- The control set and naming follow **Thetis** (`ramdor/Thetis`) `PSForm` and
+  its custom WDSP work by **Richard Samphire, MW0LGE**, and Thetis
+  contributors (STBL/EMA alpha, Pin/Pin alpha, TINT, Outlier, EQ/PSEQ and
+  DCB). The Anvelina Pro 3 feedback-target offset and advanced-control
+  experiments follow **Yurij (EU2AV)** and contributors' custom Thetis/WDSP
+  work; model defaults (`FBTargetDefaultOffset = 10` on Anvelina Pro 3, 0
+  elsewhere; `PSDefaultPeak = 0.2899`; 192 kHz feedback) are from Thetis
+  `PSForm.cs` / `clsHardwareSpecific.cs`.
+- The host is **NereusSDR** by **J.J. Boyd, KG4VCF**, and contributors. The
+  WD5Y overlay only integrates and exposes these controls in the PureSignal
+  window and persists them per radio; the original WDSP, Thetis and
+  NereusSDR work and credits remain intact.
+
+What the overlay adds: optional WDSP 2.2.0 `calcc.c` setters and PureSignal
+window controls for STBL, EMA alpha, Pin, Pin alpha, TINT mapped to NURBS
+fit resolution, Outlier enable/sigma, EQ density, DCB enable/cap, plus the
+Auto-Attenuate feedback-target offset (effective target
+`152.293 x 10^(-dB/20)`; indicator zones, Auto-Attenuate thresholds and
+single-cal range follow it). Defaults reproduce WDSP 2.2.0; the Anvelina Pro
+3 target default is 10 dB extra attenuation. All other WDSP 2.2.0 features
+(NNR, nulling, resamplers, CFC/ALC, routing and safety state machine) remain
+untouched.
 
 ## Apply it
 

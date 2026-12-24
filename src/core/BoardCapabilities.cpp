@@ -1490,6 +1490,16 @@ double pureSignalDefaultPeakFor(const BoardCapabilities& caps,
     }
 }
 
+int pureSignalFeedbackTargetOffsetForModel(HPSDRModel model) noexcept
+{
+    // From Thetis PSForm.cs:1138-1146 [v2.10.3.13]:
+    //   private int FBTargetDefaultOffset
+    //     get { return (HardwareSpecific.Model == HPSDRModel.ANVELINAPRO3) ? 10 : 0; }
+    // Thetis applies the offset by scaling the feedback target:
+    //   152 * 10^(-dB/20)   (PSForm.cs:1124-1135 [v2.10.3.13])
+    return model == HPSDRModel::ANVELINAPRO3 ? 10 : 0;
+}
+
 int userDdcCountFor(const BoardCapabilities& caps, ProtocolVersion protocol) noexcept {
     // Plan Task 11: the Protocol 1 slot plan has room for four user streams
     // on every board (see the declaration).

@@ -6988,6 +6988,126 @@ void TxChannel::setPSFeedbackRate(int rate)
 #endif
 }
 
+void TxChannel::setPSEMAAlpha(double alpha)
+{
+#ifdef HAVE_WDSP
+    runOrdered([this, alpha]() {
+        if (!psAvailable()) return;
+        ::SetPSEMAAlpha(m_channelId, alpha);
+    });
+#else
+    Q_UNUSED(alpha);
+#endif
+}
+
+void TxChannel::setPSStabilize(bool enabled)
+{
+#ifdef HAVE_WDSP
+    runOrdered([this, enabled]() {
+        if (!psAvailable()) return;
+        ::SetPSStabilize(m_channelId, enabled ? 1 : 0);
+    });
+#else
+    Q_UNUSED(enabled);
+#endif
+}
+
+void TxChannel::setPSPinMode(bool enabled)
+{
+#ifdef HAVE_WDSP
+    runOrdered([this, enabled]() {
+        if (!psAvailable()) return;
+        ::SetPSPinMode(m_channelId, enabled ? 1 : 0);
+    });
+#else
+    Q_UNUSED(enabled);
+#endif
+}
+
+void TxChannel::setPSPinAlpha(double alpha)
+{
+#ifdef HAVE_WDSP
+    runOrdered([this, alpha]() {
+        if (!psAvailable()) return;
+        ::SetPSPinAlpha(m_channelId, alpha);
+    });
+#else
+    Q_UNUSED(alpha);
+#endif
+}
+
+void TxChannel::setPSIntsAndSpi(int ints, int spi)
+{
+#ifdef HAVE_WDSP
+    runOrdered([this, ints, spi]() {
+        if (!psAvailable()) return;
+        ::SetPSIntsAndSpi(m_channelId, ints, spi);
+    });
+#else
+    Q_UNUSED(ints);
+    Q_UNUSED(spi);
+#endif
+}
+
+void TxChannel::setPSOutlierSigma(double sigma)
+{
+#ifdef HAVE_WDSP
+    runOrdered([this, sigma]() {
+        if (!psAvailable()) return;
+        ::SetPSOutlierSigma(m_channelId, sigma);
+    });
+#else
+    Q_UNUSED(sigma);
+#endif
+}
+
+void TxChannel::setPSEQEnable(bool enabled)
+{
+#ifdef HAVE_WDSP
+    runOrdered([this, enabled]() {
+        if (!psAvailable()) return;
+        ::SetPSEQEnable(m_channelId, enabled ? 1 : 0);
+    });
+#else
+    Q_UNUSED(enabled);
+#endif
+}
+
+void TxChannel::setPSDCBEnable(bool enabled)
+{
+#ifdef HAVE_WDSP
+    runOrdered([this, enabled]() {
+        if (!psAvailable()) return;
+        ::SetPSDCBEnable(m_channelId, enabled ? 1 : 0);
+    });
+#else
+    Q_UNUSED(enabled);
+#endif
+}
+
+void TxChannel::setPSDCBCap(double cap)
+{
+#ifdef HAVE_WDSP
+    runOrdered([this, cap]() {
+        if (!psAvailable()) return;
+        ::SetPSDCBCap(m_channelId, cap);
+    });
+#else
+    Q_UNUSED(cap);
+#endif
+}
+
+void TxChannel::resetPSAdvancedParams()
+{
+#ifdef HAVE_WDSP
+    runOrdered([this]() {
+        if (!psAvailable()) return;
+        ::ResetPSAdvancedParams(m_channelId);
+    });
+#else
+#endif
+}
+
 void TxChannel::pumpPscc(int samplesPerStream, std::vector<double> tx, std::vector<double> rx)
 {
     if (samplesPerStream <= 0) {

@@ -2580,6 +2580,20 @@ public:
     /// From Thetis wdsp/calcc.c:1073 [v2.10.3.13].
     void setPSFeedbackRate(int rate);
 
+    // WD5Y overlay: optional PureSignal 3.0 fine-tuning wrappers.  Each
+    // forwards to the matching WD5Y calcc.c setter on the transmit lane;
+    // stock WDSP 2.2.0 behavior is unchanged until a setter is called.
+    void setPSEMAAlpha(double alpha);
+    void setPSStabilize(bool enabled);
+    void setPSPinMode(bool enabled);
+    void setPSPinAlpha(double alpha);
+    void setPSIntsAndSpi(int ints, int spi);
+    void setPSOutlierSigma(double sigma);
+    void setPSEQEnable(bool enabled);
+    void setPSDCBEnable(bool enabled);
+    void setPSDCBCap(double cap);
+    void resetPSAdvancedParams();
+
     /// Save the active correction tables to a user-chosen file.  Wraps
     /// PSSaveCorr(channelId, filename).  Used by PsForm Save button and the
     /// PureSignalApplet Save button — see PSForm.cs btnPSSave_Click

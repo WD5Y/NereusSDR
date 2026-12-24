@@ -12,6 +12,13 @@
 #include "core/wdsp_api.h"
 #include "models/PureSignalSettings.h"
 
+#ifdef HAVE_WDSP
+extern "C" int GetPSAdvancedParamsForTest(int channel, double* ema_alpha,
+    int* stabilize, int* pin_enable, double* pin_alpha, int* fit_n_ctrl,
+    int* outlier_enable, double* outlier_sigma, int* eq_enable,
+    int* dcb_enable, double* dcb_cap);
+#endif
+
 using namespace NereusSDR;
 
 namespace {
@@ -142,6 +149,71 @@ private slots:
         QTest::newRow("negative") << -0.25;
         QTest::newRow("NaN") << std::numeric_limits<double>::quiet_NaN();
         QTest::newRow("infinity") << std::numeric_limits<double>::infinity();
+    }
+
+    void tuningSettersReachNativeEngineAndResetToStock()
+    {
+#ifdef HAVE_WDSP
+        auto read = [](double& ema, int& stbl, int& pin, double& pinAlpha,
+                       int& nCtrl, int& outEn, double& outSigma,
+                       int& eq, int& dcb, double& dcbCap) {
+            return GetPSAdvancedParamsForTest(kChannel, &ema, &stbl, &pin, &pinAlpha,
+                &nCtrl, &outEn, &outSigma, &eq, &dcb, &dcbCap) == 1;
+        };
+        double ema = 0.0, pinAlpha = 0.0, outSigma = 0.0, dcbCap = 0.0;
+        int stbl = 0, pin = 0, nCtrl = 0, outEn = 0, eq = 0, dcb = 0;
+        QVERIFY(read(ema, stbl, pin, pinAlpha, nCtrl, outEn, outSigma, eq, dcb, dcbCap));
+        // Stock WDSP 2.2.0 defaults.
+        QCOMPARE(ema, 0.30);
+        QCOMPARE(stbl, 1);
+        QCOMPARE(pin, 1);
+        QCOMPARE(pinAlpha, 0.10);
+        QCOMPARE(nCtrl, 20);
+        QCOMPARE(outEn, 1);
+        QCOMPARE(outSigma, 2.5);
+        QCOMPARE(eq, 1);
+        QCOMPARE(dcb, 0);
+        QCOMPARE(dcbCap, 0.25);
+
+        TxChannel tx(kChannel);
+        tx.setPSEMAAlpha(0.55);
+        tx.setPSStabilize(false);
+        tx.setPSPinMode(false);
+        tx.setPSPinAlpha(0.25);
+        tx.setPSIntsAndSpi(8, 512); // TINT 8 x 512 -> 12 control points
+        tx.setPSOutlierSigma(4.5);
+        tx.setPSEQEnable(false);
+        tx.setPSDCBEnable(true);
+        tx.setPSDCBCap(0.40);
+        QVERIFY(read(ema, stbl, pin, pinAlpha, nCtrl, outEn, outSigma, eq, dcb, dcbCap));
+        QCOMPARE(ema, 0.55);
+        QCOMPARE(stbl, 0);
+        QCOMPARE(pin, 0);
+        QCOMPARE(pinAlpha, 0.25);
+        QCOMPARE(nCtrl, 12);
+        QCOMPARE(outEn, 1);
+        QCOMPARE(outSigma, 4.5);
+        QCOMPARE(eq, 0);
+        QCOMPARE(dcb, 1);
+        QCOMPARE(dcbCap, 0.40);
+
+        tx.setPSOutlierSigma(0.0); // 0 disables outlier rejection
+        QVERIFY(read(ema, stbl, pin, pinAlpha, nCtrl, outEn, outSigma, eq, dcb, dcbCap));
+        QCOMPARE(outEn, 0);
+        QCOMPARE(outSigma, 0.0);
+
+        tx.resetPSAdvancedParams();
+        QVERIFY(read(ema, stbl, pin, pinAlpha, nCtrl, outEn, outSigma, eq, dcb, dcbCap));
+        QCOMPARE(ema, 0.30);
+        QCOMPARE(stbl, 1);
+        QCOMPARE(pin, 1);
+        QCOMPARE(nCtrl, 20);
+        QCOMPARE(outEn, 1);
+        QCOMPARE(eq, 1);
+        QCOMPARE(dcb, 0);
+#else
+        QSKIP("requires real WDSP");
+#endif
     }
 
     void invalidPeakNeverReachesNativeEngine()

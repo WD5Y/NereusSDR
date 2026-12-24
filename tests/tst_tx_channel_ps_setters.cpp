@@ -377,6 +377,25 @@ private slots:
         ch.setPSFeedbackRate(48000);
     }
 
+    // WD5Y overlay: optional WDSP 2.2.0 PureSignal fine-tuning wrappers.
+    void psTuningSetters_doNotCrash()
+    {
+        TxChannel ch(kTxChannelId);
+        ch.setPSEMAAlpha(0.30);
+        ch.setPSStabilize(true);
+        ch.setPSPinMode(true);
+        ch.setPSPinAlpha(0.10);
+        ch.setPSIntsAndSpi(16, 256);
+        ch.setPSIntsAndSpi(8, 512);
+        ch.setPSIntsAndSpi(4, 1024);
+        ch.setPSOutlierSigma(2.5);
+        ch.setPSOutlierSigma(0.0);
+        ch.setPSEQEnable(true);
+        ch.setPSDCBEnable(false);
+        ch.setPSDCBCap(0.25);
+        ch.resetPSAdvancedParams();
+    }
+
     // ── setPSRxIdx / setPSTxIdx (static channel routing) ───────────────────
     //
     // Per Thetis cmaster.cs:533-534 [v2.10.3.13]:
@@ -420,6 +439,16 @@ private slots:
         auto maxTx        = &TxChannel::getPSMaxTX;         // double()
         auto disp         = &TxChannel::getPs3DisplaySnapshot;
         auto fbRate       = &TxChannel::setPSFeedbackRate;  // void(int)
+        auto emaAlpha     = &TxChannel::setPSEMAAlpha;      // void(double)
+        auto stabilize    = &TxChannel::setPSStabilize;     // void(bool)
+        auto pinMode      = &TxChannel::setPSPinMode;       // void(bool)
+        auto pinAlpha     = &TxChannel::setPSPinAlpha;      // void(double)
+        auto intsAndSpi   = &TxChannel::setPSIntsAndSpi;    // void(int,int)
+        auto outlierSigma = &TxChannel::setPSOutlierSigma;  // void(double)
+        auto eqEnable     = &TxChannel::setPSEQEnable;      // void(bool)
+        auto dcbEnable    = &TxChannel::setPSDCBEnable;     // void(bool)
+        auto dcbCap       = &TxChannel::setPSDCBCap;        // void(double)
+        auto resetAdv     = &TxChannel::resetPSAdvancedParams; // void()
         auto rxIdx        = &TxChannel::setPSRxIdx;         // void(int,int) static
         auto txIdx        = &TxChannel::setPSTxIdx;         // void(int,int) static
 
@@ -428,7 +457,10 @@ private slots:
         Q_UNUSED(turnon);    Q_UNUSED(control);    Q_UNUSED(loopDelay);
         Q_UNUSED(moxDelay);  Q_UNUSED(txDelay);    Q_UNUSED(hwPeakSet);
         Q_UNUSED(hwPeakGet); Q_UNUSED(maxTx);      Q_UNUSED(disp);
-        Q_UNUSED(fbRate);
+        Q_UNUSED(fbRate);    Q_UNUSED(emaAlpha);   Q_UNUSED(stabilize);
+        Q_UNUSED(pinMode);   Q_UNUSED(pinAlpha);   Q_UNUSED(intsAndSpi);
+        Q_UNUSED(outlierSigma); Q_UNUSED(eqEnable); Q_UNUSED(dcbEnable);
+        Q_UNUSED(dcbCap);    Q_UNUSED(resetAdv);
         Q_UNUSED(rxIdx);     Q_UNUSED(txIdx);
         QVERIFY(true);
     }

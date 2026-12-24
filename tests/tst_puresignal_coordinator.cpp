@@ -52,6 +52,7 @@
 
 #include <QColor>
 #include <QSignalSpy>
+#include <cmath>
 #include <limits>
 
 #include "core/BoardCapabilities.h"
@@ -61,6 +62,7 @@
 #include "core/TxChannel.h"
 #include "core/WdspTypes.h"
 #include "models/Band.h"
+#include "models/PureSignalSettings.h"
 
 using namespace NereusSDR;
 
@@ -949,6 +951,94 @@ private slots:
         ps.applyBoardCapabilities(BoardCapsTable::forBoard(HPSDRHW::Saturn));
 
         QCOMPARE(ps.hwPeak(), 0.6121);
+    }
+
+    void applyBoardCapabilities_feedbackTargetOffsetDefaultsForModels()
+    {
+        TxChannel tx(kTxChannelId);
+        PureSignal ps(nullptr, &tx, nullptr, nullptr, nullptr, nullptr);
+        ps.setTimersEnabled(false);
+        ps.applyBoardCapabilities(BoardCapsTable::forBoard(HPSDRHW::OrionMKII),
+                                  ProtocolVersion::Protocol2,
+                                  HPSDRModel::ANVELINAPRO3);
+        QCOMPARE(ps.feedbackTargetOffsetDb(), 10);
+        const double expectedScale = std::pow(10.0, -10.0 / 20.0);
+        QVERIFY(std::abs(ps.feedbackThresholdScale() - expectedScale) < 1e-12);
+        QVERIFY(std::abs(ps.feedbackTargetLevel() - 152.293 * expectedScale) < 1e-9);
+
+        ps.applyBoardCapabilities(BoardCapsTable::forBoard(HPSDRHW::OrionMKII),
+                                  ProtocolVersion::Protocol2,
+                                  HPSDRModel::ANAN7000D);
+        QCOMPARE(ps.feedbackTargetOffsetDb(), 0);
+        QCOMPARE(ps.feedbackThresholdScale(), 1.0);
+        QCOMPARE(ps.feedbackTargetLevel(), 152.293);
+
+        // A per-radio override wins over the board/model default.
+        QVERIFY(ps.settings());
+        ps.settings()->setFeedbackTargetOffsetOverrideEnabled(true);
+        ps.settings()->setFeedbackTargetOffsetDb(6);
+        QCOMPARE(ps.feedbackTargetOffsetDb(), 6);
+        QVERIFY(std::abs(ps.feedbackThresholdScale() - std::pow(10.0, -6.0 / 20.0)) < 1e-12);
+    }
+
+    void feedbackTargetOffset_scalesZonesAndAutoAttenuateTarget()
+    {
+        TxChannel tx(kTxChannelId);
+        StepAttenuatorController stepAtt;
+        MoxController mox;
+        PureSignal ps(nullptr, &tx, nullptr, &mox, &stepAtt, nullptr);
+        ps.setTimersEnabled(false);
+        ps.setEnabled(true);
+        ps.setAutoAttenuate(true);
+        ps.applyBoardCapabilities(BoardCapsTable::forBoard(HPSDRHW::OrionMKII),
+                                  ProtocolVersion::Protocol2,
+                                  HPSDRModel::ANVELINAPRO3);
+        QCOMPARE(ps.feedbackTargetOffsetDb(), 10);
+
+        // Target scale 10^(-0.5) = 0.3162: stock 128..181 becomes ~40.5..57.2.
+        int info[16] = {};
+        info[4] = 50;
+        ps.processNewInfo(info);
+        QVERIFY(ps.isFeedbackLevelOKRange());
+        QCOMPARE(ps.feedbackColour(), QColor(0x00, 0xFF, 0x00)); // Lime
+        info[4] = 70;
+        ps.processNewInfo(info);
+        QVERIFY(!ps.isFeedbackLevelOKRange());
+        QCOMPARE(ps.feedbackColour(), QColor(0x1E, 0x90, 0xFF)); // DodgerBlue
+        info[4] = 35;
+        ps.processNewInfo(info);
+        QCOMPARE(ps.feedbackColour(), QColor(0xFF, 0xFF, 0x00)); // Yellow
+        info[4] = 20;
+        ps.processNewInfo(info);
+        QCOMPARE(ps.feedbackColour(), QColor(0xFF, 0x00, 0x00)); // Red
+
+        // In-window feedback (50) must not trigger Auto-Attenuate.
+        stepAtt.setAttOnTxEnabled(true);
+        stepAtt.setAttOnTxValue(15);
+        mox.setMox(true);
+        info[4] = 50;
+        info[5] = 1;
+        info[7] = 1;
+        info[14] = 1;
+        info[15] = 6;
+        ps.processNewInfo(info);
+        ps.autoAttentionTick();
+        QCOMPARE(static_cast<int>(ps.autoAttenuateState()),
+                 static_cast<int>(PureSignal::AutoAttenuateState::Monitor));
+
+        // Feedback 30 is below 128*scale (~40.5) with attenuation available:
+        // trigger recal and step ATT by 20*log10(30/48.17) = -4.1 -> -4 dB.
+        info[4] = 30;
+        info[5] = 2;
+        info[7] = 2;
+        ps.processNewInfo(info);
+        ps.autoAttentionTick();
+        QCOMPARE(static_cast<int>(ps.autoAttenuateState()),
+                 static_cast<int>(PureSignal::AutoAttenuateState::SetNewValues));
+        info[15] = 0; // LRESET acknowledged after the host reset request
+        ps.processNewInfo(info, std::numeric_limits<std::uint64_t>::max());
+        ps.autoAttentionTick();
+        QCOMPARE(stepAtt.attOnTxValue(), 11);
     }
 
     // ── Phase 3M-4 bench-fix Round 2: processNewInfo + psInfoChanged ───────

@@ -6940,10 +6940,82 @@
                     "ordinal": 8
                 },
                 {
+                    "direction": "bidirectional",
+                    "kind": "bool",
+                    "name": "stabilize",
+                    "ordinal": 9
+                },
+                {
+                    "direction": "bidirectional",
+                    "kind": "f64",
+                    "name": "emaAlpha",
+                    "ordinal": 10
+                },
+                {
+                    "direction": "bidirectional",
+                    "kind": "bool",
+                    "name": "pinEnabled",
+                    "ordinal": 11
+                },
+                {
+                    "direction": "bidirectional",
+                    "kind": "f64",
+                    "name": "pinAlpha",
+                    "ordinal": 12
+                },
+                {
+                    "direction": "bidirectional",
+                    "kind": "i64",
+                    "name": "tintIndex",
+                    "ordinal": 13
+                },
+                {
+                    "direction": "bidirectional",
+                    "kind": "bool",
+                    "name": "outlierEnabled",
+                    "ordinal": 14
+                },
+                {
+                    "direction": "bidirectional",
+                    "kind": "f64",
+                    "name": "outlierSigma",
+                    "ordinal": 15
+                },
+                {
+                    "direction": "bidirectional",
+                    "kind": "bool",
+                    "name": "eqEnabled",
+                    "ordinal": 16
+                },
+                {
+                    "direction": "bidirectional",
+                    "kind": "bool",
+                    "name": "dcbEnabled",
+                    "ordinal": 17
+                },
+                {
+                    "direction": "bidirectional",
+                    "kind": "f64",
+                    "name": "dcbCap",
+                    "ordinal": 18
+                },
+                {
+                    "direction": "bidirectional",
+                    "kind": "bool",
+                    "name": "feedbackTargetOffsetOverrideEnabled",
+                    "ordinal": 19
+                },
+                {
+                    "direction": "bidirectional",
+                    "kind": "i64",
+                    "name": "feedbackTargetOffsetDb",
+                    "ordinal": 20
+                },
+                {
                     "direction": "outbound",
                     "kind": "utf8",
                     "name": "lastLoadError",
-                    "ordinal": 9
+                    "ordinal": 21
                 }
             ]
         },

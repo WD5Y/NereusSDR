@@ -42,6 +42,19 @@ void TestPs3SettingsPersistence::defaultsMatchPs3Contract()
     QCOMPARE(settings.requestedTxDelayNs(), 150.0);
     QCOMPARE(settings.hardwarePeakOverrideEnabled(), false);
     QCOMPARE(settings.hardwarePeakOverride(), 0.0);
+    // WD5Y overlay: WDSP 2.2.0 calibration tuning defaults stay stock.
+    QCOMPARE(settings.stabilize(), true);
+    QCOMPARE(settings.emaAlpha(), 0.30);
+    QCOMPARE(settings.pinEnabled(), true);
+    QCOMPARE(settings.pinAlpha(), 0.10);
+    QCOMPARE(settings.tintIndex(), 0);
+    QCOMPARE(settings.outlierEnabled(), true);
+    QCOMPARE(settings.outlierSigma(), 2.5);
+    QCOMPARE(settings.eqEnabled(), true);
+    QCOMPARE(settings.dcbEnabled(), false);
+    QCOMPARE(settings.dcbCap(), 0.25);
+    QCOMPARE(settings.feedbackTargetOffsetOverrideEnabled(), false);
+    QCOMPARE(settings.feedbackTargetOffsetDb(), 0);
 }
 
 void TestPs3SettingsPersistence::allAcceptedValuesRoundTripPerRadio()
@@ -58,6 +71,18 @@ void TestPs3SettingsPersistence::allAcceptedValuesRoundTripPerRadio()
     requested.requestedTxDelayNs = 123456.5;
     requested.hardwarePeakOverrideEnabled = true;
     requested.hardwarePeakOverride = 0.4125;
+    requested.stabilize = false;
+    requested.emaAlpha = 0.75;
+    requested.pinEnabled = false;
+    requested.pinAlpha = 0.25;
+    requested.tintIndex = 2;
+    requested.outlierEnabled = false;
+    requested.outlierSigma = 4.5;
+    requested.eqEnabled = false;
+    requested.dcbEnabled = true;
+    requested.dcbCap = 0.40;
+    requested.feedbackTargetOffsetOverrideEnabled = true;
+    requested.feedbackTargetOffsetDb = 7;
     QVERIFY(settings.apply(requested));
     QVERIFY(settings.save());
     auto& app = AppSettings::instance();
@@ -104,6 +129,20 @@ void TestPs3SettingsPersistence::invalidEditRejectsWholeCandidate()
     settings.setRequestedTxDelayNs(std::numeric_limits<double>::infinity());
     settings.setLoopDelaySeconds(100.01);
     settings.setHardwarePeakOverride(-1.0);
+    // WD5Y overlay tuning validation: a rejected edit leaves every accepted
+    // value untouched, and each field bounds reject in one step.
+    settings.setEmaAlpha(-0.01);
+    settings.setEmaAlpha(1.01);
+    settings.setPinAlpha(-0.01);
+    settings.setPinAlpha(1.01);
+    settings.setTintIndex(-1);
+    settings.setTintIndex(3);
+    settings.setOutlierSigma(0.49);
+    settings.setOutlierSigma(10.01);
+    settings.setDcbCap(-0.01);
+    settings.setDcbCap(1.01);
+    settings.setFeedbackTargetOffsetDb(-1);
+    settings.setFeedbackTargetOffsetDb(21);
     QVERIFY(settings.values() == accepted);
 }
 

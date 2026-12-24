@@ -70,6 +70,21 @@ namespace NereusSDR {
 static constexpr int kPollIntervalMs = 100;
 static constexpr int kAutoAttIntervalMs = 100;
 
+namespace {
+bool psTuningIsStock(const PureSignalSettings& settings)
+{
+    // WDSP 2.2.0 calcc.c defaults; a fresh channel already has these values,
+    // so the stock path posts no extra TX-lane work (keeping timing/status
+    // behavior identical to the unmodified 2.2.0 setup path).
+    return settings.stabilize() && settings.emaAlpha() == 0.30
+        && settings.pinEnabled() && settings.pinAlpha() == 0.10
+        && settings.tintIndex() == 0
+        && settings.outlierEnabled() && settings.outlierSigma() == 2.5
+        && settings.eqEnabled() && !settings.dcbEnabled()
+        && settings.dcbCap() == 0.25;
+}
+} // namespace
+
 PureSignal::PureSignal(WdspEngine* engine,
                        TxChannel* tx,
                        PsFeedbackChannel* fb,
@@ -365,6 +380,37 @@ void PureSignal::bindSettingsSignals()
             this, [applyPeak](bool) { applyPeak(); });
     connect(m_settings, &PureSignalSettings::hardwarePeakOverrideChanged,
             this, [applyPeak](double) { applyPeak(); });
+    // WD5Y overlay: optional WDSP 2.2.0 PureSignal tuning controls.  Apply
+    // the full tuning set on any change only while the engine is live and
+    // not hydrating persisted values (applyAcceptedSettingsToEngine pushes
+    // the initial set).  Feedback-target offset is host-side Auto-Attenuate
+    // logic and needs no WDSP call.
+    const auto applyTuning = [this] {
+        if (m_operationalSettingsApplied && m_tx
+            && m_settingsHydrationDepth == 0) {
+            applyTuningSettingsToEngine();
+        }
+    };
+    connect(m_settings, &PureSignalSettings::stabilizeChanged,
+            this, [applyTuning](bool) { applyTuning(); });
+    connect(m_settings, &PureSignalSettings::emaAlphaChanged,
+            this, [applyTuning](double) { applyTuning(); });
+    connect(m_settings, &PureSignalSettings::pinEnabledChanged,
+            this, [applyTuning](bool) { applyTuning(); });
+    connect(m_settings, &PureSignalSettings::pinAlphaChanged,
+            this, [applyTuning](double) { applyTuning(); });
+    connect(m_settings, &PureSignalSettings::tintIndexChanged,
+            this, [applyTuning](int) { applyTuning(); });
+    connect(m_settings, &PureSignalSettings::outlierEnabledChanged,
+            this, [applyTuning](bool) { applyTuning(); });
+    connect(m_settings, &PureSignalSettings::outlierSigmaChanged,
+            this, [applyTuning](double) { applyTuning(); });
+    connect(m_settings, &PureSignalSettings::eqEnabledChanged,
+            this, [applyTuning](bool) { applyTuning(); });
+    connect(m_settings, &PureSignalSettings::dcbEnabledChanged,
+            this, [applyTuning](bool) { applyTuning(); });
+    connect(m_settings, &PureSignalSettings::dcbCapChanged,
+            this, [applyTuning](double) { applyTuning(); });
 }
 
 void PureSignal::initializeAutoCalPreference(bool enabled)
@@ -517,9 +563,33 @@ bool PureSignal::applyAcceptedSettingsToEngine()
     m_tx->setPSLoopDelay(m_settings->loopDelaySeconds());
     applyTxDelaySeconds(m_settings->requestedTxDelayNs() * 1.0e-9);
     m_tx->setPSHWPeak(peak);
+    // Only push tuning when a persisted setting differs from the WDSP 2.2.0
+    // stock defaults; live edits below always re-push the full set.
+    if (!psTuningIsStock(*m_settings)) applyTuningSettingsToEngine();
     m_tx->setPSRunCal(m_settings->runCalibrationProcessing() ? 1 : 0);
     m_operationalSettingsApplied = true;
     return true;
+}
+
+void PureSignal::applyTuningSettingsToEngine()
+{
+    if (!m_tx || !m_settings) return;
+    // WD5Y overlay: forward the optional WDSP 2.2.0 PureSignal fine-tuning
+    // settings.  Defaults are the stock 2.2.0 constants, so nothing changes
+    // until the operator tunes a control in the PureSignal window.
+    m_tx->setPSEMAAlpha(m_settings->emaAlpha());
+    m_tx->setPSStabilize(m_settings->stabilize());
+    m_tx->setPSPinMode(m_settings->pinEnabled());
+    m_tx->setPSPinAlpha(m_settings->pinAlpha());
+    static constexpr int kTintInts[3] = {16, 8, 4};
+    static constexpr int kTintSpi[3]  = {256, 512, 1024};
+    const int tint = std::clamp(m_settings->tintIndex(), 0, 2);
+    m_tx->setPSIntsAndSpi(kTintInts[tint], kTintSpi[tint]);
+    m_tx->setPSOutlierSigma(m_settings->outlierEnabled()
+                                ? m_settings->outlierSigma() : 0.0);
+    m_tx->setPSEQEnable(m_settings->eqEnabled());
+    m_tx->setPSDCBEnable(m_settings->dcbEnabled());
+    m_tx->setPSDCBCap(m_settings->dcbCap());
 }
 
 bool PureSignal::applyCurrentCorrection()
@@ -914,6 +984,41 @@ void PureSignal::setTwoToneOn(bool on)
 
 // ── Status reads ──────────────────────────────────────────────────────────
 
+int PureSignal::feedbackTargetOffsetDb() const noexcept
+{
+    if (m_settings && m_settings->feedbackTargetOffsetOverrideEnabled()) {
+        return m_settings->feedbackTargetOffsetDb();
+    }
+    return m_caps.psDefaultFeedbackTargetOffsetDb;
+}
+
+double PureSignal::feedbackZoneScaleForOffset(int offsetDb) noexcept
+{
+    if (offsetDb <= 0) return 1.0;
+    if (offsetDb > 20) offsetDb = 20;
+    return std::pow(10.0, -static_cast<double>(offsetDb) / 20.0);
+}
+
+double PureSignal::feedbackThresholdScale() const noexcept
+{
+    return feedbackZoneScaleForOffset(feedbackTargetOffsetDb());
+}
+
+double PureSignal::feedbackTargetLevel() const noexcept
+{
+    // Thetis PSForm.cs:1124-1135 [v2.10.3.13]: extra attenuation N dB
+    // yields target 152 * 10^(-N/20); N=0 is the exact stock target 152.293.
+    constexpr double kStockTargetFeedback = 152.293;
+    return kStockTargetFeedback * feedbackThresholdScale();
+}
+
+bool PureSignal::isFeedbackLevelOKRange() const noexcept
+{
+    const int fb = m_feedbackLevel.load();
+    const double scale = feedbackThresholdScale();
+    return fb > 128.0 * scale && fb <= 181.0 * scale;
+}
+
 QColor PureSignal::feedbackColour() const
 {
     return computeFeedbackColour(m_feedbackLevel.load());
@@ -937,16 +1042,20 @@ QColor PureSignal::computeFeedbackColour(int level) const
     //   Lime       = #00FF00
     //   Yellow     = #FFFF00
     //   Red        = #FF0000
-    if (level > 181) {
+    // WD5Y overlay: zone thresholds scale with the effective feedback target
+    // (offset 0 -> exact stock 181/128/90).  Thetis note PSForm.cs:1127-1131:
+    // "thresholds/zones/ddB all derive from it".
+    const double scale = feedbackThresholdScale();
+    if (level > 181.0 * scale) {
         if (m_invertRedBlue) {
             return QColor(0xFF, 0x00, 0x00); // Red
         }
         return QColor(0x1E, 0x90, 0xFF); // DodgerBlue
     }
-    if (level > 128) {
+    if (level > 128.0 * scale) {
         return QColor(0x00, 0xFF, 0x00); // Lime
     }
-    if (level > 90) {
+    if (level > 90.0 * scale) {
         return QColor(0xFF, 0xFF, 0x00); // Yellow
     }
     if (m_invertRedBlue) {
@@ -1049,6 +1158,15 @@ void PureSignal::setHwPeak(double peak)
 void PureSignal::applyBoardCapabilities(const BoardCapabilities& caps)
 {
     applyBoardCapabilities(caps, caps.protocol);
+}
+
+void PureSignal::applyBoardCapabilities(const BoardCapabilities& caps, ProtocolVersion protocol,
+                                        HPSDRModel model)
+{
+    BoardCapabilities withModel = caps;
+    withModel.psDefaultFeedbackTargetOffsetDb =
+        BoardCapsTable::pureSignalFeedbackTargetOffsetForModel(model);
+    applyBoardCapabilities(withModel, protocol);
 }
 
 void PureSignal::applyBoardCapabilities(const BoardCapabilities& caps, ProtocolVersion protocol)
@@ -1984,8 +2102,11 @@ void PureSignal::autoAttentionTick()
         // `currentAttOnTx > minAttenuation()` is the byte-for-byte port of
         // both Thetis branches without an explicit board check.
         const int minAtt = m_stepAtt->minAttenuation();
-        const bool needRecal = (fbLevel > 181)
-            || (fbLevel <= 128 && currentAttOnTx > minAtt);
+        // WD5Y overlay: scale the recalibration window by the effective
+        // feedback target (offset 0 -> exact stock 181/128 thresholds).
+        const double targetScale = feedbackThresholdScale();
+        const bool needRecal = (fbLevel > 181.0 * targetScale)
+            || (fbLevel <= 128.0 * targetScale && currentAttOnTx > minAtt);
         if (!needRecal) {
             return;
         }
@@ -2063,6 +2184,7 @@ void PureSignal::autoAttentionTick()
         //   //MI0BOT             [originals from mi0bot PSForm.cs:758-760, 766]
         const bool isHl2 = (m_caps.board == HPSDRHW::HermesLite
                             || m_caps.board == HPSDRHW::HermesLiteRxOnly);
+        const double targetFeedback = feedbackTargetLevel();
         double ddB;
         if (fbLevel <= 256) {
             // Thetis casts the int through double directly:
@@ -2075,7 +2197,7 @@ void PureSignal::autoAttentionTick()
             // mask the -inf path and prevent the HL2 -10 clamp from ever
             // firing on real fbLevel=0 readings (a documented HL2 mode
             // when calcc is mid-dropout).
-            ddB = 20.0 * std::log10(static_cast<double>(fbLevel) / 152.293);
+            ddB = 20.0 * std::log10(static_cast<double>(fbLevel) / targetFeedback);
             if (!isHl2) {
                 if (std::isnan(ddB)) {
                     ddB = 31.1;

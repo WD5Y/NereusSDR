@@ -21,6 +21,20 @@
   **NNR CW Premium**, matching the Model selector in Setup > DSP > NNR and the
   VFO flag's NNR popup. The NNR Model Files dialog labels its two replaceable
   voice slots **Voice Standard model** and **Voice Premium model**.
+- **WD5Y overlay addition — PureSignal 3.0 fine-tuning and Anvelina Pro 3
+  feedback target:** the PureSignal window exposes optional per-channel tuning
+  inside vendored WDSP 2.2.0 `calcc.c` (STBL, EMA alpha, Pin, Pin alpha, TINT
+  mapped to NURBS fit resolution, Outlier enable/sigma, EQ density, DCB
+  enable/cap, and a feedback-target offset with Auto-Attenuate/threshold
+  scaling). Defaults reproduce stock WDSP 2.2.0; Anvelina Pro 3 defaults to
+  its 10 dB extra-attenuation feedback target (0 dB elsewhere, user
+  overridable per radio). This is a **WD5Y overlay integration**, not a
+  replacement of WDSP 2.2.0 or a claim over upstream work: PureSignal 3.0 is
+  by Warren Pratt (NR0V) and WDSP contributors; the control set and model
+  defaults follow Thetis by Richard Samphire (MW0LGE), Thetis contributors and
+  Yurij (EU2AV)'s Anvelina Pro 3 work; NereusSDR is by J.J. Boyd (KG4VCF) and
+  contributors. All other WDSP 2.2.0 features and WD5Y extensions remain
+  intact.
 
 ### WD5Y overlay
 
