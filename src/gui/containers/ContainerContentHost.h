@@ -207,6 +207,8 @@ private:
     bool needsMeterViewport() const;
     void projectStackRows();
     void refreshAppletTabs();
+    // The text item on top at `pos` in `meter`, or empty.
+    QString textEntryAt(const MeterWidget& meter, const QPoint& pos) const;
     void addEntryActions(QMenu& menu, const QString& entryId);
     void addAnanActions(QMenu& menu, const EntryRow& row);
     void popOutEntry(const QString& entryId);

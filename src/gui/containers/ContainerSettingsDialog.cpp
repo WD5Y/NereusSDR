@@ -8,6 +8,9 @@
 //
 // =================================================================
 // Modification history (NereusSDR):
+//   2026-12-25 - "Text" and "Text box" in the add lists. Idea by
+//                 Joe Torrey (WD5Y). J.J. Boyd (KG4VCF), AI-assisted via
+//                 Anthropic Claude Code.
 //   2026-12-13 - Per-meter ANAN menu and focused settings.
 //                 J.J. Boyd (KG4VCF), AI-assisted via OpenAI Codex.
 //   2026-12-16 - A frequency lock added to a free canvas starts square.
@@ -922,6 +925,8 @@ void ContainerSettingsDialog::populateAvailableList()
         {"ROTATOR",        "Rotator"},
         {"SOLID",          "Solid Color"},
         {"SPACER",         "Spacer"},
+        {ContainerContentRegistry::kPlainTextCreationId, "Text"},
+        {ContainerContentRegistry::kTextBoxCreationId, "Text Box"},
         {"TEXTOVERLAY",    "Text Overlay"},
         {"VFODISPLAY",     "VFO Display"},
         {"WEBIMAGE",       "Web Image"},
@@ -2073,6 +2078,8 @@ void ContainerSettingsDialog::onAddItem()
     QMenu* indicatorsMenu = menu->addMenu(QStringLiteral("Indicators"));
     indicatorsMenu->setStyleSheet(menu->styleSheet());
     indicatorsMenu->addAction(QStringLiteral("LED Indicator"), this, [this]{ addNewItem(QStringLiteral("LED")); });
+    indicatorsMenu->addAction(QStringLiteral("Text"), this, [this]{ addNewItem(QString::fromLatin1(ContainerContentRegistry::kPlainTextCreationId)); });
+    indicatorsMenu->addAction(QStringLiteral("Text Box"), this, [this]{ addNewItem(QString::fromLatin1(ContainerContentRegistry::kTextBoxCreationId)); });
     indicatorsMenu->addAction(QStringLiteral("Text Readout"),  this, [this]{ addNewItem(QStringLiteral("TEXT")); });
     indicatorsMenu->addAction(QStringLiteral("Text"),         this, [this]{ addNewItem(QStringLiteral("TEXTOVERLAY"), true, false); });
     indicatorsMenu->addAction(QStringLiteral("Text box"),     this, [this]{ addNewItem(QStringLiteral("TEXTOVERLAY"), true, true); });
@@ -2289,6 +2296,7 @@ void ContainerSettingsDialog::addNewItem(const QString& typeTag, bool styleOverl
             QSize initial(qMax(320,m_preview?m_preview->width():320),160);
             if(typeTag==QLatin1String("control.lock")) {initial=frequencyLockControlSize();}
             else if(typeTag.startsWith("control.")) {initial=singleContainerControlSize();}
+            else if(typeTag.startsWith("text.")) {initial=QSize(260,120);}
             // A type may ask for its own height (a Phone/CW copy, to hold either page).
             else if(const QSize reported=m_manager->contentRegistry()->newEntryCanvasSize(entry); reported.isValid()) {initial=QSize(qMax(initial.width(),reported.width()),reported.height());}
             c.contents.last().setFreeCanvasRect(QRectF(QPointF(0,bottom+20),QSizeF(initial)));
