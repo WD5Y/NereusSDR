@@ -1153,6 +1153,13 @@ progress. A peer at agreed minor 11 that declares it is sent
 (section 7). A peer that does not sees exactly the wire it was built for.
 The station does not declare it; the desktop's remote window does.
 
+**`powerLimits` 1** (a power limit for each band): the client shows and
+sets the most the Core's RF Power and Tune sliders can send on each band. A
+peer at agreed minor 11 that declares it is sent `powerLimitsVersion`
+(section 6.3) and `transmit`'s `limitPowerByBandJson` and
+`limitTunePowerByBandJson` (section 7.1). A peer that does not sees exactly
+the wire it was built for. The station does not declare it; the desktop's
+remote window does.
 **`waveNodeUsb` 1** (the WaveNode meter): the client shows and picks the
 WaveNode power meter plugged into the Core's USB port. A paired peer at
 agreed minor 11 that declares it, on a Core that can read USB meters, is sent
@@ -1384,6 +1391,7 @@ table.
 | `apfShapeVersion` | 1 |
 | `wattMeterCorrectionVersion` | 1 |
 | `paGainCalibrationVersion` | 1 |
+| `powerLimitsVersion` | 1 |
 | `waveNodeUsbVersion` | 1 |
 
 <!-- /surface -->
@@ -2664,6 +2672,13 @@ that is absent) and before `coreBuildInfo`. At 1 the Core takes
 client. With no entry a window shows the panel disabled with "This Core
 cannot calibrate PA gain for this app. Update the Core to use it.".
 
+**Power limits.** A client at agreed minor 11 that declared `powerLimits` 1
+is sent `powerLimitsVersion`, an `i64`, 1, after `paGainCalibrationVersion`
+(or after the last entry before it when that is absent) and before
+`coreBuildInfo`. At 1 the Core takes `setPowerLimit` (section 9) from that
+client. With no entry a window shows the limits disabled with "This Core
+cannot set power limits for this app. Update the Core to use them.".
+
 **The WaveNode meter.** A paired client at agreed minor 11 that declared
 `waveNodeUsb` 1 is sent `waveNodeUsbVersion`, an `i64`, 1, after
 `paGainCalibrationVersion` (or after the last entry before it when that is
@@ -2748,6 +2763,7 @@ available on a Core that is not itself a remote client;
 `wattMeterCorrection`;
 `paGainCalibrationVersion` only for a peer that declared
 `paGainCalibration`;
+`powerLimitsVersion` only for a peer that declared `powerLimits`;
 `waveNodeUsbVersion` only for a paired peer that declared `waveNodeUsb`, on a
 Core that can read USB meters;
 `displayCodecVersion` only for a peer that declared `displayCodec` 2 while
@@ -2973,8 +2989,9 @@ older window sees only the values it was built for.
 | 129 | `apfShapeVersion` | `i64` |
 | 130 | `wattMeterCorrectionVersion` | `i64` |
 | 131 | `paGainCalibrationVersion` | `i64` |
-| 132 | `waveNodeUsbVersion` | `i64` |
-| 133 | `coreBuildInfo` | `utf8` |
+| 132 | `powerLimitsVersion` | `i64` |
+| 133 | `waveNodeUsbVersion` | `i64` |
+| 134 | `coreBuildInfo` | `utf8` |
 
 <!-- /surface -->
 
@@ -3730,7 +3747,7 @@ resume below 250 ms remains independent of warning presentation.
 | 23 | `rx2AutoAttUndoDelayMs` | `i64` | bidirectional |  |
 | 24 | `rx2PreampMode` | `i64` | bidirectional |  |
 
-**TransmitModel** (120 properties)
+**TransmitModel** (122 properties)
 
 | Ordinal | Property | Wire kind | Direction | Enum values |
 | --- | --- | --- | --- | --- |
@@ -3854,6 +3871,8 @@ resume below 250 ms remains independent of warning presentation.
 | 117 | `cwxMemory7` | `utf8` | bidirectional |  |
 | 118 | `cwxMemory8` | `utf8` | bidirectional |  |
 | 119 | `cwQskUnavailableReason` | `utf8` | outbound |  |
+| 120 | `limitPowerByBandJson` | `utf8` | outbound |  |
+| 121 | `limitTunePowerByBandJson` | `utf8` | outbound |  |
 
 **TransmitState** (57 properties)
 
@@ -4711,6 +4730,16 @@ Notes on the keys:
   Core falls back to Semi, and an app that sees this property become non-empty
   with QSK selected says so once. Sent only with the other CW settings, to a
   peer that declared `cwSettings` 1.
+- **Power limits** (`limitPowerByBandJson`, `limitTunePowerByBandJson`,
+  `utf8`, outbound, after `cwQskUnavailableReason`). Each band's limit on the
+  RF Power slider and on the Tune slider, as compact JSON with the bands of
+  `powerByBandJson`: 0 to 100, and 100, where every band starts, is no limit.
+  The power sent is the slider or the limit for the transmit band, whichever
+  is lower; the slider itself may stand above it. An app marks the limit on
+  the slider and shows the lower of the two as the number. On a Hermes Lite 2,
+  whose sliders stop at 90 and 99, a limit at or above the slider's top is no
+  limit. Sent only to a peer that declared `powerLimits` 1; it sets them with
+  `setPowerLimit` (section 9).
 - **Whose each slice is** (iPhone app plan Task 73; the several-devices
   design, rulings 5.1 to 5.6). With several devices on one Core every
   slice has an owner: the device that made it, the device that adopted it
@@ -7009,6 +7038,7 @@ letter, controllerDeviceId}`) in its `values` (section 7.5).
 | `cancelLevelCalibration` | none | `radioHardwareVersion` | 12 | 11 |
 | `startPaGainCalibration` | `bands` utf8 | `paGainCalibrationVersion` | 1 | 11 |
 | `paGainCalibration` | `action` utf8 | `paGainCalibrationVersion` | 1 | 11 |
+| `setPowerLimit` | `slider` utf8, `band` utf8, `watts` i64 | `powerLimitsVersion` | 1 | 11 |
 | `zeroBeat` | `sliceId` i64 | `zeroBeatVersion` | 1 | 11 |
 | `dsp.filterResponse` | `sliceId` i64, `highResolution` bool | `dspInfoVersion` | 1 | 11 |
 | `records.subscribe` | `stream` utf8, `backlog` i64 | `recordStreamVersion` | 1 | 11 |
@@ -7668,6 +7698,18 @@ These command groups need a sentence beyond the table:
   declared the feature) is the run's state as compact JSON, empty before the
   first run. "The Core could not read this request." answers arguments
   either verb does not take.
+- **Power limits** (`powerLimitsVersion` 1). `setPowerLimit` (`slider`
+  utf8, `rfPower` or `tune`; `band` utf8, the band's key as in
+  `powerByBandJson`; `watts` i64, 0 to 100, 100 for no limit) sets one band's
+  limit on the Core, which saves it and holds its drive to it at once when
+  that is the transmit band. It follows the rules of `setTunePowerForTxBand`:
+  while another device holds transmit it is refused, and on the air it is
+  taken from a peer that may change transmit settings. It keys nothing.
+  "Choose a power limit from 0 to 100." answers another value. A `tune` limit
+  is refused while the PA gain calibration runs ("PA gain calibration is
+  running. Set the Tune limit when it has finished."), because the
+  calibration puts the limits it lifted back when it ends. "The Core could
+  not read this request." answers arguments the verb does not take.
 - **WaveNode meter** (`waveNodeUsbVersion` 1). `waveNode.meter` (`request`
   utf8, compact JSON) picks or looks at the WaveNode on the Core's USB port:
   `{"action":"read"}`, `{"action":"scan"}` (look again for meters) or

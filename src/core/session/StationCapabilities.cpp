@@ -9,6 +9,8 @@
 // Modification history (NereusSDR):
 //   2026-12-25: paGainCalibrationVersion.
 //               J.J. Boyd (KG4VCF), AI-assisted via Anthropic Claude Code.
+//   2026-12-25: powerLimitsVersion.
+//               J.J. Boyd (KG4VCF), AI-assisted via Anthropic Claude Code.
 //   2026-12-25: The watt meter correction for each band:
 //               wattMeterCorrectionVersion, after apfShapeVersion, for a
 //               peer that declared wattMeterCorrection. J.J. Boyd (KG4VCF),
@@ -728,6 +730,9 @@ QList<MirrorUpdate> StationCapabilities::toUpdates() const
     if (paGainCalibrationVersion > 0) {
         updates.append(intEntry("paGainCalibrationVersion", paGainCalibrationVersion));
     }
+    if (powerLimitsVersion > 0) {
+        updates.append(intEntry("powerLimitsVersion", powerLimitsVersion));
+    }
     if (waveNodeUsbVersion > 0) {
         updates.append(intEntry("waveNodeUsbVersion", waveNodeUsbVersion));
     }
@@ -761,6 +766,7 @@ StationCapabilities StationCapabilities::fromUpdates(const QList<MirrorUpdate>& 
     int apfShapeEntries = 0;
     int wattMeterCorrectionEntries = 0;
     int paGainCalibrationEntries = 0;
+    int powerLimitsEntries = 0;
     int waveNodeUsbEntries = 0;
     int nnrLoadWarningEntries = 0;
     int usbBcdEntries = 0;
@@ -900,6 +906,15 @@ StationCapabilities StationCapabilities::fromUpdates(const QList<MirrorUpdate>& 
                 && u.value.typeId() == QMetaType::LongLong) {
                 const qlonglong version = u.value.toLongLong();
                 caps.paGainCalibrationVersion = version > 0 && version <= 65535
+                    ? static_cast<int>(version) : 0;
+            }
+        } else if (u.name == "powerLimitsVersion") {
+            // Power limits: one entry, an Int64 of 1 or more.
+            if (++powerLimitsEntries == 1 && u.ordinal == 0
+                && u.kind == MirrorWireKind::Int64
+                && u.value.typeId() == QMetaType::LongLong) {
+                const qlonglong version = u.value.toLongLong();
+                caps.powerLimitsVersion = version > 0 && version <= 65535
                     ? static_cast<int>(version) : 0;
             }
         } else if (u.name == "rxMeterStampsVersion") {

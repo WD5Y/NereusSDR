@@ -863,6 +863,9 @@ std::optional<QList<QByteArray>> liveSessionWire(
                                   // paGainCalibrationVersion and radio's
                                   // paGainCalibration.
                                   {"paGainCalibration", 1},
+                                  // Power limits: powerLimitsVersion and
+                                  // transmit's two limit maps.
+                                  {"powerLimits", 1},
                                   {"hfAuto", 1}, {"audioTools", 1}, {"usbBcd", 1},
                                   // The Core's WaveNode meter:
                                   // waveNodeUsbVersion.
@@ -1001,6 +1004,8 @@ QJsonArray captureCapabilities()
     caps.wattMeterCorrectionVersion = 1;
     // PA gain calibration: sent to a peer that declared paGainCalibration.
     caps.paGainCalibrationVersion = 1;
+    // Power limits: sent to a peer that declared powerLimits.
+    caps.powerLimitsVersion = 1;
     // Capture the maximum negotiated surface. An individual Core can
     // omit the optional providers in its StationServer capabilities.
     caps.hfAutoVersion = 1;

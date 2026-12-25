@@ -89,15 +89,18 @@
 //   NereusSDR is also GPLv3. Attribution follows GPLv3 §5 requirements.
 
 #include <QMargins>
+#include <QSlider>
 #include <QString>
 #include <QWidget>
+
+#include "gui/widgets/LimitSlider.h"
 
 #include "SectionParts.h"
 
 #include "core/HpsdrModel.h"
 
 class QLabel;
-class QSlider;
+class QContextMenuEvent;
 
 namespace NereusSDR {
 
@@ -115,6 +118,21 @@ class MainPowerMeter;
 // The section owns its widgets, the smoothed forward-power reading and the
 // SKU the sliders were last rescaled for. The applet keeps the wiring to
 // the model and to the radio.
+// A power slider with the limit mark the power rows and tests ask for.
+// It keeps the WD5Y LimitSlider interaction (right-drag sets the limit,
+// the red bar follows it), and adds the power-limit API (setLimit/limit/
+// limitMarkRect) used by the Core's per-band limits.
+class PowerLimitSlider : public LimitSlider
+{
+    Q_OBJECT
+public:
+    using LimitSlider::LimitSlider;
+    void setLimit(int limit) { setLimitValue(limit); }
+    int limit() const { return limitValue(); }
+    bool limitShown() const { return limitEnabled() && limit() < maximum(); }
+    QRect limitMarkRect() const;
+};
+
 class TxPowerSection : public QWidget
 {
     Q_OBJECT
@@ -128,9 +146,9 @@ public:
 
     BarInstrument* fwdPowerGauge() const { return m_fwdPowerGauge; }
     BarInstrument* swrGauge() const { return m_swrGauge; }
-    QSlider* rfPowerSlider() const { return m_rfPowerSlider; }
+    PowerLimitSlider* rfPowerSlider() const { return m_rfPowerSlider; }
     QLabel*  rfPowerLabel() const { return m_rfPowerValue; }
-    QSlider* tunePowerSlider() const { return m_tunePwrSlider; }
+    PowerLimitSlider* tunePowerSlider() const { return m_tunePwrSlider; }
     QLabel*  tunePowerLabel() const { return m_tunePwrValue; }
 
     // Per-SKU scale for the forward-power gauge. The meter is the model's
@@ -167,6 +185,10 @@ public:
     QLabel* rfPowerMaxLabel() const { return m_rfPowerMax; }
     QLabel* tunePowerMaxLabel() const { return m_tunePwrMax; }
 
+    // The transmit band's limits, in 0..100 units (as stored per band):
+    // the red marks, and the most the numbers beside the sliders show.
+    void setPowerLimits(int rfPower, int tune);
+
     // Thetis PrettyTrackBar limits (Setup parity): right-drag inside each
     // trackbar sets its red limit bar. The values are percentages of the
     // slider's range, so they survive the Use Max watt rescale. RF and Tune
@@ -183,6 +205,12 @@ signals:
     /// percentage of the slider's range).
     void rfPowerLimitChanged(int percent);
     void tunePowerLimitChanged(int percent);
+    // Right-click on the RF Power slider, or on the Tune slider (`tune`),
+    // grayed or not.
+    void powerLimitMenuRequested(bool tune, const QPoint& globalPos);
+
+protected:
+    void contextMenuEvent(QContextMenuEvent* event) override;
 
 public:
 
@@ -210,10 +238,10 @@ private:
 
     BarInstrument* m_fwdPowerGauge = nullptr;
     BarInstrument* m_swrGauge = nullptr;
-    QSlider* m_rfPowerSlider = nullptr;
+    PowerLimitSlider* m_rfPowerSlider = nullptr;
     QLabel*  m_rfPowerValue = nullptr;
     QLabel*  m_rfPowerMax = nullptr;
-    QSlider* m_tunePwrSlider = nullptr;
+    PowerLimitSlider* m_tunePwrSlider = nullptr;
     QLabel*  m_tunePwrValue = nullptr;
     QLabel*  m_tunePwrMax = nullptr;
 

@@ -265,6 +265,7 @@
 #include "core/WdspTypes.h"
 
 class QHBoxLayout;
+class QMenu;
 class QPushButton;
 class QSlider;
 class QComboBox;
@@ -527,6 +528,8 @@ public:
     SliceModel* transmitSlice() const;
     /// The band the TX applet's per-band controls read and write now.
     Band currentBand() const { return m_currentBand; }
+    /// Fills a power slider's right-click menu: the transmit band's limit.
+    void fillPowerLimitMenu(QMenu& menu, bool tune);
     /// Slice control plan Task 11 (U8): one letter button per slice this
     /// window controls (`controlled`); the checked one transmits. A press
     /// calls `choose` with the slice id (a move while keyed unkeys first,
@@ -963,6 +966,11 @@ private:
     // Slider value for the tune row: the fixed tune power in Fixed mode,
     // otherwise the per-band percent mapped through the Use Max ceiling.
     int  tunePowerSliderValue(TxPowerSection* section, Band band) const;
+    // Power limits: the marks, numbers and tooltips of every power row.
+    void refreshPowerLimits();
+    QString powerLimitText(bool tune, int limit) const;
+    QString powerLimitTooltip(bool tune) const;
+    void showPowerLimitMenu(bool tune, const QPoint& globalPos);
     void requestRemoteTunePower(int watts);
     // The words the transmit-permission gate shows while it holds; the
     // receive-only lock names them beside its own (Task 16 fix wave, M6).

@@ -4,13 +4,18 @@
 #include "gui/applets/AccessoryReadouts.h"
 #include "gui/instruments/BarInstrument.h"
 #include "gui/widgets/LimitSlider.h"
+#include "gui/styles/WorkspacePreview.h"
 #include "core/ControlRanges.h"
 #include "core/HpsdrModel.h"
 #include "models/MainPowerMeter.h"
 
+#include <QContextMenuEvent>
 #include <QHBoxLayout>
 #include <QLabel>
+#include <QPainter>
 #include <QSlider>
+#include <QStyle>
+#include <QStyleOptionSlider>
 #include <QVBoxLayout>
 #include <QWidget>
 
@@ -29,6 +34,8 @@
 //
 // =================================================================
 // Modification history (NereusSDR):
+//   2026-12-25 - Power limits: a red mark on each slider and a right-click menu.
+//                 J.J. Boyd (KG4VCF), AI-assisted via Anthropic Claude Code.
 //   2026-12-14 - Avoid repainting blank power and SWR bars on receive.
 //                 J.J. Boyd (KG4VCF), AI-assisted via OpenAI Codex.
 //   2026-10-25 - The row's parts (SectionParts), which a container copy
@@ -154,7 +161,7 @@ QLabel* tuneLabel = nullptr;
 // ── 3. RF Power slider row ───────────────────────────────────────────────
 // Label fixedWidth 62, value fixedWidth 22  (AetherSDR TxApplet.cpp:87–104)
 {
-    auto* rfSlider = new NereusSDR::LimitSlider(Qt::Horizontal, this);
+    auto* rfSlider = new PowerLimitSlider(Qt::Horizontal, this);
     rfSlider->setRange(0, 100);
     rfSlider->setValue(100);
     rfSlider->setAccessibleName(QStringLiteral("RF power"));
@@ -220,7 +227,7 @@ QLabel* tuneLabel = nullptr;
 // ── 4. Tune Power slider row ─────────────────────────────────────────────
 // Label fixedWidth 62, value fixedWidth 22  (AetherSDR TxApplet.cpp:107–128)
 {
-    auto* tunSlider = new NereusSDR::LimitSlider(Qt::Horizontal, this);
+    auto* tunSlider = new PowerLimitSlider(Qt::Horizontal, this);
     tunSlider->setRange(0, 100);
     tunSlider->setValue(10);
     tunSlider->setAccessibleName(QStringLiteral("Tune power"));
@@ -455,10 +462,10 @@ void TxPowerSection::setPaMaxWatts(int watts)
 
 void TxPowerSection::setPowerLimitsPercent(int rfPercent, int tunePercent)
 {
-    if (auto* rf = qobject_cast<NereusSDR::LimitSlider*>(m_rfPowerSlider)) {
+    if (auto* rf = qobject_cast<PowerLimitSlider*>(m_rfPowerSlider)) {
         rf->setLimitValue(percentToSlider(rfPercent));
     }
-    if (auto* tune = qobject_cast<NereusSDR::LimitSlider*>(m_tunePwrSlider)) {
+    if (auto* tune = qobject_cast<PowerLimitSlider*>(m_tunePwrSlider)) {
         tune->setLimitValue(percentToSlider(tunePercent));
     }
     updatePowerSliderLabels();
@@ -466,7 +473,7 @@ void TxPowerSection::setPowerLimitsPercent(int rfPercent, int tunePercent)
 
 void TxPowerSection::setRfLimitPercent(int percent)
 {
-    if (auto* rf = qobject_cast<NereusSDR::LimitSlider*>(m_rfPowerSlider)) {
+    if (auto* rf = qobject_cast<PowerLimitSlider*>(m_rfPowerSlider)) {
         rf->setLimitValue(percentToSlider(percent));
     }
     updatePowerSliderLabels();
@@ -474,7 +481,7 @@ void TxPowerSection::setRfLimitPercent(int percent)
 
 void TxPowerSection::setTuneLimitPercent(int percent)
 {
-    if (auto* tune = qobject_cast<NereusSDR::LimitSlider*>(m_tunePwrSlider)) {
+    if (auto* tune = qobject_cast<PowerLimitSlider*>(m_tunePwrSlider)) {
         tune->setLimitValue(percentToSlider(percent));
     }
     updatePowerSliderLabels();
@@ -482,17 +489,65 @@ void TxPowerSection::setTuneLimitPercent(int percent)
 
 void TxPowerSection::setPowerLimitEnabled(bool enabled)
 {
-    if (auto* rf = qobject_cast<NereusSDR::LimitSlider*>(m_rfPowerSlider)) {
+    if (auto* rf = qobject_cast<PowerLimitSlider*>(m_rfPowerSlider)) {
         rf->setLimitEnabled(enabled);
     }
     updatePowerSliderLabels();
+}
+
+void TxPowerSection::setPowerLimits(int rfPower, int tune)
+{
+    if (m_rfPowerSlider) {
+        // Use Max rescales the slider to watts; the stored 0..100 limit
+        // survives as a percentage of that range, as the right-drag did.
+        m_rfPowerSlider->setLimitValue(percentToSlider(rfPower));
+    }
+    if (m_tunePwrSlider) {
+        m_tunePwrSlider->setLimitValue(percentToSlider(tune));
+    }
+}
+
+void TxPowerSection::contextMenuEvent(QContextMenuEvent* event)
+{
+    // A slider leaves the event to this row, so a grayed one answers too.
+    for (PowerLimitSlider* slider : {m_rfPowerSlider, m_tunePwrSlider}) {
+        if (slider && slider->isVisible()
+            && slider->rect().contains(slider->mapFromGlobal(event->globalPos()))) {
+            event->accept();
+            emit powerLimitMenuRequested(slider == m_tunePwrSlider, event->globalPos());
+            return;
+        }
+    }
+    QWidget::contextMenuEvent(event);
+}
+
+// ?? PowerLimitSlider ?????????????????????????????????????????????????????????
+
+QRect PowerLimitSlider::limitMarkRect() const
+{
+    if (!limitShown()) { return {}; }
+    QStyleOptionSlider option;
+    initStyleOption(&option);
+    const QRect groove = style()->subControlRect(QStyle::CC_Slider, &option,
+                                                 QStyle::SC_SliderGroove, this);
+    const QRect handle = style()->subControlRect(QStyle::CC_Slider, &option,
+                                                 QStyle::SC_SliderHandle, this);
+    // The mark is where the handle's middle stands at the limit.
+    const int along = QStyle::sliderPositionFromValue(minimum(), maximum(), limit(),
+                                                      qMax(0, groove.width() - handle.width()),
+                                                      option.upsideDown);
+    constexpr int kMarkWidthPx = 2;
+    return QRect(groove.left() + along + handle.width() / 2 - kMarkWidthPx / 2, 0,
+                 kMarkWidthPx, height());
 }
 
 int TxPowerSection::sliderToPercent(int sliderValue) const
 {
     if (m_paMaxWatts <= 0) { return sliderValue; }
     return qBound(0, qRound(sliderValue * 100.0 / m_paMaxWatts), 100);
-}int TxPowerSection::percentToSlider(int percent) const
+}
+
+int TxPowerSection::percentToSlider(int percent) const
 {
     if (m_paMaxWatts <= 0) { return percent; }
     return qBound(0, qRound(percent * m_paMaxWatts / 100.0), m_paMaxWatts);
@@ -507,7 +562,7 @@ double TxPowerSection::rfPowerDisplayWatts() const
     // The row shows the limited reading while the thumb is past the limit,
     // and that limited drive is what actually reaches the PA.
     if (const auto* limit =
-            qobject_cast<const NereusSDR::LimitSlider*>(m_rfPowerSlider)) {
+            qobject_cast<const PowerLimitSlider*>(m_rfPowerSlider)) {
         if (limit->limitEnabled()) {
             value = qMin(value, limit->limitValue());
         }
@@ -522,7 +577,7 @@ double TxPowerSection::rfPowerDriveFraction() const
     }
     int value = m_rfPowerSlider->value();
     if (const auto* limit =
-            qobject_cast<const NereusSDR::LimitSlider*>(m_rfPowerSlider)) {
+            qobject_cast<const PowerLimitSlider*>(m_rfPowerSlider)) {
         if (limit->limitEnabled()) {
             value = qMin(value, limit->limitValue());
         }
@@ -538,7 +593,7 @@ QString TxPowerSection::rfPowerDisplayText() const
     }
     int value = m_rfPowerSlider->value();
     if (const auto* limit =
-            qobject_cast<const NereusSDR::LimitSlider*>(m_rfPowerSlider)) {
+            qobject_cast<const PowerLimitSlider*>(m_rfPowerSlider)) {
         if (limit->limitEnabled()) {
             value = qMin(value, limit->limitValue());
         }
@@ -582,17 +637,17 @@ void TxPowerSection::updatePowerSliderLabels()
     const int        rfVal  = m_rfPowerSlider->value();
     const int        tunVal = m_tunePwrSlider->value();
 
-    // Thetis UpdateDriveLabel/UpdateTuneLabel: once the thumb is past the
-    // limit the label shows the LIMITED value in parentheses, not the
-    // requested one. The thumb itself stays where it is.
-    const auto* rfLimit =
-        qobject_cast<const NereusSDR::LimitSlider*>(m_rfPowerSlider);
-    const auto* tuneLimit =
-        qobject_cast<const NereusSDR::LimitSlider*>(m_tunePwrSlider);
-    const bool rfCapped = rfLimit && rfLimit->limitEnabled()
-                          && rfVal > rfLimit->limitValue();
-    const bool tuneCapped = tuneLimit && tuneLimit->limitEnabled()
-                            && tunVal > tuneLimit->limitValue();
+    // Past its limit a slider sends the limit, and the number says so
+    // (Thetis UpdateDriveLabel/UpdateTuneLabel show ConstrainedValue). The
+    // thumb itself stays where it is.
+    const auto sentValue = [](const PowerLimitSlider* slider, int value) {
+        if (slider && slider->limitEnabled() && value > slider->limitValue()) {
+            return slider->limitValue();
+        }
+        return value;
+    };
+    const int rfSent = sentValue(m_rfPowerSlider, rfVal);
+    const int tuneSent = sentValue(m_tunePwrSlider, tunVal);
 
     // While a limit drag is showing "Lim 40W", leave that cell alone: the
     // drag owns it until the release restores this reading.
@@ -606,13 +661,9 @@ void TxPowerSection::updatePowerSliderLabels()
     if (m_paMaxWatts > 0) {
         // The sliders are already in watts for this band.
         apply(m_rfPowerValue, m_rfLimitLabelActive,
-              rfCapped ? QStringLiteral("(%1W)").arg(rfLimit->limitValue())
-                       : QString::number(rfVal) + QStringLiteral("W"),
-              rfCapped ? 42 : 40);
+              QString::number(rfSent) + QStringLiteral("W"), 40);
         apply(m_tunePwrValue, m_tuneLimitLabelActive,
-              tuneCapped ? QStringLiteral("(%1W)").arg(tuneLimit->limitValue())
-                         : QString::number(tunVal) + QStringLiteral("W"),
-              tuneCapped ? 42 : 40);
+              QString::number(tuneSent) + QStringLiteral("W"), 40);
         if (m_rfPowerMax) { m_rfPowerMax->setText(QString::number(m_paMaxWatts) + QStringLiteral("W")); }
         if (m_tunePwrMax) { m_tunePwrMax->setText(QString::number(m_paMaxWatts) + QStringLiteral("W")); }
         return;
@@ -628,17 +679,9 @@ void TxPowerSection::updatePowerSliderLabels()
         return QString::number(value, 'f', decimals);
     };
     apply(m_rfPowerValue, m_rfLimitLabelActive,
-          rfCapped
-              ? QStringLiteral("(%1)").arg(
-                    text(rfPowerShownFor(model, rfLimit->limitValue())))
-              : text(rfPowerShownFor(model, rfVal)),
-          rfCapped ? 42 : 22);
+          text(rfPowerShownFor(model, rfSent)), 22);
     apply(m_tunePwrValue, m_tuneLimitLabelActive,
-          tuneCapped
-              ? QStringLiteral("(%1)").arg(
-                    text(tuneSliderShownFor(model, tuneLimit->limitValue())))
-              : text(tuneSliderShownFor(model, tunVal)),
-          tuneCapped ? 42 : 22);
+          text(tuneSliderShownFor(model, tuneSent)), 22);
 }
 
 } // namespace NereusSDR

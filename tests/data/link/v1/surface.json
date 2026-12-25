@@ -656,6 +656,11 @@
         },
         {
             "kind": "i64",
+            "name": "powerLimitsVersion",
+            "value": 1
+        },
+        {
+            "kind": "i64",
             "name": "waveNodeUsbVersion",
             "value": 1
         },
@@ -3608,6 +3613,29 @@
             "capabilityVersion": 1,
             "minMinor": 11,
             "verb": "paGainCalibration"
+        },
+        {
+            "arguments": [
+                {
+                    "kind": "utf8",
+                    "name": "slider",
+                    "optional": false
+                },
+                {
+                    "kind": "utf8",
+                    "name": "band",
+                    "optional": false
+                },
+                {
+                    "kind": "i64",
+                    "name": "watts",
+                    "optional": false
+                }
+            ],
+            "capability": "powerLimitsVersion",
+            "capabilityVersion": 1,
+            "minMinor": 11,
+            "verb": "setPowerLimit"
         },
         {
             "arguments": [
@@ -10645,7 +10673,19 @@
                     "direction": "outbound",
                     "kind": "utf8",
                     "name": "cwQskUnavailableReason",
+                    "ordinal": 119
+                },
+                {
+                    "direction": "outbound",
+                    "kind": "utf8",
+                    "name": "limitPowerByBandJson",
                     "ordinal": 120
+                },
+                {
+                    "direction": "outbound",
+                    "kind": "utf8",
+                    "name": "limitTunePowerByBandJson",
+                    "ordinal": 121
                 }
             ]
         },
