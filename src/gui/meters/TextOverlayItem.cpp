@@ -51,6 +51,9 @@
 //                 meter data source tokens, %group%, and %precis=N% for the
 //                 whole line. Unknown text such as %1 stays as written.
 //                 J.J. Boyd (KG4VCF), AI-assisted via Anthropic Claude Code.
+//   2026-12-25 - The RxTxSwap panel fills the item's whole box. Found and
+//                 first fixed by Joe Torrey (WD5Y). J.J. Boyd (KG4VCF),
+//                 AI-assisted via Anthropic Claude Code.
 // =================================================================
 
 // --- From MeterManager.cs ---
