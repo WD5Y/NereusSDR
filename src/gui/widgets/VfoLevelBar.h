@@ -1,8 +1,9 @@
 #pragma once
+#include "gui/NereusGuiExport.h"
 #include <QWidget>
 class QPainter;
 namespace NereusSDR {
-class VfoLevelBar : public QWidget {
+class NEREUS_GUI_EXPORT VfoLevelBar : public QWidget {
     Q_OBJECT
 public:
     explicit VfoLevelBar(QWidget* parent = nullptr);

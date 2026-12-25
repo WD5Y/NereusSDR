@@ -11404,6 +11404,11 @@ nereus_add_test(tst_remote_spectrum_render)
 nereus_add_test(tst_remote_media_controller
     fakes/LoopbackTransport.cpp
     fakes/FakeCaptureChild.cpp)
+# The added receive-filter cases push this test past the COFF section limit
+# with MSVC's Qt template instantiations.
+if(MSVC AND TARGET tst_remote_media_controller)
+    target_compile_options(tst_remote_media_controller PRIVATE /bigobj)
+endif()
 # R-DISP-HOLD: the window holds the dBm range it asked the Core for, and a
 # context for the same picture blanks nothing.
 nereus_add_test(tst_remote_display_hold

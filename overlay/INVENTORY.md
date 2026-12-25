@@ -1,12 +1,11 @@
-# WD5Y Nereus overlay inventory — day one to 2026.12.24
+# WD5Y Nereus overlay inventory — day one to 2026.12.25
 
 This is the human-readable inventory of every WD5Y addition carried by the
-2026.12.24 WD5Y Nereus overlay (the 2026.12.21 tree with official WDSP 2.2.0,
-version 220, compatible improvements from J.J. Boyd's reviewed upstream
-branches, PureSignal 3.0 fine-tuning and manual/auto Auto-tune IMD3). It
-carries every item from the 2026.12.13 overlay plus the 2026.12.14,
-2026.12.17, 2026.12.19, 2026.12.20, 2026.12.21 and 2026.12.24 additions
-listed below.
+2026.12.25 WD5Y Nereus overlay (the 2026.12.24 tree with official WDSP 2.2.0,
+version 220, reviewed upstream additions, PureSignal 3.0 fine-tuning and
+manual/auto Auto-tune IMD3). It carries every item from the 2026.12.13
+overlay plus the 2026.12.14, 2026.12.17, 2026.12.19, 2026.12.20, 2026.12.21,
+2026.12.24 and 2026.12.25 additions listed below.
 
 
 ## Eras and dates
@@ -23,6 +22,16 @@ history. This inventory is the feature map used by the overlay.
 
 ## Release timeline
 
+- **2026.12.25-wd5y - reviewed upstream updates on the WD5Y overlay.**
+  Builds on 2026.12.24-wd5y and preserves all overlay features and prior tags.
+  Adopts WDSP NNR Linux ARM64/Pi 4/Pi 5 acceleration with exact output and
+  verification records (PRs #921/#924/#926); CW passband/filter display and
+  Alex zoom-bypass fixes (#920/#931); recording/MON audio before PureSignal
+  with separate levels and a -1 dB look-ahead limiter; RADE V2 1000 Hz filter
+  and schema-11 migration; remote audio concealment/arrival-gap/worker-delay
+  recovery and P1/P2 speaker catch-up; and Windows GUI export/test fixes.
+  Version/title/package: `2026.12.25-wd5y`, MSI `1.12.25.0`; release note
+  `RELEASE-2026.12.25-wd5y.md`.
 - **2026.12.24-wd5y - PureSignal 3.0 fine-tuning and optional manual/auto
   Auto-tune IMD3.** Builds on 2026.12.21-wd5y and keeps published
   `wd5y-2026.12.21`, `wd5y-2026.12.20` and earlier releases/tags intact.

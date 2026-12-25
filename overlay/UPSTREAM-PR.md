@@ -1,15 +1,15 @@
-﻿# WD5Y overlay â€” upstream PR notes (2026.12.24)
+﻿# WD5Y overlay â€” upstream PR notes (2026.12.25)
 
 This branch is the **WD5Y Nereus overlay**: the complete WD5Y tree
-(`2026.12.24-wd5y`) organised as 15 ordered feature groups so J.J. Boyd can
+(`2026.12.25-wd5y`) organised as 15 ordered feature groups so J.J. Boyd can
 review the overlay, or take only the groups that are useful, without sorting
 through one large change.
 
-- Current release: `2026.12.24-wd5y`
-- Previous releases kept intact: `2026.12.21-wd5y` and `2026.12.20-wd5y`
-  (`wd5y-2026.12.21` and `wd5y-2026.12.20` tags)
-- Windows release assets: `NereusSDR-2026.12.24-wd5y-Windows-x64.msi` and
-  `NereusSDR-2026.12.24-wd5y-portable.zip`
+- Current release: `2026.12.25-wd5y`
+- Previous releases kept intact: `2026.12.24-wd5y`, `2026.12.21-wd5y` and `2026.12.20-wd5y`
+  (`wd5y-2026.12.24`, `wd5y-2026.12.21` and `wd5y-2026.12.20` tags)
+- Windows release assets: `NereusSDR-2026.12.25-wd5y-Windows-x64.msi` and
+  `NereusSDR-2026.12.25-wd5y-portable.zip`
 - Complete feature inventory: `overlay/INVENTORY.md`
 - Group map: `overlay/GROUPS.md`
 - Patch series: `overlay/patches/0001-version-and-packaging.patch` â€¦
@@ -24,7 +24,7 @@ through one large change.
 | Upstream merged in 2026.12.19 (upstream 2026.12.2) | `main` `49005f8ae` |
 | WD5Y source | 2026.12.14 WD5Y tree (`2d3556d01`) + 2026.12.17 merges + 2026.12.19 upstream merge + 2026-12-18 PA reading smoothing + 2026-12-19 text/text-box items |
 | WDSP upgraded in 2026.12.20 | Official WDSP 2.2.0 (release 2026-12-15, version 220), full WD5Y/Nereus extension set retained |
-| Release commit | `wd5y/2026.12.24` (`2026.12.24-wd5y`); previous `wd5y/2026.12.21` and `wd5y/2026.12.20` tags/releases intact |
+| Release commit | `wd5y/2026.12.25` (`2026.12.25-wd5y`); previous `wd5y/2026.12.24`, `wd5y/2026.12.21` and `wd5y/2026.12.20` tags/releases intact |
 | Reviewed upstream branches (2026-12-21) | PR #917 `codex/wd5y-display-build`, PR #918 `codex/wd5y-pa-tile`, PR #916 `codex/wdsp-2.2.0-integration`, `codex/wdsp-2.2.0` |
 
 The patch series applies cleanly to `9cf603d51` and reconstructs the
@@ -37,6 +37,27 @@ wins and the duplicate is dropped; upstream changes are taken only where they
 are a strict improvement and keep WD5Y behaviour; complementary features are
 kept from both sides. Every WD5Y marker, member, function, settings key and
 helper payload stays.
+
+## Reviewed upstream updates (2026.12.25-wd5y)
+
+- **WDSP NNR ARM64 (PRs #921/#924/#926):** five-tap NNR convolution
+  specializations for Linux ARM64 Pi 4/Pi 5 preserving exact output and TAPR
+  accumulation order, GCC scheduling flags, verification script, benchmark
+  tool and live timing records.
+- **Filter display/passband (#920/#931):** CW passband, handles and response
+  follow the CW receive shift; receive windows centre on filter offset 0;
+  local band-zoom rate changes no longer transiently bypass Alex.
+- **Recording before PureSignal:** contact/MON/spectrum recording monitors
+  after ALC before PureSignal correction (or ahead of AM/FM modulators), with
+  separate recording levels and a -1 dB look-ahead limiter; transmitted I/Q
+  unchanged.
+- **RADE V2 1000 Hz filter:** RADE2-U/L use 1000-2000 Hz; schema-11 migration,
+  transmit-slice tracking, operator-filter preservation and VFO tab fit.
+- **Audio reliability:** remote receiver concealment, arrival-gap/rewind and
+  worker-delay recovery, radio speaker diagnostics, and P2/P1 speaker catch-up.
+- **Test portability:** `NEREUS_GUI_EXPORT` on Longpath instrument/filter/
+  overlay classes, MSVC `/bigobj` for the remote media test, and local
+  PureSignal auto-tune status wording allowlist.
 
 ## Reviewed upstream branches (2026.12.21-wd5y)
 

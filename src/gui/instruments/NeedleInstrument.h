@@ -72,6 +72,7 @@
 
 #pragma once
 
+#include "gui/NereusGuiExport.h"
 #include "gui/instruments/PeakHold.h"
 #include "gui/instruments/ReadingSource.h"
 
@@ -83,7 +84,7 @@ struct ReadingDescriptor;
 class InstrumentFooter;
 
 // From Longpath src/gui/instruments/NeedleInstrument.h:55 [@551576e3]
-class NeedleInstrument : public QWidget {
+class NEREUS_GUI_EXPORT NeedleInstrument : public QWidget {
     Q_OBJECT
 
 public:

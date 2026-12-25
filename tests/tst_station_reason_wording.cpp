@@ -2328,6 +2328,14 @@ struct AppSideReason {
 const QList<AppSideReason>& appSideReasons()
 {
     static const QList<AppSideReason> sites{
+        // WD5Y overlay: the optional IMD3 auto-tuner's local status helpers
+        // write plain bench wording shown in the PureSignal window only.
+        {"src/core/PureSignal.cpp", "imd3AutoTuneGatesOk",
+         "the local PureSignal bench's auto-tune status, shown only in its window"},
+        {"src/core/PureSignal.cpp", "applyImd3AutoTuneCandidate",
+         "the local PureSignal bench's auto-tune candidate status, shown only in its window"},
+        {"src/core/PureSignal.cpp", "triggerImd3AutoTuneCalibration",
+         "the local PureSignal bench's auto-tune calibration status, shown only in its window"},
         // CW transmit: the serial key input's failure, shown on this
         // machine's own CW Setup page and its log; never sent to an app.
         {"src/models/RadioModel.cpp", "setCwSerialKeyRefusal",

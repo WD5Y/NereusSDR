@@ -168,6 +168,8 @@ Check-Contains "CHANGELOG.md" "WD5Y overlay integration" "CHANGELOG PS fine-tuni
 Check-Contains "RELEASE-2026.12.21-wd5y.md" "PureSignal 3.0 fine-tuning (2026-12-24)" "release note PS fine-tuning attribution"
 Check-Contains "RELEASE-2026.12.24-wd5y.md" "PureSignal 3.0 fine-tuning" "2026.12.24 release note PS fine-tuning attribution"
 Check-Contains "RELEASE-2026.12.24-wd5y.md" "manual/auto Auto-tune IMD3" "2026.12.24 release note auto-tune feature"
+Check-Contains "RELEASE-2026.12.25-wd5y.md" "WD5Y overlay retained" "2026.12.25 release note overlay retained"
+Check-Contains "RELEASE-2026.12.25-wd5y.md" "Recording/monitor before PureSignal" "2026.12.25 release note recording before PS"
 Check-Contains "tests/tst_puresignal_hardware_peak.cpp" "tuningSettersReachNativeEngineAndResetToStock" "native PS tuning setter test"
 
 # --- WD5Y overlay addition: manual/auto Auto-tune IMD3 (bench two-tone) -----
@@ -270,18 +272,34 @@ Check-Contains "src/models/RadioModel.cpp" "m_txAudioCheckMuteSaved" "TX/N RX mu
 Check-Contains "src/gui/MainWindow.cpp" "scheduleAutoConnectRetry" "auto-connect retry"
 Check-Contains "src/models/RadioModel.cpp" "withDiscoveredWireFacts" "Anvelina wire facts"
 
-# --- 2026.12.24 release version and packaging ------------------------------
-Check-Contains "CMakeLists.txt" "VERSION 2026.12.24" "CMake project version 2026.12.24"
-Check-Contains "CMakeLists.txt" "2026.12.24-wd5y" "Display version 2026.12.24-wd5y"
-Check-Contains "packaging/windows/build-msi.ps1" '"2026.12.24"' "MSI release version 2026.12.24"
-Check-Contains "packaging/windows/build-msi.ps1" '"1.12.24.0"' "MSI product version 1.12.24.0"
-Check-Contains "packaging/windows/build-msi.ps1" "RELEASE-2026.12.24-wd5y.md" "MSI docs stage 2026.12.24 release note"
-Check-Contains "packaging/windows/build-portable.ps1" '"2026.12.24"' "Portable release version 2026.12.24"
-Check-Contains "RELEASE-2026.12.24-wd5y.md" "Upstream features retained" "2026.12.24 release note upstream features retained"
-Check-Contains "RELEASE-2026.12.24-wd5y.md" "wd5y-2026.12.21" "2026.12.24 release note keeps 12.21 intact"
-Check-Contains "RELEASE-2026.12.24-wd5y.md" "Warren Pratt, NR0V" "2026.12.24 release note WDSP credit"
-Check-Contains "RELEASE-2026.12.24-wd5y.md" "Yurij (EU2AV)" "2026.12.24 release note Anvelina credit"
-Check-Contains "RELEASE-2026.12.24-wd5y.md" "1.12.24.0" "2026.12.24 release note MSI version"
+# --- 2026.12.25 release version and packaging ------------------------------
+Check-Contains "CMakeLists.txt" "VERSION 2026.12.25" "CMake project version 2026.12.25"
+Check-Contains "CMakeLists.txt" "2026.12.25-wd5y" "Display version 2026.12.25-wd5y"
+Check-Contains "packaging/windows/build-msi.ps1" '"2026.12.25"' "MSI release version 2026.12.25"
+Check-Contains "packaging/windows/build-msi.ps1" '"1.12.25.0"' "MSI product version 1.12.25.0"
+Check-Contains "packaging/windows/build-msi.ps1" "RELEASE-2026.12.25-wd5y.md" "MSI docs stage 2026.12.25 release note"
+Check-Contains "packaging/windows/build-portable.ps1" '"2026.12.25"' "Portable release version 2026.12.25"
+Check-Contains "RELEASE-2026.12.25-wd5y.md" "WD5Y overlay retained" "2026.12.25 release note WD5Y overlay retained"
+Check-Contains "RELEASE-2026.12.25-wd5y.md" "wd5y-2026.12.24" "2026.12.25 release note keeps 12.24 intact"
+Check-Contains "RELEASE-2026.12.25-wd5y.md" "Recording/monitor before PureSignal" "2026.12.25 release note recording before PS"
+Check-Contains "RELEASE-2026.12.25-wd5y.md" "RADE V2 1000 Hz filter" "2026.12.25 release note RADE V2 filter"
+Check-Contains "RELEASE-2026.12.25-wd5y.md" "1.12.25.0" "2026.12.25 release note MSI version"
+
+# --- 2026.12.25 reviewed upstream additions -------------------------------
+Check-Exists "docs/architecture/wdsp220-verification/pi4-cw-premium.md" "2026.12.25 Pi 4 CW premium verification"
+Check-Exists "scripts/verify-nnr-output.py" "2026.12.25 exact NNR output check"
+Check-Contains "third_party/wdsp/src/nnet.c" "NEREUS_NNR_ARM64_CONV" "2026.12.25 NNR ARM64 convolution path"
+Check-Contains "third_party/wdsp/CMakeLists.txt" "fno-schedule-insns" "2026.12.25 Pi 4 NNR GCC scheduling"
+Check-Contains "src/gui/widgets/BandwidthFilterPane.cpp" "setPassbandOffset" "2026.12.25 CW passband offset in filter pane"
+Check-Contains "src/gui/SpectrumWidget.cpp" "A rate change arrives before the new span" "2026.12.25 Alex zoom rate guard"
+Check-Exists "src/core/recordings/RecordingLimiter.h" "2026.12.25 recording look-ahead limiter"
+Check-Exists "tests/tst_tx_monitor_tap.cpp" "2026.12.25 pre-PureSignal monitor tap test"
+Check-Contains "src/core/WdspTypes.h" "kRadeV2AudioPassband" "2026.12.25 RADE V2 1000 Hz passband"
+Check-Exists "tests/tst_settings_schema_v11_migration.cpp" "2026.12.25 settings schema 11 migration test"
+Check-Contains "src/core/session/media/RemoteAudioReceiver.cpp" "conceal" "2026.12.25 remote audio concealment"
+Check-Contains "src/gui/instruments/InstrumentFooter.h" "NEREUS_GUI_EXPORT" "2026.12.25 Longpath GUI export"
+Check-Contains "tests/CMakeLists.txt" "/bigobj" "2026.12.25 remote media test bigobj"
+Check-Contains "overlay/README.md" "Reviewed upstream updates" "2026.12.25 overlay README update section"
 Check-Contains "src/gui/SpectrumWidget.cpp" "const WfRowColorMap rowColorMap = wfRowColorMap();" "recalled waterfall rows resolve palette once per row"
 Check-Contains "tests/tst_smeter_widget_face.cpp" "roundingAtS9" "S9 rounding regression test"
 Check-Contains "third_party/wdsp/src/main.c" "SetEvent (ch[channel].iob.p->Evt_MainExited);" "WDSP exit publication order fix"
@@ -407,7 +425,7 @@ if (-not $patches) {
                           "tst_pa_reading_smoother", "Text box",
                           "waveNodeItemsEdit", "editFaceEntryText",
                           "styleOverlay", "Edit text / box",
-                          "VERSION 2026.12.24", "RELEASE-2026.12.24-wd5y.md", "WDSP 2.2.0",
+                          "VERSION 2026.12.25", "RELEASE-2026.12.25-wd5y.md", "WDSP 2.2.0",
                           "Signal / Max Bin", "hybridDbmInPassband",
                           "tst_smeter_signal_maxbin", "measureHybridSignal",
                           "kHybridPeakDecayDbPerSec", "outside-passband",
@@ -430,7 +448,10 @@ if (-not $patches) {
                           "PureSignal 3.0 fine-tuning (2026-12-24)",
                           "Warren Pratt, NR0V", "Yurij (EU2AV)",
                           "imd3AutoTuneEnabled", "chkPSImd3AutoTune",
-                          "reportImd3Measurement", "manual/auto Auto-tune IMD3")) {
+                          "reportImd3Measurement", "manual/auto Auto-tune IMD3",
+                          "NEREUS_NNR_ARM64_CONV", "setPassbandOffset",
+                          "RecordingLimiter", "kRadeV2AudioPassband",
+                          "Reviewed upstream updates")) {
         $checks++
         if (-not $all.Contains($needle)) {
             $failures.Add("overlay patch series lacks '$needle'")
@@ -461,8 +482,9 @@ if (-not $patches) {
     Check-Contains "overlay\patches\0003-wavenode.patch" "Text box" "WaveNode Text box catalog in group 0003"
     Check-Contains "overlay\patches\0002-containers-and-workspace.patch" "styleOverlay" "Container Text/Text box preset in group 0002"
     Check-Contains "overlay\patches\0002-containers-and-workspace.patch" "Edit text / box" "Container quick text/box edit in group 0002"
-    Check-Contains "overlay\patches\0001-version-and-packaging.patch" "VERSION 2026.12.24" "2026.12.24 version in group 0001"
-    Check-Contains "overlay\patches\0001-version-and-packaging.patch" "RELEASE-2026.12.24-wd5y.md" "2026.12.24 release note in group 0001"
+    Check-Contains "overlay\patches\0001-version-and-packaging.patch" "VERSION 2026.12.25" "2026.12.25 version in group 0001"
+    Check-Contains "overlay\patches\0001-version-and-packaging.patch" "RELEASE-2026.12.25-wd5y.md" "2026.12.25 release note in group 0001"
+    Check-Contains "overlay\patches\0001-version-and-packaging.patch" "RELEASE-2026.12.24-wd5y.md" "2026.12.24 release note kept in group 0001"
     Check-Contains "overlay\patches\0001-version-and-packaging.patch" "RELEASE-2026.12.21-wd5y.md" "2026.12.21 release note kept in group 0001"
     Check-Contains "overlay\patches\0001-version-and-packaging.patch" "RELEASE-2026.12.20-wd5y.md" "2026.12.20 release note kept in group 0001"
     Check-Contains "overlay\patches\0001-version-and-packaging.patch" "49005f8ae" "2026.12.2 merge recorded in group 0001"

@@ -20,6 +20,35 @@ The Thetis work is older still, starting 2023-01-14.
 
 ---
 
+## 2026.12.25-wd5y (reviewed upstream updates on the WD5Y overlay)
+
+- Builds on **2026.12.24-wd5y** and keeps the complete WD5Y overlay, the
+  published `wd5y-2026.12.24`, `wd5y-2026.12.21`, `wd5y-2026.12.20` and earlier
+  tags/releases intact. See `RELEASE-2026.12.25-wd5y.md`.
+- **WDSP NNR ARM64 work (PRs #921/#924/#926):** Pi 4/Pi 5 five-tap NNR
+  convolution specializations retain exact model output and TAPR accumulation
+  order; Pi 4 GCC scheduling flags, verification script, benchmark tool and
+  live G2E timing records are included.
+- **Filter display/passband fixes (#920/#931):** CW passband, handles and
+  response follow the CW receive shift around the VFO; filter windows centre
+  on offset 0; transient Alex bypass during local band zoom rate changes is
+  prevented.
+- **Recording before PureSignal:** monitor and contact recordings take audio
+  after ALC before PureSignal correction (or ahead of AM/FM modulators), with
+  separate recording levels and a -1 dB look-ahead limiter; I/Q and PureSignal
+  behavior are unchanged.
+- **RADE V2 1000 Hz filter:** RADE2-U/L use 1000-2000 Hz with schema-11
+  migration, transmit-slice filter tracking, operator-filter preservation and
+  VFO tab fit.
+- **Audio reliability:** remote receiver concealment, arrival-gap/rewind and
+  worker-delay recovery, speaker diagnostics, and P2/P1 speaker-zone catch-up
+  fixes.
+- **Portability:** GUI export macros for Longpath instrument/filter/overlay
+  classes, MSVC `/bigobj` for the remote media controller test, and wording
+  audit coverage for the local PureSignal auto-tune status helpers.
+- Version, title, MSI (`1.12.25.0`), portable ZIP, docs and overlay patch
+  series move to `2026.12.25-wd5y`.
+
 ## 2026.12.24-wd5y (PureSignal 3.0 fine-tuning and Auto-tune IMD3)
 
 - Builds on **2026.12.21-wd5y** (official WDSP 2.2.0 + complete WD5Y overlay)

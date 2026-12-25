@@ -1,5 +1,56 @@
 # Changelog
 
+## [2026.12.25] - 2026-12-25
+
+### WD5Y overlay
+
+- **2026.12.25-wd5y: reviewed upstream updates integrated on the complete
+  WD5Y overlay.** New version on branch `wd5y/2026.12.25`; the published
+  `wd5y-2026.12.24`, `wd5y-2026.12.21`, `wd5y-2026.12.20` and earlier tags,
+  branches, releases and artifacts remain intact. See
+  `RELEASE-2026.12.25-wd5y.md`. Official WDSP 2.2.0 behavior and every WD5Y
+  overlay feature (PureSignal 3.0 fine-tuning, Anvelina Pro 3 feedback target,
+  manual/auto Auto-tune IMD3, Signal / Max Bin, highest CPU/GPU priority, GPU
+  NA badge, four NNR menu choices, PA Gain, helpers) remain in place.
+- **WDSP NNR Linux ARM64 acceleration and verification (PRs #921, #924,
+  #926):** specialized five-tap NNR convolution kernels for Pi 4/Pi 5 preserve
+  TAPR accumulation order and exact model output; non-ARM64/other geometries
+  keep the original loops. Added Pi 4 GCC scheduling flags, reproducible NNR
+  benchmark and verification script, live G2E timing records and packaged Core
+  smoke-check notes under `docs/architecture/wdsp220-verification/`.
+- **Filter display and passband fixes (#920, #931):** Longpath filter pane
+  draws the CW passband, handles and WDSP response around the CW receive
+  shift, following mode/CW pitch while the axis and dial line stay on the VFO
+  and filter numbers stay baseband; filter display windows centre on filter
+  offset 0; recalled/DSR waterfall rows and S9 rounding remain covered; local
+  band-zoom rate changes no longer publish a transient old-band width that
+  briefly bypassed the Alex filter.
+- **Recording/monitor before PureSignal:** contact recordings, MON and the
+  spectrum recorder's transmit audio take the operator's voice after ALC and
+  before PureSignal correction, or ahead of the AM/FM modulators, while
+  transmitted I/Q is unchanged. Setup > Recordings adds independent recording
+  levels (-20 to +10 dB, default -3 dB) for what you hear and your voice on
+  desktop and iOS, and a look-ahead limiter (-1 dB ceiling) replaces hard
+  clipping in contact recordings and "Save sound only" (including AGC Slope
+  0). Existing PureSignal tuning and auto-tune behavior is unchanged.
+- **RADE V2 1000 Hz filter:** RADE2-U and RADE2-L use 1000-2000 Hz on receive
+  and transmit (RADE V1 remains 650-2350 Hz); settings schema 11 migrates a
+  saved default once; transmit filters follow the transmitting slice's RADE
+  version; an operator's own 1000-2000 Hz filter is not taken for RADE; VFO
+  flag tab padding fits the longer RADE2 labels.
+- **Remote and local audio reliability:** remote receiver concealment before
+  delayed successors, consecutive arrival-gap and single-rewind recovery,
+  repeated worker-delay coverage, playback diagnostics for arrival gaps/worker
+  stalls/radio-mixer starvation, and queued speaker catch-up for P2 and P1
+  (including pending P1 speaker zones). Remote Wi-Fi stall tests use the
+  speaker's own clock matcher.
+- **Integration/test portability:** `NEREUS_GUI_EXPORT` added to Longpath
+  instrument/filter/overlay classes so Windows tests and callers import their
+  `staticMetaObject`; remote media controller test builds with `/bigobj` on
+  MSVC; wording audit lists local PureSignal auto-tune status helpers.
+- Version, title, MSI (`1.12.25.0`), portable ZIP, installer docs, overlay
+  patches and verification move to `2026.12.25-wd5y`.
+
 ## [2026.12.24] - 2026-12-24
 
 ### WD5Y overlay

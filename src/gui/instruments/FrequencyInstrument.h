@@ -91,6 +91,7 @@
 
 #pragma once
 
+#include "gui/NereusGuiExport.h"
 #include "gui/WheelStepAccumulator.h"
 
 #include <QColor>
@@ -107,7 +108,7 @@ class QStackedWidget;
 namespace NereusSDR {
 
 // From Longpath src/gui/instruments/FrequencyInstrument.h:67 [@551576e3]
-class FrequencyInstrument : public QWidget {
+class NEREUS_GUI_EXPORT FrequencyInstrument : public QWidget {
     Q_OBJECT
 
 public:

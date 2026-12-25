@@ -1,11 +1,13 @@
-# WD5Y Nereus overlay — 2026.12.24
+# WD5Y Nereus overlay — 2026.12.25
 
 This folder is the complete **WD5Y Nereus overlay**: the WD5Y delta organised
 as an ordered patch series against a clean upstream NereusSDR checkout. It is
-the WD5Y 2026.12.24 tree (the 2026.12.21 tree with official WDSP 2.2.0,
+the WD5Y 2026.12.25 tree (the 2026.12.24 tree with official WDSP 2.2.0,
 release 2026-12-15, version 220, the complete WD5Y overlay, PureSignal 3.0
-fine-tuning and optional manual/auto Auto-tune IMD3), split into feature
-groups so it can be replayed onto a future upstream pull. See `GROUPS.md`, `INVENTORY.md` and
+fine-tuning, optional manual/auto Auto-tune IMD3 and reviewed upstream
+additions for NNR ARM64, filter display, recording before PureSignal, RADE V2
+and audio reliability), split into feature groups so it can be replayed onto
+a future upstream pull. See `GROUPS.md`, `INVENTORY.md` and
 `UPSTREAM-PR.md`.
 
 ## Terms
@@ -28,11 +30,12 @@ groups so it can be replayed onto a future upstream pull. See `GROUPS.md`, `INVE
 | Upstream merged in 2026.12.19 (upstream 2026.12.2) | `main` `49005f8ae` (RADE Auto/FreeDV RADE 2.5 refresh, Roundtable chat read/clear, dock Fit to dock/tabbed applets, Blank Canvas placement fixes, Andromeda/TCI fixes) |
 | WD5Y source | `wd5y/2026.12.14` (`2d3556d01`) + 2026.12.17 merges + 2026.12.19 upstream merge + 2026-12-18 PA reading smoothing + 2026-12-19 text/box items |
 | Re-versioned tree | `wd5y/2026.12.20` (`2026.12.20-wd5y`) |
-| Current tree (2026.12.24) | `wd5y/2026.12.24` (`2026.12.24-wd5y`): PureSignal 3.0 fine-tuning and manual/auto Auto-tune IMD3 on top of 2026.12.21; keeps `wd5y-2026.12.21`, `wd5y-2026.12.20` and earlier tags/releases intact |
+| Current tree (2026.12.25) | `wd5y/2026.12.25` (`2026.12.25-wd5y`): reviewed upstream additions on the complete 2026.12.24 WD5Y overlay; keeps `wd5y-2026.12.24`, `wd5y-2026.12.21`, `wd5y-2026.12.20` and earlier tags/releases intact |
 | WDSP upgraded in 2026.12.20 | Official WDSP 2.2.0 (release 2026-12-15, version 220) with the retained Nereus/WD5Y extensions; 2026.12.21 integrates the remaining PR #916 WDSP 2.2.0 product features and verification |
 | Post-2026.12.20 WD5Y overlay addition | **Signal / Max Bin** fifth S-meter mode (linear, peak-responding in-filter channel-power + Max Bin hybrid, true -73 dBm S9 reference, S9 = -73 dBm), carried by overlay groups `0001`, `0008`, `0009`, `0010`, `0012`, `0015` |
 | Post-2026.12.21 WD5Y overlay addition | **PureSignal 3.0 fine-tuning (WDSP 2.2.0 optional calcc controls)** plus the Anvelina Pro 3 feedback-target offset, carried by overlay groups `0007`, `0009`, `0012`, `0013`, `0014`, `0015` |
 | Post-2026.12.21 WD5Y overlay addition | **Manual/auto Auto-tune IMD3 (two-tone bench)** with persisted `imd3AutoTuneEnabled`, Manual safe default, local two-tone/MOX/valid-frame gating, bounded candidate sweep, baseline restore on cancel/failure, best-candidate recalibration, carried by overlay groups `0001`, `0009`, `0012`, `0014`, `0015` |
+| Post-2026.12.24 upstream additions | WDSP NNR ARM64 optimization/verification (PRs #921/#924/#926), filter display/CW passband fixes (#920/#931), recording/monitor before PureSignal with levels and limiter, RADE V2 1000 Hz filter, remote/local audio reliability, and Windows export/test portability; carried by the regenerated 2026.12.25 groups |
 | Patch series | `overlay/patches/0001…0015` |
 | Verification | all patches apply to `9cf603d51`; the resulting code tree matches the WD5Y tree (the `overlay/` documentation folder is the series itself and is not part of the delta) |
 
@@ -123,6 +126,17 @@ Cancel, failure, gate loss, reset and timeouts restore baseline tuning; a
 winning candidate must clear a small improvement margin, then is applied and
 recalibrated. The operator's Auto-Cal preference is preserved and tuning
 controls lock while the sweep runs.
+
+### Upstream additions integrated for 2026.12.25
+
+This remains a **WD5Y overlay tree**. The 2026.12.25 review adds compatible
+upstream improvements without replacing the overlay: WDSP NNR Linux ARM64
+specializations that preserve exact output (PRs #921/#924/#926), CW passband
+and filter display fixes (#920/#931), recording/monitor audio before
+PureSignal correction with independent levels and a -1 dB look-ahead limiter,
+RADE V2 1000 Hz filters with schema-11 migration, remote/local audio recovery
+and speaker catch-up fixes, and Windows export/test portability. Detailed
+attribution and the full addition list are in `RELEASE-2026.12.25-wd5y.md`.
 
 ## Apply it
 

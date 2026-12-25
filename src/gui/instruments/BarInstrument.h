@@ -84,6 +84,7 @@
 
 #pragma once
 
+#include "gui/NereusGuiExport.h"
 #include "gui/instruments/PeakHold.h"
 // NereusSDR: the instrument holds a ReadingDescriptor of its own, see
 // setReading().
@@ -102,7 +103,7 @@ struct ReadingDescriptor;
 class InstrumentFooter;
 
 // From Longpath src/gui/instruments/BarInstrument.h:53 [@551576e3]
-class BarInstrument : public PaintedTextureWidget {
+class NEREUS_GUI_EXPORT BarInstrument : public PaintedTextureWidget {
     Q_OBJECT
 
 public:
