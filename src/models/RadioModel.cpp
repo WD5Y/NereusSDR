@@ -67,6 +67,12 @@
 //                 a window's change applies on the Core at once (the "diy"
 //                 hardware reload). J.J. Boyd (KG4VCF), AI-assisted via
 //                 Anthropic Claude Code.
+//   2026-12-08 - PA gain calibration: paGainCalibrationService (lazy, null on
+//                Remote), its facade calls, the run stopped and the radio
+//                restored at the start of teardownConnection, the service
+//                destroyed first in ~RadioModel, and m_paTelemetrySamples
+//                counted in handlePaTelemetry. Simo (IU3QEZ), AI-assisted via
+//                Anthropic Claude Code.
 //   2026-12-07 - Zero beat: zeroBeatService, zeroBeatAvailable,
 //                requestZeroBeat and the zeroBeat refusal. Simo (IU3QEZ),
 //                AI-assisted via Anthropic Claude Code.
@@ -2137,6 +2143,8 @@ mw0lge@grange-lane.co.uk
 #include "core/PureSignal.h"
 #include "core/PsFeedbackChannel.h"
 #include "core/LevelCalibrationService.h"
+#include "core/PaGainCalibrationRun.h"
+#include "core/PaGainCalibrationService.h"
 #include "core/ZeroBeatService.h"
 #include "core/StepAttenuatorController.h"
 #include "core/TwoToneController.h"
@@ -6063,6 +6071,9 @@ bool RadioModel::setSliceReplay(int sliceId, std::shared_ptr<DsrReplay> replay)
 
 RadioModel::~RadioModel()
 {
+    // PA gain calibration: a run still going unkeys and puts the radio back
+    // through this model, so it ends while the model is whole.
+    m_paGainCalService.reset();
     // Recordings (imported feature): the facade stops following the service
     // first; the service keeps the files and joins its worker while the audio
     // engine and slices still exist.
@@ -22917,6 +22928,63 @@ LevelCalibrationService* RadioModel::levelCalibrationServiceForTest()
     return levelCalibrationService();
 }
 
+// --- PA gain calibration ---
+
+PaGainCalibrationService* RadioModel::paGainCalibrationService()
+{
+    if (m_role == Role::Remote) {
+        return nullptr;
+    }
+    if (!m_paGainCalService) {
+        m_paGainCalService = std::make_unique<PaGainCalibrationService>(this);
+        connect(m_paGainCalService.get(), &PaGainCalibrationService::stateChanged,
+                this, &RadioModel::paGainCalStateChanged);
+    }
+    return m_paGainCalService.get();
+}
+
+QString RadioModel::requestStartPaGainCalibration(const QVector<Band>& bands)
+{
+    PaGainCalibrationService* service = paGainCalibrationService();
+    if (service == nullptr) {
+        return PaGainCalibrationService::availabilityRefusal(*this);
+    }
+    return service->start(bands);
+}
+
+void RadioModel::requestPaGainCalibrationGo()
+{
+    if (m_paGainCalService) {
+        m_paGainCalService->go();
+    }
+}
+
+void RadioModel::requestPaGainCalibrationSkip()
+{
+    if (m_paGainCalService) {
+        m_paGainCalService->skip();
+    }
+}
+
+void RadioModel::requestPaGainCalibrationStop()
+{
+    if (m_paGainCalService) {
+        m_paGainCalService->stop();
+    }
+}
+
+void RadioModel::answerPaGainCalibrationKeep(bool keep)
+{
+    if (m_paGainCalService) {
+        m_paGainCalService->answerKeep(keep);
+    }
+}
+
+const PaGainCalibrationRun* RadioModel::paGainCalibrationRun() const
+{
+    return m_paGainCalService ? &m_paGainCalService->run() : nullptr;
+}
+
 // --- Zero beat ---
 
 ZeroBeatService* RadioModel::zeroBeatService()
@@ -25979,6 +26047,9 @@ void RadioModel::handlePaTelemetry(quint16 fwdRaw, quint16 revRaw,
         ? *m_paTelemetryNowNsForTest
         : static_cast<qint64>(std::chrono::duration_cast<std::chrono::nanoseconds>(
               std::chrono::steady_clock::now().time_since_epoch()).count());
+    // PA gain calibration: one count per sample, so a reader polling faster
+    // than the radio reports can tell a new sample from the last one.
+    ++m_paTelemetrySamples;
     // Parity Task 33 (R-R3-49, R-R3-32): the raw forward and reflected
     // readings as the radio reported them, transmitting or not, which the
     // local PA Values page shows and the Core sends in `txState`.
@@ -32558,6 +32629,12 @@ void RadioModel::teardownConnection()
     if (m_txAudioRecorder) {
         m_txAudioRecorder->stop();
         m_txAudioRecorder->stopPlayback();
+    }
+    // PA gain calibration: unkey and put the tune power, the slice and the
+    // profile back while the connection and the slices still exist, before
+    // the per-band tune power is saved below.
+    if (m_paGainCalService) {
+        m_paGainCalService->radioDisconnected();
     }
     m_radioStatus.setPowerSampleObserved(false);
     m_nnrLoadWarnings.clear();

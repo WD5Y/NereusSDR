@@ -836,6 +836,11 @@ private slots:
         // (RemoteCatControl), so they are Core pages, as Rotor and RF-Kit are.
         QCOMPARE(scopeOf(QStringLiteral("Rotor")), SetupScope::Core);
         QCOMPARE(scopeOf(QStringLiteral("RF-Kit")), SetupScope::Core);
+        // Recording plan Task 26: the Digital Spectrum Recorder is the
+        // Core's, under Cores before Recordings.
+        QCOMPARE(scopeOf(QStringLiteral("Digital Spectrum Recorder")), SetupScope::Core);
+        QCOMPARE(labels.indexOf(QStringLiteral("Digital Spectrum Recorder")) + 1,
+                 labels.indexOf(QStringLiteral("Recordings")));
         for (const char* cat : {"Serial Ports", "TCP/IP CAT", "CAT Options", "CAT PTT"}) {
             QVERIFY2(labels.contains(QLatin1String(cat)), cat);
             QVERIFY2(scopeOf(QLatin1String(cat)) == SetupScope::Core, cat);
@@ -3119,7 +3124,7 @@ private slots:
             }
             return nullptr;
         };
-        for (const QString& title : {QStringLiteral("External PA (xPA)")}) {
+        for (const QString& title : {QStringLiteral("External PA control")}) {
             QGroupBox* box = group(title);
             QVERIFY2(box != nullptr, qPrintable(title));
             QVERIFY2(!box->isEnabled(), qPrintable(title));
@@ -3597,8 +3602,8 @@ private slots:
 
         // R-R3-49 (parity Task 6): the pages are no longer held whole for
         // remote transmit. Each opens and gates its own Core settings on
-        // transmitSettingsVersion 6; PA Gain's auto-calibrate sweep, which
-        // keys the radio, keeps the transmit permission.
+        // transmitSettingsVersion 6; PA Gain's Auto-Calibrate is disabled
+        // everywhere.
         const QString transmitReason = QStringLiteral(
             "Remote transmit controls are not available from this Core.");
         auto* const notice = dialog.findChild<QLabel*>(
@@ -3620,21 +3625,14 @@ private slots:
             dialog.realizedPageForTest(QStringLiteral("PA Gain")));
         QVERIFY(paGain != nullptr);
         QDoubleSpinBox* const gain20 = paGain->gainSpinForTest(Band::Band20m);
-        QCheckBox* const autoCal = paGain->autoCalibrateCheckForTest();
-        QVERIFY(gain20 && autoCal);
+        QVERIFY(gain20 != nullptr);
         // Closed until the version 6 gate is pushed, with the Core reason.
         QVERIFY(!gain20->isEnabled());
         QCOMPARE(gain20->toolTip(), IStationLink::transmitSettingsUnavailableReason());
         dialog.setTransmitSettingsPermitted(true, QString(), 6);
         QVERIFY(gain20->isEnabled());
-        QVERIFY(!autoCal->isEnabled());
-        QCOMPARE(autoCal->toolTip(), transmitReason);
         dialog.setTransmitSettingsPermitted(false, QStringLiteral("The radio is on the air. Try again when it stops."), 6);
         QVERIFY(!gain20->isEnabled());
-
-        // A Core that permits transmit opens the sweep.
-        dialog.setTransmitPermitted(true);
-        QVERIFY(autoCal->isEnabled());
 
         // Local direct mode: the same radio's PA pages are live, no reason.
         RadioModel local;

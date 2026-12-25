@@ -179,6 +179,25 @@
 //   2026-10-15  J.J. Boyd (KG4VCF): rows change after a real model reset
 //               (resetItemsBeforeRowChange), so accessibility cannot read a
 //               deleted cell. AI-assisted via Anthropic Claude Code.
+//   2026-12-08 - PA gain calibration: the passive Auto-Calibrate sweep
+//                 (onAutoCalibrateToggled .. completeAutoCalForTest, the
+//                 RadioStatus sample path that wrote the adjust with the
+//                 wrong sign) is removed. buildCalibrationPanel and
+//                 refreshCalUi drive the Core's PaGainCalibrationService
+//                 through RadioModel; a running calibration locks the
+//                 profile editor, and hiding the page stops it. Simo
+//                 (IU3QEZ), AI-assisted via Anthropic Claude Code.
+//   2026-12-09 - Copy Bands (NereusSDR-original): onCopyBands copies the
+//                 ticked bands' rows from another profile into the active
+//                 one, to merge calibration profiles. Simo (IU3QEZ),
+//                 AI-assisted via Anthropic Claude Code.
+//   2026-12-25 - PA Gain: Auto-Calibrate is disabled and its sweep removed.
+//                 It took any forward power reading as the next table cell's,
+//                 with the sign reversed, and saved it. Max W and Use Max are
+//                 disabled (nothing reads them for power), and the trim cells
+//                 say which drive and band they trim. The calibration fault was
+//                 found by Joe Torrey (WD5Y). J.J. Boyd (KG4VCF), AI-assisted
+//                 via Anthropic Claude Code.
 // =================================================================
 
 //=================================================================
@@ -237,14 +256,14 @@
 #include "core/HpsdrModel.h"
 #include "core/PaCalProfile.h"
 #include "core/PaGainProfile.h"
+#include "core/PaGainCalibrationRun.h"
+#include "core/PaGainCalibrationService.h"
 #include "core/PaProfile.h"
 #include "core/PaTempUnit.h"
 #include "core/PaProfileManager.h"
 #include "core/PaTelemetryScaling.h"
 #include "core/RadioConnection.h"
 #include "core/RadioStatus.h"
-#include "core/mmio/ExternalVariableEngine.h"
-#include "core/mmio/MmioEndpoint.h"
 #include "core/StepAttenuatorFacade.h"
 #include "core/session/IStationLink.h"
 #include "core/session/TransmitStateFacade.h"
@@ -259,17 +278,21 @@
 #include <QCheckBox>
 #include <QComboBox>
 #include <QDialog>
+#include <QDialogButtonBox>
 #include <QDoubleSpinBox>
 #include <QFormLayout>
 #include <QGridLayout>
 #include <QGroupBox>
 #include <QHBoxLayout>
+#include <QHeaderView>
+#include <QHideEvent>
+#include <QKeySequence>
 #include <QInputDialog>
 #include <QLabel>
 #include <QMessageBox>
-#include <QProgressBar>
 #include <QPushButton>
 #include <QSignalBlocker>
+#include <QTableWidget>
 #include <QString>
 #include <QStringList>
 #include <QStyle>
@@ -277,13 +300,6 @@
 #include <QVBoxLayout>
 
 #include <cmath>
-#include <algorithm>
-
-#include <QLoggingCategory>
-#include <QElapsedTimer>
-#include <QHideEvent>
-
-Q_LOGGING_CATEGORY(lcPaAutoCal, "nereus.setup.pacal")
 
 namespace NereusSDR {
 
@@ -354,8 +370,7 @@ constexpr int kBandLabelWidth     = 56;   // band names ("160m" .. "XVTR")
 // All 14 controls in the parity matrix are wired through PaProfileManager
 // (Phase 2B). Layout is a top-row toolbar (combo + lifecycle buttons +
 // warning + chkPANewCal) over a 14-row gain grid (gain + 9 adjusts +
-// max-power + use-max), with chkAutoPACalibrate at the bottom (Phase 7
-// owns the actual sweep flow).
+// max-power + use-max), with the PA gain calibration panel at the bottom.
 namespace {
 
 // Per-row column ordering.  `kAdjustColumnFirst` is the column index of the
@@ -379,6 +394,15 @@ QDoubleSpinBox* buildSpin(double minimum, double maximum, double step,
     spin->setDecimals(decimals);
     spin->setKeyboardTracking(false);  // emit valueChanged on commit, not on every keystroke
     return spin;
+}
+
+// Max W and Use Max are kept in the profile, but nothing reads them when the
+// drive is worked out, so both columns stay disabled and say so.
+void disableUnusedPowerCell(QWidget* cell, const QString& reason)
+{
+    cell->setEnabled(false);
+    cell->setToolTip(reason);
+    cell->setAccessibleDescription(reason);
 }
 
 // True if the given Band participates in the 14-band PA editor surface.
@@ -472,12 +496,9 @@ PaGainByBandPage::PaGainByBandPage(RadioModel* model, QWidget* parent)
         buildPhase8WarningRows(m_noPaSupportBanner, m_ganymedeWarning,
                                m_psWarning,
                                this, contentLayout());
-        // D3 test seam: create m_autoCalibrateCheck so
-        // applyCapabilityVisibility() / autoCalibrateCheckForTest() have a
-        // non-null target in the model-less path.
-        m_autoCalibrateCheck = new QCheckBox(
-            QStringLiteral("Auto-Calibrate Sequence"), this);
-        m_autoCalibrateCheck->setVisible(true);
+        // The calibration panel, so applyCapabilityVisibility() and
+        // calibrationPanelForTest() have a target in the model-less path.
+        buildCalibrationPanel();
         // D4 test seam: create m_bypassPaSettingsCheck so
         // applyCapabilityVisibility() / bypassPaSettingsCheckForTest() have a
         // non-null target in the model-less path.  Defaults hidden (standard board).
@@ -518,9 +539,12 @@ PaGainByBandPage::PaGainByBandPage(RadioModel* model, QWidget* parent)
     toolbar->addWidget(m_profileCombo, 1);
 
     constexpr int kLifecycleButtonWidth = 110;  // wide enough for "Reset Defaults"
+    // New, Copy and Delete are narrower, so that the five buttons fit the page
+    // in an 820 px Setup window.
+    constexpr int kShortLifecycleButtonWidth = 80;
 
     m_btnNew = new QPushButton(QStringLiteral("New"), this);
-    m_btnNew->setMinimumWidth(kLifecycleButtonWidth);
+    m_btnNew->setMinimumWidth(kShortLifecycleButtonWidth);
     m_btnNew->setProperty("nereusSetupId", "pa.gain.new");
     m_btnNew->setToolTip(QStringLiteral(
         "Create a new empty profile seeded from the connected radio's "
@@ -528,14 +552,22 @@ PaGainByBandPage::PaGainByBandPage(RadioModel* model, QWidget* parent)
     lifecycleButtons->addWidget(m_btnNew);
 
     m_btnCopy = new QPushButton(QStringLiteral("Copy"), this);
-    m_btnCopy->setMinimumWidth(kLifecycleButtonWidth);
+    m_btnCopy->setMinimumWidth(kShortLifecycleButtonWidth);
     m_btnCopy->setProperty("nereusSetupId", "pa.gain.copy");
     m_btnCopy->setToolTip(QStringLiteral(
         "Duplicate the active profile under a new name."));
     lifecycleButtons->addWidget(m_btnCopy);
 
+    m_btnCopyBands = new QPushButton(tr("Copy Bands…"), this);
+    m_btnCopyBands->setMinimumWidth(kLifecycleButtonWidth);
+    m_btnCopyBands->setToolTip(tr(
+        "Copy chosen bands' rows (gain, drive-step adjusts, max power) from "
+        "another profile into the active profile, for example to merge "
+        "calibration profiles."));
+    lifecycleButtons->addWidget(m_btnCopyBands);
+
     m_btnDelete = new QPushButton(QStringLiteral("Delete"), this);
-    m_btnDelete->setMinimumWidth(kLifecycleButtonWidth);
+    m_btnDelete->setMinimumWidth(kShortLifecycleButtonWidth);
     m_btnDelete->setProperty("nereusSetupId", "pa.gain.delete");
     m_btnDelete->setToolTip(QStringLiteral(
         "Delete the active profile.  The last remaining profile cannot be "
@@ -628,12 +660,6 @@ PaGainByBandPage::PaGainByBandPage(RadioModel* model, QWidget* parent)
         const int drivePct = (step + 1) * 10;
         auto* lbl = new QLabel(QStringLiteral("%1%").arg(drivePct), gainGroup);
         lbl->setAlignment(Qt::AlignCenter);
-        // Thetis parity: with Use Max these are percentages of the band's
-        // Max W (the cell tooltip shows the watts); without it they are points
-        // on the 0-100 drive scale.
-        lbl->setToolTip(QStringLiteral(
-            "Trim point at %1% of the band's Max W when Use Max is on "
-            "(otherwise %1 on the 0-100 drive scale).").arg(drivePct));
         grid->addWidget(lbl, row, kAdjustColumnFirst + step);
     }
     auto* hdrMax = new QLabel(QStringLiteral("Max W"), gainGroup);
@@ -690,7 +716,7 @@ PaGainByBandPage::PaGainByBandPage(RadioModel* model, QWidget* parent)
             auto* spin = buildSpin(-10.0, 10.0, 0.1, 1, gainGroup);
             spin->setFixedWidth(kAdjustSpinWidth);
             spin->setToolTip(QStringLiteral(
-                "Per-step adjust at %1% drive for %2.")  // R-R3-49: showed "10%%"
+                "Trim at %1% drive on %2.")  // R-R3-49: showed "10%%"
                 .arg((step + 1) * 10).arg(bandLabel(band)));
             m_adjustSpins[n][step] = spin;
             grid->addWidget(spin, row, kAdjustColumnFirst + step);
@@ -703,15 +729,15 @@ PaGainByBandPage::PaGainByBandPage(RadioModel* model, QWidget* parent)
         // 1 decimal (Thetis DecimalPlaces=1, setup.designer.cs:47541 [v2.10.3.13]).
         m_maxPowerSpins[n] = buildSpin(0.0, 1500.0, 0.1, 1, gainGroup);
         m_maxPowerSpins[n]->setFixedWidth(kMaxPowerSpinWidth);
-        m_maxPowerSpins[n]->setToolTip(QStringLiteral(
-            "Per-band max-power ceiling in watts for %1.")
+        disableUnusedPowerCell(m_maxPowerSpins[n], QStringLiteral(
+            "Max W does not limit power on %1. The RF Power and Tune limits do.")
             .arg(bandLabel(band)));
         grid->addWidget(m_maxPowerSpins[n], row, kColMaxPower);
         wireMaxPowerSpin(m_maxPowerSpins[n], band);
 
         m_useMaxPowerChecks[n] = new QCheckBox(gainGroup);
-        m_useMaxPowerChecks[n]->setToolTip(QStringLiteral(
-            "Apply the per-band max-power ceiling on %1.")
+        disableUnusedPowerCell(m_useMaxPowerChecks[n], QStringLiteral(
+            "Use Max does not limit power on %1. The RF Power and Tune limits do.")
             .arg(bandLabel(band)));
         grid->addWidget(m_useMaxPowerChecks[n], row, kColUseMaxPower);
         wireUseMaxCheck(m_useMaxPowerChecks[n], band);
@@ -727,287 +753,13 @@ PaGainByBandPage::PaGainByBandPage(RadioModel* model, QWidget* parent)
     gainFrame->setWidget(gainGroup);
     contentLayout()->insertWidget(contentLayout()->count() - 1, gainFrame);
 
-    // ── Bottom: "Auto-Calibrate Sequence" + per-band panel (2026-11-17) ──
-    // One band at a time. The checkbox only reveals the panel; Start keys
-    // TUNE, measures FWD and trims that band's base Gain until it is within
-    // -1/+2 W of Max W (capped at 100 W). The nine trim points are manual and
-    // are not touched.
-    m_autoCalibrateCheck = new QCheckBox(
-        QStringLiteral("Auto-Calibrate Sequence"), this);
-    m_autoCalibrateCheck->setToolTip(QStringLiteral(
-        "Measure one band's PA Gain. You key TUNE into a dummy load; the "
-        "panel reads the selected meter, suggests a Gain correction, and only "
-        "Apply changes it. It does not key, change bands or touch the nine "
-        "trim points."));
-    contentLayout()->insertWidget(contentLayout()->count() - 1,
-                                   m_autoCalibrateCheck);
-
-    m_autoCalPanel = new QGroupBox(
-        QStringLiteral("Auto-Calibrate Sequence"), this);
-    m_autoCalPanel->setVisible(false);
-    auto* autoCalForm = new QFormLayout(m_autoCalPanel);
-
-    m_autoCalWarning = new QLabel(
-        QStringLiteral("Dummy load only. Hold TUNE while measuring; nothing "
-                       "keys automatically. Apply writes the Gain."),
-        m_autoCalPanel);
-    m_autoCalWarning->setWordWrap(true);
-    m_autoCalWarning->setStyleSheet(QStringLiteral(
-        "QLabel { color: %1; font-weight: bold; font-size: 12px; }")
-            .arg(Style::kRedBorder));
-    autoCalForm->addRow(m_autoCalWarning);
-
-    m_autoCalConfirm = new QCheckBox(
-        QStringLiteral("Dummy load connected"), m_autoCalPanel);
-    autoCalForm->addRow(m_autoCalConfirm);
-
-    m_autoCalBandCombo = new QComboBox(m_autoCalPanel);
-    {
-        const std::array<Band, 11> bands = {
-            Band::Band160m, Band::Band80m, Band::Band60m, Band::Band40m,
-            Band::Band30m,  Band::Band20m, Band::Band17m, Band::Band15m,
-            Band::Band12m,  Band::Band10m, Band::Band6m,
-        };
-        for (Band b : bands) {
-            m_autoCalBandCombo->addItem(bandLabel(b), static_cast<int>(b));
-        }
-    }
-    autoCalForm->addRow(QStringLiteral("Band:"), m_autoCalBandCombo);
-
-    // The reading source: the radio's own meter or a WaveNode channel. The
-    // helper sends fwdpwr1..4 / refpwr1..4 (WN_DemoDlg.cpp), so PWRn here is
-    // the WaveNode's PWRn input, in watts.
-    m_autoCalSourceCombo = new QComboBox(m_autoCalPanel);
-    m_autoCalSourceCombo->addItem(QStringLiteral("Anvelina FWD (radio)"), 0);
-    for (int n = 1; n <= 4; ++n) {
-        m_autoCalSourceCombo->addItem(
-            QStringLiteral("WaveNode PWR%1").arg(n), n);
-    }
-    m_autoCalSource = AppSettings::instance()
-                          .value(QStringLiteral("PaAutoCal/PowerSource"), 0)
-                          .toInt();
-    {
-        const int idx = m_autoCalSourceCombo->findData(m_autoCalSource);
-        if (idx >= 0) { m_autoCalSourceCombo->setCurrentIndex(idx); }
-    }
-    m_autoCalSourceCombo->setToolTip(QStringLiteral(
-        "Which forward-power reading the sequence trusts. WaveNode PWRn is "
-        "the helper's fwdpwrN input, in watts."));
-    autoCalForm->addRow(QStringLiteral("Read power:"), m_autoCalSourceCombo);
-    connect(m_autoCalSourceCombo,
-            QOverload<int>::of(&QComboBox::currentIndexChanged), this,
-            [this](int) {
-        m_autoCalSource = m_autoCalSourceCombo->currentData().toInt();
-        AppSettings::instance().setValue(
-            QStringLiteral("PaAutoCal/PowerSource"), m_autoCalSource);
-        updateAutoCalTargets();
-    });
-
-    // Safety: the operator keys TUNE, but the panel watches it. A keyed
-    // carrier beyond the selected time is unkeyed for them, and anything over
-    // 100 W (or target + 10 W) is unkeyed at once.
-    m_autoCalTimeoutCombo = new QComboBox(m_autoCalPanel);
-    for (int seconds : { 5, 10, 15, 20, 30, 60 }) {
-        m_autoCalTimeoutCombo->addItem(
-            QStringLiteral("%1 s").arg(seconds), seconds);
-    }
-    {
-        const int saved = AppSettings::instance()
-                              .value(QStringLiteral("PaAutoCal/KeyLimitSec"), 10)
-                              .toInt();
-        const int idx = m_autoCalTimeoutCombo->findData(saved);
-        if (idx >= 0) { m_autoCalTimeoutCombo->setCurrentIndex(idx); }
-    }
-    m_autoCalTimeoutCombo->setToolTip(QStringLiteral(
-        "Safety: if TUNE/MOX stays keyed longer than this, the panel unkeys "
-        "it. Also unkeys above 100 W or target + 10 W."));
-    autoCalForm->addRow(QStringLiteral("Key limit:"), m_autoCalTimeoutCombo);
-    connect(m_autoCalTimeoutCombo,
-            QOverload<int>::of(&QComboBox::currentIndexChanged), this,
-            [this](int) {
-        AppSettings::instance().setValue(
-            QStringLiteral("PaAutoCal/KeyLimitSec"),
-            m_autoCalTimeoutCombo->currentData().toInt());
-    });
-
-    m_autoCalToleranceCombo = new QComboBox(m_autoCalPanel);
-    m_autoCalToleranceCombo->addItem(QStringLiteral("-1 / +2 W"), 0);
-    m_autoCalToleranceCombo->addItem(QStringLiteral("+/- 1 W"), 1);
-    m_autoCalToleranceCombo->addItem(QStringLiteral("+/- 2 W"), 2);
-    m_autoCalToleranceCombo->addItem(QStringLiteral("+/- 5 W"), 3);
-    {
-        const int saved = AppSettings::instance()
-                              .value(QStringLiteral("PaAutoCal/Tolerance"), 0)
-                              .toInt();
-        const int idx = m_autoCalToleranceCombo->findData(saved);
-        if (idx >= 0) { m_autoCalToleranceCombo->setCurrentIndex(idx); }
-    }
-    m_autoCalToleranceCombo->setToolTip(QStringLiteral(
-        "How close to Max W counts as done. The default is -1 W / +2 W; the "
-        "panel shows IN TOLERANCE when a measurement lands inside it."));
-    autoCalForm->addRow(QStringLiteral("Tolerance:"),
-                        m_autoCalToleranceCombo);
-    connect(m_autoCalToleranceCombo,
-            QOverload<int>::of(&QComboBox::currentIndexChanged), this,
-            [this](int) {
-        AppSettings::instance().setValue(
-            QStringLiteral("PaAutoCal/Tolerance"),
-            m_autoCalToleranceCombo->currentData().toInt());
-        updateAutoCalTargets();
-    });
-
-    m_autoCalWatchdog = new QTimer(this);
-    m_autoCalWatchdog->setInterval(250);
-    connect(m_autoCalWatchdog, &QTimer::timeout,
-            this, &PaGainByBandPage::onAutoCalWatchdog);
-
-    m_autoCalStatusLabel = new QLabel(QStringLiteral("Idle"), m_autoCalPanel);
-    m_autoCalStatusLabel->setStyleSheet(QStringLiteral(
-        "QLabel { color: %1; font-style: italic; }").arg(Style::kTextScale));
-    autoCalForm->addRow(QStringLiteral("Status:"), m_autoCalStatusLabel);
-
-    m_autoCalProgressBar = new QProgressBar(m_autoCalPanel);
-    m_autoCalProgressBar->setRange(0, 100);
-    m_autoCalProgressBar->setValue(0);
-    autoCalForm->addRow(QStringLiteral("Progress:"), m_autoCalProgressBar);
-
-    // Read-only: the target is the band's Max W, capped at 100 W.
-    m_autoCalTargetLabel = new QLabel(QStringLiteral("100 W (limit)"),
-                                      m_autoCalPanel);
-    m_autoCalTargetLabel->setToolTip(QStringLiteral(
-        "Target = this band's Max W, or the 100 W limit when no Max W/Use Max "
-        "is set."));
-    m_autoCalTargetLabel->setStyleSheet(QStringLiteral(
-        "QLabel { color: %1; font-size: 11px; font-weight: bold; }")
-            .arg(Style::kTitleText));
-    autoCalForm->addRow(QStringLiteral("Target watts:"),
-                        m_autoCalTargetLabel);
-
-    m_autoCalGainSpin = new QDoubleSpinBox(m_autoCalPanel);
-    m_autoCalGainSpin->setRange(38.8, 100.0);
-    m_autoCalGainSpin->setSingleStep(0.1);
-    m_autoCalGainSpin->setDecimals(1);
-    m_autoCalGainSpin->setToolTip(QStringLiteral(
-        "Base PA Gain for the selected band: the Max W / 100 W setpoint "
-        "adjustment. The nine trim points above are separate and are not "
-        "changed here."));
-    autoCalForm->addRow(QStringLiteral("PA Gain (dB):"), m_autoCalGainSpin);
-
-    m_autoCalModeLabel = new QLabel(
-        QStringLiteral("Mode: Base Gain (Max W)"), m_autoCalPanel);
-    m_autoCalModeLabel->setStyleSheet(QStringLiteral(
-        "QLabel { color: %1; font-size: 10px; }").arg(Style::kTextScale));
-    autoCalForm->addRow(QStringLiteral("Mode:"), m_autoCalModeLabel);
-    connect(m_autoCalGainSpin,
-            QOverload<double>::of(&QDoubleSpinBox::valueChanged), this,
-            [this](double value) { setAutoCalGainFromSpin(value); });
-
-    auto* steps = new QLabel(
-        QStringLiteral("Steps: 1) dummy load  2) drive to maximum (Max W, "
-                       "100 W limit)  3) key TUNE  4) Measure  5) Apply."),
-        m_autoCalPanel);
-    steps->setWordWrap(true);
-    steps->setStyleSheet(QStringLiteral(
-        "QLabel { color: %1; font-size: 10px; }").arg(Style::kTextScale));
-    autoCalForm->addRow(steps);
-
-    m_autoCalCountdownLabel = new QLabel(QStringLiteral("Key time: --"),
-                                         m_autoCalPanel);
-    m_autoCalCountdownLabel->setStyleSheet(QStringLiteral(
-        "QLabel { color: %1; font-size: 10px; }").arg(Style::kTextScale));
-    autoCalForm->addRow(m_autoCalCountdownLabel);
-
-    auto* autoCalButtons = new QHBoxLayout;
-    m_autoCalStartButton = new QPushButton(QStringLiteral("Measure"),
-                                           m_autoCalPanel);
-    m_autoCalStartButton->setToolTip(QStringLiteral(
-        "Read the selected meter while you hold TUNE. It does not key or "
-        "change bands."));
-    m_autoCalTuneButton = new QPushButton(QStringLiteral("TUNE"),
-                                          m_autoCalPanel);
-    m_autoCalTuneButton->setCheckable(true);
-    m_autoCalTuneButton->setToolTip(QStringLiteral(
-        "Key TUNE (dummy load only). The key-limit and 100 W watchdog unkey "
-        "it automatically."));
-    connect(m_autoCalTuneButton, &QPushButton::toggled, this,
-            [this](bool on) {
-        if (m_autoCalTuneUpdating) { return; }
-        if (RadioModel* const radio = this->model()) {
-            radio->setTune(on);
-        }
-    });
-    m_autoCalApplyButton = new QPushButton(QStringLiteral("Apply"),
-                                           m_autoCalPanel);
-    m_autoCalApplyButton->setToolTip(QStringLiteral(
-        "Write the suggested Gain correction for this band."));
-    m_autoCalCancelButton = new QPushButton(QStringLiteral("Clear"),
-                                            m_autoCalPanel);
-    m_autoCalCancelButton->setToolTip(QStringLiteral(
-        "Drop the suggestion without changing the Gain."));
-    autoCalButtons->addWidget(m_autoCalStartButton);
-    autoCalButtons->addWidget(m_autoCalTuneButton);
-    autoCalButtons->addWidget(m_autoCalApplyButton);
-    autoCalButtons->addWidget(m_autoCalCancelButton);
-    m_autoCalLinearButton = new QPushButton(QStringLiteral("PA Bnd Ln"),
-                                            m_autoCalPanel);
-    m_autoCalLinearButton->setToolTip(QStringLiteral(
-        "PA Band Linearization. Run Auto-Calibrate Sequence for this band "
-        "first. Highlights this band's 10 % group; pick a point to set the "
-        "tune slider there, then TUNE, Measure, Apply."));
-    autoCalButtons->addWidget(m_autoCalLinearButton);
-    autoCalButtons->addStretch();
-    autoCalForm->addRow(autoCalButtons);
-    connect(m_autoCalLinearButton, &QPushButton::clicked,
-            this, &PaGainByBandPage::openLinearizationPopup);
-
-    contentLayout()->insertWidget(contentLayout()->count() - 1, m_autoCalPanel);
-
-    m_autoCalStartButton->setEnabled(false);
-    m_autoCalApplyButton->setEnabled(false);
-    m_autoCalCancelButton->setEnabled(false);
-
-    connect(m_autoCalibrateCheck, &QCheckBox::toggled,
-            this, &PaGainByBandPage::onAutoCalibrateToggled);
-    connect(m_autoCalStartButton, &QPushButton::clicked,
-            this, &PaGainByBandPage::startAutoCal);
-    connect(m_autoCalApplyButton, &QPushButton::clicked,
-            this, &PaGainByBandPage::applyAutoCalSuggestion);
-    connect(m_autoCalCancelButton, &QPushButton::clicked,
-            this, &PaGainByBandPage::stopAutoCal);
-    connect(m_autoCalConfirm, &QCheckBox::toggled, this,
-            [this](bool) { updateAutoCalTargets(); });
-    connect(m_autoCalBandCombo,
-            QOverload<int>::of(&QComboBox::currentIndexChanged), this,
-            [this](int) {
-        // A pending measurement belongs to the old band: put its drive and
-        // limits back before the new band is examined.
-        if (m_linearizeDialog) { m_linearizeDialog->close(); }
-        stopAutoCal();
-        updateAutoCalTargets();
-    });
-
-    // Follow the radio: moving to another band selects it here (and restores
-    // a pending measurement first), so the target always matches the TX band.
-    if (model) {
-        connect(model, &RadioModel::transmitBandChanged, this, [this, model] {
-            if (!m_autoCalPanel || !m_autoCalPanel->isVisible()
-                || !m_autoCalBandCombo) {
-                return;
-            }
-            SliceModel* const tx = model->txBoundSlice();
-            if (!tx) { return; }
-            const int idx =
-                m_autoCalBandCombo->findData(static_cast<int>(tx->band()));
-            if (idx < 0 || m_autoCalBandCombo->currentIndex() == idx) {
-                return;
-            }
-            stopAutoCal();
-            if (m_linearizeDialog) { m_linearizeDialog->close(); }
-            const QSignalBlocker block(m_autoCalBandCombo);
-            m_autoCalBandCombo->setCurrentIndex(idx);
-            updateAutoCalTargets();
-        });
-    }
+    // ── Bottom: PA gain calibration panel ─────────────────────────────────
+    // Replaces Thetis's chkAutoPACalibrate panel (setup.designer.cs:
+    // 49084-49299 [v2.10.3.15]); the run itself is the Core's
+    // PaGainCalibrationService.
+    buildCalibrationPanel();
+    connect(model, &RadioModel::paGainCalStateChanged,
+            this, &PaGainByBandPage::refreshCalUi);
 
     // ── chkBypassANANPASettings (D4: ANAN-G2E port) ──────────────────────
     // From Thetis setup.cs:19921 [v2.10.3.15] //N1GP G2E added:
@@ -1034,9 +786,10 @@ PaGainByBandPage::PaGainByBandPage(RadioModel* model, QWidget* parent)
     connect(m_btnCopy,   &QPushButton::clicked, this, &PaGainByBandPage::onCopyProfile);
     connect(m_btnDelete, &QPushButton::clicked, this, &PaGainByBandPage::onDeleteProfile);
     connect(m_btnReset,  &QPushButton::clicked, this, &PaGainByBandPage::onResetDefaults);
+    connect(m_btnCopyBands, &QPushButton::clicked, this, &PaGainByBandPage::onCopyBands);
 
-    // Subscribe to PaProfileManager publishes so external mutations (e.g.
-    // future auto-cal sweep) refresh the combo.
+    // Subscribe to PaProfileManager publishes so external mutations
+    // refresh the combo.
     connect(m_paProfileManager, &PaProfileManager::profileListChanged,
             this, &PaGainByBandPage::rebuildProfileCombo);
     connect(m_paProfileManager, &PaProfileManager::activeProfileChanged,
@@ -1134,10 +887,9 @@ PaGainByBandPage::PaGainByBandPage(RadioModel* model, QWidget* parent)
         }
     });
     // In a remote window the editor starts closed until SetupDialog pushes
-    // the version 6 gate and the transmit permission.
+    // the version 6 gate.
     if (!model->ownsLocalDsp()) {
         setTransmitSettingsPermittedAt(6, false, QString());
-        setTransmitPermitted(false, QString());
     }
 
     // R-R3-49: Thetis's on-the-air lock. isCoreOnAir follows the Core's MOX,
@@ -1183,13 +935,14 @@ PaGainByBandPage::PaGainByBandPage(RadioModel* model, QWidget* parent)
     }
 }
 
+// Max W and Use Max are in neither list below: no gate may enable them.
 QList<QWidget*> PaGainByBandPage::paSettingsControls() const
 {
     QList<QWidget*> controls{m_profileCombo, m_btnNew, m_btnCopy, m_btnDelete, m_btnReset,
-                             m_newCalCheck, m_bypassPaSettingsCheck};
+                             m_btnCopyBands, m_newCalCheck, m_bypassPaSettingsCheck};
     for (int n = 0; n < kPaBandCount; ++n) {
-        controls << m_gainSpins[n] << m_maxPowerSpins[n] << m_useMaxPowerChecks[n];
-        for (int step = 0; step < kAutoCalDriveSteps; ++step) {
+        controls << m_gainSpins[n];
+        for (int step = 0; step < kDriveSteps; ++step) {
             controls << m_adjustSpins[n][step];
         }
     }
@@ -1198,9 +951,8 @@ QList<QWidget*> PaGainByBandPage::paSettingsControls() const
 
 QList<QWidget*> PaGainByBandPage::paBandControls(int bandIndex) const
 {
-    QList<QWidget*> controls{m_gainSpins[bandIndex], m_maxPowerSpins[bandIndex],
-                             m_useMaxPowerChecks[bandIndex]};
-    for (int step = 0; step < kAutoCalDriveSteps; ++step) {
+    QList<QWidget*> controls{m_gainSpins[bandIndex]};
+    for (int step = 0; step < kDriveSteps; ++step) {
         controls << m_adjustSpins[bandIndex][step];
     }
     return controls;
@@ -1230,7 +982,9 @@ QList<QWidget*> PaGainByBandPage::onAirLockedControls() const
     if (!m_onAir) {
         return {};
     }
-    QList<QWidget*> controls{m_profileCombo, m_btnNew, m_btnCopy, m_btnDelete, m_btnReset};
+    // Copy Bands writes rows of other bands, as Reset does.
+    QList<QWidget*> controls{m_profileCombo, m_btnNew, m_btnCopy, m_btnDelete, m_btnReset,
+                             m_btnCopyBands};
     for (int n = 0; n < kPaBandCount; ++n) {
         if (n != m_onAirBandIndex) {
             controls << paBandControls(n);
@@ -1276,6 +1030,12 @@ void PaGainByBandPage::applyPaSettingsGate()
         gateTransmitControls(all, false, m_paSettingsReason);
         return;
     }
+    // A running calibration writes its own profile copy.
+    if (m_calRunActive) {
+        gateTransmitControls(all, false,
+                             tr("Locked while the PA gain calibration runs."));
+        return;
+    }
     const QList<QWidget*> locked = onAirLockedControls();
     // JJ's ruling: on the air only the device that holds transmit changes
     // the transmitting band's values; this window too, when another device
@@ -1310,28 +1070,6 @@ bool PaGainByBandPage::holdsTransmitHere()
     return link && link->holdsTransmitHere();
 }
 
-QList<QWidget*> PaGainByBandPage::paKeyingControls() const
-{
-    // The sweep engages TUNE on every band (Thetis chkAutoPACalibrate), so
-    // it waits for remote transmit.
-    return {m_autoCalibrateCheck, m_autoCalPanel};
-}
-
-void PaGainByBandPage::applyPaGates()
-{
-    applyPaSettingsGate();
-    gateTransmitControls(paKeyingControls(), m_paKeyingPermitted, m_paKeyingReason);
-}
-
-void PaGainByBandPage::setTransmitPermitted(bool permitted, const QString& reason)
-{
-    m_paKeyingPermitted = permitted;
-    m_paKeyingReason = reason.isEmpty()
-        ? tr("Remote transmit controls are not available from this Core.")
-        : reason;
-    gateTransmitControls(paKeyingControls(), m_paKeyingPermitted, m_paKeyingReason);
-}
-
 void PaGainByBandPage::setTransmitSettingsPermittedAt(int version, bool permitted,
                                                       const QString& reason)
 {
@@ -1349,9 +1087,9 @@ void PaGainByBandPage::setTransmitSettingsPermittedAt(int version, bool permitte
 // applyCapabilityVisibility — collapses the per-SKU visibility decisions for
 // the live editor surface (Phase 6+7) and the four informational warning
 // rows. When caps.hasPaProfile=false, the entire editor is disabled (combo,
-// buttons, spinbox grid, adjust matrix, max-power column, auto-cal toggle +
-// sub-panel) and the no-PA-support banner is shown. Other warnings layer
-// independently on top.
+// buttons, spinbox grid, adjust matrix) and the no-PA-support banner is
+// shown. Other warnings layer independently on top. The max-power columns
+// are disabled on every radio.
 //
 // From Thetis comboRadioModel_SelectedIndexChanged (setup.cs:19812-20310
 // [v2.10.3.13+501e3f51]) — per-SKU PA tab visibility. Thetis swaps dozens
@@ -1363,8 +1101,7 @@ void PaGainByBandPage::applyCapabilityVisibility(const BoardCapabilities& caps)
 {
     // ── Editor surface enable gate ──────────────────────────────────────
     // Phase 6+7 ships the live editor (combo + 4 lifecycle buttons + 14
-    // gain spinboxes + 14×9 adjust matrix + 14 max-power spinboxes + 14
-    // use-max checkboxes + auto-cal checkbox + auto-cal sub-panel). When
+    // gain spinboxes + 14×9 adjust matrix). When
     // !caps.hasPaProfile, every editor control is disabled to prevent
     // editing a profile that has no underlying PA hardware. In the
     // model-less path (test fixture / headless preview) the live editor
@@ -1375,24 +1112,21 @@ void PaGainByBandPage::applyCapabilityVisibility(const BoardCapabilities& caps)
     // R-R3-46 (parity Task 6): the capability decides each control's own
     // enabled state; the transmit gates are laid over it again below.
     gateTransmitControls(paSettingsControls(), true, QString());
-    gateTransmitControls(paKeyingControls(), true, QString());
 
     if (m_profileCombo)        { m_profileCombo->setEnabled(editorEnabled); }
     if (m_btnNew)              { m_btnNew->setEnabled(editorEnabled); }
     if (m_btnCopy)             { m_btnCopy->setEnabled(editorEnabled); }
     if (m_btnDelete)           { m_btnDelete->setEnabled(editorEnabled); }
     if (m_btnReset)            { m_btnReset->setEnabled(editorEnabled); }
+    if (m_btnCopyBands)        { m_btnCopyBands->setEnabled(editorEnabled); }
     if (m_newCalCheck)         { m_newCalCheck->setEnabled(editorEnabled); }
-    if (m_autoCalibrateCheck)  { m_autoCalibrateCheck->setEnabled(editorEnabled); }
-    if (m_autoCalPanel)        { m_autoCalPanel->setEnabled(editorEnabled); }
+    if (m_calPanel)            { m_calPanel->setEnabled(editorEnabled); }
     // Model-less proxy: placeholder rides the same gate as the live editor.
     if (m_placeholderLabel)    { m_placeholderLabel->setEnabled(editorEnabled); }
 
     for (int n = 0; n < kPaBandCount; ++n) {
         if (m_gainSpins[n])        { m_gainSpins[n]->setEnabled(editorEnabled); }
-        if (m_maxPowerSpins[n])    { m_maxPowerSpins[n]->setEnabled(editorEnabled); }
-        if (m_useMaxPowerChecks[n]) { m_useMaxPowerChecks[n]->setEnabled(editorEnabled); }
-        for (int step = 0; step < kAutoCalDriveSteps; ++step) {
+        for (int step = 0; step < kDriveSteps; ++step) {
             if (m_adjustSpins[n][step]) {
                 m_adjustSpins[n][step]->setEnabled(editorEnabled);
             }
@@ -1421,22 +1155,11 @@ void PaGainByBandPage::applyCapabilityVisibility(const BoardCapabilities& caps)
         m_psWarning->setVisible(caps.hasPureSignal);
     }
 
-    // ── Auto-PA-Calibrate checkbox visibility (D3) ───────────────────────
     // From Thetis setup.cs:19920 [v2.10.3.15] //N1GP G2E added:
     //   chkAutoPACalibrate.Visible = false;  (in ANAN_G2E case)
     // G2E sets allowsAutoPaCalibrate=false; all other boards default true.
-    // The auto-cal sub-panel inherits visibility from the checkbox.
-    if (m_autoCalibrateCheck) {
-        m_autoCalibrateCheck->setVisible(caps.allowsAutoPaCalibrate);
-    }
-    if (m_autoCalPanel) {
-        // Sub-panel hides when auto-calibrate is not available. If the
-        // checkbox is hidden, the panel must also be hidden regardless of
-        // its internal state machine (which manages show/hide during a live
-        // calibration sweep on supporting boards).
-        if (!caps.allowsAutoPaCalibrate) {
-            m_autoCalPanel->setVisible(false);
-        }
+    if (m_calPanel) {
+        m_calPanel->setVisible(caps.allowsAutoPaCalibrate && calibrationAllowedHere());
     }
 
     // ── Bypass ANAN PA Settings checkbox visibility (D4) ────────────────
@@ -1453,7 +1176,7 @@ void PaGainByBandPage::applyCapabilityVisibility(const BoardCapabilities& caps)
     // the user-facing UI surface lands with PureSignal in 3M-4.
     // (Field caps.hasStepAttenuatorCal is still consulted by other components.)
 
-    applyPaGates();
+    applyPaSettingsGate();
 }
 
 #ifdef NEREUS_BUILD_TESTS
@@ -1547,9 +1270,6 @@ void PaGainByBandPage::loadProfileIntoUi(const PaProfile& profile)
     }
 
     m_updatingFromProfile = false;
-
-    // Per-band watt targets for the nine trim points (Use Max decides).
-    refreshAdjustTargets();
 
     // Mirrors Thetis updatePAControls at setup.cs:22884-22905 [v2.10.3.13]:
     // group title rewrites to "<profile> - PA Gain By Band (dB)" so the user
@@ -1809,6 +1529,137 @@ void PaGainByBandPage::onResetDefaults()
     loadProfileIntoUi(reset);
 }
 
+QList<Band> PaGainByBandPage::differingBands(const PaProfile& source, const PaProfile& target)
+{
+    QList<Band> bands;
+    for (int n = 0; n < kPaBandCount; ++n) {
+        const Band b = static_cast<Band>(n);
+        if (!source.bandRowEquals(target, b)) {
+            bands.append(b);
+        }
+    }
+    return bands;
+}
+
+void PaGainByBandPage::onCopyBands()
+{
+    if (!m_paProfileManager || !m_profileCombo) { return; }
+    const PaProfile* active = m_paProfileManager->activeProfile();
+    if (!active) { return; }
+    const QString activeName = m_paProfileManager->activeProfileName();
+
+    // The sources are the profiles the list shows, less the active one.
+    QStringList sources;
+    for (int i = 0; i < m_profileCombo->count(); ++i) {
+        const QString name = m_profileCombo->itemText(i);
+        if (name != activeName && m_paProfileManager->profileByName(name)) {
+            sources << name;
+        }
+    }
+
+    QString sourceName;
+    QList<Band> bands;
+#ifdef NEREUS_BUILD_TESTS
+    if (m_hasCopyBandsAnswerForTest) {
+        m_hasCopyBandsAnswerForTest = false;
+        sourceName = m_copyBandsSourceForTest;
+        bands = m_copyBandsForTest;
+    } else
+#endif
+    {
+        if (sources.isEmpty()) {
+            QMessageBox::information(this, tr("Copy Bands"),
+                                     tr("There is no other profile to copy from."));
+            return;
+        }
+
+        QDialog dialog(this);
+        dialog.setWindowTitle(tr("Copy Bands"));
+        auto* layout = new QVBoxLayout(&dialog);
+        auto* intro = new QLabel(
+            tr("Copy each ticked band's row (gain, drive-step adjusts, max power) "
+               "from the chosen profile into %1. Bands whose row differs start "
+               "ticked.").arg(activeName),
+            &dialog);
+        intro->setWordWrap(true);
+        layout->addWidget(intro);
+
+        auto* form = new QFormLayout;
+        auto* sourceCombo = new QComboBox(&dialog);
+        sourceCombo->addItems(sources);
+        form->addRow(tr("From profile:"), sourceCombo);
+        layout->addLayout(form);
+
+        constexpr int kColumns = 7;
+        auto* grid = new QGridLayout;
+        std::array<QCheckBox*, kPaBandCount> checks{};
+        for (int n = 0; n < kPaBandCount; ++n) {
+            checks[n] = new QCheckBox(bandLabel(static_cast<Band>(n)), &dialog);
+            grid->addWidget(checks[n], n / kColumns, n % kColumns);
+        }
+        layout->addLayout(grid);
+
+        auto* buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel,
+                                             &dialog);
+        QPushButton* okButton = buttons->button(QDialogButtonBox::Ok);
+        okButton->setText(tr("Copy"));
+        layout->addWidget(buttons);
+        connect(buttons, &QDialogButtonBox::accepted, &dialog, &QDialog::accept);
+        connect(buttons, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
+
+        auto updateOk = [&checks, okButton]() {
+            bool any = false;
+            for (QCheckBox* check : checks) {
+                any = any || check->isChecked();
+            }
+            okButton->setEnabled(any);
+        };
+        auto tickDiffering = [this, &checks, sourceCombo, active, updateOk]() {
+            const PaProfile* source =
+                m_paProfileManager->profileByName(sourceCombo->currentText());
+            const QList<Band> differing =
+                source ? differingBands(*source, *active) : QList<Band>{};
+            for (int n = 0; n < kPaBandCount; ++n) {
+                checks[n]->setChecked(differing.contains(static_cast<Band>(n)));
+            }
+            updateOk();
+        };
+        for (QCheckBox* check : checks) {
+            connect(check, &QCheckBox::toggled, &dialog, updateOk);
+        }
+        connect(sourceCombo, &QComboBox::currentTextChanged, &dialog, tickDiffering);
+        tickDiffering();
+
+        if (dialog.exec() != QDialog::Accepted) {
+            return;
+        }
+        sourceName = sourceCombo->currentText();
+        for (int n = 0; n < kPaBandCount; ++n) {
+            if (checks[n]->isChecked()) {
+                bands.append(static_cast<Band>(n));
+            }
+        }
+    }
+
+    // The dialog was modal: the radio may have gone on the air, or the
+    // active profile changed, meanwhile.
+    if (m_onAir) { return; }
+    active = m_paProfileManager->activeProfile();
+    const PaProfile* source = m_paProfileManager->profileByName(sourceName);
+    if (!active || !source || sourceName == activeName || bands.isEmpty()) {
+        return;
+    }
+    PaProfile merged = *active;
+    for (Band b : bands) {
+        if (isPaEditableBand(b)) {
+            merged.copyBandFrom(*source, b);
+        }
+    }
+    m_paProfileManager->saveProfile(activeName, merged);
+    loadProfileIntoUi(merged);
+    warnIfProfileDiverged();
+}
+
 void PaGainByBandPage::onGainChanged(Band band, double value)
 {
     if (m_updatingFromProfile || !m_paProfileManager) { return; }
@@ -1854,45 +1705,6 @@ void PaGainByBandPage::applyEditOnAir(Band band, bool adjust, int step)
     }
 }
 
-void PaGainByBandPage::applyCeilingEditOnAir(Band band)
-{
-    RadioModel* const radio = model();
-    if (radio && radio->ownsLocalDsp() && radio->paOnAirNow()
-        && static_cast<int>(band) == radio->paOnAirBandIndex()) {
-        radio->applyPaEditOnAir(RadioModel::PaProfileAction::SetMaxPower, -1);
-    }
-}
-
-void PaGainByBandPage::refreshAdjustTargets()
-{
-    const PaProfile* active =
-        m_paProfileManager ? m_paProfileManager->activeProfile() : nullptr;
-    if (!active) { return; }
-
-    for (int n = 0; n < kPaBandCount; ++n) {
-        const Band band = static_cast<Band>(n);
-        const double maxW = static_cast<double>(active->getMaxPower(band));
-        const bool useMax = active->getMaxPowerUse(band) && maxW > 0.5;
-        for (int step = 0; step < kColAdjustCount; ++step) {
-            QDoubleSpinBox* spin = m_adjustSpins[n][step];
-            if (!spin) { continue; }
-            const int pct = (step + 1) * 10;
-            spin->setToolTip(
-                useMax
-                    ? tr("Trim at %1% of %2's %3 W max (%4 W). "
-                         "Positive adds output, negative reduces it.")
-                          .arg(pct)
-                          .arg(bandLabel(band))
-                          .arg(maxW, 0, 'f', 0)
-                          .arg(pct * maxW / 100.0, 0, 'f', 1)
-                    : tr("Trim at %1% of the 0-100 drive scale for %2. "
-                         "Positive adds output, negative reduces it.")
-                          .arg(pct)
-                          .arg(bandLabel(band)));
-        }
-    }
-}
-
 void PaGainByBandPage::onMaxPowerChanged(Band band, double watts)
 {
     if (m_updatingFromProfile || !m_paProfileManager) { return; }
@@ -1903,9 +1715,6 @@ void PaGainByBandPage::onMaxPowerChanged(Band band, double watts)
     PaProfile mutated = *active;
     mutated.setMaxPower(band, static_cast<float>(watts));
     m_paProfileManager->saveProfile(active->name(), mutated);
-    applyCeilingEditOnAir(band);
-    refreshAdjustTargets();
-    updateAutoCalTargets();
 }
 
 void PaGainByBandPage::onUseMaxPowerToggled(Band band, bool use)
@@ -1918,1208 +1727,324 @@ void PaGainByBandPage::onUseMaxPowerToggled(Band band, bool use)
     PaProfile mutated = *active;
     mutated.setMaxPowerUse(band, use);
     m_paProfileManager->saveProfile(active->name(), mutated);
-    applyCeilingEditOnAir(band);
-    refreshAdjustTargets();
-    updateAutoCalTargets();
 }
 
-// ── Phase 7 of #167: auto-cal sweep state machine ────────────────────────────
-//
-// Mirrors Thetis CalibratePAGain at console.cs:10228-10387 [v2.10.3.13]
-// + chkAutoPACalibrate_CheckedChanged at setup.cs:15683-15698 [v2.10.3.13]
-// (panel toggle) + btnPAGainCalibration_Click at setup.cs:9743-9809
-// [v2.10.3.13] (sweep start).  Thetis runs the loop on a dedicated worker
-// thread (Thread.Sleep blocks the main UI); NereusSDR drives the same
-// logic from the GUI thread via QTimer dispatch + RadioStatus signal so
-// the audio callback / WDSP threads are never blocked.
-//
-// Important: the underlying TUNE / MOX wire-up runs through TransmitModel.
-// The state machine here does NOT directly manipulate the radio — it
-// simply ticks the cursor across (band, drive-step) pairs as readings
-// land via onFwdPowerSample.  Phase 7 leaves the actual TUNE engagement
-// "passive" (the user is expected to be tuned into a dummy load via the
-// existing TUNE button before checking chkAutoPACalibrate); a follow-up
-// will add full Thetis-style automatic MOX engagement once the HL2
-// ATT/filter audit closes (3M-2 prerequisite).
-
 // ---------------------------------------------------------------------------
-// Auto-cal: HF-only band list. Mirrors Thetis console.cs:10269 [v2.10.3.13]:
-//   Band[] bands = { B160M, B80M, B60M, B40M, B30M, B20M, B17M, B15M, B12M,
-//                    B10M, B6M };
-// VHF / GEN / WWV / XVTR are NOT included — Thetis does not iterate them.
+// PA gain calibration panel. The Core's PaGainCalibrationService runs the
+// calibration; this panel ticks bands, confirms the load, answers Go, Skip
+// and Stop, and shows progress and per-band results. The band ticks stand
+// for Thetis's chkPA160..chkPA6 (setup.designer.cs:49094-49299
+// [v2.10.3.15]).
 namespace {
 
-constexpr std::array<Band, 11> kAutoCalHfBands = {
+using CalState = PaGainCalibrationRun::State;
+using CalStatus = PaGainCalibrationRun::BandStatus;
+
+constexpr std::array<Band, PaGainByBandPage::kCalBandCount> kCalBands = {
     Band::Band160m, Band::Band80m, Band::Band60m, Band::Band40m,
     Band::Band30m,  Band::Band20m, Band::Band17m, Band::Band15m,
     Band::Band12m,  Band::Band10m, Band::Band6m,
 };
 
+enum CalColumn { kCalColBand, kCalColStatus, kCalColGainBefore, kCalColGainAfter, kCalColWatts, kCalColCount };
+
+QString calStatusText(const PaGainCalibrationRun::BandResult& r)
+{
+    switch (r.status) {
+        case CalStatus::Pending:         return QObject::tr("Pending");
+        case CalStatus::Complete:        return QObject::tr("Complete");
+        case CalStatus::OutsideTolerance: return QObject::tr("Outside tolerance");
+        case CalStatus::HeadroomReached: return QObject::tr("Headroom reached");
+        case CalStatus::Skipped:         return QObject::tr("Skipped");
+        case CalStatus::Stopped:         return r.stopReason;
+        case CalStatus::NotReached:      return QObject::tr("Not reached");
+    }
+    return {};
+}
+
+} // namespace
+
+void PaGainByBandPage::buildCalibrationPanel()
+{
+    m_calPanel = new QGroupBox(tr("PA Gain Calibration"), this);
+    m_calPanel->setObjectName(QStringLiteral("paGainCalibrationPanel"));
+    auto* column = new QVBoxLayout(m_calPanel);
+
+    auto* intro = new QLabel(tr(
+        "Keys TUNE on each ticked band into a dummy load, from low to high power: "
+        "each 10 W drive step first, then Max Power after a second Go. Each step is "
+        "keyed again until it reads right. Results go into a new copy of the active "
+        "PA profile."), m_calPanel);
+    intro->setWordWrap(true);
+    column->addWidget(intro);
+
+    // Two rows: the eleven bands in one row are wider than the page in an
+    // 820 px Setup window.
+    constexpr int kBandsPerRow = 6;
+    auto* bandGrid = new QGridLayout();
+    for (size_t i = 0; i < kCalBands.size(); ++i) {
+        auto* check = new QCheckBox(bandLabel(kCalBands[i]), m_calPanel);
+        // 6 m is left out until its Max Power is known on the bench.
+        check->setChecked(kCalBands[i] != Band::Band6m);
+        m_calBandChecks[i] = check;
+        bandGrid->addWidget(check, int(i) / kBandsPerRow, int(i) % kBandsPerRow);
+    }
+    bandGrid->setColumnStretch(kBandsPerRow, 1);
+    column->addLayout(bandGrid);
+
+    auto* buttonRow = new QHBoxLayout();
+    m_calStartButton = new QPushButton(tr("Start"), m_calPanel);
+    m_calGoButton = new QPushButton(tr("Go"), m_calPanel);
+    m_calSkipButton = new QPushButton(tr("Skip band"), m_calPanel);
+    m_calStopButton = new QPushButton(tr("Stop"), m_calPanel);
+    m_calStopButton->setShortcut(QKeySequence(Qt::Key_Escape));
+    m_calStopButton->setToolTip(tr("Unkey and stop the calibration (Esc)."));
+    for (QPushButton* b : {m_calStartButton, m_calGoButton, m_calSkipButton, m_calStopButton}) {
+        buttonRow->addWidget(b);
+    }
+    buttonRow->addStretch(1);
+    column->addLayout(buttonRow);
+
+    m_calPromptLabel = new QLabel(m_calPanel);
+    m_calPromptLabel->setWordWrap(true);
+    column->addWidget(m_calPromptLabel);
+
+    m_calProgressLabel = new QLabel(m_calPanel);
+    m_calProgressLabel->setStyleSheet(QStringLiteral(
+        "QLabel { color: %1; }").arg(Style::kTextScale));
+    column->addWidget(m_calProgressLabel);
+
+    auto* keepRow = new QHBoxLayout();
+    m_calKeepButton = new QPushButton(tr("Keep calibration profile"), m_calPanel);
+    m_calRevertButton = new QPushButton(tr("Revert to previous profile"), m_calPanel);
+    keepRow->addWidget(m_calKeepButton);
+    keepRow->addWidget(m_calRevertButton);
+    keepRow->addStretch(1);
+    column->addLayout(keepRow);
+
+    m_calResultTable = new QTableWidget(0, kCalColCount, m_calPanel);
+    m_calResultTable->setHorizontalHeaderLabels({tr("Band"), tr("Status"), tr("Gain before (dB)"),
+                                                 tr("Gain after (dB)"), tr("Full drive (W)")});
+    m_calResultTable->verticalHeader()->setVisible(false);
+    m_calResultTable->horizontalHeader()->setStretchLastSection(true);
+    m_calResultTable->setEditTriggers(QAbstractItemView::NoEditTriggers);
+    column->addWidget(m_calResultTable);
+
+    contentLayout()->insertWidget(contentLayout()->count() - 1, m_calPanel);
+
+    connect(m_calStartButton, &QPushButton::clicked, this, &PaGainByBandPage::onCalStart);
+    connect(m_calGoButton, &QPushButton::clicked, this, [this]() {
+        // Disabled until the call returns, so a second press cannot key twice.
+        m_calGoButton->setEnabled(false);
+        requestCalibration(&RadioModel::requestPaGainCalibrationGo);
+    });
+    connect(m_calSkipButton, &QPushButton::clicked, this, [this]() {
+        requestCalibration(&RadioModel::requestPaGainCalibrationSkip);
+    });
+    connect(m_calStopButton, &QPushButton::clicked, this, [this]() {
+        requestCalibration(&RadioModel::requestPaGainCalibrationStop);
+    });
+    connect(m_calKeepButton, &QPushButton::clicked, this, [this]() {
+        requestCalibration([](RadioModel& radio) { radio.answerPaGainCalibrationKeep(true); });
+    });
+    connect(m_calRevertButton, &QPushButton::clicked, this, [this]() {
+        requestCalibration([](RadioModel& radio) { radio.answerPaGainCalibrationKeep(false); });
+    });
+
+    RadioModel* radio = model();
+    const bool boardAllows = radio ? radio->boardCapabilities().allowsAutoPaCalibrate : true;
+    m_calPanel->setVisible(boardAllows && calibrationAllowedHere());
+    refreshCalUi();
+}
+
+bool PaGainByBandPage::calibrationAllowedHere()
+{
+    RadioModel* radio = model();
+    return radio == nullptr || PaGainCalibrationService::radioRefusal(*radio).isEmpty();
+}
+
+void PaGainByBandPage::requestCalibration(const std::function<void(RadioModel&)>& request)
+{
+    if (RadioModel* radio = model()) {
+        request(*radio);
+    }
+    refreshCalUi();
+}
+
+QVector<Band> PaGainByBandPage::tickedCalBands() const
+{
+    QVector<Band> bands;
+    for (size_t i = 0; i < kCalBands.size(); ++i) {
+        if (m_calBandChecks[i] && m_calBandChecks[i]->isChecked()) {
+            bands.append(kCalBands[i]);
+        }
+    }
+    return bands;
+}
+
+bool PaGainByBandPage::confirmCalibrationLoad()
+{
 #ifdef NEREUS_BUILD_TESTS
-// True if `b` is an HF band the auto-cal sweep iterates over. Only the
-// test-only sweep driver below reads it.
-bool isAutoCalBand(Band b) noexcept
-{
-    for (Band hf : kAutoCalHfBands) {
-        if (hf == b) { return true; }
+    if (m_loadConfirmForTest.has_value()) {
+        const bool confirmed = *m_loadConfirmForTest;
+        m_loadConfirmForTest.reset();
+        return confirmed;
     }
-    return false;
-}
 #endif
-
-// Default per-band max-watts ceiling per HPSDRModel for the safety check.
-// From Thetis console.cs:10270 [v2.10.3.13]:
-//   int[] max_pwr = { 100, 100, 100, 100, 100, 100, 100, 100, 75, 75, 75 };
-// NereusSDR uses 200 W on HF for ANAN8000D-class radios (matches the
-// PaProfile factory max-power column from clsHardwareSpecific.cs), 100 W
-// otherwise.  6m falls to 75 W (per Thetis, plus 8000DLE bench tests).
-double defaultMaxWattsForModelBand(HPSDRModel model, Band band) noexcept
-{
-    const bool is6m = (band == Band::Band6m);
-    switch (model) {
-        case HPSDRModel::ANAN8000D:    return is6m ? 75.0 : 200.0;
-        case HPSDRModel::ANAN_G2:       return is6m ? 75.0 : 100.0;
-        case HPSDRModel::ANAN_G2_1K:    return is6m ? 75.0 : 100.0;
-        default:                        return is6m ? 75.0 : 100.0;
-    }
+    QMessageBox box(QMessageBox::Warning, tr("PA Gain Calibration"),
+                    tr("The radio will transmit at full power on each ticked band.\n\n"
+                       "Connect a dummy load rated for the radio's full power to the "
+                       "antenna port in use, then press OK."),
+                    QMessageBox::Ok | QMessageBox::Cancel, this);
+    box.setDefaultButton(QMessageBox::Cancel);
+    return box.exec() == QMessageBox::Ok;
 }
 
-// Watts -> dBm (Thetis console.cs:46645 WattsTodBm() helper inline form).
-// dBm = 10 * log10(watts * 1000)
-double wattsToDbm(double watts) noexcept
+void PaGainByBandPage::onCalStart()
 {
-    if (watts <= 0.0) { return -1000.0; }  // sentinel: "very small"
-    return 10.0 * std::log10(watts * 1000.0);
-}
-
-// Settle delay between drive-step changes (ms).  Thetis on_time = 2500 ms;
-// NereusSDR uses 200 ms because (a) the user has already TUNE'd into a
-// dummy load, so the radio's settled before the sweep starts, and (b)
-// the QTimer + GUI thread responsiveness makes a faster cadence feasible.
-// Tests can drive readings synchronously via simulateBandFwdReadingForTest.
-constexpr int kAutoCalSettleMs = 200;
-
-}  // namespace
-
-// ---------------------------------------------------------------------------
-// Per-band PA Gain auto-calibration (2026-11-17)
-//
-// One band at a time. Start keys TUNE into a dummy load, reads the radio's
-// forward power, and trims that band's BASE Gain until the output sits within
-// -1 W / +2 W of Max W (capped at 100 W), then unkeys. The nine 10 % trim
-// cells stay manual and are not touched. Thetis's CalibratePAGain does the
-// same base-gain correction per band (console.cs:10228-10387 [v2.10.3.13]);
-// this port keeps the operator's dummy-load confirmation, uses the existing
-// TUNE path and restores the drive state afterwards.
-// ---------------------------------------------------------------------------
-
-namespace {
-constexpr int    kAutoCalMaxTries     = 8;      // gain corrections per run
-constexpr int    kAutoCalRetuneWaitMs = 1500;   // after a band change
-constexpr int    kAutoCalKeySettleMs  = 2000;   // after keying TUNE
-constexpr int    kAutoCalStepWaitMs   = 1000;   // between corrections
-constexpr double kAutoCalMaxTargetW   = 100.0;  // never calibrate above 100 W
-constexpr double kAutoCalUnderW       = 1.0;    // -1 W
-constexpr double kAutoCalOverW        = 2.0;    // +2 W
-constexpr double kAutoCalGainMin      = 38.8;   // the Gain spin's floor
-constexpr double kAutoCalGainMax      = 100.0;
-
-// The WaveNode helper's endpoint: its four-char id first, then its name.
-MmioEndpoint* waveNodeEndpointForCal()
-{
-    ExternalVariableEngine& engine = ExternalVariableEngine::instance();
-    if (MmioEndpoint* endpoint = engine.endpointByFourChar(QStringLiteral("Zjjg"))) {
-        return endpoint;
-    }
-    for (MmioEndpoint* endpoint : engine.endpoints()) {
-        if (endpoint
-            && endpoint->name().contains(QStringLiteral("WaveNode"),
-                                         Qt::CaseInsensitive)) {
-            return endpoint;
-        }
-    }
-    return nullptr;
-}
-}  // namespace
-
-double PaGainByBandPage::readAutoCalForwardWatts()
-{
-    if (m_autoCalSource <= 0) {
-        return model() ? model()->radioStatus().forwardPowerWatts() : 0.0;
-    }
-    if (MmioEndpoint* endpoint = waveNodeEndpointForCal()) {
-        const QVariant value = endpoint->valueForName(
-            QStringLiteral("fwdpwr%1").arg(m_autoCalSource));
-        if (value.isValid()) { return value.toDouble(); }
-    }
-    return 0.0;
-}
-
-double PaGainByBandPage::readAutoCalReflectedWatts()
-{
-    if (m_autoCalSource <= 0) {
-        return model() ? model()->radioStatus().reflectedPowerWatts() : 0.0;
-    }
-    if (MmioEndpoint* endpoint = waveNodeEndpointForCal()) {
-        const QVariant value = endpoint->valueForName(
-            QStringLiteral("refpwr%1").arg(m_autoCalSource));
-        if (value.isValid()) { return value.toDouble(); }
-    }
-    return 0.0;
-}
-
-Band PaGainByBandPage::selectedAutoCalBand() const
-{
-    if (m_autoCalBandCombo) {
-        return static_cast<Band>(m_autoCalBandCombo->currentData().toInt());
-    }
-    return m_autoCalBand;
-}
-
-void PaGainByBandPage::updateAutoCalTargets()
-{
-    if (!m_autoCalBandCombo || !m_autoCalTargetLabel || !m_autoCalStatusLabel
-        || !m_autoCalStartButton || !m_autoCalConfirm) {
+    RadioModel* radio = model();
+    if (radio == nullptr) {
         return;
     }
+    const QVector<Band> bands = tickedCalBands();
+    if (bands.isEmpty()) {
+        m_calMessage = tr("Tick at least one band to calibrate.");
+        refreshCalUi();
+        return;
+    }
+    if (!confirmCalibrationLoad()) {
+        return;
+    }
+    m_calMessage = radio->requestStartPaGainCalibration(bands);
+    refreshCalUi();
+}
 
-    const Band band = selectedAutoCalBand();
-    m_autoCalBand = band;
-    m_autoCalCurrentBand = band;
+void PaGainByBandPage::refreshCalUi()
+{
+    if (m_calPanel == nullptr) {
+        return;
+    }
+    RadioModel* radio = model();
+    const PaGainCalibrationRun* run = radio ? radio->paGainCalibrationRun() : nullptr;
+    const CalState state = run ? run->state() : CalState::Idle;
+    const bool active = run && run->isActive();
+    const bool prompt = state == CalState::AwaitSteps || state == CalState::AwaitFull;
+    const bool keying = state == CalState::StepsKeying || state == CalState::FullKeying;
+    const bool askKeep = state == CalState::AskKeep;
 
-    double maxWatts = 0.0;
-    bool useMax = false;
-    if (m_paProfileManager) {
-        if (const PaProfile* profile = m_paProfileManager->activeProfile()) {
-            useMax = profile->getMaxPowerUse(band);
-            maxWatts = static_cast<double>(profile->getMaxPower(band));
+    for (QCheckBox* check : m_calBandChecks) {
+        if (check) {
+            check->setEnabled(!active);
         }
     }
-    const bool capped = maxWatts > kAutoCalMaxTargetW;
-    if (capped) { maxWatts = kAutoCalMaxTargetW; }
-    // Never blank: no Max W (or Use Max off) targets the 100 W limit.
-    const bool haveBandMax = useMax && maxWatts > 0.5;
-    const double bandTarget = haveBandMax ? maxWatts : kAutoCalMaxTargetW;
-    const bool linear = m_autoCalLinearPoint >= 0;
-    const int linearPercent = linear ? (m_autoCalLinearPoint + 1) * 10 : 100;
-    const double shownTarget =
-        linear ? linearPercent * bandTarget / 100.0 : bandTarget;
-    m_autoCalTargetWatts = shownTarget;
+    m_calStartButton->setEnabled(radio != nullptr && !active);
+    m_calGoButton->setEnabled(prompt);
+    m_calSkipButton->setEnabled(prompt);
+    m_calStopButton->setEnabled(prompt || keying);
+    m_calKeepButton->setVisible(askKeep);
+    m_calRevertButton->setVisible(askKeep);
 
-    if (linear) {
-        m_autoCalTargetLabel->setText(
-            QStringLiteral("%1 W (%2 % of Max W)")
-                .arg(shownTarget, 0, 'f', 1).arg(linearPercent));
-    } else {
-        m_autoCalTargetLabel->setText(
-            haveBandMax
-                ? QStringLiteral("%1 W (Max W%2)")
-                      .arg(shownTarget, 0, 'f', 0)
-                      .arg(capped ? QStringLiteral(", capped") : QString())
-                : QStringLiteral("100 W (limit, no Max W)"));
-    }
-
-    // The panel's manual control follows the selected band.
-    if (m_autoCalGainSpin && m_paProfileManager) {
-        if (const PaProfile* profile = m_paProfileManager->activeProfile()) {
-            m_autoCalUpdatingGain = true;
-            m_autoCalGainSpin->setValue(
-                profile->getGainForBand(band, /*driveValue=*/-1));
-            m_autoCalUpdatingGain = false;
-        }
-    }
-
-    const bool ready = m_autoCalConfirm->isChecked() && !m_autoCalRunning;
-    m_autoCalStartButton->setEnabled(ready);
-    if (m_autoCalRunning) { return; }
-
+    const QString band = run ? bandLabel(run->currentBand()) : QString();
+    const QString reason = run ? run->message() : QString();
     QString text;
-    if (!m_autoCalConfirm->isChecked()) {
-        text = QStringLiteral("Confirm the dummy load to enable Measure.");
+    switch (state) {
+        case CalState::Idle:
+            text = m_calMessage;
+            break;
+        case CalState::AwaitSteps:
+            text = tr("%1: drive steps. Press Go to key TUNE from 10 W up to the last step "
+                      "below Max Power, or Skip band to leave this band out.").arg(band);
+            break;
+        case CalState::AwaitFull:
+            text = tr("%1: full power. Press Go to key TUNE at %2 W, or Skip band to leave "
+                      "this band out; its PA gain values are written only after this step.")
+                       .arg(band).arg(run->targetWatts());
+            break;
+        case CalState::StepsKeying:
+        case CalState::FullKeying:
+            text = tr("%1: keyed. Press Stop or Esc to unkey.").arg(band);
+            break;
+        case CalState::AskKeep:
+            text = tr("%1\nKeep the calibration profile active, or go back to the previous "
+                      "profile? The calibration profile stays in the list either way.")
+                       .arg(reason);
+            break;
+        case CalState::Done:
+            text = reason.isEmpty() ? tr("Calibration finished.") : reason;
+            break;
+    }
+    if (prompt && !reason.isEmpty()) {
+        text = reason + QLatin1Char('\n') + text;
+    }
+    m_calPromptLabel->setText(text);
+
+    if (keying && run) {
+        const QString phase = state == CalState::FullKeying ? tr("full power") : tr("drive steps");
+        m_calProgressLabel->setText(
+            tr("%1 | %2 | target %3 W | forward %4 W | SWR %5 | reading %6")
+                .arg(band, phase)
+                .arg(run->targetWatts())
+                .arg(run->liveForwardWatts(), 0, 'f', 1)
+                .arg(run->liveSwr(), 0, 'f', 2)
+                .arg(run->readingCount() + 1));
     } else {
-        const QString source = m_autoCalSource <= 0
-            ? QStringLiteral("radio FWD")
-            : QStringLiteral("WaveNode PWR%1").arg(m_autoCalSource);
-        double tolUnder = kAutoCalUnderW;
-        double tolOver = kAutoCalOverW;
-        autoCalTolerance(&tolUnder, &tolOver);
-        const QString tolText = (tolUnder == tolOver)
-            ? QStringLiteral("+/- %1 W").arg(tolUnder, 0, 'f', 1)
-            : QStringLiteral("-%1/+%2 W")
-                  .arg(tolUnder, 0, 'f', 0).arg(tolOver, 0, 'f', 0);
-        text = QStringLiteral("Ready: %1, target %2 W%3 on %4, tol %5.")
-                   .arg(bandLabel(band))
-                   .arg(shownTarget, 0, 'f', 0)
-                   .arg(haveBandMax ? QStringLiteral(" (Max W)")
-                                    : QStringLiteral(" (limit)"))
-                   .arg(source)
-                   .arg(tolText);
-    }
-    m_autoCalStatusLabel->setText(text);
-    m_autoCalStatusLabel->setStyleSheet(
-        QStringLiteral("QLabel { color: %1; font-style: italic; }")
-            .arg(Style::kTextScale));
-}
-
-void PaGainByBandPage::onAutoCalibrateToggled(bool checked)
-{
-    if (m_autoCalProgrammaticToggle) {
-        if (m_autoCalPanel) { m_autoCalPanel->setVisible(false); }
-        return;
+        m_calProgressLabel->clear();
     }
 
-    if (m_autoCalPanel) { m_autoCalPanel->setVisible(checked); }
-    if (m_autoCalWatchdog) {
-        if (checked) {
-            m_autoCalWatchdog->start();
-        } else {
-            // Closing the panel must not leave a TUNE it started on.
-            if (m_autoCalTuneButton && m_autoCalTuneButton->isChecked()) {
-                if (RadioModel* const radio = model()) {
-                    radio->setTune(false);
-                }
-                m_autoCalTuneUpdating = true;
-                m_autoCalTuneButton->setChecked(false);
-                m_autoCalTuneUpdating = false;
+    QList<QStringList> rows;
+    if (run && state != CalState::Idle) {
+        for (const auto& r : run->results()) {
+            QString status = calStatusText(r);
+            if (r.status == CalStatus::HeadroomReached) {
+                status += QStringLiteral(" (%1 W)").arg(r.fullDriveWatts, 0, 'f', 1);
             }
-            m_autoCalWatchdog->stop();
-            m_autoCalKeyClock.invalidate();
-            restoreAutoCalDrive();
+            rows.append(QStringList{
+                bandLabel(r.band), status,
+                QString::number(double(r.gainBefore), 'f', 2),
+                QString::number(double(r.gainAfter), 'f', 2),
+                r.fullDriveWatts > 0.0 ? QString::number(r.fullDriveWatts, 'f', 1) : QString()});
         }
     }
-    if (checked) {
-        // Open on the band the radio is transmitting on, so a Max W set on
-        // that band is the target. The operator may change it afterwards.
-        if (m_autoCalBandCombo && model()) {
-            if (SliceModel* const tx = model()->txBoundSlice()) {
-                const int idx = m_autoCalBandCombo->findData(
-                    static_cast<int>(tx->band()));
-                if (idx >= 0
-                    && m_autoCalBandCombo->currentIndex() != idx) {
-                    const QSignalBlocker block(m_autoCalBandCombo);
-                    m_autoCalBandCombo->setCurrentIndex(idx);
-                }
-            }
-        }
-        if (!m_autoCalRunning) {
-            m_autoCalState = AutoCalState::Idle;
-            if (m_autoCalProgressBar) { m_autoCalProgressBar->setValue(0); }
-            updateAutoCalTargets();
-        }
-    } else {
-        // Hiding the panel also drops any suggestion; nothing is keyed.
-        stopAutoCal();
-    }
-}
-
-void PaGainByBandPage::startAutoCal()
-{
-    // MEASURE ONLY. The operator holds TUNE/MOX on a dummy load. This sets the
-    // drive to 100 % so the reading is the Max W / 100 W setpoint, reads the
-    // selected source, restores the operator's drive, and suggests a base-Gain
-    // correction. Nothing keys, changes band or loops.
-    RadioModel* const radio = model();
-    const PaProfile* profile =
-        m_paProfileManager ? m_paProfileManager->activeProfile() : nullptr;
-    if (!radio || !profile || !m_autoCalConfirm
-        || !m_autoCalConfirm->isChecked()) {
-        return;
-    }
-
-    const Band band = selectedAutoCalBand();
-    SliceModel* const txSlice = radio->txBoundSlice();
-    if (!txSlice || txSlice->band() != band) {
-        m_autoCalStatusLabel->setText(
-            QStringLiteral("Tune the radio to %1 before measuring.")
-                .arg(bandLabel(band)));
-        m_autoCalStatusLabel->setStyleSheet(
-            QStringLiteral("QLabel { color: %1; font-style: italic; }")
-                .arg(Style::kRedBorder));
-        return;
-    }
-    if (!radio->isTune() && !radio->transmitModel().isMox()) {
-        m_autoCalStatusLabel->setText(
-            QStringLiteral("Key TUNE (dummy load), then press Measure."));
-        m_autoCalStatusLabel->setStyleSheet(
-            QStringLiteral("QLabel { color: %1; font-style: italic; }")
-                .arg(Style::kTextScale));
-        return;
-    }
-
-    const bool useMax = profile->getMaxPowerUse(band);
-    const double bandMax = static_cast<double>(profile->getMaxPower(band));
-    m_autoCalBand = band;
-    m_autoCalCurrentBand = band;
-    m_autoCalCurrentDriveStep = m_autoCalLinearPoint >= 0 ? m_autoCalLinearPoint : 0;
-
-    const bool linear = m_autoCalLinearPoint >= 0;
-    const int percent = linear ? (m_autoCalLinearPoint + 1) * 10 : 100;
-    const double maxW = (useMax && bandMax > 0.5)
-        ? std::min(bandMax, kAutoCalMaxTargetW) : kAutoCalMaxTargetW;
-    m_autoCalTargetWatts = linear
-        ? percent * maxW / 100.0
-        : maxW;
-    m_autoCalHasSuggestion = false;
-    m_autoCalInTolerance = false;
-    m_autoCalApplyButton->setEnabled(false);
-
-    // Snapshot the operator's drive once; repeated Measure keeps the 100 %
-    // drive and the original snapshot until Apply/Clear/close restores it.
-    TransmitModel& tx = radio->transmitModel();
-    if (!m_autoCalSavedValid) {
-        m_autoCalSavedPower = tx.power();
-        m_autoCalSavedTunePower = tx.tunePowerForBand(band);
-        m_autoCalSavedTuneSource = static_cast<int>(tx.tuneDrivePowerSource());
-        m_autoCalSavedPowerLimit = tx.limitPowerForBand(band);
-        m_autoCalSavedTuneLimit = tx.limitTunePowerForBand(band);
-        m_autoCalSavedBand = band;
-        m_autoCalSavedValid = true;
-    }
-
-    // A slider limit below 100 % would clamp the reading below Max W, so
-    // lift both limits for the measurement and put them back afterwards.
-    tx.setPowerLimit(100);
-    tx.setTunePowerLimit(100);
-
-    switch (tx.tuneDrivePowerSource()) {
-    case DrivePowerSource::DriveSlider:
-        tx.setPower(percent);
-        break;
-    case DrivePowerSource::TuneSlider:
-        tx.setTunePowerForBand(band, percent);
-        break;
-    case DrivePowerSource::Fixed:
-        // The fixed tune value cannot be driven through the slider, so use
-        // the drive slider for this reading. The saved source and its fixed
-        // value are restored afterwards.
-        tx.setTuneDrivePowerSource(DrivePowerSource::DriveSlider);
-        tx.setPower(percent);
-        break;
-    }
-    radio->refreshDrivePower();
-    // Re-assert after the drive change: a band/power path can put the stored
-    // trackbar limits back, and they would clamp the reading below Max W.
-    tx.setPowerLimit(100);
-    tx.setTunePowerLimit(100);
-    radio->refreshDrivePower();
-    qCInfo(lcPaAutoCal) << "measure start: power" << tx.power()
-                        << "tunePower" << tx.tunePowerForBand(band)
-                        << "source" << static_cast<int>(tx.tuneDrivePowerSource())
-                        << "limits" << tx.powerLimit() << tx.tunePowerLimit();
-
-    if (!m_autoCalSettleTimer) {
-        m_autoCalSettleTimer = new QTimer(this);
-        m_autoCalSettleTimer->setSingleShot(true);
-        connect(m_autoCalSettleTimer, &QTimer::timeout,
-                this, &PaGainByBandPage::onAutoCalMeasureReady);
-    }
-    m_autoCalStatusLabel->setText(
-        QStringLiteral("Drive at %1 %% (%2 W); settling...")
-            .arg(percent)
-            .arg(m_autoCalTargetWatts, 0, 'f', 1));
-    m_autoCalStatusLabel->setStyleSheet(
-        QStringLiteral("QLabel { color: %1; font-style: italic; }")
-            .arg(Style::kTextScale));
-    m_autoCalSettleTimer->start(1500);
-}
-
-void PaGainByBandPage::onAutoCalMeasureReady()
-{
-    const double fwd = readAutoCalForwardWatts();
-    const double ref = readAutoCalReflectedWatts();
-    const Band band = m_autoCalBand;
-    const double target = m_autoCalTargetWatts;
-
-    if (RadioModel* const radio = model()) {
-        TransmitModel& tx = radio->transmitModel();
-        qCInfo(lcPaAutoCal) << "measure drive: power" << tx.power()
-                            << "tunePower" << tx.tunePowerForBand(band)
-                            << "source" << static_cast<int>(tx.tuneDrivePowerSource())
-                            << "limits" << tx.powerLimit() << tx.tunePowerLimit();
-    }
-
-    qCInfo(lcPaAutoCal) << "measure: band" << static_cast<int>(band)
-                        << "source" << m_autoCalSource
-                        << "fwd" << fwd << "ref" << ref << "target" << target;
-
-    const auto warn = [this](const QString& text) {
-        m_autoCalStatusLabel->setText(text);
-        m_autoCalStatusLabel->setStyleSheet(
-            QStringLiteral("QLabel { color: %1; font-style: italic; }")
-                .arg(Style::kRedBorder));
-    };
-    const auto info = [this](const QString& text) {
-        m_autoCalStatusLabel->setText(text);
-        m_autoCalStatusLabel->setStyleSheet(
-            QStringLiteral("QLabel { color: %1; font-style: italic; }")
-                .arg(Style::kTextScale));
-    };
-
-    if (ref > std::max(2.0, target * 0.15) || fwd > target + 10.0) {
-        warn(QStringLiteral("Refused: %1 W forward, %2 W reflected.")
-                 .arg(fwd, 0, 'f', 1).arg(ref, 0, 'f', 1));
-        return;
-    }
-    if (fwd <= 0.1) {
-        warn(QStringLiteral("No forward power from the selected source."));
-        return;
-    }
-
-    double tolUnder = kAutoCalUnderW;
-    double tolOver = kAutoCalOverW;
-    autoCalTolerance(&tolUnder, &tolOver);
-    if (fwd >= target - tolUnder && fwd <= target + tolOver) {
-        const QString tolText = (tolUnder == tolOver)
-            ? QStringLiteral("+/- %1 W").arg(tolUnder, 0, 'f', 1)
-            : QStringLiteral("-%1/+%2 W")
-                  .arg(tolUnder, 0, 'f', 0).arg(tolOver, 0, 'f', 0);
-        m_autoCalStatusLabel->setText(
-            QStringLiteral("IN TOLERANCE: %1 W (target %2 W, %3)")
-                .arg(fwd, 0, 'f', 1)
-                .arg(target, 0, 'f', 0)
-                .arg(tolText));
-        m_autoCalStatusLabel->setStyleSheet(
-            QStringLiteral("QLabel { color: %1; font-weight: bold; "
-                           "font-style: italic; }")
-                .arg(Style::kGreenText));
-        // Nothing to change, but Apply finishes the procedure and restores
-        // the operator's drive; Clear discards it the same way.
-        m_autoCalInTolerance = true;
-        m_autoCalApplyButton->setEnabled(true);
-        m_autoCalCancelButton->setEnabled(true);
-        return;
-    }
-
-    // Adaptive step: assertive far from target, damped close to it.
-    const double dbError = wattsToDbm(fwd) - wattsToDbm(target);
-    const double absDb = std::fabs(dbError);
-    double factor = 1.0;
-    if (absDb <= 1.0) {
-        factor = 0.45;
-    } else if (absDb <= 3.0) {
-        factor = 0.7;
-    } else if (absDb <= 6.0) {
-        factor = 0.9;
-    }
-    double stepDb = std::clamp(dbError * factor, -12.0, 12.0);
-    if (std::fabs(stepDb) < 0.1) {
-        stepDb = std::copysign(0.1, dbError == 0.0 ? 1.0 : dbError);
-    }
-
-    m_autoCalPendingDb = stepDb;
-    m_autoCalPendingBand = band;
-    m_autoCalHasSuggestion = true;
-    m_autoCalInTolerance = false;
-    m_autoCalApplyButton->setEnabled(true);
-    m_autoCalCancelButton->setEnabled(true);
-
-    const QString action = stepDb >= 0.0
-        ? QStringLiteral("raise") : QStringLiteral("lower");
-    info(QStringLiteral("%1 W at 100%%: %2 Gain by %3 dB, then Apply.")
-             .arg(fwd, 0, 'f', 1)
-             .arg(action)
-             .arg(std::fabs(stepDb), 0, 'f', 2));
-}
-
-void PaGainByBandPage::restoreAutoCalDrive()
-{
-    if (!m_autoCalSavedValid) { return; }
-    m_autoCalSavedValid = false;
-    RadioModel* const radio = model();
-    if (!radio) { return; }
-    TransmitModel& tx = radio->transmitModel();
-    tx.setTuneDrivePowerSource(
-        static_cast<DrivePowerSource>(m_autoCalSavedTuneSource));
-    tx.setTunePowerForBand(m_autoCalSavedBand, m_autoCalSavedTunePower);
-    tx.setPowerForBand(m_autoCalSavedBand, m_autoCalSavedPower);
-    const Band current =
-        radio->txBoundSlice() ? radio->txBoundSlice()->band()
-                              : m_autoCalSavedBand;
-    if (current == m_autoCalSavedBand) {
-        tx.setPower(m_autoCalSavedPower);
-        tx.setPowerLimit(m_autoCalSavedPowerLimit);
-        tx.setTunePowerLimit(m_autoCalSavedTuneLimit);
-        radio->refreshDrivePower();
-    }
-    qCInfo(lcPaAutoCal) << "restore: band" << static_cast<int>(m_autoCalSavedBand)
-                        << "power" << m_autoCalSavedPower
-                        << "tune" << m_autoCalSavedTunePower
-                        << "limits" << m_autoCalSavedPowerLimit
-                        << m_autoCalSavedTuneLimit
-                        << "readback power" << tx.power()
-                        << "stored" << tx.powerForBand(m_autoCalSavedBand)
-                        << "tune" << tx.tunePowerForBand(m_autoCalSavedBand)
-                        << "limits" << tx.powerLimit() << tx.tunePowerLimit();
-}
-
-void PaGainByBandPage::refreshLinearHighlight()
-{
-    clearLinearHighlight();
-    if (m_autoCalLinearPoint < 0) { return; }
-    const int band = static_cast<int>(m_autoCalLinearBand);
-    if (band < 0 || band >= kPaBandCount) { return; }
-    const QString style = QStringLiteral(
-        "QDoubleSpinBox { background: #102830; border: 1px solid #00b4d8; }");
-    for (int step = 0; step < kColAdjustCount; ++step) {
-        if (m_adjustSpins[band][step]) {
-            m_adjustSpins[band][step]->setStyleSheet(style);
-        }
-    }
-}
-
-void PaGainByBandPage::clearLinearHighlight()
-{
-    for (int band = 0; band < kPaBandCount; ++band) {
-        for (int step = 0; step < kColAdjustCount; ++step) {
-            if (m_adjustSpins[band][step]) {
-                m_adjustSpins[band][step]->setStyleSheet(QString());
+    // The run refreshes on every meter sample while keyed; rebuild the table
+    // only when a result changed.
+    if (rows != m_calResultCells) {
+        m_calResultCells = rows;
+        m_calResultTable->setRowCount(int(rows.size()));
+        for (int row = 0; row < rows.size(); ++row) {
+            for (int col = 0; col < kCalColCount; ++col) {
+                m_calResultTable->setItem(row, col, new QTableWidgetItem(rows[row][col]));
             }
         }
     }
-}
+    m_calResultTable->setVisible(!rows.isEmpty());
 
-void PaGainByBandPage::refreshLinearPointButtons()
-{
-    if (m_linearPointButtons.isEmpty() || !m_paProfileManager) { return; }
-    const PaProfile* profile = m_paProfileManager->activeProfile();
-    if (!profile) { return; }
-    const Band band = selectedAutoCalBand();
-    double maxW = profile->getMaxPowerUse(band)
-        ? static_cast<double>(profile->getMaxPower(band)) : kAutoCalMaxTargetW;
-    if (maxW > kAutoCalMaxTargetW) { maxW = kAutoCalMaxTargetW; }
-    if (maxW <= 0.5) { maxW = kAutoCalMaxTargetW; }
-    const int count = std::min(static_cast<int>(m_linearPointButtons.size()),
-                               static_cast<int>(kColAdjustCount));
-    for (int step = 0; step < count; ++step) {
-        const int percent = (step + 1) * 10;
-        const double watts = percent * maxW / 100.0;
-        if (QPushButton* button = m_linearPointButtons[step]) {
-            button->setText(
-                QStringLiteral("%1 %  (%2 W)")
-                    .arg(percent)
-                    .arg(watts, 0, 'f', 1));
-        }
-        if (step < m_linearAdjustSpins.size()) {
-            if (QDoubleSpinBox* spin = m_linearAdjustSpins[step]) {
-                m_updatingFromProfile = true;
-                spin->setValue(profile->getAdjust(band, step));
-                m_updatingFromProfile = false;
-            }
-        }
+    if (active != m_calRunActive) {
+        m_calRunActive = active;
+        applyPaSettingsGate();
     }
-    if (m_linearBaseGainSpin) {
-        m_autoCalUpdatingGain = true;
-        m_linearBaseGainSpin->setValue(
-            profile->getGainForBand(band, /*driveValue=*/-1));
-        m_autoCalUpdatingGain = false;
-    }
-}
-
-void PaGainByBandPage::openLinearizationPopup()
-{
-    if (m_linearizeDialog) {
-        m_linearizeDialog->show();
-        m_linearizeDialog->raise();
-        return;
-    }
-    if (!m_paProfileManager) { return; }
-    const PaProfile* profile = m_paProfileManager->activeProfile();
-    if (!profile) { return; }
-
-    const Band band = selectedAutoCalBand();
-    m_autoCalLinearBand = band;
-    refreshLinearHighlight();
-
-    auto* dialog = new QDialog(this);
-    dialog->setAttribute(Qt::WA_DeleteOnClose);
-    dialog->setWindowTitle(
-        QStringLiteral("PA Band Linearization - %1").arg(bandLabel(band)));
-    dialog->setMinimumWidth(460);
-    auto* layout = new QVBoxLayout(dialog);
-
-    auto* note = new QLabel(
-        QStringLiteral("Run Auto-Calibrate Sequence for this band first.\n"
-                       "Pick a 10 % point: the tune slider is set there. Then "
-                       "TUNE, Measure and Apply here. Base Gain returns to the "
-                       "Max W point. Clear restores the original drive."),
-        dialog);
-    note->setWordWrap(true);
-    layout->addWidget(note);
-
-    auto* baseRow = new QHBoxLayout;
-    baseRow->addWidget(new QLabel(QStringLiteral("PA Gain (base):"), dialog));
-    m_linearBaseGainSpin = new QDoubleSpinBox(dialog);
-    m_linearBaseGainSpin->setRange(38.8, 100.0);
-    m_linearBaseGainSpin->setSingleStep(0.1);
-    m_linearBaseGainSpin->setDecimals(1);
-    m_linearBaseGainSpin->setToolTip(QStringLiteral(
-        "Base PA Gain for the selected band (Max W setpoint)."));
-    connect(m_linearBaseGainSpin,
-            QOverload<double>::of(&QDoubleSpinBox::valueChanged), this,
-            [this](double value) { setAutoCalGainFromSpin(value); });
-    baseRow->addWidget(m_linearBaseGainSpin);
-    baseRow->addStretch();
-    layout->addLayout(baseRow);
-
-    auto* base = new QPushButton(QStringLiteral("Base Gain (Max W)"), dialog);
-    connect(base, &QPushButton::clicked, this, [this] {
-        selectLinearPoint(-1);
-        refreshLinearPointButtons();
-    });
-    layout->addWidget(base);
-
-    auto* grid = new QGridLayout;
-    m_linearPointButtons.clear();
-    m_linearAdjustSpins.clear();
-    for (int step = 0; step < kColAdjustCount; ++step) {
-        auto* box = new QWidget(dialog);
-        auto* boxLayout = new QVBoxLayout(box);
-        boxLayout->setContentsMargins(0, 0, 0, 0);
-        boxLayout->setSpacing(2);
-
-        auto* button = new QPushButton(box);
-        connect(button, &QPushButton::clicked, this, [this, step] {
-            selectLinearPoint(step);
-            refreshLinearPointButtons();
-        });
-        boxLayout->addWidget(button);
-
-        auto* spin = new QDoubleSpinBox(box);
-        spin->setRange(-10.0, 10.0);
-        spin->setSingleStep(0.1);
-        spin->setDecimals(1);
-        spin->setButtonSymbols(QAbstractSpinBox::UpDownArrows);
-        spin->setToolTip(QStringLiteral(
-            "Trim for this point, in dB. Positive adds output (the opposite "
-            "of the base Gain)."));
-        connect(spin, QOverload<double>::of(&QDoubleSpinBox::valueChanged),
-                this, [this, step](double value) {
-            const Band band = selectedAutoCalBand();
-            onAdjustChanged(band, step, value);
-            // Mirror into the table cell; the dialog spin is a second view of
-            // the same profile value.
-            const int idx = static_cast<int>(band);
-            if (idx >= 0 && idx < kPaBandCount && m_adjustSpins[idx][step]) {
-                m_updatingFromProfile = true;
-                m_adjustSpins[idx][step]->setValue(value);
-                m_updatingFromProfile = false;
-            }
-        });
-        boxLayout->addWidget(spin);
-
-        m_linearPointButtons.append(button);
-        m_linearAdjustSpins.append(spin);
-        grid->addWidget(box, step / 3, step % 3);
-    }
-    layout->addLayout(grid);
-
-    auto* status = new QLabel(QStringLiteral("Pick a point."), dialog);
-    status->setWordWrap(true);
-    layout->addWidget(status);
-
-    auto* actions = new QHBoxLayout;
-    auto* tune = new QPushButton(QStringLiteral("TUNE"), dialog);
-    tune->setCheckable(true);
-    auto* measure = new QPushButton(QStringLiteral("Measure"), dialog);
-    auto* apply = new QPushButton(QStringLiteral("Apply"), dialog);
-    auto* clear = new QPushButton(QStringLiteral("Clear"), dialog);
-    actions->addWidget(tune);
-    actions->addWidget(measure);
-    actions->addWidget(apply);
-    actions->addWidget(clear);
-    layout->addLayout(actions);
-    apply->setEnabled(false);
-    clear->setEnabled(false);
-
-    auto* close = new QPushButton(QStringLiteral("Close"), dialog);
-    layout->addWidget(close);
-
-    connect(tune, &QPushButton::toggled, this, [this](bool on) {
-        if (RadioModel* const radio = model()) { radio->setTune(on); }
-    });
-    connect(measure, &QPushButton::clicked,
-            this, &PaGainByBandPage::startAutoCal);
-    connect(apply, &QPushButton::clicked, this, [this] {
-        applyAutoCalSuggestion();
-        refreshLinearPointButtons();
-    });
-    connect(clear, &QPushButton::clicked, this, [this] {
-        stopAutoCal();
-        refreshLinearPointButtons();
-    });
-    connect(close, &QPushButton::clicked, dialog, &QDialog::close);
-    connect(dialog, &QDialog::finished, this, [this] {
-        stopAutoCal();
-        m_linearPointButtons.clear();
-        m_linearAdjustSpins.clear();
-        m_linearBaseGainSpin = nullptr;
-        m_linearizeDialog = nullptr;
-    });
-
-    // Mirror the panel: TUNE state, status text and the Apply/Clear enables.
-    auto* timer = new QTimer(dialog);
-    timer->setInterval(250);
-    connect(timer, &QTimer::timeout, dialog,
-            [this, tune, status, apply, clear] {
-        if (!m_autoCalStatusLabel) { return; }
-        if (RadioModel* const radio = model()) {
-            const bool on = radio->isTune();
-            if (tune->isChecked() != on) {
-                const QSignalBlocker block(tune);
-                tune->setChecked(on);
-            }
-        }
-        if (status->text() != m_autoCalStatusLabel->text()) {
-            status->setText(m_autoCalStatusLabel->text());
-        }
-        status->setStyleSheet(m_autoCalStatusLabel->styleSheet());
-        if (m_autoCalApplyButton) {
-            apply->setEnabled(m_autoCalApplyButton->isEnabled());
-        }
-        if (m_autoCalCancelButton) {
-            clear->setEnabled(m_autoCalCancelButton->isEnabled());
-        }
-        // Keep the arrow spins in step with the table (edits from either).
-        if (const PaProfile* profile = m_paProfileManager
-                ? m_paProfileManager->activeProfile() : nullptr) {
-            const Band band = selectedAutoCalBand();
-            if (m_linearBaseGainSpin && !m_linearBaseGainSpin->hasFocus()) {
-                m_autoCalUpdatingGain = true;
-                m_linearBaseGainSpin->setValue(
-                    profile->getGainForBand(band, /*driveValue=*/-1));
-                m_autoCalUpdatingGain = false;
-            }
-            const int count = std::min(
-                static_cast<int>(m_linearAdjustSpins.size()),
-                static_cast<int>(kColAdjustCount));
-            for (int step = 0; step < count; ++step) {
-                QDoubleSpinBox* spin = m_linearAdjustSpins[step];
-                if (!spin || spin->hasFocus()) { continue; }
-                m_updatingFromProfile = true;
-                spin->setValue(profile->getAdjust(band, step));
-                m_updatingFromProfile = false;
-            }
-        }
-    });
-    timer->start();
-
-    m_linearizeDialog = dialog;
-    refreshLinearPointButtons();
-    dialog->show();
-}
-
-
-void PaGainByBandPage::selectLinearPoint(int step)
-{
-    if (!m_paProfileManager) { return; }
-    const PaProfile* profile = m_paProfileManager->activeProfile();
-    if (!profile) { return; }
-
-    const Band band = selectedAutoCalBand();
-    m_autoCalLinearBand = band;
-
-    double maxW = profile->getMaxPowerUse(band)
-        ? static_cast<double>(profile->getMaxPower(band)) : kAutoCalMaxTargetW;
-    if (maxW > kAutoCalMaxTargetW) { maxW = kAutoCalMaxTargetW; }
-    if (maxW <= 0.5) { maxW = kAutoCalMaxTargetW; }
-
-    if (step < 0) {
-        m_autoCalLinearPoint = -1;
-        clearLinearHighlight();
-        if (m_autoCalModeLabel) {
-            m_autoCalModeLabel->setText(
-                QStringLiteral("Mode: Base Gain (Max W)"));
-        }
-        m_autoCalTargetWatts = maxW;
-        if (m_autoCalTargetLabel) {
-            m_autoCalTargetLabel->setText(
-                QStringLiteral("%1 W (Max W)").arg(maxW, 0, 'f', 0));
-        }
-        restoreAutoCalDrive();
-        return;
-    }
-
-    const int percent = (step + 1) * 10;
-    const double target = percent * maxW / 100.0;
-    m_autoCalLinearPoint = step;
-    m_autoCalTargetWatts = target;
-    m_autoCalHasSuggestion = false;
-    m_autoCalInTolerance = false;
-    if (m_autoCalApplyButton) { m_autoCalApplyButton->setEnabled(false); }
-    if (m_autoCalCancelButton) { m_autoCalCancelButton->setEnabled(false); }
-    if (m_autoCalModeLabel) {
-        m_autoCalModeLabel->setText(
-            QStringLiteral("Mode: %1 % (%2 W) trim")
-                .arg(percent).arg(target, 0, 'f', 1));
-    }
-    if (m_autoCalTargetLabel) {
-        m_autoCalTargetLabel->setText(
-            QStringLiteral("%1 W (%2 % of Max W)")
-                .arg(target, 0, 'f', 1).arg(percent));
-    }
-    refreshLinearHighlight();
-
-    RadioModel* const radio = model();
-    if (!radio) { return; }
-    TransmitModel& tx = radio->transmitModel();
-    if (!m_autoCalSavedValid) {
-        m_autoCalSavedPower = tx.power();
-        m_autoCalSavedTunePower = tx.tunePowerForBand(band);
-        m_autoCalSavedTuneSource = static_cast<int>(tx.tuneDrivePowerSource());
-        m_autoCalSavedPowerLimit = tx.limitPowerForBand(band);
-        m_autoCalSavedTuneLimit = tx.limitTunePowerForBand(band);
-        m_autoCalSavedBand = band;
-        m_autoCalSavedValid = true;
-    }
-    tx.setPowerLimit(100);
-    tx.setTunePowerLimit(100);
-    switch (tx.tuneDrivePowerSource()) {
-    case DrivePowerSource::DriveSlider:
-        tx.setPower(percent);
-        break;
-    case DrivePowerSource::TuneSlider:
-        tx.setTunePowerForBand(band, percent);
-        break;
-    case DrivePowerSource::Fixed:
-        tx.setTuneDrivePowerSource(DrivePowerSource::DriveSlider);
-        tx.setPower(percent);
-        break;
-    }
-    radio->refreshDrivePower();
-    if (m_autoCalStatusLabel) {
-        m_autoCalStatusLabel->setText(
-            QStringLiteral("Point set: %1 % (%2 W). Key TUNE, then Measure.")
-                .arg(percent).arg(target, 0, 'f', 1));
-        m_autoCalStatusLabel->setStyleSheet(
-            QStringLiteral("QLabel { color: %1; font-style: italic; }")
-                .arg(Style::kTextScale));
-    }
-}
-
-void PaGainByBandPage::applyAutoCalGain(double dbError, Band band)
-{
-    if (!m_paProfileManager) { return; }
-    const PaProfile* active = m_paProfileManager->activeProfile();
-    if (!active) { return; }
-
-    const double current = active->getGainForBand(band, /*driveValue=*/-1);
-    const double next =
-        std::clamp(current + dbError, kAutoCalGainMin, kAutoCalGainMax);
-
-    PaProfile mutated = *active;
-    mutated.setGainForBand(band, static_cast<float>(next));
-    m_paProfileManager->saveProfile(active->name(), mutated);
-    qCInfo(lcPaAutoCal) << "gain:" << current << "->" << next
-                        << "dbErr" << dbError << "band" << static_cast<int>(band);
-
-    if (m_autoCalGainSpin) {
-        m_autoCalUpdatingGain = true;
-        m_autoCalGainSpin->setValue(next);
-        m_autoCalUpdatingGain = false;
-    }
-
-    const int idx = static_cast<int>(band);
-    if (idx >= 0 && idx < kPaBandCount && m_gainSpins[idx]) {
-        m_updatingFromProfile = true;
-        m_gainSpins[idx]->setValue(next);
-        m_updatingFromProfile = false;
-    }
-    if (RadioModel* const radio = model()) { radio->refreshDrivePower(); }
-}
-
-void PaGainByBandPage::autoCalTolerance(double* under, double* over) const
-{
-    const int mode = m_autoCalToleranceCombo
-        ? m_autoCalToleranceCombo->currentData().toInt() : 0;
-    switch (mode) {
-    case 1:  *under = 1.0; *over = 1.0; break;
-    case 2:  *under = 2.0; *over = 2.0; break;
-    case 3:  *under = 5.0; *over = 5.0; break;
-    default: *under = kAutoCalUnderW; *over = kAutoCalOverW; break;
-    }
-}
-
-void PaGainByBandPage::setAutoCalGainFromSpin(double gainDb)
-{
-    if (m_autoCalUpdatingGain || !m_paProfileManager) { return; }
-    const PaProfile* active = m_paProfileManager->activeProfile();
-    if (!active) { return; }
-
-    const Band band = selectedAutoCalBand();
-    const double clamped =
-        std::clamp(gainDb, kAutoCalGainMin, kAutoCalGainMax);
-
-    PaProfile mutated = *active;
-    mutated.setGainForBand(band, static_cast<float>(clamped));
-    m_paProfileManager->saveProfile(active->name(), mutated);
-    qCInfo(lcPaAutoCal) << "manual gain:" << clamped
-                        << "band" << static_cast<int>(band);
-
-    const int idx = static_cast<int>(band);
-    if (idx >= 0 && idx < kPaBandCount && m_gainSpins[idx]) {
-        m_updatingFromProfile = true;
-        m_gainSpins[idx]->setValue(clamped);
-        m_updatingFromProfile = false;
-    }
-    if (RadioModel* const radio = model()) { radio->refreshDrivePower(); }
-    if (m_autoCalStatusLabel) {
-        m_autoCalStatusLabel->setText(
-            QStringLiteral("PA Gain %1 dB for %2 (Max W setpoint).")
-                .arg(clamped, 0, 'f', 1)
-                .arg(bandLabel(band)));
-        m_autoCalStatusLabel->setStyleSheet(
-            QStringLiteral("QLabel { color: %1; font-style: italic; }")
-                .arg(Style::kTextScale));
-    }
-}
-
-void PaGainByBandPage::onAutoCalWatchdog()
-{
-    RadioModel* const radio = model();
-    if (!radio) { return; }
-
-    // Follow the radio's TX band even when a memory recall retunes the slice
-    // without a band-button event. Restores a pending measurement first.
-    if (m_autoCalPanel && m_autoCalPanel->isVisible() && m_autoCalBandCombo) {
-        if (SliceModel* const tx = radio->txBoundSlice()) {
-            const int idx = m_autoCalBandCombo->findData(
-                static_cast<int>(tx->band()));
-            if (idx >= 0 && m_autoCalBandCombo->currentIndex() != idx) {
-                if (m_linearizeDialog) { m_linearizeDialog->close(); }
-                stopAutoCal();
-                const QSignalBlocker block(m_autoCalBandCombo);
-                m_autoCalBandCombo->setCurrentIndex(idx);
-                updateAutoCalTargets();
-            }
-        }
-    }
-
-    const bool tune = radio->isTune();
-    const bool mox = radio->transmitModel().isMox();
-
-    // Keep the panel's TUNE button in step with the real key state (the main
-    // TUNE button and the watchdog's own unkey both change it).
-    if (m_autoCalTuneButton && m_autoCalTuneButton->isChecked() != tune) {
-        m_autoCalTuneUpdating = true;
-        m_autoCalTuneButton->setChecked(tune);
-        m_autoCalTuneUpdating = false;
-    }
-
-    if (!tune && !mox) {
-        m_autoCalKeyClock.invalidate();
-        if (m_autoCalCountdownLabel) {
-            m_autoCalCountdownLabel->setText(QStringLiteral("Key time: --"));
-        }
-        return;
-    }
-    if (!m_autoCalKeyClock.isValid()) { m_autoCalKeyClock.start(); }
-
-    const int limitSec = m_autoCalTimeoutCombo
-        ? m_autoCalTimeoutCombo->currentData().toInt() : 10;
-    if (m_autoCalCountdownLabel) {
-        m_autoCalCountdownLabel->setText(
-            QStringLiteral("Key time: %1 s / %2 s")
-                .arg(m_autoCalKeyClock.elapsed() / 1000.0, 0, 'f', 1)
-                .arg(limitSec));
-    }
-    const double fwd = readAutoCalForwardWatts();
-
-    // Live ceiling for the band being transmitted, not the panel's last
-    // target: a stale 25 W target must not cap a legitimate 50 W tune.
-    double bandMax = 0.0;
-    bool useMax = false;
-    if (m_paProfileManager) {
-        if (const PaProfile* profile = m_paProfileManager->activeProfile()) {
-            Band band = m_autoCalBand;
-            if (SliceModel* const tx = radio->txBoundSlice()) {
-                band = tx->band();
-            }
-            useMax = profile->getMaxPowerUse(band);
-            bandMax = static_cast<double>(profile->getMaxPower(band));
-        }
-    }
-    const double cap = (useMax && bandMax > 0.5)
-        ? std::min(100.0, bandMax + 10.0)
-        : 100.0;
-
-    QString reason;
-    if (fwd > cap) {
-        reason = QStringLiteral("Safety unkey: %1 W (cap %2 W).")
-                     .arg(fwd, 0, 'f', 1).arg(cap, 0, 'f', 0);
-    } else if (m_autoCalKeyClock.hasExpired(limitSec * 1000)) {
-        reason = QStringLiteral("Safety unkey: keyed over %1 s.").arg(limitSec);
-    }
-    if (reason.isEmpty()) { return; }
-
-    if (tune) { radio->setTune(false); }
-    if (mox) { radio->transmitModel().setMox(false); }
-    m_autoCalKeyClock.invalidate();
-    restoreAutoCalDrive();
-    if (m_autoCalStatusLabel) {
-        m_autoCalStatusLabel->setText(reason);
-        m_autoCalStatusLabel->setStyleSheet(
-            QStringLiteral("QLabel { color: %1; font-style: italic; }")
-                .arg(Style::kRedBorder));
-    }
-    qCWarning(lcPaAutoCal) << reason;
-}
-
-void PaGainByBandPage::applyAutoCalSuggestion()
-{
-    const bool linear = m_autoCalLinearPoint >= 0;
-
-    if (m_autoCalInTolerance) {
-        m_autoCalInTolerance = false;
-        m_autoCalHasSuggestion = false;
-        if (m_autoCalApplyButton) { m_autoCalApplyButton->setEnabled(false); }
-        if (m_autoCalCancelButton) { m_autoCalCancelButton->setEnabled(false); }
-        if (linear) {
-            // Keep the drive at the point so the next point or a re-measure
-            // is one click away; Clear/Base Gain restores the original.
-            if (m_autoCalStatusLabel) {
-                m_autoCalStatusLabel->setText(QStringLiteral(
-                    "In tolerance: trim unchanged. Pick another point or Clear."));
-                m_autoCalStatusLabel->setStyleSheet(
-                    QStringLiteral("QLabel { color: %1; font-style: italic; }")
-                        .arg(Style::kGreenText));
-            }
-            return;
-        }
-        // Base Gain: nothing to change; restore the drive.
-        restoreAutoCalDrive();
-        if (m_autoCalStatusLabel) {
-            m_autoCalStatusLabel->setText(
-                QStringLiteral("In tolerance: Gain unchanged; drive restored."));
-            m_autoCalStatusLabel->setStyleSheet(
-                QStringLiteral("QLabel { color: %1; font-style: italic; }")
-                    .arg(Style::kGreenText));
-        }
-        return;
-    }
-    if (!m_autoCalHasSuggestion) { return; }
-
-    if (linear && m_paProfileManager) {
-        // Adjust is subtracted from Gain, so the sign is the opposite of the
-        // base-Gain step: too much output lowers the trim.
-        const int step = m_autoCalLinearPoint;
-        const Band band = m_autoCalPendingBand;
-        if (const PaProfile* active = m_paProfileManager->activeProfile()) {
-            const double current = active->getAdjust(band, step);
-            const double next = std::clamp(
-                current - m_autoCalPendingDb, -10.0, 10.0);
-            PaProfile mutated = *active;
-            mutated.setAdjust(band, step, static_cast<float>(next));
-            m_paProfileManager->saveProfile(active->name(), mutated);
-            const int bandIdx = static_cast<int>(band);
-            if (bandIdx >= 0 && bandIdx < kPaBandCount
-                && m_adjustSpins[bandIdx][step]) {
-                m_updatingFromProfile = true;
-                m_adjustSpins[bandIdx][step]->setValue(next);
-                m_updatingFromProfile = false;
-            }
-            if (RadioModel* const radio = model()) {
-                radio->refreshDrivePower();
-            }
-            if (m_autoCalStatusLabel) {
-                m_autoCalStatusLabel->setText(
-                    QStringLiteral("Applied %1 dB to the %2 % trim. "
-                                   "Measure again or pick another point.")
-                        .arg(next - current, 0, 'f', 2)
-                        .arg((step + 1) * 10));
-                m_autoCalStatusLabel->setStyleSheet(
-                    QStringLiteral("QLabel { color: %1; font-style: italic; }")
-                        .arg(Style::kTextScale));
-            }
-        }
-        m_autoCalHasSuggestion = false;
-        if (m_autoCalApplyButton) { m_autoCalApplyButton->setEnabled(false); }
-        if (m_autoCalCancelButton) { m_autoCalCancelButton->setEnabled(false); }
-        return;
-    }
-
-    applyAutoCalGain(m_autoCalPendingDb, m_autoCalPendingBand);
-    restoreAutoCalDrive();
-    m_autoCalHasSuggestion = false;
-    if (m_autoCalApplyButton) { m_autoCalApplyButton->setEnabled(false); }
-    if (m_autoCalCancelButton) { m_autoCalCancelButton->setEnabled(false); }
-    if (m_autoCalStatusLabel) {
-        m_autoCalStatusLabel->setText(
-            QStringLiteral("Applied %1 dB to %2. Measure again.")
-                .arg(m_autoCalPendingDb, 0, 'f', 2)
-                .arg(bandLabel(m_autoCalPendingBand)));
-        m_autoCalStatusLabel->setStyleSheet(
-            QStringLiteral("QLabel { color: %1; font-style: italic; }")
-                .arg(Style::kTextScale));
-    }
-}
-
-void PaGainByBandPage::stopAutoCal()
-{
-    // "Clear": drop the suggestion and leave linearization, restoring the
-    // band's original drive/limits. Nothing is keyed, so nothing to unkey.
-    restoreAutoCalDrive();
-    m_autoCalHasSuggestion = false;
-    m_autoCalInTolerance = false;
-    m_autoCalPendingDb = 0.0;
-    m_autoCalLinearPoint = -1;
-    clearLinearHighlight();
-    if (m_autoCalModeLabel) {
-        m_autoCalModeLabel->setText(QStringLiteral("Mode: Base Gain (Max W)"));
-    }
-    if (m_autoCalApplyButton) { m_autoCalApplyButton->setEnabled(false); }
-    if (m_autoCalCancelButton) { m_autoCalCancelButton->setEnabled(false); }
-    updateAutoCalTargets();
-}
-
-void PaGainByBandPage::refreshAutoCalUi()
-{
-    // The sequence updates its own labels; this keeps the page's UI seam
-    // coherent when called while idle.
-    if (!m_autoCalStatusLabel) { return; }
-    if (!m_autoCalRunning) { updateAutoCalTargets(); }
-}
-
-double PaGainByBandPage::autoCalBandMaxWatts(Band band) const
-{
-    if (m_paProfileManager) {
-        const PaProfile* active = m_paProfileManager->activeProfile();
-        if (active) {
-            const float profileMax = active->getMaxPower(band);
-            if (profileMax > 0.5f) {
-                return static_cast<double>(profileMax);
-            }
-        }
-    }
-    return defaultMaxWattsForModelBand(m_connectedModel, band);
 }
 
 void PaGainByBandPage::hideEvent(QHideEvent* event)
 {
-    if (m_linearizeDialog) { m_linearizeDialog->close(); }
-    // Setup closing (or this page hidden) must not leave a measurement's
-    // 100 % drive or lifted limits behind.
-    stopAutoCal();
-    if (m_autoCalTuneButton && m_autoCalTuneButton->isChecked()) {
-        if (RadioModel* const radio = model()) { radio->setTune(false); }
-        m_autoCalTuneUpdating = true;
-        m_autoCalTuneButton->setChecked(false);
-        m_autoCalTuneUpdating = false;
+    SetupPage::hideEvent(event);
+    RadioModel* radio = model();
+    const PaGainCalibrationRun* run = radio ? radio->paGainCalibrationRun() : nullptr;
+    if (run && run->isActive() && run->state() != CalState::AskKeep) {
+        radio->requestPaGainCalibrationStop();
     }
-    QWidget::hideEvent(event);
 }
 
-PaGainByBandPage::~PaGainByBandPage()
+#ifdef NEREUS_BUILD_TESTS
+QCheckBox* PaGainByBandPage::calibrationBandCheckForTest(Band b) const
 {
-    // Never leave a carrier on or a measurement drive behind.
-    if (m_autoCalSettleTimer) { m_autoCalSettleTimer->stop(); }
-    restoreAutoCalDrive();
-    if (m_autoCalRunning) {
-        if (RadioModel* const radio = model()) {
-            radio->setTune(false);
+    for (size_t i = 0; i < kCalBands.size(); ++i) {
+        if (kCalBands[i] == b) {
+            return m_calBandChecks[i];
         }
-        m_autoCalRunning = false;
     }
+    return nullptr;
 }
+#endif  // NEREUS_BUILD_TESTS
 
 // ── Wiring helpers ───────────────────────────────────────────────────────────
 
