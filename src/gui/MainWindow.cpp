@@ -20200,6 +20200,10 @@ void MainWindow::presentMiniFrame(int sliceId, const QVector<float>& traceDbm,
         } else {
             item->setRfFilterResponse({}, 0.0, 0.0, rxCentre);
         }
+        // The item has the whole frame now: one repaint for it.
+        if (auto* meter = qobject_cast<MeterWidget*>(item->parent())) {
+            meter->invalidatePresentation(item);
+        }
     }
 }
 
