@@ -364,6 +364,17 @@ an updated Core. With an older one they stay in place, grayed out, and say why.
 - **PA Gain Calibration** has its place in **Setup > PA > PA Gain**. The app
   does not run it; the page says where to run it on a computer.
 
+### Meters and tuners
+
+- **Read a WaveNode power meter directly over USB**, on Windows, macOS and
+  Linux, plugged into this computer or into the Core. Open **Tools > WaveNode…**
+  and pick the meter. It shows forward, peak and reflected power and SWR, in a
+  remote window too. NereusSDR only reads: it never sends anything to the
+  meter. **This has not been tried on a real meter, and the watts have not been
+  checked.** Compare them with a power you know. **Capture…** saves a
+  short recording you can send us. Thanks to Joe Torrey (WD5Y) for the
+  meter's USB details.
+
 ## [2026.12.2] - 2026-12-19
 
 Update the desktop and Core together. See the
