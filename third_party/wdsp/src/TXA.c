@@ -604,7 +604,7 @@ void xtxa (int channel)
 	xwcpagc (txa[channel].alc.p);
 	// NereusSDR: AM and FM are heard as the audio, from ahead of their
 	// modulators; a test tone (gen1) is made after them, so it is not.
-	early = (getRun_ammod (txa[channel].ammod.p) || getRun_fmmod (txa[channel].fmmod.p)) && !txa[channel].gen1.p->run;
+	early = (getRun_ammod (txa[channel].ammod.p) || getRun_fmmod (txa[channel].fmmod.p)) && !getRun_gen (txa[channel].gen1.p);
 	if (early) capture_monitor (channel);
 	xammod (txa[channel].ammod.p);
 	xemphp (txa[channel].preemph.p, 1);
