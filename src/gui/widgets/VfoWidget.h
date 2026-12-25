@@ -638,6 +638,9 @@ public:
     QWidget* topLineForTest() const { return m_topLine; }
     void setApfEnabled(bool v);
     void setApfTuneHz(int hz);
+    void setApfType(int type);
+    void setApfBandwidthHz(int hz);
+    void setApfGain(int gain);
 
     // --- Mode container visibility (S1.9) ---
     // Shows/hides the three mode containers embedded in DspTab based on the
@@ -965,6 +968,9 @@ signals:
     void snbChanged(bool enabled);
     void apfChanged(bool enabled);
     void apfTuneHzChanged(int hz);
+    void apfTypeChanged(int type);
+    void apfBandwidthHzChanged(int hz);
+    void apfGainChanged(int gain);
 
     // --- Audio tab signals (S1.8c) ---
     void panChanged(double pan);           // -1.0 to 1.0
@@ -1339,6 +1345,13 @@ private:
     QLabel*             m_apfLabel{nullptr};        // "APF" row label (S1.9 — promoted from local)
     QSlider*            m_apfTuneSlider{nullptr};
     QLabel*             m_apfTuneLabel{nullptr};
+    // Type, bandwidth and gain, shown with the tune slider.
+    QWidget*            m_apfParams{nullptr};
+    QComboBox*          m_apfTypeCmb{nullptr};
+    QSlider*            m_apfBwSlider{nullptr};
+    QLabel*             m_apfBwLabel{nullptr};
+    QSlider*            m_apfGainSlider{nullptr};
+    QLabel*             m_apfGainLabel{nullptr};
     FmOptContainer*        m_fmContainer{nullptr};
     DigOffsetContainer*    m_digContainer{nullptr};
     RttyMarkShiftContainer* m_rttyContainer{nullptr};
