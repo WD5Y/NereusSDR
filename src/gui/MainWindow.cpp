@@ -1410,6 +1410,10 @@
 //   2026-12-05 - J.J. Boyd (KG4VCF), rotor other-programs plan Task 1: the window's
 //                PstRotatorListener, made at startup and handed to Setup > Rotor. AI-assisted
 //                implementation via Anthropic Claude Code (Opus 5.5).
+//   2026-12-25 - Auto-connect keeps trying a radio that is still booting
+//                 for 60 s (StartupRadioWait) and says that it is waiting.
+//                 Idea by Joe Torrey (WD5Y). J.J. Boyd (KG4VCF), AI-assisted
+//                 via Anthropic Claude Code.
 //   2026-12-25 - The DSP > NR menu lists the four NNR models, as the flag
 //                 and Setup do. Idea by Joe Torrey (WD5Y). J.J. Boyd
 //                 (KG4VCF), AI-assisted via Anthropic Claude Code.
@@ -1706,6 +1710,7 @@ warren@wpratt.com
 #include "core/PaTempUnit.h"
 #include "core/RadioStatus.h"
 #include "core/PinnedRadioWait.h"
+#include "core/StartupRadioWait.h"
 #include "core/RadioIdentityCheck.h"
 #include "core/RadioDiscovery.h"
 #include "core/WdspEngine.h"
@@ -2638,52 +2643,31 @@ MainWindow::MainWindow(const RemoteStationOptions& station, QWidget* parent,
     // and post an 8-second status-bar explanation.
     connect(m_radioModel, &RadioModel::autoConnectFailed,
             this, [this](const QString& mac, NereusSDR::ConnectFailure reason) {
-        // A launch attempt inside the retry window is quiet: the SDR may
-        // still be booting after the relay switched.
-        if (m_startupAutoConnect && !m_shuttingDown
-            && QDateTime::currentDateTimeUtc() < m_autoConnectRetryUntil) {
-            m_autoConnectRetryMac = mac;
-            m_autoConnectRetryTimeout = reason == NereusSDR::ConnectFailure::Timeout;
-            scheduleAutoConnectRetry();
+        const auto saved = AppSettings::instance().savedRadio(mac);
+        const QString name = (saved.has_value() && !saved->info.name.isEmpty())
+            ? saved->info.name : mac;
+        const QString reasonText =
+            (reason == NereusSDR::ConnectFailure::Timeout)
+                ? QStringLiteral("isn't reachable from this network")
+                : QStringLiteral("returned an error");
+        const QString message =
+            QStringLiteral("Auto-connect target %1 %2. Pick a different radio or update the address.")
+                .arg(name, reasonText);
+        if (reason == NereusSDR::ConnectFailure::Timeout && m_startupWait && mac == m_startupWaitKey) {
+            // It may still be booting.
+            startupRadioDidNotAnswer(message);
             return;
         }
-        reportAutoConnectFailure(mac, reason == NereusSDR::ConnectFailure::Timeout);
+        endStartupRadioWait();
+        showConnectionPanel();
+        if (m_connectionPanel) {
+            m_connectionPanel->highlightMac(mac);
+        }
+        showToast(message, ToastSeverity::Warning, 8000);
     });
-
-    // Startup readiness (2026-11-12): while the saved radio is still booting,
-    // ask discovery for it instead of opening a connection that the 2 s DDC
-    // watchdog would tear down again. The radio answers when it is ready; this
-    // window connects on that answer.
-    m_autoConnectDiscoveryTimer = new QTimer(this);
-    m_autoConnectDiscoveryTimer->setInterval(1500);
-    connect(m_autoConnectDiscoveryTimer, &QTimer::timeout,
-            this, &MainWindow::pollStartupDiscovery);
-    if (RadioDiscovery* discovery = m_radioModel->discovery()) {
-        connect(discovery, &RadioDiscovery::radioDiscovered, this,
-                [this](const RadioInfo& info) {
-            if (!m_autoConnectWaitingForRadio || m_shuttingDown || !m_startupAutoConnect
-                || !m_radioModel || !m_radioModel->ownsLocalDsp()
-                || m_radioModel->isConnected()) {
-                return;
-            }
-            const bool macMatch = !m_autoConnectProbeMac.isEmpty()
-                && !m_autoConnectProbeMac.startsWith(QLatin1String("MANUAL:"))
-                && info.macAddress == m_autoConnectProbeMac;
-            const bool addressMatch = !m_autoConnectProbeAddress.isEmpty()
-                && info.address.toString() == m_autoConnectProbeAddress;
-            if (!macMatch && !addressMatch) { return; }
-            finishStartupDiscoveryWait();
-            RadioInfo radio = withSavedRadioIdentity(info, m_autoConnectProbeTarget);
-            const auto saved = AppSettings::instance().savedRadio(m_autoConnectProbeTarget);
-            if (saved && RadioIdentityCheck::needsAnswer(saved->info)) {
-                AppSettings& settings = AppSettings::instance();
-                settings.saveRadioOnConnect(radio);
-                settings.save();
-            }
-            m_radioModel->setAutoConnectInProgress(true, m_autoConnectProbeTarget);
-            m_radioModel->connectToRadio(radio);
-        });
-    }
+    // The operator chose Disconnect.
+    connect(m_radioModel, &RadioModel::radioDisconnectRequested, this,
+            &MainWindow::stopStartupRadioWait);
 
     // autoConnectAmbiguous - multiple radios have AutoConnect = true.
     // The most-recently-connected MAC was chosen; post a 6-second advisory
@@ -4977,8 +4961,8 @@ void MainWindow::startInitialConnection()
     } else {
         if (RadioDiscovery* discovery = m_radioModel->discovery()) {
             // The startup wait re-walks discovery until the radio answers;
-            // the fast profile keeps each walk short. SafeDefault returns in
-            // finishStartupDiscoveryWait().
+            // the fast profile keeps each walk short. SafeDefault is restored
+            // when the wait ends.
             if (!discovery->isScanRunning()) {
                 discovery->setProfile(DiscoveryProfile::Fast);
             }
@@ -4992,15 +4976,7 @@ void MainWindow::startInitialConnection()
             // The start script powers the SDR (Denkovi). Let it finish and
             // wait the configured delay, so the radio is up before the
             // auto-connect scan starts. No script means connect as before.
-            m_startupAutoConnect = true;
-            m_autoConnectRetryPending = false;
-            const auto begin = [this] {
-                // Thetis AutoPowerOnNow: the retry window opens when the
-                // launch attempt starts, so a radio still booting is retried
-                // every 3 s for 60 s instead of reported at once.
-                m_autoConnectRetryUntil = QDateTime::currentDateTimeUtc().addSecs(60);
-                tryAutoReconnect();
-            };
+            const auto begin = [this] { tryAutoReconnect(); };
             if (ScriptRunner::instance().holdAutoConnect(this, begin)) {
                 return;
             }
@@ -16319,6 +16295,7 @@ void MainWindow::buildMenuBar()
             if (m_radioModel->isConnected()) {
                 return;
             }
+            stopStartupRadioWait();
             AppSettings& s = AppSettings::instance();
             const QString lastMac = s.lastConnected();
             const auto saved = s.savedRadio(lastMac);
@@ -22738,6 +22715,8 @@ void MainWindow::showConnectionPanel()
         connect(m_connectionPanel, &QObject::destroyed, this, [this]() {
             m_connectionPanel = nullptr;
         });
+        connect(m_connectionPanel, &ConnectionPanel::operatorActed, this,
+                &MainWindow::stopStartupRadioWait);
     }
     m_connectionPanel->show();
     m_connectionPanel->raise();
@@ -25409,8 +25388,7 @@ void MainWindow::onConnectionStateChanged()
         // The disconnect auto-open below is for a link that was up; a launch
         // that never connected must stay quiet.
         m_hasBeenConnected = true;
-        m_startupAutoConnect = false;
-        finishStartupDiscoveryWait();
+        endStartupRadioWait();
         // HF-Auto starts before the radio does: re-arm its TF/frequency
         // recheck now that a TX frequency exists, so a connection that comes
         // up after the helper's startup handshake still seeds the frequency.
@@ -25418,7 +25396,7 @@ void MainWindow::onConnectionStateChanged()
             && HelperApps::instance().isRunning(HelperApps::Helper::HfAuto)) {
             m_hfAutoFollowVerifyUntil = QDateTime::currentDateTimeUtc().addSecs(30);
         }
-        // Ã¢â€â‚¬Ã¢â€â‚¬ Remote-daemon R2: isConnected() no longer implies a connection Ã¢â€â‚¬Ã¢â€â‚¬
+        // Remote-daemon R2: isConnected() no longer implies a connection -
         //
         // Before this branch, RadioModel::isConnected() was `m_connection &&
         // m_connection->isConnected()`, so the `if` above had ALSO tested
@@ -25880,20 +25858,139 @@ void MainWindow::onConnectionStateChanged()
 bool MainWindow::localDisconnectAvailable() const
 {
     return m_radioModel->connectionState() == ConnectionState::Connected
-        || m_radioModel->isRadioLinkDown();
+        || m_radioModel->isRadioLinkDown()
+        || !m_startupWaitText.isEmpty();   // Disconnect stops the wait
 }
 
-// Phase 3I Task 17 / Phase 3Q Task 10 Ã¢â‚¬â€ auto-reconnect on launch.
+// The radio may be booting with this computer, so an auto-connect that gets
+// no answer is tried again for StartupRadioWait::kWaitMs. A radio that
+// answers and turns out to be a different one, or an error, ends it at once.
+void MainWindow::beginStartupRadioWait(const SavedRadio& saved)
+{
+    endStartupRadioWait();
+    m_autoReconnectInProgress = true;
+    m_startupWaitKey = saved.info.macAddress;
+    m_startupWait = new StartupRadioWait(m_radioModel->discovery(), saved, this);
+    const bool askFirst = RadioIdentityCheck::needsAnswer(saved.info);
+    connect(m_startupWait, &StartupRadioWait::found, this, [this, askFirst](const RadioInfo& info) {
+        if (m_shuttingDown || !m_startupWait) { return; }
+        if (m_radioModel->connectionState() != ConnectionState::Disconnected) {
+            endStartupRadioWait();   // the operator was first
+            return;
+        }
+        if (askFirst) {
+            AppSettings& settings = AppSettings::instance();
+            settings.saveRadioOnConnect(info);
+            settings.save();
+        }
+        connectStartupRadio(info);
+    });
+    connect(m_startupWait, &StartupRadioWait::differentRadio, this,
+            &MainWindow::showStartupRadioFailure);
+    connect(m_startupWait, &StartupRadioWait::timedOut, this,
+            [this] { showStartupRadioFailure(m_startupWaitFailure); });
+}
+
+void MainWindow::endStartupRadioWait()
+{
+    if (!m_startupWait) { return; }
+    m_startupWait->stop();
+    m_startupWait->deleteLater();
+    m_startupWait = nullptr;
+    m_startupWaitKey.clear();
+    m_startupWaitFailure.clear();
+    m_autoReconnectInProgress = false;
+    // A startup wait walked with the fast profile; a manual scan keeps the
+    // full timing as before.
+    if (m_radioModel) {
+        if (RadioDiscovery* discovery = m_radioModel->discovery()) {
+            discovery->setProfile(DiscoveryProfile::SafeDefault);
+        }
+    }
+    setStartupRadioWaitText({});
+}
+
+void MainWindow::stopStartupRadioWait()
+{
+    if (!m_startupWait) { return; }
+    qCInfo(lcConnection) << "Startup: the operator ended the wait for" << m_startupWaitKey;
+    m_radioModel->setAutoConnectInProgress(false);
+    endStartupRadioWait();
+}
+
+void MainWindow::setStartupRadioWaitText(const QString& text)
+{
+    if (m_startupWaitText == text) { return; }
+    m_startupWaitText = text;
+    if (m_startupWaitToast) { m_startupWaitToast->close(); }
+    if (m_titleBar) {
+        m_titleBar->connectionSegment()->setRemoteStatusText(
+            text.isEmpty() ? QString() : tr("Waiting for the radio"));
+    }
+    if (!text.isEmpty()) {
+        m_startupWaitToast = showToast(text, ToastSeverity::Info, StatusToast::kUntilClosed);
+        if (m_startupWaitToast) {
+            m_startupWaitToast->setAction(tr("Stop waiting"), [this] { stopStartupRadioWait(); });
+        }
+    }
+    if (m_actDisconnect && m_radioModel->ownsLocalDsp()) {
+        m_actDisconnect->setEnabled(localDisconnectAvailable());
+    }
+    emit startupRadioWaitChanged();
+}
+
+void MainWindow::connectStartupRadio(const RadioInfo& info)
+{
+    // Armed so RadioConnection::connectFailed comes back as
+    // RadioModel::autoConnectFailed; Connected disarms it.
+    m_radioModel->setAutoConnectInProgress(true, info.macAddress);
+    RadioInfo radio = withSavedRadioIdentity(info, m_startupWaitKey);
+    // Load persisted model override for auto-reconnect (Phase 3I-RP)
+    const HPSDRModel model = AppSettings::instance().modelOverride(radio.macAddress);
+    if (model != HPSDRModel::FIRST) { radio.modelOverride = model; }
+    m_radioModel->connectToRadio(radio);
+}
+
+void MainWindow::startupRadioDidNotAnswer(const QString& message)
+{
+    if (!m_startupWait) { return; }
+    m_startupWaitFailure = message;
+    if (!m_startupWait->tryAgain()) {
+        showStartupRadioFailure(message);
+        return;
+    }
+    const auto saved = AppSettings::instance().savedRadio(m_startupWaitKey);
+    const QString name = !saved ? tr("the radio")
+        : saved->info.name.isEmpty() ? tr("the radio at %1").arg(saved->info.address.toString())
+                                     : saved->info.name;
+    setStartupRadioWaitText(tr("Waiting for %1 to answer. It connects when the radio is ready.").arg(name));
+}
+
+void MainWindow::showStartupRadioFailure(const QString& message)
+{
+    const QString key = m_startupWaitKey;
+    const QString text = message;   // it may be the member cleared below
+    m_radioModel->setAutoConnectInProgress(false);
+    endStartupRadioWait();
+    if (m_shuttingDown || m_radioModel->connectionState() != ConnectionState::Disconnected) { return; }
+    showConnectionPanel();
+    if (m_connectionPanel) {
+        m_connectionPanel->highlightMac(key);
+    }
+    showToast(text, ToastSeverity::Warning, 8000);
+}
+
+// Phase 3I Task 17 / Phase 3Q Task 10 — auto-reconnect on launch.
 //
 // Logic:
 //   1. Collect ALL saved radios with autoConnect = true. If none, open the
-//      ConnectionPanel (Phase 3Q polish Ã¢â‚¬â€ design Ã‚Â§6.1 cold-launch flow) so
+//      ConnectionPanel (Phase 3Q polish — design §6.1 cold-launch flow) so
 //      the user has a one-click path to a saved radio or to Add Manually.
 //   2. Pick the target MAC:
-//      - Single autoConnect entry Ã¢â€ â€™ use it directly.
-//      - Multiple entries Ã¢â€ â€™ most-recently-connected MAC wins (radios/lastConnected);
+//      - Single autoConnect entry → use it directly.
+//      - Multiple entries → most-recently-connected MAC wins (radios/lastConnected);
 //        a one-time status-bar warning is posted via RadioModel::autoConnectAmbiguous.
-//   3a. pinToMac=true  Ã¢â€ â€™ connect when the same MAC is seen (PinnedRadioWait,
+//   3a. pinToMac=true  → connect when the same MAC is seen (PinnedRadioWait,
 //      2026-10-22). A MAC already listed connects at once; otherwise the wait
 //      joins the running startup scan (or runs a Fast-profile one) and listens
 //      for radioDiscovered and radioUpdated until that scan ends. If the scan
@@ -25903,88 +26000,17 @@ bool MainWindow::localDisconnectAvailable() const
 //      fixed 3 s timer gave up mid-scan and stopped it.  RadioModel's
 //      m_autoConnectInProgress flag ensures
 //      the RadioConnection::connectFailed signal (if the radio replies but fails)
-//      also surfaces via RadioModel::autoConnectFailed Ã¢â€ â€™ MainWindow lambdas.
-//   3b. pinToMac=false Ã¢â€ â€™ direct connect to saved IP. Arm m_autoConnectInProgress
+//      also surfaces via RadioModel::autoConnectFailed → MainWindow lambdas.
+//   3b. pinToMac=false → direct connect to saved IP. Arm m_autoConnectInProgress
 //      so RadioConnection::connectFailed is forwarded as autoConnectFailed.
 //      A radio saved without ever answering is asked what it is first
 //      (RadioIdentityCheck); one saved by address alone has no MAC to pin to.
+//   4. An attempt nobody answers is tried again for a minute (StartupRadioWait,
+//      2026-12-25): the radio may be booting along with this computer. Only
+//      then does the failure in 3a or 3b show.
 //
 // m_autoReconnectInProgress gates the disconnect auto-open in onConnectionStateChanged
 // so the background probe does not flash the ConnectionPanel while in flight.
-void MainWindow::reportAutoConnectFailure(const QString& mac, bool timeout)
-{
-    if (m_radioModel) {
-        if (RadioDiscovery* discovery = m_radioModel->discovery()) {
-            // The startup wait walked with the fast profile; a manual scan
-            // uses the full timing as before.
-            discovery->setProfile(DiscoveryProfile::SafeDefault);
-        }
-    }
-    // A failed launch is reported in the status line and a toast. It must not
-    // raise the Connections window over the operator at startup; Connect on
-    // the menu or the title-bar segment still opens it on request.
-    if (m_connectionPanel && m_connectionPanel->isVisible()) {
-        m_connectionPanel->highlightMac(mac);
-    }
-    const auto saved = AppSettings::instance().savedRadio(mac);
-    const QString name = (saved.has_value() && !saved->info.name.isEmpty())
-        ? saved->info.name : mac;
-    const QString reasonText = timeout
-        ? QStringLiteral("isn't reachable from this network")
-        : QStringLiteral("returned an error");
-    showToast(
-        QStringLiteral("Auto-connect target %1 %2. Pick a different radio or update the address.")
-            .arg(name, reasonText),
-        ToastSeverity::Warning, 8000);
-}
-
-void MainWindow::finishStartupDiscoveryWait()
-{
-    m_autoConnectWaitingForRadio = false;
-    if (m_autoConnectDiscoveryTimer) { m_autoConnectDiscoveryTimer->stop(); }
-    if (m_radioModel) {
-        if (RadioDiscovery* discovery = m_radioModel->discovery()) {
-            // The startup wait walked with the fast profile; a manual scan
-            // uses the full timing as before.
-            discovery->setProfile(DiscoveryProfile::SafeDefault);
-        }
-    }
-}
-
-void MainWindow::pollStartupDiscovery()
-{
-    if (m_shuttingDown) { finishStartupDiscoveryWait(); return; }
-    if (!m_radioModel || !m_radioModel->ownsLocalDsp() || m_radioModel->isConnected()) {
-        finishStartupDiscoveryWait();
-        return;
-    }
-    if (!m_startupAutoConnect
-        || QDateTime::currentDateTimeUtc() >= m_autoConnectRetryUntil) {
-        finishStartupDiscoveryWait();
-        if (!m_radioModel->isConnected()) {
-            m_startupAutoConnect = false;
-            reportAutoConnectFailure(m_autoConnectProbeTarget, true);
-        }
-        return;
-    }
-    RadioDiscovery* discovery = m_radioModel->discovery();
-    if (!discovery) { finishStartupDiscoveryWait(); return; }
-    // A walk that finished without the radio must be repeated: the radio may
-    // boot after it. The fast profile keeps each walk short; SafeDefault
-    // returns when the wait ends.
-    if (!discovery->isScanRunning()) {
-        discovery->setProfile(DiscoveryProfile::Fast);
-        discovery->startDiscovery();
-    }
-    if (!m_autoConnectProbeAddress.isEmpty()) {
-        // A unicast probe: the radio answers as soon as it is ready, and the
-        // radioDiscovered handler connects on that answer.
-        discovery->probeAddress(QHostAddress(m_autoConnectProbeAddress),
-                                m_autoConnectProbePort,
-                                std::chrono::milliseconds(700));
-    }
-}
-
 // A discovery reply reports the board's own model (OrionMkII becomes
 // ANAN-7000DLE) and name. The operator's saved entry can name the same radio
 // differently and pin its model (Anvelina Pro 3, including 24-bit audio), so
@@ -26001,35 +26027,10 @@ static RadioInfo withSavedRadioIdentity(RadioInfo radio, const QString& savedKey
     return radio;
 }
 
-// Thetis AutoPowerOnNow retries the start every 3 s for 60 s because the SDR
-// may still be booting after the relay switched. NereusSDR's start is the
-// auto-connect, so a launch failure is retried on the same cadence and the
-// failure is reported only when the window closes.
-void MainWindow::scheduleAutoConnectRetry()
-{
-    if (m_autoConnectRetryPending || m_shuttingDown) { return; }
-    m_autoConnectRetryPending = true;
-    QTimer::singleShot(3000, this, [this] {
-        m_autoConnectRetryPending = false;
-        if (m_shuttingDown || !m_radioModel) { return; }
-        if (m_radioModel->isConnected()) {
-            m_startupAutoConnect = false;
-            return;
-        }
-        if (QDateTime::currentDateTimeUtc() >= m_autoConnectRetryUntil) {
-            m_startupAutoConnect = false;
-            reportAutoConnectFailure(m_autoConnectRetryMac, m_autoConnectRetryTimeout);
-            return;
-        }
-        qCInfo(lcConnection) << "Auto-connect retry: the radio may still be booting";
-        tryAutoReconnect();
-    });
-}
-
 void MainWindow::tryAutoReconnect()
 {
     if (m_shuttingDown || !m_radioModel->ownsLocalDsp()) { return; }
-    if (m_radioModel->isConnected()) { m_startupAutoConnect = false; return; }
+    if (m_radioModel->isConnected()) { return; }
     AppSettings& s = AppSettings::instance();
 
     // --- Step 1: Collect all autoConnect-flagged saved radios ---
@@ -26080,13 +26081,8 @@ void MainWindow::tryAutoReconnect()
         if (RadioDiscovery* discovery = m_radioModel->discovery()) {
             discovery->setProfile(DiscoveryProfile::SafeDefault);
         }
-        // Phase 3Q polish: cold-launch panel auto-open. Design Ã‚Â§6.1 Ã¢â‚¬â€ when
-        // there's no auto-connect target, surface the radio list so the
-        // user has a one-click path to either connect (saved radio shown)
-        // or add one (empty list). Non-modal so the app remains usable
-        // around the panel. Skipped when an auto-connect attempt is in
-        // flight (the auto-reconnect path handles its own panel open via
-        // the failure handler in Task 10).
+        // Phase 3Q polish: cold-launch panel auto-open, so the operator has
+        // a one-click path to a saved radio or to Add Manually.
         showConnectionPanel();
         return;
     }
@@ -26097,26 +26093,24 @@ void MainWindow::tryAutoReconnect()
         if (autoMacs.contains(lastMac)) {
             chosenMac = lastMac;
         }
-        // Warn once Ã¢â‚¬â€ notifyAutoConnectAmbiguous emits the signal; the
+        // Warn once - notifyAutoConnectAmbiguous emits the signal; the
         // MainWindow lambda wired in buildUI surfaces it as a status-bar message.
         m_radioModel->notifyAutoConnectAmbiguous(autoMacs.size(), chosenMac);
-    } else if (chosenMac != lastMac && !lastMac.isEmpty()) {
-        // Single autoConnect entry but it's not the most recently connected.
-        // Still proceed Ã¢â‚¬â€ the user may have switched their autoConnect flag.
     }
 
     const auto saved = s.savedRadio(chosenMac);
     if (!saved.has_value()) {
-        return;  // Shouldn't happen Ã¢â‚¬â€ entry disappeared between the two reads.
+        return;  // Shouldn't happen - entry disappeared between the two reads.
     }
 
     qCInfo(lcConnection) << "Auto-reconnect: attempting" << chosenMac
                          << "at" << saved->info.address.toString()
                          << "(pinToMac=" << saved->pinToMac << ")";
 
-    if (saved->pinToMac && !chosenMac.startsWith(QLatin1String("MANUAL:"))) {
+    beginStartupRadioWait(*saved);
+    if (StartupRadioWait::looksForMac(*saved)) {
         RadioDiscovery* disc = m_radioModel->discovery();
-        // Use Fast profile Ã¢â‚¬â€ ~480ms per NIC, shorter than the SafeDefault
+        // Use Fast profile — ~480ms per NIC, shorter than the SafeDefault
         // that the user's manual Start Discovery uses. Only for a scan the
         // wait starts itself: a running scan (the startup scan) keeps the
         // timing it started with, and the wait joins it.
@@ -26124,7 +26118,6 @@ void MainWindow::tryAutoReconnect()
         if (setFast) {
             disc->setProfile(DiscoveryProfile::Fast);
         }
-        m_autoReconnectInProgress = true;
 
         // Arm the RadioModel flag so RadioConnection::connectFailed (which fires
         // if the radio replies but fails the handshake) is forwarded as
@@ -26142,129 +26135,88 @@ void MainWindow::tryAutoReconnect()
             if (setFast) {
                 m_radioModel->discovery()->setProfile(DiscoveryProfile::SafeDefault);
             }
-            m_autoReconnectInProgress = false;
+            if (!m_startupWait) { return; }   // the operator ended it
             if (m_radioModel->isConnected()) {
                 // User beat us to it
                 m_radioModel->setAutoConnectInProgress(false);
+                endStartupRadioWait();
                 return;
             }
-            qCInfo(lcConnection) << "Auto-reconnect: MAC found Ã¢â‚¬â€"
+            qCInfo(lcConnection) << "Auto-reconnect: MAC found —"
                                  << found.displayName()
                                  << found.address.toString();
-            // Note: do NOT disarm m_radioModel->setAutoConnectInProgress here Ã¢â‚¬â€
-            // connectToRadio runs asynchronously and we want connectFailed to
-            // still be forwarded if the handshake itself fails. RadioModel's
-            // onConnectionStateChanged(Connected) disarms on success;
-            // wireConnectionSignals' connectFailed handler disarms on failure.
-            RadioInfo ri = found;
-            HPSDRModel mo = AppSettings::instance().modelOverride(ri.macAddress);
-            if (mo != HPSDRModel::FIRST) {
-                ri.modelOverride = mo;
-            }
-            m_radioModel->connectToRadio(ri);
+            connectStartupRadio(found);
         });
 
-        // The scan the wait was on ended without the MAC: the radio is
-        // unreachable on this network. Open the panel + post a status message.
+        // The scan the wait was on ended without the MAC: the radio is not
+        // reachable on this network yet.
         connect(wait, &PinnedRadioWait::gaveUp, this, [this, wait, chosenMac, setFast]() {
             wait->deleteLater();
-            if (m_shuttingDown || !m_autoReconnectInProgress) {
+            if (m_shuttingDown) {
                 return;
             }
-            qCInfo(lcConnection) << "Auto-reconnect: the scan ended without the radio";
-            m_autoReconnectInProgress = false;
-            // Disarm RadioModel flag Ã¢â‚¬â€ the not-found path is surfaced here directly
-            // (not via connectFailed, which only fires after a reply is received).
-            m_radioModel->setAutoConnectInProgress(false);
             // Restore SafeDefault profile so the user's next manual scan uses
             // the full timing.
             if (setFast) {
                 m_radioModel->discovery()->setProfile(DiscoveryProfile::SafeDefault);
             }
-            if (m_startupAutoConnect && !m_shuttingDown
-                && QDateTime::currentDateTimeUtc() < m_autoConnectRetryUntil) {
-                m_autoConnectRetryMac = chosenMac;
-                m_autoConnectRetryTimeout = true;
-                scheduleAutoConnectRetry();
-                return;
-            }
-            // Phase 3Q Task 10: the failure is a toast and the status text; the
-            // Connections window stays closed until the operator asks for it.
-            if (RadioDiscovery* discovery = m_radioModel->discovery()) {
-                discovery->setProfile(DiscoveryProfile::SafeDefault);
-            }
+            if (!m_startupWait) { return; }
+            qCInfo(lcConnection) << "Auto-reconnect: the scan ended without the radio";
+            // Disarm RadioModel flag — the not-found path is surfaced here directly
+            // (not via connectFailed, which only fires after a reply is received).
+            m_radioModel->setAutoConnectInProgress(false);
             const QString name = AppSettings::instance()
                 .savedRadio(chosenMac)
                 .value_or(SavedRadio{})
                 .info.name;
             const QString displayName = name.isEmpty() ? chosenMac : name;
-            if (m_connectionPanel && m_connectionPanel->isVisible()) {
-                m_connectionPanel->highlightMac(chosenMac);
-            }
-            showToast(
+            startupRadioDidNotAnswer(
                 QStringLiteral("Auto-connect target %1 isn't reachable from this network. "
                                "Pick a different radio or update the address.")
-                    .arg(displayName),
-                ToastSeverity::Warning, 8000);
+                    .arg(displayName));
         });
 
         wait->start();
-    } else {
-        // No MAC pinning: the saved address may be a radio that is still
-        // booting. Wait for it to answer discovery before opening a
-        // connection; a silent radio then costs one short probe per tick, not
-        // a connection and its audio chain built only to be torn down again.
-        // A typed-in radio saved on Auto is asked what it is from that answer
-        // (RadioIdentityCheck) before it is driven.
-        RadioInfo ri = saved->info;
-        const HPSDRModel modelOverride = AppSettings::instance().modelOverride(ri.macAddress);
-        if (modelOverride != HPSDRModel::FIRST) {
-            ri.modelOverride = modelOverride;
-        }
-        if (m_radioModel->isConnected()) { return; }
+        return;
+    }
 
-        const auto discoveredTarget = [this, &ri]() -> std::optional<RadioInfo> {
-            RadioDiscovery* discovery = m_radioModel->discovery();
-            if (!discovery) { return std::nullopt; }
-            for (const RadioInfo& found : discovery->discoveredRadios()) {
-                const bool macMatch = !ri.macAddress.isEmpty()
-                    && !ri.macAddress.startsWith(QLatin1String("MANUAL:"))
-                    && found.macAddress == ri.macAddress;
-                const bool addressMatch = !ri.address.isNull()
-                    && found.address == ri.address
-                    && (!ri.port || found.port == ri.port);
-                if (macMatch || addressMatch) { return found; }
-            }
-            return std::nullopt;
-        };
-
-        if (const auto ready = discoveredTarget()) {
-            RadioInfo radio = withSavedRadioIdentity(*ready, chosenMac);
-            if (RadioIdentityCheck::needsAnswer(ri)) {
-                AppSettings& settings = AppSettings::instance();
-                settings.saveRadioOnConnect(radio);
-                settings.save();
-            }
-            m_radioModel->setAutoConnectInProgress(true, chosenMac);
-            m_radioModel->connectToRadio(radio);
+    // No MAC pinning — direct connect to saved IP address.
+    if (m_radioModel->isConnected()) {
+        endStartupRadioWait();
+        return;
+    }
+    RadioInfo ri = saved->info;
+    const HPSDRModel mo = s.modelOverride(ri.macAddress);
+    if (mo != HPSDRModel::FIRST) {
+        ri.modelOverride = mo;
+    }
+    if (!RadioIdentityCheck::needsAnswer(ri)) {
+        connectStartupRadio(ri);
+        return;
+    }
+    auto* check = new RadioIdentityCheck(m_radioModel->discovery(), ri, this);
+    connect(check, &RadioIdentityCheck::answered, this, [this, check](const RadioInfo& info) {
+        check->deleteLater();
+        if (m_shuttingDown || !m_startupWait) { return; }
+        if (m_radioModel->connectionState() != ConnectionState::Disconnected) {
+            endStartupRadioWait();   // the operator was first
             return;
         }
-
-        // Remember the target and let discovery find it. The 60 s retry
-        // window still bounds the wait, and the failure stays quiet.
-        m_autoConnectProbeAddress = ri.address.toString();
-        m_autoConnectProbePort = ri.port ? ri.port : 1024;
-        m_autoConnectProbeMac = ri.macAddress;
-        m_autoConnectProbeTarget = chosenMac;
-        m_autoConnectWaitingForRadio = true;
-        if (m_autoConnectDiscoveryTimer && !m_autoConnectDiscoveryTimer->isActive()) {
-            m_autoConnectDiscoveryTimer->start();
+        AppSettings& settings = AppSettings::instance();
+        settings.saveRadioOnConnect(info);
+        settings.save();
+        connectStartupRadio(info);
+    });
+    connect(check, &RadioIdentityCheck::failed, this, [this, check](const QString& reason) {
+        check->deleteLater();
+        if (m_shuttingDown || !m_startupWait) { return; }
+        if (check->differentRadioAnswered()) {
+            showStartupRadioFailure(reason);
+        } else {
+            startupRadioDidNotAnswer(reason);
         }
-        if (RadioDiscovery* discovery = m_radioModel->discovery()) {
-            discovery->startDiscovery();
-        }
-        pollStartupDiscovery();
-    }
+    });
+    check->start();
 }
 
 // =============================================================================
@@ -26443,6 +26395,7 @@ void MainWindow::closeEvent(QCloseEvent* event)
     if (m_clarityRegistry) { m_clarityRegistry->retireAll(); }
     if (m_desktopStationController) { m_desktopStationController->stop(); }
     m_autoReconnectInProgress = false;
+    endStartupRadioWait();
     if (m_stationClient) {
         m_stationDisconnectRequested = true;
         m_stationClient->disconnectFromStation(QStringLiteral("client shutting down"));

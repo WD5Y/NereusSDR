@@ -9,6 +9,9 @@
 //
 // =================================================================
 // Modification history (NereusSDR):
+//   2026-12-25 - Auto-connect keeps trying a radio that is still booting
+//                (StartupRadioWait). Idea by Joe Torrey (WD5Y). J.J. Boyd
+//                (KG4VCF), AI-assisted via Anthropic Claude Code.
 //   2026-12-25 - The DSP > NR menu lists the four NNR models. Idea by Joe
 //                Torrey (WD5Y). J.J. Boyd (KG4VCF), AI-assisted via
 //                Anthropic Claude Code.
@@ -408,6 +411,11 @@ class QLabel;
 
 namespace NereusSDR {
 
+struct RadioInfo;
+struct SavedRadio;
+class StartupRadioWait;
+class StatusToast;
+
 /// Defined in gui/widgets/StatusToast.h. Forward-declared with its fixed
 /// underlying type so this header keeps to Qt includes only.
 enum class ToastSeverity : int;
@@ -553,6 +561,11 @@ public:
     // Only the coordinator uses retirement; ordinary Close still quits.
     void startInitialConnection();
     void retireForSessionSwitch();
+    // Auto-connect at startup keeps trying a radio that does not answer yet.
+    // The text says so while it waits, and is empty otherwise.
+    QString startupRadioWaitText() const { return m_startupWaitText; }
+    // Any operator action on the connection ends it.
+    void stopStartupRadioWait();
     void setConnectionPickerManaged(bool managed);
     /// Present Settings for a saved Core without changing the window's session.
     void openCoreSettings(const QString& targetId);
@@ -670,6 +683,7 @@ signals:
     /// with no slice or ownership signal to say so.
     void desktopHostingChanged();
     void connectionsRequested();
+    void startupRadioWaitChanged();
     void hostedInitialConnectionRequested();
     void setupDialogCreated(NereusSDR::SetupDialog* dialog);
     /// One of the station's FFT settings took a new value through this
@@ -1596,17 +1610,13 @@ private:
     void updateHelperStatusButton();
     void applyDarkTheme();
     void tryAutoReconnect();
-    // Thetis AutoPowerOnNow's retry window: the radio may still be booting
-    // after the start script switched its relay. A failed startup connect is
-    // retried every 3 s for 60 s, quietly, instead of showing the failure at
-    // once.
-    void scheduleAutoConnectRetry();
-    void reportAutoConnectFailure(const QString& mac, bool timeout);
-    // Startup readiness: while waiting for the saved radio to answer
-    // discovery, one short probe per tick keeps asking without building a
-    // connection (and its audio chain) that would be torn down again.
-    void pollStartupDiscovery();
-    void finishStartupDiscoveryWait();
+    void beginStartupRadioWait(const SavedRadio& saved);
+    void endStartupRadioWait();
+    void setStartupRadioWaitText(const QString& text);
+    void connectStartupRadio(const RadioInfo& info);
+    // An attempt got no answer: try again, or stop with `message`.
+    void startupRadioDidNotAnswer(const QString& message);
+    void showStartupRadioFailure(const QString& message);
     void wireSliceToSpectrum();
 
     /// R1 Task 4 fix round 1 (reviewer Finding 2): the one place that sets
@@ -2395,26 +2405,17 @@ private:
     // Task 17: auto-reconnect guard — prevents the background attempt from
     // interfering with a subsequent user-initiated Start Discovery.
     bool m_autoReconnectInProgress{false};
-    // Startup connect retry (Thetis AutoPowerOnNow): active only for the
-    // launch attempt, bounded to 60 s, one retry in flight at a time.
-    bool m_startupAutoConnect{false};
-    // Startup waits for the saved radio to answer discovery instead of
-    // opening a full connection while it is silent (see tryAutoReconnect).
-    bool m_autoConnectWaitingForRadio{false};
-    QString m_autoConnectProbeAddress;   // saved IP, display string
-    QString m_autoConnectProbeMac;       // saved MAC (empty/ MANUAL: for a manual address)
-    QString m_autoConnectProbeTarget;    // saved entry key, for the failure report
-    quint16 m_autoConnectProbePort{1024};
-    QTimer* m_autoConnectDiscoveryTimer{nullptr};
+    // From the start of auto-connect until it connects, fails or is stopped.
+    StartupRadioWait* m_startupWait{nullptr};
+    QString m_startupWaitKey;        // the saved entry it looks for
+    QString m_startupWaitFailure;    // what to say if it never answers
+    QString m_startupWaitText;
+    QPointer<StatusToast> m_startupWaitToast;
     // True only after this window has held a connection at least once. The
     // radio name is restored from the saved entry before the first attempt,
     // so it cannot stand for "was connected" (the disconnect auto-open used
     // to fire on the very first failed launch because of it).
     bool m_hasBeenConnected{false};
-    bool m_autoConnectRetryPending{false};
-    QDateTime m_autoConnectRetryUntil;
-    QString m_autoConnectRetryMac;
-    bool m_autoConnectRetryTimeout{false};
 
     // Set true at the top of closeEvent (and aboutToQuit). Gates the
     // "auto-open ConnectionPanel on Disconnect" slot — without this,
