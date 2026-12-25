@@ -1122,7 +1122,9 @@ private:
     // R-R3-49: the model's DFNR and MNR availability signals.
     std::array<QMetaObject::Connection, 3> m_nrAvailabilityConns;
     QMetaObject::Connection m_radeV2AvailabilityConn;
+    QMetaObject::Connection m_apfShapeConn;
     void refreshRadeV2Modes();
+    void updateApfShapeAvailability();
     void refreshRadePolicy();
     QString radeStatusPrefix() const;
 

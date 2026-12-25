@@ -2597,7 +2597,10 @@ void VfoWidget::buildDspTab()
             m_apfTypeCmb->addItem(QString::fromLatin1(type));
         }
         m_apfTypeCmb->setCurrentIndex(ControlRanges::kApfTypeDefault);
-        m_apfTypeCmb->setStyleSheet(vfoComboStyle());
+        // Disabled on an older Core, and it must look it.
+        m_apfTypeCmb->setStyleSheet(vfoComboStyle()
+                                    + QStringLiteral("QComboBox:disabled { color: %1; }")
+                                          .arg(QLatin1String(NereusSDR::Style::kDisabledText)));
         m_apfTypeCmb->setToolTip(QStringLiteral("Shape of the CW audio peak filter"));
         params->addWidget(m_apfTypeCmb, 0, 1, 1, 2);
         name(1, QStringLiteral("BW"));
@@ -2608,7 +2611,7 @@ void VfoWidget::buildDspTab()
         m_apfBwLabel->setText(QStringLiteral("%1 Hz").arg(m_apfBwSlider->value()));
         name(2, QStringLiteral("Gain"));
         m_apfGainSlider = slider(2, ControlRanges::kApfGainMin, ControlRanges::kApfGainMax,
-                                 QStringLiteral("Gain of Audio Peaking Filter"), m_apfGainLabel);
+                                 QStringLiteral("Gain of the CW audio peak filter"), m_apfGainLabel);
         m_apfGainSlider->setObjectName(QStringLiteral("apfFlagGainSlider"));
         m_apfGainSlider->setValue(ControlRanges::kApfGainDefault);
         m_apfGainLabel->setText(QStringLiteral("%1 dB").arg(m_apfGainSlider->value() / 10.0, 0, 'f', 1));
@@ -3871,6 +3874,21 @@ void VfoWidget::setApfTuneHz(int hz)
         m_apfTuneSlider->setValue(hz);
         m_updatingFromModel = false;
     }
+}
+
+// A Core without the peak filter's type, bandwidth and gain leaves them
+// disabled with the reason.
+void VfoWidget::updateApfShapeAvailability()
+{
+    if (!m_apfTypeCmb || !m_apfBwSlider || !m_apfGainSlider) { return; }
+    const QString reason = m_radioModel ? m_radioModel->apfShapeUnavailableReason() : QString();
+    const auto show = [&reason](QWidget* w, const QString& tip) {
+        w->setEnabled(reason.isEmpty());
+        w->setToolTip(reason.isEmpty() ? tip : reason);
+    };
+    show(m_apfTypeCmb, QStringLiteral("Shape of the CW audio peak filter"));
+    show(m_apfBwSlider, QStringLiteral("Width of the CW audio peak filter"));
+    show(m_apfGainSlider, QStringLiteral("Gain of the CW audio peak filter"));
 }
 
 void VfoWidget::setApfType(int type)
@@ -5661,6 +5679,12 @@ void VfoWidget::setRadioModel(RadioModel* model)
                                           this, &VfoWidget::refreshRadeV2Modes);
     }
     refreshRadeV2Modes();
+    if (m_apfShapeConn) { disconnect(m_apfShapeConn); }
+    if (model) {
+        m_apfShapeConn = connect(model, &RadioModel::apfShapeAvailabilityChanged,
+                                 this, &VfoWidget::updateApfShapeAvailability);
+    }
+    updateApfShapeAvailability();
     // R-R3-49, Sub-epic C-1: DFNR and MNR are enabled only while the Core
     // can run them.
     if (model && model->dspAssets()) {
