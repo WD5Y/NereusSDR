@@ -371,6 +371,10 @@ warren@wpratt.com
 //                 and the AM monitor tap, all zeros; the gate, the run
 //                 sequence and rfGateOpened are untouched. NereusSDR-original.
 //                 J.J. Boyd (KG4VCF), AI-assisted via Anthropic Claude Code.
+//   2026-12-25 - pumpDexpGated: the noise gate (DEXP) reaches the
+//                 transmitted audio. Bug found and first fixed by Joe Torrey
+//                 (WD5Y). J.J. Boyd (KG4VCF), AI-assisted via Anthropic
+//                 Claude Code.
 //   2026-11-04 - SSB Mod Monitor added. Brian Sutton (W4KZO),
 //                 AI-assisted via xAI Grok.
 //   2026-11-05 - Corrections for review findings. J.J. Boyd (KG4VCF),
@@ -2902,7 +2906,6 @@ public slots:
     ///   fexchange0 (chid (stream, 0), pcm->in[stream],
     ///               pcm->xmtr[tx].out[0], &error);
     void driveOneTxBlockFromInterleaved(const double* interleavedIn);
-    void pumpDexpImpl(const double* interleavedIn, double* audioOut);
 
     // ── DEXP per-block driver (3M-3a-iii Task 20) ────────────────────────────
     //
@@ -2931,10 +2934,9 @@ public slots:
     /// if the HOLD timer expires after audio drops below threshold.
     ///
     /// Mirrors Thetis cmaster.c:388 [v2.10.3.13] xdexp(tx) call BEFORE
-    /// fexchange0 at cmaster.c:389.  NereusSDR uses a parallel-only buffer
-    /// architecture (see WdspEngine.cpp create_dexp comment) so the DEXP
-    /// output is discarded — only the VOX-keying side effect of xdexp()
-    /// is observable downstream.
+    /// fexchange0 at cmaster.c:389.  This call leaves `interleavedIn`
+    /// unchanged and drives only the detector and VOX-keying; pumpDexpGated
+    /// also applies the gate.
     ///
     /// Thread context: called from TxWorkerThread.  WDSP synchronizes
     /// internally via dexp.cs_update.
@@ -2947,7 +2949,16 @@ public slots:
     /// From Thetis wdsp/cmaster.c:388 [v2.10.3.13] — `xdexp (tx)`.
     /// From Thetis wdsp/dexp.c:266-396 [v2.10.3.13] — xdexp impl.
     void pumpDexp(const double* interleavedIn);
-void pumpDexpApply(double* interleavedIn);
+
+    /// As pumpDexp, and with DEXP on in a voice mode (isDexpGateDspMode of
+    /// the mode last given to setTxMode) `interleaved` then holds the gated
+    /// block, which is what fexchange0 gets (Thetis cmaster.c:388-389
+    /// [v2.10.3.15], in place). That audio is late by DEXP's look-ahead (60
+    /// ms by default) plus its side-channel filter's delay. In every other
+    /// case the block is left bit for bit as it came. VOX is decided on the
+    /// audio before the delay. No allocation; no lock but WDSP's own
+    /// dexp.cs_update, which xdexp has always taken.
+        void pumpDexpGated(double* interleaved);
 
     /// R-IOS-13 (2026-09-27): whether DEXP's own timing is running now: the
     /// expander or VOX is on and DEXP is past its low state (attack, open,
@@ -3448,6 +3459,11 @@ private:
     // samples) — matches the create_dexp `size` argument doubled.
     double*     m_dexpBuffer{nullptr};
     std::size_t m_dexpBufferSizeDoubles{0};
+    // Body of pumpDexp and pumpDexpGated; gatedOut null leaves the gate out.
+    void runDexpBlock(const double* interleavedIn, double* gatedOut);
+    // Whether the noise gate may change this mode's audio: written by
+    // setTxMode, read by the transmit pump. Starts as m_mode does (USB).
+    std::atomic<bool> m_dexpGateMode{isDexpGateDspMode(DSPMode::USB)};
 
     // ── VOX / anti-VOX last-set values (D.3) ─────────────────────────────────
     //

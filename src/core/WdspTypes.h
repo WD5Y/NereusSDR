@@ -247,6 +247,16 @@ constexpr std::pair<int, int> radeSlicePassband(DSPMode mode)
     return isRadeLowerDspMode(mode) ? std::pair<int, int>{-audio.second, -audio.first} : audio;
 }
 
+// The modes whose transmit audio the noise gate (DEXP) may change. Digital
+// modes, RADE's modem signal among them, are left out: a gate can cut weak
+// tones. MoxController::isVoiceMode is a different list (Thetis's for VOX,
+// which counts DIGU and DIGL).
+constexpr bool isDexpGateDspMode(DSPMode mode)
+{
+    return mode == DSPMode::LSB || mode == DSPMode::USB || mode == DSPMode::DSB
+        || mode == DSPMode::AM || mode == DSPMode::SAM || mode == DSPMode::FM;
+}
+
 // AGC operating mode. Values match WDSP wcpAGC enum.
 // From Thetis dsp.cs AGCMode
 enum class AGCMode : int {
