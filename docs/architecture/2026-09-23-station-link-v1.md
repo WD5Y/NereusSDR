@@ -6330,6 +6330,7 @@ computer, never sent). `classifySettingsKey` (`SettingsScope.cpp`) decides:
 | 1. exact key (exception) | `FreeDvReporter/DistanceMiles` | operatorLocal |
 | 1. exact key (exception) | `FreeDvReporter/DirectionAsCardinal` | operatorLocal |
 | 1. exact key (exception) | `FreeDvReporter/FrequencyAsKhz` | operatorLocal |
+| 1. exact key (exception) | `FreeDvSpotsOnPanadapter` | operatorLocal |
 | 1. exact key (exception) | `Roundtable/EarlierTurnsShown` | operatorLocal |
 | 1. exact key (exception) | `Roundtable/PanelOpensOn` | operatorLocal |
 | 1. exact key (exception) | `Roundtable/SignalFormat` | operatorLocal |

@@ -11209,6 +11209,10 @@
                 "scope": "operatorLocal"
             },
             {
+                "key": "FreeDvSpotsOnPanadapter",
+                "scope": "operatorLocal"
+            },
+            {
                 "key": "Roundtable/EarlierTurnsShown",
                 "scope": "operatorLocal"
             },
