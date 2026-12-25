@@ -4273,7 +4273,7 @@ index 606e5a12e..7c9be81cf 100644
  
    real2iq.c
 diff --git a/third_party/wdsp/CMakeLists.txt b/third_party/wdsp/CMakeLists.txt
-index 0e16474a6..77a8e653a 100644
+index 0e16474a6..872a305f2 100644
 --- a/third_party/wdsp/CMakeLists.txt
 +++ b/third_party/wdsp/CMakeLists.txt
 @@ -1,19 +1,18 @@
@@ -4418,7 +4418,7 @@ index 0e16474a6..77a8e653a 100644
  if(FFTW3_INCLUDE_DIRS)
      target_include_directories(wdsp_static PRIVATE ${FFTW3_INCLUDE_DIRS})
  endif()
-@@ -164,9 +155,14 @@ if(FFTW3_LIBRARIES)
+@@ -164,11 +155,22 @@ if(FFTW3_LIBRARIES)
      target_link_libraries(wdsp_static PUBLIC ${FFTW3_LIBRARIES})
  endif()
  
@@ -4433,8 +4433,16 @@ index 0e16474a6..77a8e653a 100644
 +    "WDSP_BUILD"
  )
  
++# Only the Linux ARM64 receiver has been profiled for this specialization.
++# No changes to floating-point flags, other targets or the WDSP ABI.
++if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND CMAKE_SYSTEM_PROCESSOR MATCHES "^(aarch64|arm64)$")
++    target_compile_definitions(wdsp_static PRIVATE NEREUS_NNR_ARM64_CONV)
++endif()
++
  # Platform-specific configuration
-@@ -176,78 +172,18 @@ if(WIN32)
+ if(WIN32)
+     target_link_libraries(wdsp_static PRIVATE avrt)
+@@ -176,78 +178,26 @@ if(WIN32)
          _CRT_SECURE_NO_WARNINGS
          _USE_MATH_DEFINES
      )
@@ -4517,6 +4525,14 @@ index 0e16474a6..77a8e653a 100644
 -    PROPERTIES COMPILE_OPTIONS
 -        "$<$<C_COMPILER_ID:Clang,AppleClang>:-Wno-parentheses>"
 -)
++# Schedule the specialized NNR kernels for the Pi 4. GCC also improved on
++# Pi 5 with these settings. Keep the target ISA and floating-point rules
++# unchanged. See docs/architecture/wdsp220-verification/pi4-cw-premium.md.
++if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND CMAKE_SYSTEM_PROCESSOR MATCHES "^(aarch64|arm64)$"
++   AND CMAKE_C_COMPILER_ID STREQUAL "GNU")
++    set_property(SOURCE src/nnet.c TARGET_DIRECTORY wdsp_static APPEND PROPERTY COMPILE_OPTIONS
++        "$<$<CONFIG:Release,RelWithDebInfo>:-fno-schedule-insns;-mtune=cortex-a72;-frename-registers>")
++endif()
 diff --git a/third_party/wdsp/src/RXA.c b/third_party/wdsp/src/RXA.c
 index e1834eba7..88e901c22 100644
 --- a/third_party/wdsp/src/RXA.c
@@ -6001,7 +6017,7 @@ index f8571dd59..18b3234a3 100644
  extern void RXAbp1Set (int channel);
  
 diff --git a/third_party/wdsp/src/TXA.c b/third_party/wdsp/src/TXA.c
-index 56af61341..d62f5a4df 100644
+index 56af61341..2aee95111 100644
 --- a/third_party/wdsp/src/TXA.c
 +++ b/third_party/wdsp/src/TXA.c
 @@ -2,7 +2,7 @@
@@ -6013,7 +6029,7 @@ index 56af61341..d62f5a4df 100644
  
  This program is free software; you can redistribute it and/or
  modify it under the terms of the GNU General Public License
-@@ -20,15 +20,10 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
+@@ -20,10 +20,17 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
  
  The author can be reached by email at  
  
@@ -6022,15 +6038,17 @@ index 56af61341..d62f5a4df 100644
  
  */
  
--// NereusSDR modifications (2026-09-30 notice, J.J. Boyd KG4VCF, with Anthropic
--// Claude Code; changes made between 2026-09-22 and 2026-09-30 against the
--// pinned TAPR WDSP 2.10 tree at b02d5bac): the CFC stage is created with a fixed fft
--// size of 2048 instead of max(16384, dsp_size), for Nereus CFC compatibility.
--
- #include "comm.h"
- 
- struct _txa txa[MAX_CHANNELS];
-@@ -42,15 +37,12 @@ void create_txa (int channel)
++// Modification history (NereusSDR):
++//   2026-12-20 - J.J. Boyd (KG4VCF), with OpenAI Codex assistance.
++//   Integrated with TAPR WDSP 2.2.0 [@92e842f]. See WDSP-PROVENANCE.md.
++//   2026-12-22 - J.J. Boyd (KG4VCF), with Anthropic Claude Code assistance.
++//   Transmit monitor: the operator's audio from before the PureSignal
++//   correction, paced beside the output ring (NereusTxMonitorBlock).
++
+ // NereusSDR modifications (2026-09-30 notice, J.J. Boyd KG4VCF, with Anthropic
+ // Claude Code; changes made between 2026-09-22 and 2026-09-30 against the
+ // pinned TAPR WDSP 2.10 tree at b02d5bac): the CFC stage is created with a fixed fft
+@@ -42,15 +49,12 @@ void create_txa (int channel)
  	txa[channel].outbuff = (double *) malloc0 (1 * ch[channel].dsp_outsize * sizeof (complex));
  	txa[channel].midbuff = (double *) malloc0 (2 * ch[channel].dsp_size    * sizeof (complex));
  
@@ -6050,7 +6068,7 @@ index 56af61341..d62f5a4df 100644
  		1.0);										// gain
  
  	txa[channel].gen0.p = create_gen (
-@@ -116,7 +108,6 @@ void create_txa (int channel)
+@@ -116,7 +120,6 @@ void create_txa (int channel)
  	{
  	double default_F[11] = {0.0,  32.0,  63.0, 125.0, 250.0, 500.0, 1000.0, 2000.0, 4000.0, 8000.0, 16000.0};
  	double default_G[11] = {0.0, -12.0, -12.0, -12.0,  -1.0,  +1.0,   +4.0,   +9.0,  +12.0,  -10.0,   -10.0};
@@ -6058,7 +6076,7 @@ index 56af61341..d62f5a4df 100644
  	txa[channel].eqp.p = create_eqp (
  		0,											// run - OFF by default
  		ch[channel].dsp_size,						// size
-@@ -134,7 +125,7 @@ void create_txa (int channel)
+@@ -134,7 +137,7 @@ void create_txa (int channel)
  
  	txa[channel].eqmeter.p = create_meter (	
  		1,											// run
@@ -6067,7 +6085,7 @@ index 56af61341..d62f5a4df 100644
  		ch[channel].dsp_size,						// size
  		txa[channel].midbuff,						// pointer to buffer
  		ch[channel].dsp_rate,						// samplerate
-@@ -151,10 +142,10 @@ void create_txa (int channel)
+@@ -151,10 +154,10 @@ void create_txa (int channel)
  		0,											// run
  		1,											// position
  		ch[channel].dsp_size,						// size
@@ -6080,7 +6098,7 @@ index 56af61341..d62f5a4df 100644
  		ch[channel].dsp_rate,						// sample rate
  		0,											// pre-emphasis type
  		300.0,										// f_low
-@@ -187,7 +178,7 @@ void create_txa (int channel)
+@@ -187,7 +190,7 @@ void create_txa (int channel)
  
  	txa[channel].lvlrmeter.p = create_meter (
  		1,											// run
@@ -6089,7 +6107,7 @@ index 56af61341..d62f5a4df 100644
  		ch[channel].dsp_size,						// size
  		txa[channel].midbuff,						// pointer to buffer
  		ch[channel].dsp_rate,						// samplerate
-@@ -198,7 +189,7 @@ void create_txa (int channel)
+@@ -198,7 +201,7 @@ void create_txa (int channel)
  		TXA_LVLR_AV,								// index for average value
  		TXA_LVLR_PK,								// index for peak value
  		TXA_LVLR_GAIN,								// index for gain value
@@ -6098,7 +6116,7 @@ index 56af61341..d62f5a4df 100644
  
  	{
  	double default_F[5] = {200.0, 1000.0, 2000.0, 3000.0, 4000.0};
-@@ -230,7 +221,7 @@ void create_txa (int channel)
+@@ -230,7 +233,7 @@ void create_txa (int channel)
  
  	txa[channel].cfcmeter.p = create_meter (	
  		1,											// run
@@ -6107,7 +6125,7 @@ index 56af61341..d62f5a4df 100644
  		ch[channel].dsp_size,						// size
  		txa[channel].midbuff,						// pointer to buffer
  		ch[channel].dsp_rate,						// samplerate
-@@ -241,16 +232,16 @@ void create_txa (int channel)
+@@ -241,16 +244,16 @@ void create_txa (int channel)
  		TXA_CFC_AV,									// index for average value
  		TXA_CFC_PK,									// index for peak value
  		TXA_CFC_GAIN,								// index for gain value
@@ -6127,7 +6145,7 @@ index 56af61341..d62f5a4df 100644
  		txa[channel].f_low,							// low freq cutoff
  		txa[channel].f_high,						// high freq cutoff
  		ch[channel].dsp_rate,						// samplerate
-@@ -268,15 +259,15 @@ void create_txa (int channel)
+@@ -268,15 +271,15 @@ void create_txa (int channel)
  		0,											// ONLY RUNS WHEN COMPRESSOR IS USED
  		0,											// position
  		ch[channel].dsp_size,						// size
@@ -6146,7 +6164,7 @@ index 56af61341..d62f5a4df 100644
  
  	txa[channel].osctrl.p = create_osctrl (
  		0,											// run
-@@ -290,10 +281,10 @@ void create_txa (int channel)
+@@ -290,10 +293,10 @@ void create_txa (int channel)
  		0,											// ONLY RUNS WHEN COMPRESSOR IS USED
  		0,											// position
  		ch[channel].dsp_size,						// size
@@ -6159,7 +6177,7 @@ index 56af61341..d62f5a4df 100644
  		txa[channel].f_low,							// low freq cutoff
  		txa[channel].f_high,						// high freq cutoff
  		ch[channel].dsp_rate,						// samplerate
-@@ -302,7 +293,7 @@ void create_txa (int channel)
+@@ -302,7 +305,7 @@ void create_txa (int channel)
  
  	txa[channel].compmeter.p = create_meter (
  		1,											// run
@@ -6168,7 +6186,7 @@ index 56af61341..d62f5a4df 100644
  		ch[channel].dsp_size,						// size
  		txa[channel].midbuff,						// pointer to buffer
  		ch[channel].dsp_rate,						// samplerate
-@@ -362,7 +353,7 @@ void create_txa (int channel)
+@@ -362,7 +365,7 @@ void create_txa (int channel)
  		0.10,										// ctcss level
  		100.0,										// ctcss frequency
  		1,											// run bandpass filter
@@ -6177,7 +6195,7 @@ index 56af61341..d62f5a4df 100644
  		0);											// minimum phase flag
  	
  	txa[channel].gen1.p = create_gen (
-@@ -396,7 +387,7 @@ void create_txa (int channel)
+@@ -396,7 +399,7 @@ void create_txa (int channel)
  		TXA_ALC_AV,									// index for average value
  		TXA_ALC_PK,									// index for peak value
  		TXA_ALC_GAIN,								// index for gain value
@@ -6186,7 +6204,7 @@ index 56af61341..d62f5a4df 100644
  
  	txa[channel].sip1.p = create_siphon (
  		1,											// run
-@@ -419,6 +410,8 @@ void create_txa (int channel)
+@@ -419,6 +422,8 @@ void create_txa (int channel)
  		0.0,										// loop delay
  		0);											// mox
  
@@ -6195,7 +6213,7 @@ index 56af61341..d62f5a4df 100644
  	txa[channel].iqc.p = create_iqc(
  		0,											// run
  		ch[channel].dsp_size,						// size
-@@ -430,7 +423,7 @@ void create_txa (int channel)
+@@ -430,7 +435,7 @@ void create_txa (int channel)
  	txa[channel].cfir.p = create_cfir(
  		0,											// run
  		ch[channel].dsp_size,						// size
@@ -6204,7 +6222,7 @@ index 56af61341..d62f5a4df 100644
  		0,											// minimum phase flag
  		txa[channel].midbuff,						// input buffer
  		txa[channel].midbuff,						// output buffer
-@@ -444,16 +437,13 @@ void create_txa (int channel)
+@@ -444,16 +449,13 @@ void create_txa (int channel)
  		0.0,										// raised-cosine transition width
  		0);											// window type
  
@@ -6226,7 +6244,7 @@ index 56af61341..d62f5a4df 100644
  
  	txa[channel].outmeter.p = create_meter (
  		1,											// run
-@@ -469,16 +459,12 @@ void create_txa (int channel)
+@@ -469,16 +471,12 @@ void create_txa (int channel)
  		TXA_OUT_PK,									// index for peak value
  		-1,											// index for gain value
  		0);											// pointer for gain computation
@@ -6244,7 +6262,7 @@ index 56af61341..d62f5a4df 100644
  	destroy_cfir(txa[channel].cfir.p);
  	destroy_calcc (txa[channel].calcc.p);
  	destroy_iqc (txa[channel].iqc.p);
-@@ -507,7 +493,7 @@ void destroy_txa (int channel)
+@@ -507,7 +505,7 @@ void destroy_txa (int channel)
  	destroy_phrot (txa[channel].phrot.p);
  	destroy_panel (txa[channel].panel.p);
  	destroy_gen (txa[channel].gen0.p);
@@ -6253,7 +6271,7 @@ index 56af61341..d62f5a4df 100644
  	_aligned_free (txa[channel].midbuff);
  	_aligned_free (txa[channel].outbuff);
  	_aligned_free (txa[channel].inbuff);
-@@ -518,7 +504,7 @@ void flush_txa (int channel)
+@@ -518,7 +516,7 @@ void flush_txa (int channel)
  	memset (txa[channel].inbuff,  0, 1 * ch[channel].dsp_insize  * sizeof (complex));
  	memset (txa[channel].outbuff, 0, 1 * ch[channel].dsp_outsize * sizeof (complex));
  	memset (txa[channel].midbuff, 0, 2 * ch[channel].dsp_size    * sizeof (complex));
@@ -6262,7 +6280,7 @@ index 56af61341..d62f5a4df 100644
  	flush_gen (txa[channel].gen0.p);
  	flush_panel (txa[channel].panel.p);
  	flush_phrot (txa[channel].phrot.p);
-@@ -546,73 +532,85 @@ void flush_txa (int channel)
+@@ -546,73 +544,102 @@ void flush_txa (int channel)
  	flush_siphon (txa[channel].sip1.p);
  	flush_iqc (txa[channel].iqc.p);
  	flush_cfir(txa[channel].cfir.p);
@@ -6288,6 +6306,17 @@ index 56af61341..d62f5a4df 100644
 +			b[2 * i + 1] = Q * sc;
 +		}
 +	}
++}
++
++// NereusSDR: this block's monitor audio, handed to dexchange () with it.
++static void capture_monitor (int channel)
++{
++	int i;
++	double* out = ch[channel].iob.p->mon_next;
++	const double* in = txa[channel].midbuff;
++	if (out)
++		for (i = 0; i < ch[channel].dsp_size; i++)
++			out[i] = in[2 * i + 0];
 +}
 +
  void xtxa (int channel)
@@ -6326,6 +6355,7 @@ index 56af61341..d62f5a4df 100644
 -	xresample (txa[channel].rsmpout.p);				// output resampler
 -	xmeter (txa[channel].outmeter.p);				// output meter
 -	// print_peak_env ("env_exception.txt", ch[channel].dsp_outsize, txa[channel].outbuff, 0.7);
++	int early;
 +	xHBResampler (txa[channel].rsmpin.p);
 +	xgen (txa[channel].gen0.p);
 +	xpanel (txa[channel].panel.p);
@@ -6348,6 +6378,10 @@ index 56af61341..d62f5a4df 100644
 +	xbandpass (txa[channel].bp2.p, 0);
 +	xmeter (txa[channel].compmeter.p);
 +	xwcpagc (txa[channel].alc.p);
++	// NereusSDR: AM and FM are heard as the audio, from ahead of their
++	// modulators; a test tone (gen1) is made after them, so it is not.
++	early = (getRun_ammod (txa[channel].ammod.p) || getRun_fmmod (txa[channel].fmmod.p)) && !getRun_gen (txa[channel].gen1.p);
++	if (early) capture_monitor (channel);
 +	xammod (txa[channel].ammod.p);
 +	xemphp (txa[channel].preemph.p, 1);
 +	xfmmod (txa[channel].fmmod.p);
@@ -6355,6 +6389,7 @@ index 56af61341..d62f5a4df 100644
 +	xuslew (txa[channel].uslew.p);
 +	xmeter (txa[channel].alcmeter.p);
 +	xsiphon (txa[channel].sip1.p, 0);
++	if (!early) capture_monitor (channel);
 +	xiqc (txa[channel].iqc.p);
 +	publishPeak_iqc (txa[channel].iqc.p, &txa[channel].ps_inpeak, &txa[channel].ps_outpeak);
 +	xcfir(txa[channel].cfir.p);
@@ -6397,7 +6432,7 @@ index 56af61341..d62f5a4df 100644
  	setBuffers_meter (txa[channel].outmeter.p, txa[channel].outbuff);
  	setSize_meter (txa[channel].outmeter.p, ch[channel].dsp_outsize);
  	setSamplerate_meter (txa[channel].outmeter.p, ch[channel].out_rate);
-@@ -620,16 +618,14 @@ void setOutputSamplerate_txa (int channel)
+@@ -620,16 +647,14 @@ void setOutputSamplerate_txa (int channel)
  
  void setDSPSamplerate_txa (int channel)
  {
@@ -6418,7 +6453,7 @@ index 56af61341..d62f5a4df 100644
  	setSamplerate_gen (txa[channel].gen0.p, ch[channel].dsp_rate);
  	setSamplerate_panel (txa[channel].panel.p, ch[channel].dsp_rate);
  	setSamplerate_phrot (txa[channel].phrot.p, ch[channel].dsp_rate);
-@@ -657,28 +653,24 @@ void setDSPSamplerate_txa (int channel)
+@@ -657,28 +682,24 @@ void setDSPSamplerate_txa (int channel)
  	setSamplerate_siphon (txa[channel].sip1.p, ch[channel].dsp_rate);
  	setSamplerate_iqc (txa[channel].iqc.p, ch[channel].dsp_rate);
  	setSamplerate_cfir (txa[channel].cfir.p, ch[channel].dsp_rate);
@@ -6453,7 +6488,7 @@ index 56af61341..d62f5a4df 100644
  	setBuffers_gen (txa[channel].gen0.p, txa[channel].midbuff, txa[channel].midbuff);
  	setSize_gen (txa[channel].gen0.p, ch[channel].dsp_size);
  	setBuffers_panel (txa[channel].panel.p, txa[channel].midbuff, txa[channel].midbuff);
-@@ -733,48 +725,42 @@ void setDSPBuffsize_txa (int channel)
+@@ -733,48 +754,42 @@ void setDSPBuffsize_txa (int channel)
  	setSize_iqc (txa[channel].iqc.p, ch[channel].dsp_size);
  	setBuffers_cfir (txa[channel].cfir.p, txa[channel].midbuff, txa[channel].midbuff);
  	setSize_cfir (txa[channel].cfir.p, ch[channel].dsp_size);
@@ -6515,7 +6550,7 @@ index 56af61341..d62f5a4df 100644
  			SetTXAFMPreEmphRun (channel, 1);
  			break;
  		default:
-@@ -789,44 +775,42 @@ void SetTXAMode (int channel, int mode)
+@@ -789,44 +804,42 @@ void SetTXAMode (int channel, int mode)
  PORT
  void SetTXABandpassFreqs (int channel, double f_low, double f_high)
  {
@@ -6579,7 +6614,7 @@ index 56af61341..d62f5a4df 100644
  	switch (txa[channel].mode)
  	{
  	case TXA_LSB:
-@@ -838,14 +822,14 @@ void TXASetupBPFilters (int channel)
+@@ -838,14 +851,14 @@ void TXASetupBPFilters (int channel)
  	case TXA_SPEC:
  	case TXA_DRM:
  		CalcBandpassFilter (txa[channel].bp0.p, txa[channel].f_low, txa[channel].f_high, 2.0);
@@ -6598,7 +6633,7 @@ index 56af61341..d62f5a4df 100644
  			}
  		}
  		break;
-@@ -853,15 +837,15 @@ void TXASetupBPFilters (int channel)
+@@ -853,15 +866,15 @@ void TXASetupBPFilters (int channel)
  	case TXA_AM:
  	case TXA_SAM:
  	case TXA_FM:
@@ -6618,7 +6653,7 @@ index 56af61341..d62f5a4df 100644
  			}
  		}
  		else
-@@ -871,48 +855,60 @@ void TXASetupBPFilters (int channel)
+@@ -871,48 +884,60 @@ void TXASetupBPFilters (int channel)
  		break;
  	case TXA_AM_LSB:
  		CalcBandpassFilter (txa[channel].bp0.p, -txa[channel].f_high, 0.0, 2.0);
@@ -102094,7 +102129,7 @@ index abcfc4882..98a12eaa0 100644
  #endif
 \ No newline at end of file
 diff --git a/third_party/wdsp/src/iobuffs.c b/third_party/wdsp/src/iobuffs.c
-index 72894ee12..67a6b572b 100644
+index 72894ee12..0317616bc 100644
 --- a/third_party/wdsp/src/iobuffs.c
 +++ b/third_party/wdsp/src/iobuffs.c
 @@ -2,7 +2,7 @@
@@ -102106,7 +102141,7 @@ index 72894ee12..67a6b572b 100644
  
  This program is free software; you can redistribute it and/or
  modify it under the terms of the GNU General Public License
-@@ -20,29 +20,12 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
+@@ -20,29 +20,19 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
  
  The author can be reached by email at  
  
@@ -102125,7 +102160,13 @@ index 72894ee12..67a6b572b 100644
 -// changed. dexchange also calls dsplock.c's test-only exchange hook after the
 -// release (WdspTestExchangeHook; off by default, one pointer test). Source
 -// DSP flow and all upstream attribution are retained.
--
++// Modification history (NereusSDR):
++//   2026-12-20 - J.J. Boyd (KG4VCF), with OpenAI Codex assistance.
++//   Integrated with TAPR WDSP 2.2.0 [@92e842f]. See WDSP-PROVENANCE.md.
++//   2026-12-22 - J.J. Boyd (KG4VCF), with Anthropic Claude Code assistance.
++//   Transmit monitor: the operator's audio from before the PureSignal
++//   correction, paced beside the output ring (NereusTxMonitorBlock).
+ 
  #include "comm.h"
  
 -/********************************************************************************************************
@@ -102137,7 +102178,7 @@ index 72894ee12..67a6b572b 100644
  enum _slew
  {
  	BEGIN = 0,
-@@ -57,8 +40,6 @@ enum _slew
+@@ -57,8 +47,6 @@ enum _slew
  
  void create_slews (IOB a)
  {
@@ -102146,7 +102187,7 @@ index 72894ee12..67a6b572b 100644
  	a->slew.ustate = BEGIN;
  	a->slew.dstate = BEGIN;
  	a->slew.ucount = 0;
-@@ -70,21 +51,8 @@ void create_slews (IOB a)
+@@ -70,21 +58,8 @@ void create_slews (IOB a)
  	a->slew.cup   = (double *) malloc0 ((a->slew.ntup + 1) * sizeof (double));
  	a->slew.cdown = (double *) malloc0 ((a->slew.ntdown + 1) * sizeof (double));
  
@@ -102170,7 +102211,7 @@ index 72894ee12..67a6b572b 100644
  
  	InterlockedBitTestAndReset (&a->slew.upflag, 0);
  	InterlockedBitTestAndReset (&a->slew.downflag, 0);
-@@ -96,6 +64,37 @@ void destroy_slews(IOB a)
+@@ -96,6 +71,37 @@ void destroy_slews(IOB a)
  	_aligned_free (a->slew.cup);
  }
  
@@ -102208,7 +102249,7 @@ index 72894ee12..67a6b572b 100644
  void flush_slews (IOB a)
  {
  	a->slew.ustate = BEGIN;
-@@ -106,7 +105,7 @@ void flush_slews (IOB a)
+@@ -106,7 +112,7 @@ void flush_slews (IOB a)
  	InterlockedBitTestAndReset (&a->slew.downflag, 0);
  }
  
@@ -102217,7 +102258,7 @@ index 72894ee12..67a6b572b 100644
  {
  	int i;
  	double *pout;
-@@ -170,7 +169,7 @@ void upslew0 (IOB a, double* pin)
+@@ -170,7 +176,7 @@ void upslew0 (IOB a, double* pin)
  	}
  }
  
@@ -102226,7 +102267,7 @@ index 72894ee12..67a6b572b 100644
  {
  	int i;
  	double *pout;
-@@ -234,7 +233,7 @@ void upslew2 (IOB a, INREAL* pIin, INREAL* pQin)
+@@ -234,7 +240,7 @@ void upslew2 (IOB a, INREAL* pIin, INREAL* pQin)
  	}
  }
  
@@ -102235,7 +102276,7 @@ index 72894ee12..67a6b572b 100644
  {
  	int i;
  	double *pin;
-@@ -310,7 +309,7 @@ void downslew0 (IOB a, double* pout)
+@@ -310,7 +316,7 @@ void downslew0 (IOB a, double* pout)
  	}
  }
  
@@ -102244,7 +102285,7 @@ index 72894ee12..67a6b572b 100644
  {
  	int i;
  	double *pin;
-@@ -386,17 +385,17 @@ void downslew2 (IOB a, OUTREAL* pIout, OUTREAL* pQout)
+@@ -386,17 +392,17 @@ void downslew2 (IOB a, OUTREAL* pIout, OUTREAL* pQout)
  	}
  }
  
@@ -102268,7 +102309,7 @@ index 72894ee12..67a6b572b 100644
  	a->channel = channel;
  	a->in_size = ch[channel].in_size;
  	a->r1_outsize = ch[channel].dsp_insize;
-@@ -417,30 +416,40 @@ void create_iobuffs (int channel)
+@@ -417,31 +423,52 @@ void create_iobuffs (int channel)
  	a->r1_inidx = 0;
  	a->r1_outidx = 0;
  	a->r1_unqueuedsamps = 0;
@@ -102286,6 +102327,15 @@ index 72894ee12..67a6b572b 100644
 +	a->Sem_OutReady  = CreateSemaphore(0, n, sem_max (a->r2_active_buffsize, a->out_size), 0);
  	a->bfo = ch[channel].bfo;
  	create_slews (a);
++	if (ch[channel].type == 1)
++	{
++		const long long dsp = ch[channel].dsp_size;
++		a->mon_size = (int)(a->r2_active_buffsize * dsp / a->r2_insize);
++		a->mon_outsize = (int)(a->out_size * dsp / a->r2_insize);
++		a->mon_next = (double*) malloc0 (ch[channel].dsp_size * sizeof (double));
++		a->mon_ring = (double*) malloc0 (a->mon_size * sizeof (double));
++		a->mon_gain = 1.0;
++	}
  
  	InterlockedBitTestAndReset(&a->flush_bypass, 0);
  	a->Sem_Flush = CreateSemaphore(0, 0, 1, 0);
@@ -102314,9 +102364,12 @@ index 72894ee12..67a6b572b 100644
 +	CloseHandle (a->Evt_FlushExited);
 +	CloseHandle (a->Evt_MainExited);
  
++	_aligned_free (a->mon_ring);
++	_aligned_free (a->mon_next);
  	destroy_slews (a);
  	CloseHandle (a->Sem_OutReady);
-@@ -454,46 +463,71 @@ void destroy_iobuffs (int channel)
+ 	CloseHandle (a->Sem_BuffReady);
+@@ -454,46 +481,79 @@ void destroy_iobuffs (int channel)
  void flush_iobuffs (int channel)
  {
  	int n;
@@ -102340,6 +102393,14 @@ index 72894ee12..67a6b572b 100644
 -	a->Sem_OutReady  = CreateSemaphore(0, n, 1000, 0);
 +	a->Sem_OutReady  = CreateSemaphore(0, n, sem_max (a->r2_active_buffsize, a->out_size), 0);
  	flush_slews (a);
++	if (a->mon_ring)
++	{
++		memset (a->mon_next, 0, ch[channel].dsp_size * sizeof (double));
++		memset (a->mon_ring, 0, a->mon_size * sizeof (double));
++		a->mon_ready = 0;
++		a->mon_fade = 0;
++		a->mon_gain = 1.0;
++	}
  }
  
  
@@ -102395,7 +102456,22 @@ index 72894ee12..67a6b572b 100644
  		if ((a->r1_inidx += a->in_size) == a->r1_active_buffsize)
  			a->r1_inidx = 0;
  
-@@ -526,17 +560,27 @@ void fexchange0 (int channel, double* in, double* out, int* error)
+@@ -507,6 +567,7 @@ void fexchange0 (int channel, double* in, double* out, int* error)
+ 			if (_InterlockedAnd (&a->slew.downflag, 1))
+ 			{
+ 				downslew0 (a, out);
++				a->mon_fade = 1;
+ 				if (!_InterlockedAnd (&a->slew.downflag, 1))
+ 				{
+ 					InterlockedBitTestAndReset (&ch[channel].exchange, 0);
+@@ -520,23 +581,34 @@ void fexchange0 (int channel, double* in, double* out, int* error)
+ 			memset (out, 0, a->out_size * sizeof (complex));
+ 			*error += -2;
+ 		}
++		a->mon_ready = a->bfo || doit;
+ 		if ((a->r2_outidx += a->out_size) == a->r2_active_buffsize)
+ 			a->r2_outidx = 0;
+ 		LeaveCriticalSection (&ch[channel].csEXCH);
  	}
  }
  
@@ -102425,7 +102501,7 @@ index 72894ee12..67a6b572b 100644
  		if (_InterlockedAnd (&a->slew.upflag, 1))
  			upslew2 (a, Iin, Qin);
  		else
-@@ -545,13 +589,26 @@ void fexchange2 (int channel, INREAL *Iin, INREAL *Qin, OUTREAL *Iout, OUTREAL *
+@@ -545,13 +617,26 @@ void fexchange2 (int channel, INREAL *Iin, INREAL *Qin, OUTREAL *Iout, OUTREAL *
  				(a->r1_baseptr + 2 * a->r1_inidx)[2 * i + 0] = (double)(Iin[i]);
  				(a->r1_baseptr + 2 * a->r1_inidx)[2 * i + 1] = (double)(Qin[i]);
  			}
@@ -102454,7 +102530,7 @@ index 72894ee12..67a6b572b 100644
  		if ((a->r1_inidx += a->in_size) == a->r1_active_buffsize)
  			a->r1_inidx = 0;
  
-@@ -591,29 +648,36 @@ void fexchange2 (int channel, INREAL *Iin, INREAL *Qin, OUTREAL *Iout, OUTREAL *
+@@ -591,29 +676,39 @@ void fexchange2 (int channel, INREAL *Iin, INREAL *Qin, OUTREAL *Iout, OUTREAL *
  	}
  }
  
@@ -102498,6 +102574,9 @@ index 72894ee12..67a6b572b 100644
 +	LeaveCriticalSection (&a->r2_ControlSection);
 +
 +	memcpy (a->r2_baseptr + 2 * a->r2_inidx, in, a->r2_insize * sizeof (complex));
++	if (a->mon_ring)
++		memcpy (a->mon_ring + (long long)a->r2_inidx * ch[channel].dsp_size / a->r2_insize,
++			a->mon_next, ch[channel].dsp_size * sizeof (double));
 +	if ((a->r2_inidx += a->r2_insize) == a->r2_active_buffsize)
 +		a->r2_inidx = 0;
 +	EnterCriticalSection (&a->r2_ControlSection);
@@ -102506,14 +102585,41 @@ index 72894ee12..67a6b572b 100644
  	if (a->bfo && (a->r2_unqueuedsamps += a->r2_insize) >= a->out_size)
  	{
  		n = a->r2_unqueuedsamps / a->out_size;
-@@ -621,4 +685,5 @@ void dexchange (int channel, double* in, double* out)
+@@ -621,4 +716,32 @@ void dexchange (int channel, double* in, double* out)
  		a->r2_unqueuedsamps -= n * a->out_size;
  	}
  	WdspTestExchangeHook (channel);	// NereusSDR test-only seam (dsplock.h); off by default
 +	return 1;
++}
++
++// NereusSDR transmit monitor, see iobuffs.h. The block is the one the last
++// fexchange0 () copied out of the output ring, so the monitor keeps the
++// transmission's own pace. The unkey fade is one short ramp, not the output's
++// down-slew, and a flush (the end of every down-slew) starts over.
++PORT
++int NereusTxMonitorBlock (int channel, float* out, int frames)
++{
++	int i, ok = 0;
++	IOB a;
++	if (!unit_open (channel, 1) || !out) return 0;
++	EnterCriticalSection (&ch[channel].csEXCH);
++	a = ch[channel].iob.p;
++	if (a->mon_ring && a->mon_ready && frames == a->mon_outsize)
++	{
++		const int last = (a->r2_outidx > 0 ? a->r2_outidx : a->r2_active_buffsize) - a->out_size;
++		const double* in = a->mon_ring + (long long)last * ch[channel].dsp_size / a->r2_insize;
++		const double step = ((a->mon_fade ? 0.0 : 1.0) - a->mon_gain) / frames;
++		for (i = 0; i < frames; i++)
++			out[i] = (float)(in[i] * (a->mon_gain += step));
++		a->mon_ready = 0;
++		a->mon_fade = 0;
++		ok = 1;
++	}
++	LeaveCriticalSection (&ch[channel].csEXCH);
++	return ok;
  }
 diff --git a/third_party/wdsp/src/iobuffs.h b/third_party/wdsp/src/iobuffs.h
-index e2f29d5a5..17f61e6c5 100644
+index e2f29d5a5..6629d29c2 100644
 --- a/third_party/wdsp/src/iobuffs.h
 +++ b/third_party/wdsp/src/iobuffs.h
 @@ -2,7 +2,7 @@
@@ -102525,7 +102631,7 @@ index e2f29d5a5..17f61e6c5 100644
  
  This program is free software; you can redistribute it and/or
  modify it under the terms of the GNU General Public License
-@@ -20,7 +20,7 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
+@@ -20,40 +20,47 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
  
  The author can be reached by email at  
  
@@ -102534,7 +102640,14 @@ index e2f29d5a5..17f61e6c5 100644
  
  */
  
-@@ -30,30 +30,32 @@ warren@wpratt.com
++// Modification history (NereusSDR):
++//   2026-12-22 - J.J. Boyd (KG4VCF), with Anthropic Claude Code assistance.
++//   Transmit monitor: the operator's audio from before the PureSignal
++//   correction, paced beside the output ring (NereusTxMonitorBlock).
++
+ #ifndef _iobuffs_h
+ #define _iobuffs_h
+ #include "comm.h"
  typedef struct _iobf
  {
  	int   channel;
@@ -102582,7 +102695,7 @@ index e2f29d5a5..17f61e6c5 100644
  	volatile long exec_bypass;
  	volatile long flush_bypass;
  	HANDLE Sem_Flush;
-@@ -72,6 +74,10 @@ typedef struct _iobf
+@@ -72,6 +79,20 @@ typedef struct _iobf
  		volatile long upflag;
  		volatile long downflag;
  	} slew;
@@ -102590,10 +102703,20 @@ index e2f29d5a5..17f61e6c5 100644
 +	HANDLE Evt_FlushExited;						// set by flush thread as its last act
 +	HANDLE Evt_MainExited;						// set by DSP thread as its last act
 +	int flush_running;							// 1=>flush thread started; 0 couldn't be
++	// NereusSDR transmit monitor (TX channels only, else NULL). mon_ring is
++	// the output pseudo-ring's shadow at dsp_rate, real samples: the same
++	// block is written and read at the same place in each.
++	double* mon_next;							// the DSP thread's current block, dsp_size samples
++	double* mon_ring;
++	int mon_size;								// samples in mon_ring
++	int mon_outsize;							// monitor samples per fexchange0 ()
++	int mon_ready;								// fexchange0 () returned a block not yet read
++	int mon_fade;								// that block was down-slewed
++	double mon_gain;
  } iob, *IOB;
  
  extern void create_slews (IOB a);
-@@ -80,18 +86,31 @@ extern void destroy_slews (IOB a);
+@@ -80,18 +101,37 @@ extern void destroy_slews (IOB a);
  
  extern void flush_slews (IOB a);
  
@@ -102626,6 +102749,12 @@ index e2f29d5a5..17f61e6c5 100644
  
 -extern void dexchange (int channel, double* in, double* out);
 +extern int dexchange (int channel, double* in, double* out);
++
++// NereusSDR: the monitor audio of the block the last fexchange0 () returned,
++// 'frames' real samples at dsp_rate. Returns 1, or 0 with 'out' untouched
++// when there is none. Call from the fexchange0 () thread, after it.
++PORT
++int NereusTxMonitorBlock (int channel, float* out, int frames);
  
  #endif
 \ No newline at end of file
@@ -104928,10 +105057,10 @@ index 83af25cae..e1e519f21 100644
  
  #endif
 diff --git a/third_party/wdsp/src/nnet.c b/third_party/wdsp/src/nnet.c
-index 2c31311ae..3425526f2 100644
+index 2c31311ae..7da947945 100644
 --- a/third_party/wdsp/src/nnet.c
 +++ b/third_party/wdsp/src/nnet.c
-@@ -20,18 +20,10 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
+@@ -20,10 +20,19 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
  
  The author can be reached by email at
  
@@ -104940,18 +105069,31 @@ index 2c31311ae..3425526f2 100644
  
  */
  
--// NereusSDR modifications (2026-09-30 notice, J.J. Boyd KG4VCF, with Anthropic
--// Claude Code; changes made between 2026-09-22 and 2026-09-30 against the
--// pinned TAPR WDSP 2.10 tree at b02d5bac): the destroy functions accept null, a partly
--// built model is torn down cleanly, the model source (file or built-in) is
--// recorded and read by getSource_nnet, the alpha and knee getters and setters
--// are null-safe, and the build and create log lines print the slot's own model
--// path (the create line previously passed the whole path array to %s).
--
- #define _CRT_SECURE_NO_WARNINGS
++// Modification history (NereusSDR):
++//   2026-12-22 - J.J. Boyd (KG4VCF), with OpenAI Codex assistance.
++//   Pack recurrent and decoder weights at model load for Linux ARM64.
++//   2026-12-21 - J.J. Boyd (KG4VCF), with OpenAI Codex assistance.
++//   Specialize five-tap NNR convolutions on Linux ARM64. Retain TAPR
++//   accumulation order and the general path for other geometries.
++//   2026-12-20 - J.J. Boyd (KG4VCF), with OpenAI Codex assistance.
++//   Integrated with TAPR WDSP 2.2.0 [@92e842f]. See WDSP-PROVENANCE.md.
++
+ // NereusSDR modifications (2026-09-30 notice, J.J. Boyd KG4VCF, with Anthropic
+ // Claude Code; changes made between 2026-09-22 and 2026-09-30 against the
+ // pinned TAPR WDSP 2.10 tree at b02d5bac): the destroy functions accept null, a partly
+@@ -39,6 +48,11 @@ warren@wpratt.com
+ #include "nnet.h"
+ #include "nnio.h"
  
- #include "comm.h"
-@@ -52,6 +44,7 @@ warren@wpratt.com
++#if defined(NEREUS_NNR_ARM64_CONV)
++#include <arm_neon.h>
++#include <stdint.h>
++#endif
++
+ #define NNET_NSTAGE		10
+ #define NNET_KT			2
+ #define NNET_KF			5
+@@ -52,6 +66,7 @@ warren@wpratt.com
  #define COND_TINY		1.0e-20
  
  #define NNET_TAU_DEFAULT	2.0
@@ -104959,7 +105101,7 @@ index 2c31311ae..3425526f2 100644
  #define NNET_FRAME_RATE		62.5
  
  static char nnet_model_path[NNET_NSLOTS][512] =
-@@ -66,9 +59,20 @@ static char nnet_model_path[NNET_NSLOTS][512] =
+@@ -66,9 +81,20 @@ static char nnet_model_path[NNET_NSLOTS][512] =
  #if NNET_NSLOTS > 3
  	"wdsp_nnr_3.bin",
  #endif
@@ -104981,7 +105123,7 @@ index 2c31311ae..3425526f2 100644
  extern const unsigned char nnr_model_0_data[];
  extern const unsigned int  nnr_model_0_size;
  #if NNET_NSLOTS > 1
-@@ -83,8 +87,9 @@ extern const unsigned int  nnr_model_2_size;
+@@ -83,8 +109,9 @@ extern const unsigned int  nnr_model_2_size;
  extern const unsigned char nnr_model_3_data[];
  extern const unsigned int  nnr_model_3_size;
  #endif
@@ -104993,7 +105135,7 @@ index 2c31311ae..3425526f2 100644
  #endif
  
  static const struct
-@@ -103,6 +108,18 @@ static const struct
+@@ -103,6 +130,18 @@ static const struct
  #if NNET_NSLOTS > 3
  	{ nnr_model_3_data, &nnr_model_3_size },
  #endif
@@ -105012,7 +105154,7 @@ index 2c31311ae..3425526f2 100644
  };
  
  
-@@ -117,7 +134,9 @@ typedef struct _gru
+@@ -117,7 +156,9 @@ typedef struct _gru
  	double* h;
  	double* gi;
  	double* gh;
@@ -105023,7 +105165,7 @@ index 2c31311ae..3425526f2 100644
  
  static double gru_sigmoid (double x)
  {
-@@ -129,7 +148,7 @@ static double gru_sigmoid (double x)
+@@ -129,7 +170,7 @@ static double gru_sigmoid (double x)
  	}
  }
  
@@ -105032,7 +105174,7 @@ index 2c31311ae..3425526f2 100644
  	(
  	int nin,
  	int nhidden,
-@@ -152,7 +171,7 @@ GRU create_gru
+@@ -152,7 +193,7 @@ GRU create_gru
  	return g;
  }
  
@@ -105041,7 +105183,7 @@ index 2c31311ae..3425526f2 100644
  {
  	_aligned_free (g->gh);
  	_aligned_free (g->gi);
-@@ -160,12 +179,12 @@ void destroy_gru (GRU g)
+@@ -160,12 +201,99 @@ void destroy_gru (GRU g)
  	_aligned_free (g);
  }
  
@@ -105052,20 +105194,152 @@ index 2c31311ae..3425526f2 100644
  }
  
 -const double* run_gru_dbg
++// Packed copies belong to the DPRNN layer. All time bins use the same
++// weights, but each bin retains its own recurrent state.
++typedef struct _packed_gru
++{
++	double* input;
++	double* hidden;
++} packed_gru;
++
++#if defined(NEREUS_NNR_ARM64_CONV)
++// Interleave independent outputs so the inner loop can vectorize without
++// reducing across inputs. Each accumulator visits columns in TAPR order.
++enum { kProjectionRows = 16 };
++
++static double* pack_projection (const double* w, int nin, int nout)
++{
++	if (nin <= 0 || nout <= 0 || nout % kProjectionRows != 0
++		|| (size_t)nout > SIZE_MAX / sizeof (double) / nin)
++	{
++		return NULL;
++	}
++	double* packed = malloc ((size_t)nin * nout * sizeof (double));
++	if (!packed) { return NULL; }
++	double* dst = packed;
++	for (int i = 0; i < nout; i += kProjectionRows)
++	{
++		for (int j = 0; j < nin; j++)
++		{
++			for (int k = 0; k < kProjectionRows; k++)
++			{
++				*dst++ = w[(size_t)(i + k) * nin + j];
++			}
++		}
++	}
++	return packed;
++}
++
++// A second independent bin, when supplied, shares each weight load.
++static inline void project_bins (double* restrict y, double* restrict y2,
++	const double* w, const double* bias, const double* x, const double* x2,
++	int nin, int nout)
++{
++	for (int i = 0; i < nout; i += kProjectionRows)
++	{
++		double a[kProjectionRows], b[kProjectionRows];
++		memcpy (a, bias + i, sizeof a);
++		if (y2) { memcpy (b, bias + i, sizeof b); }
++		for (int j = 0; j < nin; j++)
++		{
++			for (int k = 0; k < kProjectionRows; k++)
++			{
++				a[k] += w[k] * x[j];
++				if (y2) { b[k] += w[k] * x2[j]; }
++			}
++			w += kProjectionRows;
++		}
++		memcpy (y + i, a, sizeof a);
++		if (y2) { memcpy (y2 + i, b, sizeof b); }
++	}
++}
++#endif
++
++static const double* finish_gru (GRU g, double* rout, double* zout, double* nout)
++{
++	int i;
++	const int H = g->nhidden;
++	const int H2 = 2 * H;
++	double* gi = g->gi;
++	double* gh = g->gh;
++	double* h = g->h;
++	double r, z, n;
++
++	for (i = 0; i < H; i++)
++	{
++		r = gru_sigmoid (gi[i]      + gh[i]);
++		z = gru_sigmoid (gi[H + i]  + gh[H + i]);
++		n = tanh        (gi[H2 + i] + r * gh[H2 + i]);
++
++		if (rout) rout[i] = r;
++		if (zout) zout[i] = z;
++		if (nout) nout[i] = n;
++
++		h[i] = (1.0 - z) * n + z * h[i];
++	}
++
++	return h;
++}
++
 +static const double* run_gru_dbg
  	(
  	GRU g,
  	const double* x,
-@@ -218,7 +237,7 @@ const double* run_gru_dbg
- 	return h;
+@@ -177,14 +305,13 @@ const double* run_gru_dbg
+ 	int i, j;
+ 	const int I = g->nin;
+ 	const int H = g->nhidden;
+-	const int H2 = 2 * H;
+ 	const int H3 = 3 * H;
+ 	const double* W = g->w_ih;
+ 	const double* U = g->w_hh;
+ 	double* gi = g->gi;
+ 	double* gh = g->gh;
+ 	double* h = g->h;
+-	double acc, r, z, n;
++	double acc;
+ 
+ 	for (i = 0; i < H3; i++)
+ 	{
+@@ -202,24 +329,22 @@ const double* run_gru_dbg
+ 		gh[i] = acc;
+ 	}
+ 
+-	for (i = 0; i < H; i++)
+-	{
+-		r = gru_sigmoid (gi[i]      + gh[i]);
+-		z = gru_sigmoid (gi[H + i]  + gh[H + i]);
+-		n = tanh        (gi[H2 + i] + r * gh[H2 + i]);
+-
+-		if (rout) rout[i] = r;
+-		if (zout) zout[i] = z;
+-		if (nout) nout[i] = n;
+-
+-		h[i] = (1.0 - z) * n + z * h[i];
+-	}
+-
+-	return h;
++	return finish_gru (g, rout, zout, nout);
  }
  
 -const double* run_gru (GRU g, const double* x)
-+static const double* run_gru (GRU g, const double* x)
++static const double* run_gru (GRU g, const double* x, const packed_gru* p)
  {
++#if defined(NEREUS_NNR_ARM64_CONV)
++	if (p->input && p->hidden)
++	{
++		const int H = g->nhidden;
++		project_bins (g->gi, NULL, p->input, g->b_ih, x, NULL, g->nin, 3 * H);
++		project_bins (g->gh, NULL, p->hidden, g->b_hh, g->h, NULL, H, 3 * H);
++		return finish_gru (g, 0, 0, 0);
++	}
++#else
++	(void)p;
++#endif
  	return run_gru_dbg (g, x, 0, 0, 0);
  }
-@@ -249,9 +268,9 @@ typedef struct _conv2d
+ 
+@@ -249,9 +374,9 @@ typedef struct _conv2d
  	double* ring;
  	int head;
  	double* y;
@@ -105077,7 +105351,7 @@ index 2c31311ae..3425526f2 100644
  	(
  	int cin,
  	int cout,
-@@ -288,7 +307,7 @@ CONV2D create_conv2d
+@@ -288,7 +413,7 @@ CONV2D create_conv2d
  	return c;
  }
  
@@ -105086,7 +105360,7 @@ index 2c31311ae..3425526f2 100644
  {
  	if (c == 0) return;
  	_aligned_free (c->y);
-@@ -296,13 +315,13 @@ void destroy_conv2d (CONV2D c)
+@@ -296,13 +421,19 @@ void destroy_conv2d (CONV2D c)
  	_aligned_free (c);
  }
  
@@ -105098,11 +105372,41 @@ index 2c31311ae..3425526f2 100644
  }
  
 -const double* run_conv2d (CONV2D c, const double* x)
++#if defined(NEREUS_NNR_ARM64_CONV)
++// Geometry specialized below, independent of any future change to the
++// network defaults. From TAPR nnet.c:36-38,1240,1280 [@92e842f].
++enum { kConvTaps = 5, kConvStride = 2, kConvPadding = 2 };
++#endif
++
 +static const double* run_conv2d (CONV2D c, const double* x)
  {
  	const int Cin = c->cin, Cout = c->cout;
  	const int Fin = c->fin, Fout = c->fout;
-@@ -345,7 +364,7 @@ const double* run_conv2d (CONV2D c, const double* x)
+@@ -332,6 +463,23 @@ const double* run_conv2d (CONV2D c, const double* x)
+ 			{
+ 				const double* wk = wco + ((size_t)ci * kt + i) * kf;
+ 				const double* xr = c->ring + ((size_t)s * Cin + ci) * W;
++#if defined(NEREUS_NNR_ARM64_CONV)
++				// TAPR nnet.c:353-358,1232-1240 [@92e842f]. Fixed loop bounds
++				// let the compiler vectorize across independent frequency bins.
++				if (kf == kConvTaps && sf == kConvStride)
++				{
++					for (f = 0; f < Fout; f++)
++					{
++						acc = 0.0;
++						for (j = 0; j < kConvTaps; j++)
++						{
++							acc += wk[j] * xr[kConvStride * f + j];
++						}
++						yco[f] += acc;
++					}
++					continue;
++				}
++#endif
+ 				for (f = 0; f < Fout; f++)
+ 				{
+ 					const double* xp = xr + (size_t)f * sf;
+@@ -345,7 +493,7 @@ const double* run_conv2d (CONV2D c, const double* x)
  	return c->y;
  }
  
@@ -105111,7 +105415,7 @@ index 2c31311ae..3425526f2 100644
  {
  	return c->fout;
  }
-@@ -355,7 +374,7 @@ int getCout_conv2d (CONV2D c)
+@@ -355,7 +503,7 @@ int getCout_conv2d (CONV2D c)
  	return c->cout;
  }
  
@@ -105120,19 +105424,64 @@ index 2c31311ae..3425526f2 100644
  {
  	int k, f;
  	for (k = 0; k < nch; k++)
-@@ -389,9 +408,9 @@ typedef struct _convt2d
+@@ -389,9 +537,48 @@ typedef struct _convt2d
  	double* ring;
  	int head;
  	double* y;
 -} convt2d;				/* CONVT2D is typedef'd in nnet.h */
++#if defined(NEREUS_NNR_ARM64_CONV)
++	double* packed;
++#endif
 +} convt2d;
++
++#if defined(NEREUS_NNR_ARM64_CONV)
++// Each tile accumulates 16 input channels into 16 even/odd output pairs.
++// Match weight layout to that traversal once, outside the audio loop.
++enum { kDecoderChannels = 16, kDecoderBins = 16, kDecoderVectors = kDecoderBins / 2 };
++
++static double* pack_decoder (CONVT2D c)
++{
++	if (c->kf != kConvTaps || c->stride_f != kConvStride || c->pad_f != kConvPadding
++		|| c->opad_f != 0 || c->kt != NNET_KT || c->fin <= 1 || (c->fin - 1) % kDecoderBins
++		|| c->cin <= 0 || c->cin % kDecoderChannels || c->cout <= 0
++		|| (size_t)c->cout > SIZE_MAX / sizeof (double) / NNET_KT / kConvTaps / c->cin)
++	{
++		return NULL;
++	}
++	double* packed = malloc ((size_t)c->cin * c->cout * c->kt * kConvTaps * sizeof (double));
++	if (!packed) { return NULL; }
++	double* dst = packed;
++	for (int i = 0; i < c->kt; i++)
++	{
++		for (int cb = 0; cb < c->cin; cb += kDecoderChannels)
++		{
++			for (int co = 0; co < c->cout; co++)
++			{
++				for (int j = 0; j < kDecoderChannels; j++)
++				{
++					size_t row = ((size_t)(cb + j) * c->cout + co) * c->kt + i;
++					memcpy (dst, c->w + row * kConvTaps, kConvTaps * sizeof (double));
++					dst += kConvTaps;
++				}
++			}
++		}
++	}
++	return packed;
++}
++#endif
  
 -CONVT2D create_convt2d
 +static CONVT2D create_convt2d
  	(
  	int cin,
  	int cout,
-@@ -464,7 +483,7 @@ CONVT2D create_convt2d
+@@ -461,12 +648,18 @@ CONVT2D create_convt2d
+ 	c->ring = (double*) malloc0 ((size_t)kt * cin * fin * sizeof (double));
+ 	c->y    = (double*) malloc0 ((size_t)cout * c->fout  * sizeof (double));
+ 	c->head = 0;
++#if defined(NEREUS_NNR_ARM64_CONV)
++	c->packed = pack_decoder (c);
++#endif
  	return c;
  }
  
@@ -105140,8 +105489,13 @@ index 2c31311ae..3425526f2 100644
 +static void destroy_convt2d (CONVT2D c)
  {
  	if (c == 0) return;
++#if defined(NEREUS_NNR_ARM64_CONV)
++	free (c->packed);
++#endif
  	_aligned_free (c->y);
-@@ -477,13 +496,13 @@ void destroy_convt2d (CONVT2D c)
+ 	_aligned_free (c->ring);
+ 	_aligned_free (c->tap_i);
+@@ -477,13 +670,122 @@ void destroy_convt2d (CONVT2D c)
  	_aligned_free (c);
  }
  
@@ -105153,11 +105507,150 @@ index 2c31311ae..3425526f2 100644
  }
  
 -const double* run_convt2d (CONVT2D c, const double* x)
++#if defined(NEREUS_NNR_ARM64_CONV)
++// Same tap order and boundaries as accumulate_decoder_pairs below.
++// Keep the partial sums in NEON registers across the channel tile.
++static void run_packed_decoder (CONVT2D c)
++{
++	const int n = c->fin - 1;
++	const double* weights = c->packed;
++	for (int i = 0; i < c->kt; i++)
++	{
++		int s = (c->head - i + c->kt) % c->kt;
++		for (int cb = 0; cb < c->cin; cb += kDecoderChannels)
++		{
++			const double* input = c->ring + ((size_t)s * c->cin + cb) * c->fin;
++			const int first = i == 0 && cb == 0;
++			for (int co = 0; co < c->cout; co++, weights += kDecoderChannels * kConvTaps)
++			{
++				double* y = c->y + (size_t)co * c->fout;
++				for (int base = 0; base < n; base += kDecoderBins)
++				{
++					float64x2_t even[kDecoderVectors], odd[kDecoderVectors];
++					for (int k = 0; k < kDecoderVectors; k++)
++					{
++						if (first)
++						{
++							even[k] = odd[k] = vdupq_n_f64 (c->b[co]);
++						}
++						else
++						{
++							float64x2x2_t pair = vld2q_f64 (y + 2 * base + 4 * k);
++							even[k] = pair.val[0];
++							odd[k] = pair.val[1];
++						}
++					}
++					for (int j = 0; j < kDecoderChannels; j++)
++					{
++						const double* x = input + (size_t)j * c->fin + base;
++						const double* w = weights + j * kConvTaps;
++						float64x2_t lo = vld1q_f64 (w), hi = vld1q_f64 (w + 2);
++#pragma GCC unroll 8
++						for (int k = 0; k < kDecoderVectors; k++)
++						{
++							float64x2_t next = vld1q_f64 (x + 2 * k + 1);
++							float64x2_t mid = vld1q_f64 (x + 2 * k);
++							even[k] = vfmaq_laneq_f64 (even[k], next, lo, 0);
++							odd[k]  = vfmaq_laneq_f64 (odd[k],  next, lo, 1);
++							even[k] = vfmaq_laneq_f64 (even[k], mid, hi, 0);
++							odd[k]  = vfmaq_laneq_f64 (odd[k],  mid, hi, 1);
++							if (base != 0 || k != 0)
++							{
++								even[k] = vfmaq_n_f64 (even[k], vld1q_f64 (x + 2 * k - 1), w[4]);
++							}
++							else
++							{
++								// Bin zero has no left neighbor. Only update lane one.
++								double second = fma (w[4], x[0], vgetq_lane_f64 (even[k], 1));
++								even[k] = vsetq_lane_f64 (second, even[k], 1);
++							}
++						}
++					}
++					for (int k = 0; k < kDecoderVectors; k++)
++					{
++						float64x2x2_t pair = {{even[k], odd[k]}};
++						vst2q_f64 (y + 2 * base + 4 * k, pair);
++					}
++				}
++				// The unpaired last bin has no right neighbor.
++				double tail = first ? c->b[co] : y[2 * n];
++				for (int j = 0; j < kDecoderChannels; j++)
++				{
++					const double* x = input + (size_t)j * c->fin;
++					const double* w = weights + j * kConvTaps;
++					tail += w[2] * x[n];
++					tail += w[4] * x[n - 1];
++				}
++				y[2 * n] = tail;
++			}
++		}
++	}
++}
++
++// The five taps alternate even and odd bins. Update each pair once in
++// ascending tap order. The first pair has no left neighbor, and the final
++// bin is even and has no right neighbor. The caller checks n >= 2.
++// From TAPR nnet.c:440,521-537,1280 [@92e842f]. The input ring, model
++// weights and decoder output have separate storage.
++static void accumulate_decoder_pairs (double* restrict y, const double* x, const double* w, int n)
++{
++	int k;
++	y[0] += w[0] * x[1];
++	y[1] += w[1] * x[1];
++	y[0] += w[2] * x[0];
++	y[1] += w[3] * x[0];
++	for (k = 1; k < n - 1; k++)
++	{
++		double even = y[2 * k];
++		double odd = y[2 * k + 1];
++		even += w[0] * x[k + 1];
++		odd += w[1] * x[k + 1];
++		even += w[2] * x[k];
++		odd += w[3] * x[k];
++		even += w[4] * x[k - 1];
++		y[2 * k] = even;
++		y[2 * k + 1] = odd;
++	}
++	y[2 * k] += w[2] * x[k];
++	y[2 * k] += w[4] * x[k - 1];
++}
++#endif
++
 +static const double* run_convt2d (CONVT2D c, const double* x)
  {
  	const int Cin = c->cin, Cout = c->cout;
  	const int Fin = c->fin, Fout = c->fout;
-@@ -525,7 +544,7 @@ const double* run_convt2d (CONVT2D c, const double* x)
+@@ -495,6 +797,14 @@ const double* run_convt2d (CONVT2D c, const double* x)
+ 	memcpy (c->ring + (size_t)c->head * Cin * Fin, x,
+ 		(size_t)Cin * Fin * sizeof (double));
+ 
++#if defined(NEREUS_NNR_ARM64_CONV)
++	if (c->packed)
++	{
++		run_packed_decoder (c);
++		return c->y;
++	}
++#endif
++
+ 	for (co = 0; co < Cout; co++)
+ 	{
+ 		double* yco = c->y + (size_t)co * Fout;
+@@ -511,6 +821,14 @@ const double* run_convt2d (CONVT2D c, const double* x)
+ 			{
+ 				const double* wk = c->w + (((size_t)ci * Cout + co) * kt + i) * kf;
+ 				double* yco = c->y + (size_t)co * Fout;
++#if defined(NEREUS_NNR_ARM64_CONV)
++				if (kf == kConvTaps && sf == kConvStride && pf == kConvPadding
++					&& Fin >= 2 && c->opad_f == 0)
++				{
++					accumulate_decoder_pairs (yco, xr, wk, Fin);
++					continue;
++				}
++#endif
+ 				for (j = 0; j < kf; j++)
+ 				{
+ 					const double wv = wk[j];
+@@ -525,7 +843,7 @@ const double* run_convt2d (CONVT2D c, const double* x)
  	return c->y;
  }
  
@@ -105166,7 +105659,7 @@ index 2c31311ae..3425526f2 100644
  {
  	return c->fout;
  }
-@@ -549,9 +568,9 @@ typedef struct _dfhead
+@@ -549,9 +867,9 @@ typedef struct _dfhead
  	double* ring_re;
  	double* ring_im;
  	int head;
@@ -105178,7 +105671,7 @@ index 2c31311ae..3425526f2 100644
  {
  	int i;
  	DFHEAD d = (DFHEAD) malloc0 (sizeof (dfhead));
-@@ -560,7 +579,7 @@ DFHEAD create_dfhead (int nbins, int order, double gmin_db, double gmax_db)
+@@ -560,7 +878,7 @@ DFHEAD create_dfhead (int nbins, int order, double gmin_db, double gmax_db)
  	d->gmin  = pow (10.0, gmin_db / 20.0);
  	d->gmax  = pow (10.0, gmax_db / 20.0);
  	d->alpha = 1.0;
@@ -105187,7 +105680,7 @@ index 2c31311ae..3425526f2 100644
  	d->a_att = 0.0;
  	d->a_rel = 0.0;
  	d->gprev = (double*) malloc0 (nbins * sizeof (double));
-@@ -571,7 +590,7 @@ DFHEAD create_dfhead (int nbins, int order, double gmin_db, double gmax_db)
+@@ -571,7 +889,7 @@ DFHEAD create_dfhead (int nbins, int order, double gmin_db, double gmax_db)
  	return d;
  }
  
@@ -105196,7 +105689,7 @@ index 2c31311ae..3425526f2 100644
  {
  	if (d == 0) return;
  	_aligned_free (d->gprev);
-@@ -580,7 +599,7 @@ void destroy_dfhead (DFHEAD d)
+@@ -580,7 +898,7 @@ void destroy_dfhead (DFHEAD d)
  	_aligned_free (d);
  }
  
@@ -105205,7 +105698,7 @@ index 2c31311ae..3425526f2 100644
  {
  	if (d->gprev)
  	{
-@@ -592,7 +611,7 @@ void flush_dfhead (DFHEAD d)
+@@ -592,7 +910,7 @@ void flush_dfhead (DFHEAD d)
  	d->head = 0;
  }
  
@@ -105214,7 +105707,7 @@ index 2c31311ae..3425526f2 100644
  	(
  	DFHEAD d,
  	const double* xre,
-@@ -694,37 +713,37 @@ void run_dfhead
+@@ -694,37 +1012,37 @@ void run_dfhead
  	}
  }
  
@@ -105258,7 +105751,7 @@ index 2c31311ae..3425526f2 100644
  	double frame_rate)
  {
  	if (att_ms < 0.0) att_ms = 0.0;
-@@ -755,7 +774,7 @@ typedef struct _cond
+@@ -755,7 +1073,7 @@ typedef struct _cond
  	double wstate;
  	double gain;
  	double* out;
@@ -105267,7 +105760,7 @@ index 2c31311ae..3425526f2 100644
  
  static void calc_cond (COND c)
  {
-@@ -763,7 +782,7 @@ static void calc_cond (COND c)
+@@ -763,7 +1081,7 @@ static void calc_cond (COND c)
  	c->alpha = exp (-1.0 / (c->tau * c->frame_rate));
  }
  
@@ -105276,7 +105769,7 @@ index 2c31311ae..3425526f2 100644
  	(
  	int nbins,
  	double cexp,
-@@ -784,14 +803,14 @@ COND create_cond
+@@ -784,14 +1102,14 @@ COND create_cond
  	return c;
  }
  
@@ -105293,7 +105786,7 @@ index 2c31311ae..3425526f2 100644
  {
  	c->pstate = 0.0;
  	c->wstate = 0.0;
-@@ -799,7 +818,7 @@ void flush_cond (COND c)
+@@ -799,7 +1117,7 @@ void flush_cond (COND c)
  	memset (c->out, 0, 2 * (size_t)c->nbins * sizeof (double));
  }
  
@@ -105302,7 +105795,7 @@ index 2c31311ae..3425526f2 100644
  {
  	const int K = c->nbins;
  	double* orr = c->out;
-@@ -849,7 +868,7 @@ double getGain_cond (COND c)
+@@ -849,7 +1167,7 @@ double getGain_cond (COND c)
  	return c->gain;
  }
  
@@ -105311,16 +105804,41 @@ index 2c31311ae..3425526f2 100644
  {
  	c->tau = tau;
  	calc_cond (c);
-@@ -875,7 +894,7 @@ typedef struct _dprnn
+@@ -875,11 +1193,16 @@ typedef struct _dprnn
  	double* cat;
  	double* lin;
  	double* y;
 -} dprnn;				/* DPRNN is typedef'd in nnet.h */
++
++	packed_gru forward, backward, temporal;
++	double* packed_ilin;
++	double* packed_tlin;
 +} dprnn;
  
  static void dprnn_linear
  	(
-@@ -909,7 +928,7 @@ static const double* dp_get (NNIO f, const char* prefix, const char* suffix,
+ 	double* y,
++	const double* packed,
+ 	const double* w,
+ 	const double* b,
+ 	const double* x,
+@@ -889,6 +1212,15 @@ static void dprnn_linear
+ {
+ 	int i, j;
+ 	double acc;
++#if defined(NEREUS_NNR_ARM64_CONV)
++	if (packed)
++	{
++		project_bins (y, NULL, packed, b, x, NULL, nin, nout);
++		return;
++	}
++#else
++	(void)packed;
++#endif
+ 	for (i = 0; i < nout; i++)
+ 	{
+ 		const double* row = w + (size_t)i * nin;
+@@ -909,7 +1241,7 @@ static const double* dp_get (NNIO f, const char* prefix, const char* suffix,
  	return p;
  }
  
@@ -105329,7 +105847,25 @@ index 2c31311ae..3425526f2 100644
  {
  	DPRNN d = (DPRNN) malloc0 (sizeof (dprnn));
  	const double *fw, *fu, *fbi, *fbh;
-@@ -962,7 +981,7 @@ DPRNN create_dprnn (NNIO f, const char* prefix, int nch, int nfreq, int hid)
+@@ -948,6 +1280,17 @@ DPRNN create_dprnn (NNIO f, const char* prefix, int nch, int nfreq, int hid)
+ 		return d;
+ 	}
+ 
++#if defined(NEREUS_NNR_ARM64_CONV)
++	d->forward.input   = pack_projection (fw, nch, 3 * hid);
++	d->forward.hidden  = pack_projection (fu, hid, 3 * hid);
++	d->backward.input  = pack_projection (bw, nch, 3 * hid);
++	d->backward.hidden = pack_projection (bu, hid, 3 * hid);
++	d->temporal.input  = pack_projection (tw, nch, 3 * nch);
++	d->temporal.hidden = pack_projection (tu, nch, 3 * nch);
++	d->packed_ilin = pack_projection (d->ilin_w, 2 * hid, nch);
++	d->packed_tlin = pack_projection (d->tlin_w, nch, nch);
++#endif
++
+ 	d->ifwd = create_gru (nch, hid, fw, fu, fbi, fbh);
+ 	d->ibwd = create_gru (nch, hid, bw, bu, bbi, bbh);
+ 
+@@ -962,10 +1305,20 @@ DPRNN create_dprnn (NNIO f, const char* prefix, int nch, int nfreq, int hid)
  	return d;
  }
  
@@ -105338,7 +105874,20 @@ index 2c31311ae..3425526f2 100644
  {
  	int i;
  	if (d == 0) return;
-@@ -979,7 +998,7 @@ void destroy_dprnn (DPRNN d)
++#if defined(NEREUS_NNR_ARM64_CONV)
++	free (d->forward.input);
++	free (d->forward.hidden);
++	free (d->backward.input);
++	free (d->backward.hidden);
++	free (d->temporal.input);
++	free (d->temporal.hidden);
++	free (d->packed_ilin);
++	free (d->packed_tlin);
++#endif
+ 	if (d->tgru)
+ 		for (i = 0; i < d->nfreq; i++)
+ 			if (d->tgru[i]) destroy_gru (d->tgru[i]);
+@@ -979,7 +1332,7 @@ void destroy_dprnn (DPRNN d)
  	_aligned_free (d);
  }
  
@@ -105347,7 +105896,7 @@ index 2c31311ae..3425526f2 100644
  {
  	int i;
  	if (!d->ok) return;
-@@ -988,7 +1007,7 @@ void flush_dprnn (DPRNN d)
+@@ -988,7 +1341,7 @@ void flush_dprnn (DPRNN d)
  	flush_gru (d->ibwd);
  }
  
@@ -105356,15 +105905,63 @@ index 2c31311ae..3425526f2 100644
  {
  	const int C = d->nch;
  	const int F = d->nfreq;
-@@ -1024,7 +1043,6 @@ const double* run_dprnn (DPRNN d, const double* x)
+@@ -1007,29 +1360,48 @@ const double* run_dprnn (DPRNN d, const double* x)
+ 
+ 	for (f = 0; f < F; f++)
+ 	{
+-		h = run_gru (d->ifwd, d->u + (size_t)f * C);
++		h = run_gru (d->ifwd, d->u + (size_t)f * C, &d->forward);
+ 		memcpy (d->cat + (size_t)f * 2 * H, h, H * sizeof (double));
+ 	}
+ 	for (f = F - 1; f >= 0; f--)
+ 	{
+-		h = run_gru (d->ibwd, d->u + (size_t)f * C);
++		h = run_gru (d->ibwd, d->u + (size_t)f * C, &d->backward);
+ 		memcpy (d->cat + (size_t)f * 2 * H + H, h, H * sizeof (double));
+ 	}
+ 
+ 	for (f = 0; f < F; f++)
+ 	{
+ 		double* ur = d->u + (size_t)f * C;
+-		dprnn_linear (d->lin, d->ilin_w, d->ilin_b,
++		dprnn_linear (d->lin, d->packed_ilin, d->ilin_w, d->ilin_b,
+ 			d->cat + (size_t)f * 2 * H, 2 * H, C);
  		for (c = 0; c < C; c++) ur[c] += d->lin[c];
  	}
  
 -	// ---- inter: GRU across time, independent state at each frequency
- 	for (f = 0; f < F; f++)
+-	for (f = 0; f < F; f++)
++	f = 0;
++#if defined(NEREUS_NNR_ARM64_CONV)
++	// Only the temporal GRUs are independent across adjacent frequencies.
++	if (d->temporal.input && d->temporal.hidden)
++	{
++		for (; f + 1 < F; f += 2)
++		{
++			double* ur = d->u + (size_t)f * C;
++			GRU a = d->tgru[f], b = d->tgru[f + 1];
++			project_bins (a->gi, b->gi, d->temporal.input, a->b_ih, ur, ur + C, C, 3 * C);
++			project_bins (a->gh, b->gh, d->temporal.hidden, a->b_hh, a->h, b->h, C, 3 * C);
++			for (int k = 0; k < 2; k++)
++			{
++				h = finish_gru (d->tgru[f + k], 0, 0, 0);
++				dprnn_linear (d->lin, d->packed_tlin, d->tlin_w, d->tlin_b, h, C, C);
++				for (c = 0; c < C; c++) { ur[k * C + c] += d->lin[c]; }
++			}
++		}
++	}
++#endif
++	for (; f < F; f++)
  	{
  		double* ur = d->u + (size_t)f * C;
-@@ -1040,7 +1058,7 @@ const double* run_dprnn (DPRNN d, const double* x)
+-		h = run_gru (d->tgru[f], ur);
+-		dprnn_linear (d->lin, d->tlin_w, d->tlin_b, h, C, C);
++		h = run_gru (d->tgru[f], ur, &d->temporal);
++		dprnn_linear (d->lin, d->packed_tlin, d->tlin_w, d->tlin_b, h, C, C);
+ 		for (c = 0; c < C; c++) ur[c] += d->lin[c];
+ 	}
+ 
+@@ -1040,7 +1412,7 @@ const double* run_dprnn (DPRNN d, const double* x)
  	return d->y;
  }
  
@@ -105373,7 +105970,7 @@ index 2c31311ae..3425526f2 100644
  {
  	return d->ok;
  }
-@@ -1050,6 +1068,7 @@ typedef struct _nnet
+@@ -1050,6 +1422,7 @@ typedef struct _nnet
  	int slot;
  	int nbins;
  	int lookahead;
@@ -105381,7 +105978,7 @@ index 2c31311ae..3425526f2 100644
  	double tau;
  	double gmax_db;
  	double sm_att;
-@@ -1079,44 +1098,117 @@ typedef struct _nnet
+@@ -1079,44 +1452,117 @@ typedef struct _nnet
  	double* p[2];
  	double* d[4];
  	double* cat[4];
@@ -105525,7 +106122,7 @@ index 2c31311ae..3425526f2 100644
  	if ((cfg = nnio_get (n->mf, "cfg", 7, 0, 0, 0)) == 0) return 0;
  
  	if ((int)cfg[0] != n->nbins)
-@@ -1206,17 +1298,12 @@ static int nnet_build (NNET n)
+@@ -1206,17 +1652,12 @@ static int nnet_build (NNET n)
  	}
  
  	n->df = create_dfhead (n->nbins, n->order, n->floor_db, n->gmax_db);
@@ -105546,7 +106143,7 @@ index 2c31311ae..3425526f2 100644
  {
  	NNET n = (NNET) malloc0 (sizeof (nnet));
  	n->slot      = slot;
-@@ -1227,8 +1314,12 @@ NNET create_nnet_slot (int slot, int nbins, int lookahead, double floor_db)
+@@ -1227,8 +1668,12 @@ NNET create_nnet_slot (int slot, int nbins, int lookahead, double floor_db)
  	n->sm_att = 0.0;
  	n->sm_rel = 0.0;
  	n->floor_db  = floor_db;
@@ -105560,7 +106157,7 @@ index 2c31311ae..3425526f2 100644
  
  	n->ready = nnet_build (n);
  	if (!n->ready)
-@@ -1307,16 +1398,7 @@ static const char* nnp_name[NNP_NSTAGE] = {
+@@ -1307,16 +1752,7 @@ static const char* nnp_name[NNP_NSTAGE] = {
  
  double nnp_now (void)
  {
@@ -105578,7 +106175,7 @@ index 2c31311ae..3425526f2 100644
  }
  
  static long long nnp_frames = 0;
-@@ -1346,17 +1428,13 @@ void report_profile_nnet (void)
+@@ -1346,17 +1782,13 @@ void report_profile_nnet (void)
          return;
      }
  
@@ -105597,7 +106194,7 @@ index 2c31311ae..3425526f2 100644
  
      fprintf (f, "NNR inference profile\n");
      fprintf (f, "=====================\n\n");
-@@ -1396,7 +1474,7 @@ void report_profile_nnet (void)
+@@ -1396,7 +1828,7 @@ void report_profile_nnet (void)
  #endif
  
  
@@ -105606,7 +106203,7 @@ index 2c31311ae..3425526f2 100644
  {
  	NNP_START (NNP_TOTAL);
  	const double* y;
-@@ -1511,12 +1589,6 @@ void run_nnet
+@@ -1511,12 +1943,6 @@ void run_nnet
  	NNP_STOP (NNP_DFHEAD);
  }
  
@@ -105619,7 +106216,7 @@ index 2c31311ae..3425526f2 100644
  static void nnet_testmode
  	(
  	NNET n,
-@@ -1591,8 +1663,7 @@ void setSmooth_nnet (NNET n, double att_ms, double rel_ms)
+@@ -1591,8 +2017,7 @@ void setSmooth_nnet (NNET n, double att_ms, double rel_ms)
  	n->sm_att = att_ms;
  	n->sm_rel = rel_ms;
  	if (n->df)
@@ -105629,7 +106226,7 @@ index 2c31311ae..3425526f2 100644
  }
  
  void getSmooth_nnet (NNET n, double* att_ms, double* rel_ms)
-@@ -1658,14 +1729,14 @@ int isReady_nnet (NNET n)
+@@ -1658,14 +2083,14 @@ int isReady_nnet (NNET n)
  	return n != 0 && n->ready;
  }
  
@@ -105648,7 +106245,7 @@ index 2c31311ae..3425526f2 100644
  }
  
  int getBins_nnet (NNET n)
-@@ -1678,6 +1749,15 @@ int getLookahead_nnet (NNET n)
+@@ -1678,6 +2103,15 @@ int getLookahead_nnet (NNET n)
  	return n->lookahead;
  }
  

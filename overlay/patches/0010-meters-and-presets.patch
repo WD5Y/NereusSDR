@@ -305,6 +305,19 @@ index d4a57b25c..b930c3dc9 100644
              / m_rfFilterStepHz;
          float db = m_characteristicLow;
          if (index >= 0.0 && index < m_rfFilterResponseDb.size() - 1) {
+diff --git a/src/gui/meters/FilterDisplayItem.h b/src/gui/meters/FilterDisplayItem.h
+index 02828f3b9..a7c7dde81 100644
+--- a/src/gui/meters/FilterDisplayItem.h
++++ b/src/gui/meters/FilterDisplayItem.h
+@@ -211,6 +211,8 @@ public:
+     struct SliceFilterState {
+         int     sliceIndex{-1};
+         DSPMode mode{DSPMode::USB};
++        // The RF frequency of filter offset 0: the dial, or in CWU and CWL
++        // SliceModel::passbandOriginHz() while receiving (R-CW-24).
+         double  vfoHz{0.0};
+         int     rxLowHz{0};
+         int     rxHighHz{0};
 diff --git a/src/gui/meters/MeterItem.cpp b/src/gui/meters/MeterItem.cpp
 index 8f2cc6513..faea47a98 100644
 --- a/src/gui/meters/MeterItem.cpp

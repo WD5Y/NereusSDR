@@ -526,7 +526,7 @@ index 2672dea87..6bb8f386f 100644
      return gotFrames;
  }
 diff --git a/src/core/AudioEngine.h b/src/core/AudioEngine.h
-index 05fe6f626..675a54c2c 100644
+index 05fe6f626..8d3b9d3c5 100644
 --- a/src/core/AudioEngine.h
 +++ b/src/core/AudioEngine.h
 @@ -466,8 +466,6 @@ enum class RemotePlaybackRefusal : int { None = 0, Unavailable = 1, Format = 2 }
@@ -645,6 +645,17 @@ index 05fe6f626..675a54c2c 100644
      /// TX-monitor block consumer. Called via Qt::DirectConnection from
      /// TxChannel::sip1OutputReady on the transmit thread (TxWorkerThread).
      /// When monitor is enabled, converts the mono block from the transmit
+@@ -1349,8 +1394,8 @@ public:
+     void txMonitorBlockReady(const float* samples, int frames);
+ 
+     /// The sample rate of the blocks txMonitorBlockReady receives: the
+-    /// transmit channel's output rate, 192 kHz on Protocol 2 and 48 kHz
+-    /// on Protocol 1. The mix runs at kMasterMixSampleRateHz, so a block
++    /// transmit monitor's, TxChannel::kTxMonitorSampleRateHz (96 kHz) on
++    /// every radio. The mix runs at kMasterMixSampleRateHz, so a block
+     /// at any other rate is resampled on its way in. Thetis does the same
+     /// inside its mixer, where the transmitter's input is registered at
+     /// the transmit channel's output rate and every input has a resampler:
 @@ -1406,19 +1451,6 @@ public:
      // redesign (removal of accumulator side effects).
      int pullTxMic(float* dst, int n);
@@ -1130,7 +1141,7 @@ index 000000000..a7ef7074d
 +
 +} // namespace NereusSDR
 diff --git a/src/core/TxChannel.cpp b/src/core/TxChannel.cpp
-index 1e0a551d1..944a2baac 100644
+index 1e0a551d1..d3d267e67 100644
 --- a/src/core/TxChannel.cpp
 +++ b/src/core/TxChannel.cpp
 @@ -421,6 +421,7 @@ warren@wpratt.com
@@ -1152,7 +1163,17 @@ index 1e0a551d1..944a2baac 100644
      // Allocate fexchange0 I/O buffers at correct sizes.
      //
      // Phase 3M-1c TX pump v3: switched from fexchange2 (separate float
-@@ -1177,6 +1182,16 @@ void TxChannel::setDexpBuffer(double* dexpBuf, std::size_t sizeDoubles)
+@@ -920,7 +925,8 @@ TxChannel::TxChannel(int channelId,
+     m_in.assign(static_cast<size_t>(m_inputBufferSize) * 2, 0.0);
+     m_out.assign(static_cast<size_t>(m_outputBufferSize) * 2, 0.0);
+     m_outInterleavedFloat.assign(static_cast<size_t>(m_outputBufferSize) * 2, 0.0f);
+-    m_outIFloatScratch.assign(static_cast<size_t>(m_outputBufferSize), 0.0f);
++    // The mic input is 48 kHz on every radio.
++    m_monitorBlock.assign(static_cast<size_t>(m_inputBufferSize) * (kTxMonitorSampleRateHz / 48000), 0.0f);
+ 
+     // R-R3-39: the transmit lane. A lane wrapper is made before its WDSP
+     // channel opens (the open is the first job queued for it), so the
+@@ -1177,6 +1183,16 @@ void TxChannel::setDexpBuffer(double* dexpBuf, std::size_t sizeDoubles)
  // buffer pointer immediately after.
  // ---------------------------------------------------------------------------
  void TxChannel::pumpDexp(const double* interleavedIn)
@@ -1169,7 +1190,7 @@ index 1e0a551d1..944a2baac 100644
  {
      if (interleavedIn == nullptr || m_dexpBuffer == nullptr ||
          m_dexpBufferSizeDoubles == 0) {
-@@ -1207,6 +1222,15 @@ void TxChannel::pumpDexp(const double* interleavedIn)
+@@ -1207,6 +1223,15 @@ void TxChannel::pumpDexp(const double* interleavedIn)
      // internally via dexp.cs_update; no additional locking needed here.
      std::memcpy(m_dexpBuffer, interleavedIn, m_dexpBufferSizeDoubles * sizeof(double));
      xdexp(kDexpId);
@@ -1185,7 +1206,7 @@ index 1e0a551d1..944a2baac 100644
  #else
      // Non-HAVE_WDSP build: still copy into the buffer so the storage
      // exercise path matches between configs (the DEXP module isn't there
-@@ -1227,7 +1251,7 @@ bool TxChannel::dexpTimingRunning() const
+@@ -1227,7 +1252,7 @@ bool TxChannel::dexpTimingRunning() const
          return false;
      }
      const DEXP a = pdexp[kDexpId];
@@ -1194,7 +1215,7 @@ index 1e0a551d1..944a2baac 100644
          return false;
      }
      // From Thetis wdsp/dexp.c [v2.10.3.15]: the state machine's first state
-@@ -1236,7 +1260,7 @@ bool TxChannel::dexpTimingRunning() const
+@@ -1236,7 +1261,7 @@ bool TxChannel::dexpTimingRunning() const
      // DECAY counts ndecay (:373-377), and back in LOW the VOX turn-off waits
      // for vox_count samples (:333-342; audelay * rate at :144).
      constexpr int kDexpLow = 0;
@@ -1203,7 +1224,7 @@ index 1e0a551d1..944a2baac 100644
  #else
      return false;
  #endif
-@@ -1352,59 +1376,59 @@ bool TxChannel::stageRunningNow(Stage s) const
+@@ -1352,59 +1377,59 @@ bool TxChannel::stageRunningNow(Stage s) const
      const int ch = m_channelId;
      switch (s) {
      // From TXA.c:40   run=0 — rsmpin (turned on later if rate conversion needed)
@@ -1287,7 +1308,7 @@ index 1e0a551d1..944a2baac 100644
      // TAPR WDSP 2.10 makes CALCC opaque.  Read the run state through the
      // narrow compatibility getter rather than dereferencing its structure.
      case Stage::Calcc: {
-@@ -1421,9 +1445,9 @@ bool TxChannel::stageRunningNow(Stage s) const
+@@ -1421,9 +1446,9 @@ bool TxChannel::stageRunningNow(Stage s) const
      // From TXA.c:434  run=0 — cfir (custom CIC FIR, turned on if needed)
      case Stage::Cfir:      return getRun_cfir(txa[ch].cfir.p) != 0;
      // From TXA.c:451  run=0 — rsmpout (output resampler, turned on if needed)
@@ -1299,7 +1320,7 @@ index 1e0a551d1..944a2baac 100644
      default:
          qCWarning(lcDsp) << "TxChannel::stageRunning: unknown stage" << static_cast<int>(s);
          return false;
-@@ -1531,6 +1555,70 @@ void TxChannel::setTuneTone(bool on, double freqHz, double magnitude)
+@@ -1531,6 +1556,70 @@ void TxChannel::setTuneTone(bool on, double freqHz, double magnitude)
  #endif
  }
  
@@ -1370,7 +1391,7 @@ index 1e0a551d1..944a2baac 100644
  // ---------------------------------------------------------------------------
  // setRunning()
  //
-@@ -3908,58 +3996,55 @@ void TxChannel::driveOneTxBlockFromInterleaved(const double* interleavedIn)
+@@ -3908,76 +3997,79 @@ void TxChannel::driveOneTxBlockFromInterleaved(const double* interleavedIn)
      // m_running flips true via MoxController::txReady → setRunning(true)
      // and the radio-write resumes normally on the next pump cycle.
      //
@@ -1380,27 +1401,6 @@ index 1e0a551d1..944a2baac 100644
 -    const bool shouldWriteRx = actualRunning;
 -    if (!shouldWriteRx) {
 -        return;
--    }
--
--    // Convert m_out (interleaved double) → m_outInterleavedFloat for
--    // sendTxIq, which still uses the float* SPSC ring layout.
--    // Without HAVE_WDSP, m_out stays all-zeros (silence stream) — keeps
--    // the ring warm in stub builds.
--    //
--    // NOTE on xtxgain: Thetis cmaster.cs:1118-1122 [v2.10.3.13]
--    // CMSetTXOutputLevelRun sets `run = false` unconditionally (the
--    // commented-out original logic referenced PennyLanePresent which is
--    // legacy hardware not present on modern radios).  Therefore Thetis's
--    // xtxgain (ChannelMaster/txgain.c:66-77) takes the memcpy(out, in)
--    // branch and Igain/Qgain are NOT applied to the I/Q stream.  Only the
--    // CmdHighPriority drive_level byte (= int(255 * audio_volume * 1.02))
--    // attenuates output power.  Matching that behaviour here: pass-through
--    // double → float, no IQ scaling.
--    for (int i = 0; i < outN; ++i) {
--        m_outInterleavedFloat[static_cast<size_t>(2 * i + 0)] =
--            static_cast<float>(m_out[static_cast<size_t>(2 * i + 0)]);
--        m_outInterleavedFloat[static_cast<size_t>(2 * i + 1)] =
--            static_cast<float>(m_out[static_cast<size_t>(2 * i + 1)]);
 -    }
 +    // The MON-path siphon (sip1OutputReady) below now runs for the whole
 +    // pumped chain as well: the TX audio check needs the processed audio
@@ -1427,6 +1427,27 @@ index 1e0a551d1..944a2baac 100644
 +                static_cast<float>(m_out[static_cast<size_t>(2 * i + 1)]);
 +        }
  
+-    // Convert m_out (interleaved double) → m_outInterleavedFloat for
+-    // sendTxIq, which still uses the float* SPSC ring layout.
+-    // Without HAVE_WDSP, m_out stays all-zeros (silence stream) — keeps
+-    // the ring warm in stub builds.
+-    //
+-    // NOTE on xtxgain: Thetis cmaster.cs:1118-1122 [v2.10.3.13]
+-    // CMSetTXOutputLevelRun sets `run = false` unconditionally (the
+-    // commented-out original logic referenced PennyLanePresent which is
+-    // legacy hardware not present on modern radios).  Therefore Thetis's
+-    // xtxgain (ChannelMaster/txgain.c:66-77) takes the memcpy(out, in)
+-    // branch and Igain/Qgain are NOT applied to the I/Q stream.  Only the
+-    // CmdHighPriority drive_level byte (= int(255 * audio_volume * 1.02))
+-    // attenuates output power.  Matching that behaviour here: pass-through
+-    // double → float, no IQ scaling.
+-    for (int i = 0; i < outN; ++i) {
+-        m_outInterleavedFloat[static_cast<size_t>(2 * i + 0)] =
+-            static_cast<float>(m_out[static_cast<size_t>(2 * i + 0)]);
+-        m_outInterleavedFloat[static_cast<size_t>(2 * i + 1)] =
+-            static_cast<float>(m_out[static_cast<size_t>(2 * i + 1)]);
+-    }
+-
 -    // Push to connection's SPSC ring (producer side).
 -    // sendTxIq(iq, n): n = number of complex samples; buffer has 2*n floats.
 -    //
@@ -1475,7 +1496,40 @@ index 1e0a551d1..944a2baac 100644
      }
      if (auto* tap = m_ssbModTap.load(std::memory_order_acquire)) {
          tap->pushIq(m_outInterleavedFloat.data(), outN);
-@@ -4022,9 +4107,338 @@ void TxChannel::setMicPreamp(double linearGain)
+     }
+ 
+-    // Siphon signal — MON path (3M-1b D.5).
++    // Monitor signal: MON, contact recordings and the spectrum recorder.
+     //
+-    // Emit post-SSB-modulator I-channel audio to any subscribed MON consumer
+-    // (AudioEngine::txMonitorBlockReady wired in Phase L).  Cache an I-only
+-    // float view in m_outIFloatScratch for the legacy float* signal API.
++    // The operator's audio after ALC and before the PureSignal correction,
++    // not m_out: the corrected signal is bent on purpose to cancel the
++    // amplifier's distortion, so listened to directly it sounds distorted.
++    // A deliberate departure from Thetis, which mixes the monitor from the
++    // transmit channel's output (cmaster.c:389-394 [v2.10.3.15]). In AM and
++    // FM it is the audio ahead of the modulator (WDSP TXA.c xtxa,
++    // capture_monitor). WDSP hands over the block that belongs to the I/Q
++    // just sent; silence when it has none (the unkey drain).
+     //
+     // CRITICAL: DirectConnection ONLY. The pointer is valid only during
+     // this synchronous slot dispatch.  See sip1OutputReady doc-comment.
+-    for (int i = 0; i < outN; ++i) {
+-        m_outIFloatScratch[static_cast<size_t>(i)] =
+-            static_cast<float>(m_out[static_cast<size_t>(2 * i + 0)]);
+-    }
+-    emit sip1OutputReady(m_outIFloatScratch.data(), m_outputBufferSize);
++    const int monitorFrames = static_cast<int>(m_monitorBlock.size());
++    std::fill(m_monitorBlock.begin(), m_monitorBlock.end(), 0.0f);
++#ifdef HAVE_WDSP
++    NereusTxMonitorBlock(m_channelId, m_monitorBlock.data(), monitorFrames);
++#endif
++    emit sip1OutputReady(m_monitorBlock.data(), monitorFrames);
+ }
+ 
+ // ---------------------------------------------------------------------------
+@@ -4022,9 +4114,338 @@ void TxChannel::setMicPreamp(double linearGain)
      // NaN-aware idempotent guard (matching D.3 pattern for double setters).
      if (!std::isnan(m_micPreampLast) && linearGain == m_micPreampLast) return;
      m_micPreampLast = linearGain;
@@ -1814,7 +1868,7 @@ index 1e0a551d1..944a2baac 100644
  // ---------------------------------------------------------------------------
  // recomputeTxAPanelGain1()
  //
-@@ -4043,6 +4457,26 @@ void TxChannel::setMicPreamp(double linearGain)
+@@ -4043,6 +4464,26 @@ void TxChannel::setMicPreamp(double linearGain)
  // From Thetis console.cs:28805-28817 [v2.10.3.13] — setAudioMicGain.
  // From Thetis wdsp/patchpanel.c:209-216 [v2.10.3.13] — SetTXAPanelGain1.
  // ---------------------------------------------------------------------------
@@ -1841,7 +1895,7 @@ index 1e0a551d1..944a2baac 100644
  void TxChannel::recomputeTxAPanelGain1()
  {
  #ifdef HAVE_WDSP
-@@ -4050,7 +4484,12 @@ void TxChannel::recomputeTxAPanelGain1()
+@@ -4050,7 +4491,12 @@ void TxChannel::recomputeTxAPanelGain1()
          return;
      }
      // R-R3-39: the lane gets the value, not the member.
@@ -1855,7 +1909,7 @@ index 1e0a551d1..944a2baac 100644
          // From Thetis wdsp/patchpanel.c:209-216 [v2.10.3.13]
          if (!txaOpenLive()) return;
          SetTXAPanelGain1(m_channelId, gain);
-@@ -4144,10 +4583,10 @@ float TxChannel::getAlcMeter() const
+@@ -4144,10 +4590,10 @@ float TxChannel::getAlcMeter() const
  //   getCfcMeter()  → GetTXAMeter(ch, TXA_CFC_PK)   TXA.h:58 [v2.10.3.13]
  //   getCompMeter() → GetTXAMeter(ch, TXA_COMP_PK)  TXA.h:61 [v2.10.3.13]
  // ---------------------------------------------------------------------------
@@ -1870,7 +1924,7 @@ index 1e0a551d1..944a2baac 100644
  
  // ---------------------------------------------------------------------------
  // getDexpPeakSignal()  — Phase 3M-3a-iii Task 6
-@@ -4678,24 +5117,33 @@ void TxChannel::setTxEqRunning(bool on)
+@@ -4678,24 +5124,33 @@ void TxChannel::setTxEqRunning(bool on)
  
  void TxChannel::setTxEqGraph10(const std::array<int, 11>& preampPlus10Bands)
  {
@@ -1912,7 +1966,7 @@ index 1e0a551d1..944a2baac 100644
  #endif
  }
  
-@@ -4741,16 +5189,36 @@ void TxChannel::setTxEqProfile(const std::vector<double>& F, const std::vector<d
+@@ -4741,16 +5196,36 @@ void TxChannel::setTxEqProfile(const std::vector<double>& F, const std::vector<d
      m_txEqProfileFLast = F;  // R-R3-49: test read-back only
      m_txEqProfileGLast = G;
      m_txEqProfileQLast = Q;
@@ -1952,7 +2006,7 @@ index 1e0a551d1..944a2baac 100644
      runKeyed(laneParameter("setTxEqProfile"), [this, f, g, q]() mutable {
          if (!txaOpenLive()) return;
          // From Thetis eqform.cs:3067-3071 [v2.10.3.15]:
-@@ -4758,13 +5226,19 @@ void TxChannel::setTxEqProfile(const std::vector<double>& F, const std::vector<d
+@@ -4758,13 +5233,19 @@ void TxChannel::setTxEqProfile(const std::vector<double>& F, const std::vector<d
          //                        _state.TX_ParametricEQ ? Qptr : null);
          // SetTXAEQProfile copies the arrays; it takes non-const pointers.
          const int nfreqs = static_cast<int>(f.size()) - 1;
@@ -1977,7 +2031,7 @@ index 1e0a551d1..944a2baac 100644
  #endif
  }
  
-@@ -4869,21 +5343,23 @@ void TxChannel::setTxLevelerOn(bool on)
+@@ -4869,21 +5350,23 @@ void TxChannel::setTxLevelerOn(bool on)
  
  void TxChannel::setTxLevelerTopDb(double dB)
  {
@@ -2010,7 +2064,7 @@ index 1e0a551d1..944a2baac 100644
  #endif
  }
  
-@@ -4908,21 +5384,23 @@ void TxChannel::setTxLevelerDecayMs(int ms)
+@@ -4908,21 +5391,23 @@ void TxChannel::setTxLevelerDecayMs(int ms)
  
  void TxChannel::setTxAlcMaxGainDb(double dB)
  {
@@ -2043,7 +2097,7 @@ index 1e0a551d1..944a2baac 100644
  #endif
  }
  
-@@ -5075,23 +5553,26 @@ void TxChannel::setTxCfcProfile(const std::vector<double>& F,
+@@ -5075,23 +5560,26 @@ void TxChannel::setTxCfcProfile(const std::vector<double>& F,
  
  void TxChannel::setTxCfcPrecompDb(double dB)
  {
@@ -2079,7 +2133,7 @@ index 1e0a551d1..944a2baac 100644
  #endif
  }
  
-@@ -5156,19 +5637,23 @@ void TxChannel::setTxCpdrOn(bool on)
+@@ -5156,19 +5644,23 @@ void TxChannel::setTxCpdrOn(bool on)
  
  void TxChannel::setTxCpdrGainDb(double dB)
  {
@@ -2110,7 +2164,7 @@ index 1e0a551d1..944a2baac 100644
  #endif
  }
  
-@@ -5592,14 +6077,17 @@ void TxChannel::setTxFilterSizeSamples(int nc)
+@@ -5592,14 +6084,17 @@ void TxChannel::setTxFilterSizeSamples(int nc)
  
  #ifdef NEREUS_BUILD_TESTS
  // R-IOS-13: RxChannel::bandpassMinimumPhaseForTest's read of rxa[] (no
@@ -2130,7 +2184,7 @@ index 1e0a551d1..944a2baac 100644
  #else
      Q_UNUSED(channelId);
      return -1;
-@@ -5612,7 +6100,7 @@ int TxChannel::bandpassMinimumPhaseForTest() const
+@@ -5612,7 +6107,7 @@ int TxChannel::bandpassMinimumPhaseForTest() const
      if (m_channelId < 0 || m_channelId >= MAX_CHANNELS || txa[m_channelId].bp0.p == nullptr) {
          return -1;
      }
@@ -2139,7 +2193,7 @@ index 1e0a551d1..944a2baac 100644
  #else
      return -1;
  #endif
-@@ -6500,6 +6988,126 @@ void TxChannel::setPSFeedbackRate(int rate)
+@@ -6500,6 +6995,126 @@ void TxChannel::setPSFeedbackRate(int rate)
  #endif
  }
  
@@ -2267,7 +2321,7 @@ index 1e0a551d1..944a2baac 100644
  {
      if (samplesPerStream <= 0) {
 diff --git a/src/core/TxChannel.h b/src/core/TxChannel.h
-index 498f02514..f613ebc3c 100644
+index 498f02514..119649229 100644
 --- a/src/core/TxChannel.h
 +++ b/src/core/TxChannel.h
 @@ -397,7 +397,8 @@ warren@wpratt.com
@@ -2280,7 +2334,7 @@ index 498f02514..f613ebc3c 100644
  #include "dsp/ChannelConfig.h"
  #include "dsp/Ps3DisplayAdapter.h"
  #include "dsp/TxChannelState.h"
-@@ -480,6 +481,7 @@ class WdspEngine;  // forward declaration for rebuild()
+@@ -480,9 +481,13 @@ class WdspEngine;  // forward declaration for rebuild()
  // Ported from Thetis wdsp/TXA.c:31-479 [v2.10.3.13] — create_txa() signal
  // flow order determines the Stage enum ordinal values.
  class NEREUS_CORE_EXPORT TxChannel : public QObject {
@@ -2288,7 +2342,13 @@ index 498f02514..f613ebc3c 100644
      Q_OBJECT
  
  public:
-@@ -627,6 +629,13 @@ public:
++    /// The rate of sip1OutputReady's audio: the transmit DSP rate.
++    static constexpr int kTxMonitorSampleRateHz = 96000;
++
+     // ── Stage identity ──────────────────────────────────────────────────────
+     //
+     // Ordinal values MUST match the signal-flow order from create_txa() in
+@@ -627,6 +632,13 @@ public:
  
      int channelId() const noexcept { return m_channelId; }
  
@@ -2302,7 +2362,7 @@ index 498f02514..f613ebc3c 100644
      // WDSP keeps its DEXP (VOX / downward expander) objects in a lookup table
      // with only four slots, separate from the channel table. The TX WDSP
      // channel id (WdspEngine::kTxChannelId, 5) is past its end, so DEXP is
-@@ -818,6 +827,24 @@ public:
+@@ -818,6 +830,24 @@ public:
                       double freqHz   = 0.0,
                       double magnitude = kMaxToneMag);
  
@@ -2327,7 +2387,7 @@ index 498f02514..f613ebc3c 100644
      // ── TX I/Q production loop (3M-1a G.1) ──────────────────────────────────
      //
      // Attach or detach the RadioConnection that receives TX I/Q output from
-@@ -1429,6 +1456,59 @@ public:
+@@ -1429,6 +1459,59 @@ public:
      /// call when invoked (subject to HAVE_WDSP + null-guard).
      void recomputeTxAPanelGain1();
  
@@ -2387,7 +2447,7 @@ index 498f02514..f613ebc3c 100644
      // ── TX meter readouts (3M-1b D.7) ───────────────────────────────────────
  
      /// Sentinel value returned by active meters when the WDSP channel is not
-@@ -1868,6 +1948,10 @@ public:
+@@ -1868,6 +1951,10 @@ public:
      void setTxEqProfile(const std::vector<double>& F, const std::vector<double>& G,
                          const std::vector<double>& Q);
  
@@ -2398,7 +2458,7 @@ index 498f02514..f613ebc3c 100644
      /// TX EQ — filter coefficient count.
      ///
      /// Wraps SetTXAEQNC(channel, nc).  Default 2048 per WDSP create_eqp
-@@ -2496,6 +2580,20 @@ public:
+@@ -2496,6 +2583,20 @@ public:
      /// From Thetis wdsp/calcc.c:1073 [v2.10.3.13].
      void setPSFeedbackRate(int rate);
  
@@ -2419,7 +2479,7 @@ index 498f02514..f613ebc3c 100644
      /// Save the active correction tables to a user-chosen file.  Wraps
      /// PSSaveCorr(channelId, filename).  Used by PsForm Save button and the
      /// PureSignalApplet Save button — see PSForm.cs btnPSSave_Click
-@@ -2801,6 +2899,7 @@ public slots:
+@@ -2801,6 +2902,7 @@ public slots:
      ///   fexchange0 (chid (stream, 0), pcm->in[stream],
      ///               pcm->xmtr[tx].out[0], &error);
      void driveOneTxBlockFromInterleaved(const double* interleavedIn);
@@ -2427,7 +2487,7 @@ index 498f02514..f613ebc3c 100644
  
      // ── DEXP per-block driver (3M-3a-iii Task 20) ────────────────────────────
      //
-@@ -2845,6 +2944,7 @@ public slots:
+@@ -2845,6 +2947,7 @@ public slots:
      /// From Thetis wdsp/cmaster.c:388 [v2.10.3.13] — `xdexp (tx)`.
      /// From Thetis wdsp/dexp.c:266-396 [v2.10.3.13] — xdexp impl.
      void pumpDexp(const double* interleavedIn);
@@ -2435,7 +2495,54 @@ index 498f02514..f613ebc3c 100644
  
      /// R-IOS-13 (2026-09-27): whether DEXP's own timing is running now: the
      /// expander or VOX is on and DEXP is past its low state (attack, open,
-@@ -3022,6 +3122,18 @@ private:
+@@ -2877,10 +2980,13 @@ signals:
+ 
+     // ── MON siphon signal (3M-1b D.5) ────────────────────────────────────────
+     //
+-    /// Emitted on the audio thread inside driveOneTxBlock() after every
+-    /// fexchange2 cycle (and after sendTxIq delivers the block to the radio).
+-    /// Carries the post-SSB-modulator I-channel audio (m_outI) as a raw
+-    /// pointer plus the frame count.
++    /// Emitted on the transmit thread inside driveOneTxBlock() after every
++    /// fexchange0 cycle (and after sendTxIq delivers the block to the radio).
++    /// Carries the operator's audio, mono, as a raw pointer plus the frame
++    /// count: after ALC and before the PureSignal correction, or, in AM and
++    /// FM, ahead of the modulator. It feeds MON, contact recordings and the
++    /// spectrum recorder's transmit audio; what goes on the air is m_out and
++    /// does not depend on it.
+     ///
+     /// **DirectConnection ONLY.** The pointer is only valid during the
+     /// synchronous slot dispatch. Subscribers MUST connect with
+@@ -2888,22 +2994,12 @@ signals:
+     /// be reused on the next driveOneTxBlock() cycle before the queued
+     /// slot runs, leading to silent data corruption.
+     ///
+-    /// Design note (3M-1b): the signal carries m_outI.data() directly —
+-    /// the interleaved-I output of fexchange2, which IS the post-SSB-
+-    /// modulator I-channel. This is the simplest correct tap for MON
+-    /// playback. A dedicated Sip1-stage tap (wdsp/sip.c, TXA stage 25)
+-    /// can be wired in 3M-3 if a different processing point is needed for
+-    /// acoustic monitoring; for 3M-1b the m_outI path is sufficient.
+-    ///
+-    /// Sample rate: the channel's OUTPUT rate, the one it was created
+-    /// with (m_outputBufferSize frames per block), not the TXA dsp-rate:
+-    ///   192 kHz on P2 (256 frames for each 64-frame mic block);
+-    ///   48 kHz on P1 (Hermes / HL2 / Angelia).
+-    /// Subscribers (AudioEngine::txMonitorBlockReady) are responsible for
+-    /// downmix / resample to speaker output rate, and are told the rate
+-    /// beside the connect (AudioEngine::setTxMonitorSampleRate).
+-    ///
+-    /// Plan: 3M-1b D.5 (this commit). Pre-code review §4.3.
++    /// Sample rate: kTxMonitorSampleRateHz on every radio (128 frames for
++    /// each 64-frame mic block), whatever rate the radio takes its I/Q at.
++    /// Subscribers resample to their own rate and are told this one beside
++    /// the connect (AudioEngine::setTxMonitorSampleRate).
++    ///
++    /// Plan: 3M-1b D.5. Pre-code review §4.3.
+     void sip1OutputReady(const float* samples, int frames);
+ 
+     // ── Phase 3M-3a-iii Task 17 — DEXP pushvox bridge signal ─────────────────
+@@ -3022,6 +3118,18 @@ private:
          Ps3FileOperationKind kind) const;
      bool stageRunningNow(Stage s) const;
  
@@ -2454,7 +2561,20 @@ index 498f02514..f613ebc3c 100644
      DspControlThread* m_lane{nullptr};
      // Shared with every queued job: false once the wrapper is retired, so a
      // job still queued never touches it.
-@@ -3444,7 +3556,14 @@ private:
+@@ -3149,10 +3257,8 @@ private:
+     std::atomic<class AmModulationAnalyzer*> m_amModTap{nullptr};  // AM Mod Monitor tap
+     std::atomic<class SsbModulationAnalyzer*> m_ssbModTap{nullptr}; // SSB Mod Monitor tap
+ 
+-    // Float scratch for the post-fexchange0 MON siphon emit — the
+-    // sip1OutputReady signal carries `const float*`, but m_out is double,
+-    // so cache a downcast I-only view here.  Size: m_outputBufferSize floats.
+-    std::vector<float> m_outIFloatScratch;
++    // The monitor audio of the block just sent, for sip1OutputReady.
++    std::vector<float> m_monitorBlock;
+ 
+ #ifdef NEREUS_BUILD_TESTS
+     // Mutable test caches — populated lazily by inIForTest/inQForTest so
+@@ -3444,7 +3550,14 @@ private:
      // From Thetis console.cs:28805-28817 [v2.10.3.13] — setAudioMicGain:
      //   Audio.MicPreamp = 0.0  (mute=true)
      //   Audio.MicPreamp = Math.Pow(10.0, gain_db / 20.0)  (mute=false)
@@ -2469,7 +2589,7 @@ index 498f02514..f613ebc3c 100644
  
      // ── TX fixed-gain last-set value (issue #167 Phase 1 Agent 1C) ───────────
      //
-@@ -3569,6 +3688,40 @@ private:
+@@ -3569,6 +3682,40 @@ private:
      // CPDR carry (mirrors WDSP-wired setTxCpdrOn/GainDb)
      bool    m_cpdrOn       {false};
      double  m_cpdrLevelDb  {0.0};

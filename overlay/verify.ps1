@@ -169,7 +169,7 @@ Check-Contains "RELEASE-2026.12.21-wd5y.md" "PureSignal 3.0 fine-tuning (2026-12
 Check-Contains "RELEASE-2026.12.24-wd5y.md" "PureSignal 3.0 fine-tuning" "2026.12.24 release note PS fine-tuning attribution"
 Check-Contains "RELEASE-2026.12.24-wd5y.md" "manual/auto Auto-tune IMD3" "2026.12.24 release note auto-tune feature"
 Check-Contains "RELEASE-2026.12.25-wd5y.md" "WD5Y overlay retained" "2026.12.25 release note overlay retained"
-Check-Contains "RELEASE-2026.12.25-wd5y.md" "Recording/monitor before PureSignal" "2026.12.25 release note recording before PS"
+Check-Contains "RELEASE-2026.12.25-wd5y.md" "Recording, monitor and limiter before PureSignal" "2026.12.25 release note recording before PS"
 Check-Contains "tests/tst_puresignal_hardware_peak.cpp" "tuningSettersReachNativeEngineAndResetToStock" "native PS tuning setter test"
 
 # --- WD5Y overlay addition: manual/auto Auto-tune IMD3 (bench two-tone) -----
@@ -281,7 +281,7 @@ Check-Contains "packaging/windows/build-msi.ps1" "RELEASE-2026.12.25-wd5y.md" "M
 Check-Contains "packaging/windows/build-portable.ps1" '"2026.12.25"' "Portable release version 2026.12.25"
 Check-Contains "RELEASE-2026.12.25-wd5y.md" "WD5Y overlay retained" "2026.12.25 release note WD5Y overlay retained"
 Check-Contains "RELEASE-2026.12.25-wd5y.md" "wd5y-2026.12.24" "2026.12.25 release note keeps 12.24 intact"
-Check-Contains "RELEASE-2026.12.25-wd5y.md" "Recording/monitor before PureSignal" "2026.12.25 release note recording before PS"
+Check-Contains "RELEASE-2026.12.25-wd5y.md" "Recording, monitor and limiter before PureSignal" "2026.12.25 release note recording before PS"
 Check-Contains "RELEASE-2026.12.25-wd5y.md" "RADE V2 1000 Hz filter" "2026.12.25 release note RADE V2 filter"
 Check-Contains "RELEASE-2026.12.25-wd5y.md" "1.12.25.0" "2026.12.25 release note MSI version"
 
@@ -299,7 +299,7 @@ Check-Exists "tests/tst_settings_schema_v11_migration.cpp" "2026.12.25 settings 
 Check-Contains "src/core/session/media/RemoteAudioReceiver.cpp" "conceal" "2026.12.25 remote audio concealment"
 Check-Contains "src/gui/instruments/InstrumentFooter.h" "NEREUS_GUI_EXPORT" "2026.12.25 Longpath GUI export"
 Check-Contains "tests/CMakeLists.txt" "/bigobj" "2026.12.25 remote media test bigobj"
-Check-Contains "overlay/README.md" "Reviewed upstream updates" "2026.12.25 overlay README update section"
+Check-Contains "overlay/README.md" "Upstream additions integrated for 2026.12.25" "2026.12.25 overlay README update section"
 Check-Contains "src/gui/SpectrumWidget.cpp" "const WfRowColorMap rowColorMap = wfRowColorMap();" "recalled waterfall rows resolve palette once per row"
 Check-Contains "tests/tst_smeter_widget_face.cpp" "roundingAtS9" "S9 rounding regression test"
 Check-Contains "third_party/wdsp/src/main.c" "SetEvent (ch[channel].iob.p->Evt_MainExited);" "WDSP exit publication order fix"
@@ -450,8 +450,7 @@ if (-not $patches) {
                           "imd3AutoTuneEnabled", "chkPSImd3AutoTune",
                           "reportImd3Measurement", "manual/auto Auto-tune IMD3",
                           "NEREUS_NNR_ARM64_CONV", "setPassbandOffset",
-                          "RecordingLimiter", "kRadeV2AudioPassband",
-                          "Reviewed upstream updates")) {
+                          "RecordingLimiter", "kRadeV2AudioPassband")) {
         $checks++
         if (-not $all.Contains($needle)) {
             $failures.Add("overlay patch series lacks '$needle'")

@@ -10403,6 +10403,27 @@ index d0953f583..31567a50e 100644
      Qt::Orientations m_resizeAxes{Qt::Horizontal | Qt::Vertical};
      DockEdge m_dockEdge{DockEdge::Right};
      int m_gridPx{0};
+diff --git a/src/gui/containers/ContentFade.h b/src/gui/containers/ContentFade.h
+index 279db6ec2..c1fd21dea 100644
+--- a/src/gui/containers/ContentFade.h
++++ b/src/gui/containers/ContentFade.h
+@@ -57,6 +57,7 @@ mw0lge@grange-lane.co.uk
+ //============================================================================================//
+ 
+ #include "ContainerContentRegistry.h"
++#include "gui/NereusGuiExport.h"
+ 
+ #include <QColor>
+ #include <QJsonObject>
+@@ -117,7 +118,7 @@ ContentFadeOverlay* overlayFor(QWidget* content);
+ // The dimming veil over a per-instance widget: a child of the content that
+ // takes no mouse input and paints ContentFade::coverColour at alpha
+ // 255 - value(), stepping by ContentFade::nextValue on a timer.
+-class ContentFadeOverlay : public QWidget {
++class NEREUS_GUI_EXPORT ContentFadeOverlay : public QWidget {
+     Q_OBJECT
+ public:
+     ContentFadeOverlay(QWidget* content, bool fadeOnRx, bool fadeOnTx);
 diff --git a/src/gui/containers/ContentPropertyEditor.cpp b/src/gui/containers/ContentPropertyEditor.cpp
 index c0a364de5..15b934dff 100644
 --- a/src/gui/containers/ContentPropertyEditor.cpp
