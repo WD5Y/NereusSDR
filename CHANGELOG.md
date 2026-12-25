@@ -208,6 +208,14 @@
   `WD5Y-README.md` and `docs/manual/10-customize.md`, and guarded by
   `overlay/verify.ps1`.
 
+### Receive
+
+- **ANF** has its own Taps, Delay, Gain, Leak and Position on
+  Setup → DSP → NR/ANF. Each receiver keeps its own, and they start where
+  ANF has always run, so nothing sounds different until you move one. A
+  remote window can set them once its Core is updated.
+  ([#785](https://github.com/boydsoftprez/NereusSDR/issues/785))
+
 ### Radio control
 
 - The wait between keying up and RF is now a steady 30 ms. On Windows the

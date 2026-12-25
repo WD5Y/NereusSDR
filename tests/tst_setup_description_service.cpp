@@ -462,11 +462,12 @@ private slots:
         QVERIFY(!QJsonDocument(v13).toJson().contains("coverageV15"));
         QVERIFY(v13.value("coverage").toString().startsWith("partial: Filter Presets"));
         // Version 15 includes WD5Y's Auto AGC floor calibration row plus the
-        // 138 upstream non-versioned rows and the new NNR availability readouts.
+        // 138 upstream non-versioned rows, the NNR availability readouts and
+        // the automatic notch's five rows.
         const QJsonObject v15 = projectedCategory(dsp, 15);
         QCOMPARE(v15.value("version"), QJsonValue(15));
-        QCOMPARE(controlCount(v15, 0), 139);
-        QCOMPARE(controlCount(v15, 15), 33);
+        QCOMPARE(controlCount(v15, 0), 144);
+        QCOMPARE(controlCount(v15, 15), 38);
         QCOMPARE(controlById(v15, "dsp.nrAnf.nnrModelSlot").value("choices").toArray(),
                  (QJsonArray{"Voice Standard", "Voice Premium", "CW Standard", "CW Premium"}));
         for (int slot : {2, 3}) {
