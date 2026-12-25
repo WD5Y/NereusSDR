@@ -734,7 +734,7 @@ private slots:
             }
             return ids;
         };
-        QCOMPARE(shown().size(), 52);
+        QCOMPARE(shown().size(), 80);
 
         auto* const search = named<QLineEdit>(&b.page, QStringLiteral("hotKeySearch"));
         search->setText(QStringLiteral("ZOOM"));
