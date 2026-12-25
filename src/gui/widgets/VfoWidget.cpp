@@ -14,6 +14,16 @@
 //
 // =================================================================
 // Modification history (NereusSDR):
+//   2026-12-25 - The wheel over a digit of the frequency tunes that digit,
+//                 which is lit (FlagFrequencyLabel, wheelTunesDigits). WD5Y
+//                 keeps it on by default and the Setup switch can turn it off.
+//                 Idea by Joe Torrey (WD5Y). J.J. Boyd (KG4VCF), AI-assisted
+//                 via Anthropic Claude Code.
+//   2026-12-25 - The APF rows say why they are disabled on an older Core.
+//                J.J. Boyd (KG4VCF), AI-assisted via Anthropic Claude Code.
+//   2026-12-23 - APF type, bandwidth and gain under the tune slider, in CW
+//                 with the APF on. Simo (IU3QEZ), AI-assisted via Anthropic
+//                 Claude Code.
 //   2026-12-19 - Follow ANF restored after a flag is bound (#904).
 //                J.J. Boyd (KG4VCF), AI-assisted via OpenAI Codex.
 //   2026-12-17 - Show FreeDV's all-band USB recommendation for RADE.
@@ -572,141 +582,12 @@ warren@wpratt.com
 
 #include <cmath>
 #include <algorithm>
+#include <functional>
 #include <utility>
 
 namespace NereusSDR {
 
 namespace {
-
-// Frequency readout with per-digit wheel tuning, as Thetis allows: the
-// digit under the pointer is highlighted, and a wheel notch moves that
-// digit's place (1 Hz, 10 Hz, ... 10 MHz) instead of the current tune step.
-// Dots and the label's padding are not digits; the wheel there keeps the
-// normal step tuning.
-class FrequencyDigitsLabel : public QLabel
-{
-public:
-    explicit FrequencyDigitsLabel(QWidget* parent = nullptr) : QLabel(parent)
-    {
-        setMouseTracking(true);
-    }
-
-    void setHoveredDigit(int index)
-    {
-        if (index == m_hoverDigit) { return; }
-        m_hoverDigit = index;
-        update();
-    }
-
-    // Text index of the digit under `pos`, or -1 for a separator or blank.
-    int digitAt(const QPoint& pos) const
-    {
-        const QString value = text();
-        if (value.isEmpty()) { return -1; }
-        const QFontMetrics fm = fontMetrics();
-        const int cell = cellWidth();
-        const int left = textLeft();
-        const int right = left + cell * value.size();
-        const int top = (height() - fm.height()) / 2;
-        if (pos.x() < left || pos.x() >= right
-            || pos.y() < top || pos.y() > top + fm.height()) {
-            return -1;
-        }
-        const int index = (pos.x() - left) / cell;
-        if (index < 0 || index >= value.size()) { return -1; }
-        if (!value.at(index).isDigit()) { return -1; }
-        return index;
-    }
-
-    QRect digitRect(int index) const
-    {
-        const QString value = text();
-        if (index < 0 || index >= value.size()) { return {}; }
-        const QFontMetrics fm = fontMetrics();
-        const int cell = cellWidth();
-        const int top = (height() - fm.height()) / 2;
-        return QRect(textLeft() + index * cell, top, cell, fm.height());
-    }
-
-    // Hz value of one step at this digit: 1 for the rightmost digit, 10 for
-    // the next, and so on, ignoring the separators.
-    static qint64 placeForDigit(const QString& value, int index)
-    {
-        int digitsRight = 0;
-        for (int i = index + 1; i < value.size(); ++i) {
-            if (value.at(i).isDigit()) { ++digitsRight; }
-        }
-        static constexpr qint64 kPlaces[] = {
-            1LL, 10LL, 100LL, 1000LL, 10000LL, 100000LL, 1000000LL,
-            10000000LL, 100000000LL
-        };
-        return kPlaces[std::clamp(digitsRight, 0, 8)];
-    }
-
-    void noteHoverPosition(const QPoint& pos)
-    {
-        m_lastMousePos = pos;
-        setHoveredDigit(digitAt(pos));
-    }
-
-    void clearHover()
-    {
-        m_lastMousePos = QPoint(-1, -1);
-        setHoveredDigit(-1);
-    }
-
-    // Keep the highlight on the digit under the pointer after a carry changes
-    // the text width (9.999.999 -> 10.000.000, for example).
-    void refreshHover()
-    {
-        if (m_lastMousePos.x() < 0) { return; }
-        setHoveredDigit(digitAt(m_lastMousePos));
-    }
-
-protected:
-    void paintEvent(QPaintEvent*) override
-    {
-        QPainter painter(this);
-        painter.setRenderHint(QPainter::Antialiasing, true);
-
-        // The box and the text are drawn here from one geometry, so the
-        // highlight cannot drift away from the glyph it names.
-        painter.setPen(QPen(QColor(255, 255, 255, 50), 1));
-        painter.setBrush(Qt::NoBrush);
-        painter.drawRoundedRect(rect().adjusted(0, 0, -1, -1), 3, 3);
-
-        if (m_hoverDigit >= 0) {
-            const QRect cell = digitRect(m_hoverDigit).adjusted(0, 1, 0, -1);
-            painter.setPen(QPen(QColor(0, 229, 255, 190), 1));
-            painter.setBrush(QColor(0, 229, 255, 45));
-            painter.drawRoundedRect(cell, 3, 3);
-        }
-
-        const int cell = cellWidth();
-        painter.setFont(font());
-        painter.setPen(QColor(0, 229, 255));
-        painter.drawText(QRect(textLeft(), 0, cell * text().size(), height()),
-                         Qt::AlignLeft | Qt::AlignVCenter, text());
-    }
-
-private:
-    static constexpr int kTextInset = 5;   // 1 px border + 4 px padding
-
-    int cellWidth() const
-    {
-        const int cell = fontMetrics().horizontalAdvance(QLatin1Char('0'));
-        return cell > 0 ? cell : 1;
-    }
-
-    int textLeft() const
-    {
-        return width() - kTextInset - cellWidth() * text().size();
-    }
-
-    int m_hoverDigit{-1};
-    QPoint m_lastMousePos{-1, -1};
-};
-
 
 // The Roundtable line (design 11.2; board.html .rt-fline): a dark strip
 // with the state glyph, the text, and @N in cyan or a chevron at the end.
@@ -906,6 +787,10 @@ private:
                             std::max(14, metrics.height() + 4));
     }
 };
+
+// How long after its last notch a wheel turn keeps the digit it started on
+// while the pointer has not moved.
+constexpr int kDigitTurnHoldMs = 1500;
 
 // The TX badge's own words while it is held or offers a take
 // (updateTransmitControlAvailability, setInUseByRadio).
@@ -1156,12 +1041,6 @@ VfoWidget::VfoWidget(QWidget* parent)
     // The workspace look reaches the flag although its parent, the
     // SpectrumWidget, is left out of the pass (JJ, 2026-10-11).
     setProperty(WorkspacePreview::kThemedIslandProperty, true);
-
-    m_wheelFollowTimer.setSingleShot(true);
-    m_wheelFollowTimer.setInterval(300);
-    connect(&m_wheelFollowTimer, &QTimer::timeout, this, [this] {
-        m_wheelFollowActive = false;
-    });
 
     buildUI();
 }
@@ -1449,23 +1328,132 @@ void VfoWidget::buildHeaderRow()
     static_cast<QVBoxLayout*>(layout())->addWidget(m_topLine);
 }
 
+// The flag's frequency. Drawn as a plain QLabel; with a place lit, that
+// digit's box fills first and the text goes over it, as the VFO Display panel
+// fills the digit under the mouse.
+class FlagFrequencyLabel final : public QLabel {
+public:
+    using QLabel::QLabel;
+
+    std::function<void(const QPointF& local, const QPointF& global)> onHover;
+    std::function<void()> onLeave;
+
+    int litPlace() const { return m_litPlace; }
+    void setLitPlace(int place)
+    {
+        if (place == m_litPlace) { return; }
+        m_litPlace = place;
+        update();
+    }
+
+    // The place (0 = 1 Hz) at x: the digit there, the nearer digit on a
+    // point, the last digit right of the text, -1 left of it.
+    int placeAt(qreal x) const
+    {
+        const QString shown = text();
+        const QFontMetricsF metrics(font());
+        const qreal left = textRect().right() - metrics.horizontalAdvance(shown);
+        if (shown.isEmpty() || x < left) { return -1; }
+        int place = placeCount(shown);
+        for (int i = 0; i < shown.size(); ++i) {
+            const qreal from = left + metrics.horizontalAdvance(shown.left(i));
+            const qreal to = left + metrics.horizontalAdvance(shown.left(i + 1));
+            const bool digit = shown.at(i).isDigit();
+            if (digit) { --place; }
+            if (x >= to) { continue; }
+            // A point: its left half is the digit before it, its right half
+            // the digit after.
+            return digit || x < (from + to) / 2.0 ? place : place - 1;
+        }
+        return 0;
+    }
+
+    // The box of a place, empty when the frequency has no such digit.
+    QRectF placeBox(int wanted) const
+    {
+        const QString shown = text();
+        const QFontMetricsF metrics(font());
+        const QRectF area = textRect();
+        const qreal left = area.right() - metrics.horizontalAdvance(shown);
+        int place = placeCount(shown);
+        for (int i = 0; i < shown.size(); ++i) {
+            if (!shown.at(i).isDigit() || --place != wanted) { continue; }
+            const qreal from = left + metrics.horizontalAdvance(shown.left(i));
+            const qreal to = left + metrics.horizontalAdvance(shown.left(i + 1));
+            return QRectF(from, area.top(), to - from, area.height());
+        }
+        return {};
+    }
+
+protected:
+    void paintEvent(QPaintEvent* event) override
+    {
+        const QRectF box = m_litPlace >= 0 ? placeBox(m_litPlace) : QRectF();
+        if (!box.isEmpty()) {
+            QPainter p(this);
+            // The VFO Display panel's own digit highlight color and role.
+            p.fillRect(box, WorkspacePreview::roleColour(QColor(128, 128, 128), "button-hover"));
+        }
+        QLabel::paintEvent(event);
+    }
+    void mouseMoveEvent(QMouseEvent* event) override
+    {
+        if (event->buttons() == Qt::NoButton && onHover) {
+            onHover(event->position(), event->globalPosition());
+        }
+        QLabel::mouseMoveEvent(event);   // ignored, so the flag still sees it
+    }
+    void leaveEvent(QEvent* event) override
+    {
+        if (onLeave) { onLeave(); }
+        QLabel::leaveEvent(event);
+    }
+
+private:
+    static int placeCount(const QString& shown)
+    {
+        return int(std::count_if(shown.cbegin(), shown.cend(), [](QChar c) { return c.isDigit(); }));
+    }
+
+    // Where QLabel puts its text: the contents less the margin and, in a
+    // framed label with no indent set, half an x on the aligned side.
+    QRectF textRect() const
+    {
+        const int inset = margin();
+        QRect area = contentsRect().adjusted(inset, inset, -inset, -inset);
+        int side = indent();
+        if (side < 0 && frameWidth() > 0) {
+            side = fontMetrics().horizontalAdvance(QLatin1Char('x')) / 2 - inset;
+        }
+        if (side > 0) { area.setRight(area.right() - side); }
+        return QRectF(area);
+    }
+
+    int m_litPlace{-1};
+};
+
 void VfoWidget::buildFrequencyRow()
 {
     m_freqStack = new QStackedWidget(this);
     m_freqStack->setFixedHeight(30);
 
-    // Display label: the font is set here rather than in the stylesheet so
-    // the per-digit hit testing measures the same glyphs the label paints.
-    m_freqLabel = new FrequencyDigitsLabel(this);
+    // Display label
+    m_digitLabel = new FlagFrequencyLabel(this);
+    m_freqLabel = m_digitLabel;
+    m_digitLabel->setMouseTracking(true);
+    m_digitLabel->onHover = [this](const QPointF& local, const QPointF& global) { hoverDigit(local, global); };
+    m_digitLabel->onLeave = [this] { leaveDigit(); };
+    m_digitTurnTimer = new QTimer(this);
+    m_digitTurnTimer->setSingleShot(true);
+    m_digitTurnTimer->setInterval(kDigitTurnHoldMs);
+    connect(m_digitTurnTimer, &QTimer::timeout, this, &VfoWidget::endDigitTurn);
     m_freqLabel->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
-    QFont freqFont;
-    freqFont.setFamilies({QStringLiteral("Consolas"), QStringLiteral("Menlo"),
-                          QStringLiteral("monospace")});
-    freqFont.setStyleHint(QFont::Monospace);
-    freqFont.setPixelSize(24);
-    freqFont.setBold(true);
-    m_freqLabel->setFont(freqFont);
-    m_freqLabel->setStyleSheet(QString());
+    m_freqLabel->setStyleSheet(
+        QStringLiteral("color: #00e5ff; font-size: 24px; font-weight: bold;"
+                       "font-family: 'Consolas', 'Menlo', monospace;"
+                       "background: transparent;"
+                       "border: 1px solid rgba(255,255,255,50);"
+                       "border-radius: 3px; padding: 0 4px;"));
     updateFreqLabel();
     m_freqStack->addWidget(m_freqLabel);
 
@@ -4729,56 +4717,6 @@ QRect VfoWidget::collapsedTxBadgeRect() const
 // kept hidden and what it should be is recorded for the expand.
 bool VfoWidget::eventFilter(QObject* watched, QEvent* event)
 {
-    if (watched == m_freqLabel) {
-        auto* digits = static_cast<FrequencyDigitsLabel*>(m_freqLabel);
-        if (event->type() == QEvent::MouseMove) {
-            auto* move = static_cast<QMouseEvent*>(event);
-            const QPoint pos = move->position().toPoint();
-            digits->noteHoverPosition(pos);
-            if (m_wheelFollowActive) {
-                const int index = digits->digitAt(pos);
-                const qint64 place = index >= 0
-                    ? FrequencyDigitsLabel::placeForDigit(digits->text(), index) : 0;
-                if (place != m_wheelFollowPlace) {
-                    m_wheelFollowActive = false;
-                    m_wheelFollowTimer.stop();
-                }
-            }
-            return false;   // the flag's own drag handling still sees it
-        }
-        if (event->type() == QEvent::Leave) {
-            digits->clearHover();
-            return false;
-        }
-        if (event->type() == QEvent::Wheel) {
-            auto* wheel = static_cast<QWheelEvent*>(event);
-            const int digit = digits->digitAt(wheel->position().toPoint());
-            if (digit < 0) {
-                // A separator or the padding: the normal step tuning below.
-                return false;
-            }
-            wheel->accept();
-            if (!m_locked && !isListening()) {
-                const int steps = m_wheelSteps.stepsFor(*wheel);
-                if (steps != 0) {
-                    const qint64 place =
-                        FrequencyDigitsLabel::placeForDigit(digits->text(), digit);
-                    double newFreq = std::round(m_frequency + double(steps) * double(place));
-                    newFreq = std::clamp(newFreq, 100000.0, 61440000.0);
-                    if (newFreq != m_frequency) {
-                        m_frequency = newFreq;
-                        updateFreqLabel();
-                        emit frequencyChanged(newFreq);
-                        m_wheelFollowActive = true;
-                        m_wheelFollowPlace = place;
-                        m_wheelFollowTimer.start();
-                        followWheelDigit();
-                    }
-                }
-            }
-            return true;   // the digit owns this wheel event
-        }
-    }
     if (m_collapsed && !m_applyingCollapse) {
         auto* child = qobject_cast<QWidget*>(watched);
         if (child && child->parentWidget() == this && !child->isWindow()) {
@@ -5073,6 +5011,91 @@ bool VfoWidget::tuneFromDrag(double hz)
     return true;
 }
 
+bool VfoWidget::wheelTunesDigits()
+{
+    // WD5Y overlay: per-digit wheel tuning was already always on, so an unset
+    // key keeps that behaviour; the Setup switch can now turn it off.
+    return AppSettings::instance()
+               .value(QLatin1String(kWheelTunesDigitsKey), QStringLiteral("True"))
+               .toString()
+        == QLatin1String("True");
+}
+
+void VfoWidget::setWheelTunesDigits(bool on)
+{
+    AppSettings::instance().setValue(QLatin1String(kWheelTunesDigitsKey),
+                                     on ? QStringLiteral("True") : QStringLiteral("False"));
+    AppSettings::instance().save();
+    if (on) { return; }
+    // Every flag in the window goes back to the step at once.
+    const QWidgetList widgets = QApplication::allWidgets();
+    for (QWidget* widget : widgets) {
+        if (auto* flag = qobject_cast<VfoWidget*>(widget)) { flag->endDigitTurn(); }
+    }
+}
+
+bool VfoWidget::digitWheelActs() const
+{
+    return wheelTunesDigits() && !m_locked && !isListening() && !m_collapsed
+        && !frequencyEditOpen();
+}
+
+int VfoWidget::digitPlaceFor(const QWheelEvent& event) const
+{
+    if (!digitWheelActs()) { return -1; }
+    if (m_digitTurnTimer->isActive() && event.globalPosition() == m_digitPointer) {
+        return m_digitTurnPlace;
+    }
+    const QPointF local = m_digitLabel->mapFrom(this, event.position());
+    return QRectF(m_digitLabel->rect()).contains(local) ? m_digitLabel->placeAt(local.x()) : -1;
+}
+
+void VfoWidget::hoverDigit(const QPointF& labelPos, const QPointF& globalPos)
+{
+    m_digitPointerLeft = false;
+    if (m_digitTurnTimer->isActive() && globalPos == m_digitPointer) {
+        return;   // the flag moved, not the pointer
+    }
+    m_digitTurnTimer->stop();
+    m_digitPointer = globalPos;
+    m_digitLabel->setLitPlace(digitWheelActs() ? m_digitLabel->placeAt(labelPos.x()) : -1);
+}
+
+void VfoWidget::leaveDigit()
+{
+    m_digitPointerLeft = true;
+    if (!m_digitTurnTimer->isActive()) { m_digitLabel->setLitPlace(-1); }
+}
+
+void VfoWidget::endDigitTurn()
+{
+    m_digitTurnTimer->stop();
+    const QPointF local = m_digitLabel->mapFromGlobal(m_digitPointer);
+    const bool over = !m_digitPointerLeft && digitWheelActs()
+        && QRectF(m_digitLabel->rect()).contains(local);
+    m_digitLabel->setLitPlace(over ? m_digitLabel->placeAt(local.x()) : -1);
+}
+
+bool VfoWidget::continueDigitTurn(QWheelEvent* event)
+{
+    if (!m_digitTurnTimer->isActive() || event->globalPosition() != m_digitPointer || !digitWheelActs()) {
+        return false;
+    }
+    wheelEvent(event);
+    return true;
+}
+
+int VfoWidget::litDigitPlaceForTest() const
+{
+    return m_digitLabel->litPlace();
+}
+
+QRect VfoWidget::digitBoxForTest(int place) const
+{
+    const QRectF box = m_digitLabel->placeBox(place);
+    return box.isEmpty() ? QRect() : box.toAlignedRect().translated(m_digitLabel->mapTo(this, QPoint(0, 0)));
+}
+
 void VfoWidget::wheelEvent(QWheelEvent* event)
 {
     event->accept();
@@ -5085,49 +5108,26 @@ void VfoWidget::wheelEvent(QWheelEvent* event)
     if (steps == 0) {
         return;
     }
-    double newFreq = m_frequency + steps * m_stepHz;
+    // With the switch on, a digit under the pointer tunes by its place.
+    const int place = digitPlaceFor(*event);
+    double unitHz = m_stepHz;
+    if (place >= 0) {
+        unitHz = std::pow(10.0, place);
+        m_digitTurnPlace = place;
+        m_digitPointer = event->globalPosition();
+        m_digitLabel->setLitPlace(place);
+        m_digitTurnTimer->start();
+    } else {
+        m_digitTurnTimer->stop();
+        m_digitLabel->setLitPlace(-1);
+    }
+    double newFreq = m_frequency + steps * unitHz;
     newFreq = std::clamp(newFreq, 100000.0, 61440000.0);
 
     if (!qFuzzyCompare(newFreq, m_frequency)) {
         m_frequency = newFreq;
         updateFreqLabel();
         emit frequencyChanged(newFreq);
-    }
-}
-
-// Keep the pointer on the digit being wheel-tuned. Tuning moves the slice
-// marker, and the flag follows it; the operator's hand is not moving, so the
-// pointer is warped back to the same place value after the move.
-void VfoWidget::followWheelDigit()
-{
-    if (!m_wheelFollowActive || m_freqLabel == nullptr || !m_freqLabel->isVisible()) {
-        return;
-    }
-    auto* digits = static_cast<FrequencyDigitsLabel*>(m_freqLabel);
-    const QString value = digits->text();
-    int index = -1;
-    for (int i = value.size() - 1; i >= 0; --i) {
-        if (value.at(i).isDigit()
-            && FrequencyDigitsLabel::placeForDigit(value, i) == m_wheelFollowPlace) {
-            index = i;
-            break;
-        }
-    }
-    if (index < 0) { return; }
-    const QRect cell = digits->digitRect(index);
-    if (!cell.isValid()) { return; }
-    const QPoint target = digits->mapToGlobal(cell.center());
-    if (QCursor::pos() != target) {
-        QCursor::setPos(target);
-    }
-    digits->noteHoverPosition(digits->mapFromGlobal(target));
-}
-
-void VfoWidget::moveEvent(QMoveEvent* event)
-{
-    QWidget::moveEvent(event);
-    if (m_wheelFollowActive) {
-        followWheelDigit();
     }
 }
 
@@ -5446,10 +5446,6 @@ void VfoWidget::updateFreqLabel()
         .arg(intPart)
         .arg(khz, 3, 10, QLatin1Char('0'))
         .arg(hz, 3, 10, QLatin1Char('0')));
-
-    // The digit under the pointer may have moved after a carry changed the
-    // text width; keep the highlight on what is under the cursor.
-    static_cast<FrequencyDigitsLabel*>(m_freqLabel)->refreshHover();
 
     // Also update filter width display
     // (will be properly synced from setFilter)

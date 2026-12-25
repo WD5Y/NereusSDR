@@ -15,6 +15,13 @@
 //
 // =================================================================
 // Modification history (NereusSDR):
+//   2026-12-25 - The wheel over a digit of the frequency tunes that digit
+//                 (wheelTunesDigits, continueDigitTurn). WD5Y keeps it on by
+//                 default; Setup > General > Options can turn it off. Idea by
+//                 Joe Torrey (WD5Y). J.J. Boyd (KG4VCF), AI-assisted via
+//                 Anthropic Claude Code.
+//   2026-12-23 - APF type, bandwidth and gain. Simo (IU3QEZ), AI-assisted via
+//                 Anthropic Claude Code.
 //   2026-11-15 - The RXL tag on the "You control" line: rxlTagForTest,
 //                topLineForTest, rxlTagText. J.J. Boyd (KG4VCF),
 //                AI-assisted via Anthropic Claude Code.
@@ -425,6 +432,7 @@ namespace NereusSDR {
 class VaxChannelSelector;  // forward declaration — full include in VfoWidget.cpp
 class RadioModel;          // forward declaration — Phase 3F closeout (AntennaPickerMenu wiring)
 class WidgetDevicePainter;
+class FlagFrequencyLabel;     // VfoWidget.cpp: the frequency, with one digit lit
 enum class HPSDRModel : int;  // forward declaration — Phase 3P-I-b T9
 
 // Floating VFO flag widget — AetherSDR pattern.
@@ -582,6 +590,23 @@ public:
     // frequencyChanged, and refuses a locked slice or one this window only
     // listens to. Returns whether the frequency changed.
     bool tuneFromDrag(double hz);
+    // Wheel over a digit (Setup > General > Options; WD5Y keeps this on by
+    // default for every flag): the wheel over a digit of the frequency tunes
+    // by that digit's place, and the digit under the pointer is lit. This
+    // computer's setting; off, the wheel tunes by the step everywhere.
+    static constexpr const char* kWheelTunesDigitsKey = "WheelTunesFlagDigit";
+    static bool wheelTunesDigits();
+    static void setWheelTunesDigits(bool on);
+    // A flag slides along the pan as it tunes, so the wheel's next notch can
+    // land beside the digit, or on the pan. While the pointer stays where it
+    // is the turn keeps its digit: the pan offers its wheel events here first.
+    // True when this flag took the event.
+    bool continueDigitTurn(QWheelEvent* event);
+    // The place lit (0 = 1 Hz, 3 = 1 kHz), -1 for none, and a place's box in
+    // flag coordinates.
+    int litDigitPlaceForTest() const;
+    QRect digitBoxForTest(int place) const;
+
     // Opens the frequency for typing, as a double click on it does. The caller
     // decides whether this window may change the slice.
     void beginFrequencyEdit();
@@ -1029,9 +1054,6 @@ protected:
     void mouseMoveEvent(QMouseEvent* event) override;
     void mouseReleaseEvent(QMouseEvent* event) override;
     void wheelEvent(QWheelEvent* event) override;
-    // While a digit is being wheel-tuned, follow the flag as the marker moves
-    // so the pointer stays on that digit.
-    void moveEvent(QMoveEvent* event) override;
     // Phase 3F Sub-Epic E Task 4: right-click pops the multi-pan context
     // menu (Make TX, Antenna >, Sample rate >, Diversity >, Filter policy,
     // Remove slice).
@@ -1382,13 +1404,18 @@ private:
     // True when pos (flag coordinates) lands on a ScrollableLabel.
     bool pressOnScrollableLabel(const QPoint& pos) const;
     WheelStepAccumulator m_wheelSteps;
-    // Per-digit wheel tuning keeps the pointer on the chosen place while the
-    // flag is repositioned by the pan. The timer ends the follow when the
-    // operator stops scrolling; moving to another digit also ends it.
-    void followWheelDigit();
-    QTimer m_wheelFollowTimer;
-    bool   m_wheelFollowActive{false};
-    qint64 m_wheelFollowPlace{0};
+    // --- Wheel over a digit (2026-12-25) ---
+    FlagFrequencyLabel* m_digitLabel{nullptr};   // m_freqLabel, by its own type
+    QTimer* m_digitTurnTimer{nullptr};           // runs while a turn keeps its digit
+    int     m_digitTurnPlace{-1};
+    QPointF m_digitPointer;                      // where the pointer last was, global
+    bool    m_digitPointerLeft{true};
+    bool digitWheelActs() const;
+    // The place the wheel at this event tunes, or -1 for the step.
+    int  digitPlaceFor(const QWheelEvent& event) const;
+    void hoverDigit(const QPointF& labelPos, const QPointF& globalPos);
+    void leaveDigit();
+    void endDigitTurn();
 
     // --- Task 14a: slice access ---
     QLabel*     m_accessLine{nullptr};

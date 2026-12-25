@@ -38,6 +38,12 @@
   saved default once; transmit filters follow the transmitting slice's RADE
   version; an operator's own 1000-2000 Hz filter is not taken for RADE; VFO
   flag tab padding fits the longer RADE2 labels.
+- **Per-digit flag wheel tuning refinement:** the wheel over a slice-flag
+  frequency digit now picks the nearer digit, highlights with the workspace
+  look, and keeps the chosen digit for a turn while the pointer stays put
+  even after the flag slides out from under it. Setup > General > Options
+  gains **Wheel over a digit tunes that digit**; WD5Y keeps the existing
+  per-digit tuning behaviour on by default and can turn it off.
 - **Remote and local audio reliability:** remote receiver concealment before
   delayed successors, consecutive arrival-gap and single-rewind recovery,
   repeated worker-delay coverage, playback diagnostics for arrival gaps/worker
