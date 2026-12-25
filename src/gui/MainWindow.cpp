@@ -1410,6 +1410,10 @@
 //   2026-12-05 - J.J. Boyd (KG4VCF), rotor other-programs plan Task 1: the window's
 //                PstRotatorListener, made at startup and handed to Setup > Rotor. AI-assisted
 //                implementation via Anthropic Claude Code (Opus 5.5).
+//   2026-12-25 - Auto-connect asks a radio that was saved without ever
+//                answering what it is, instead of taking it for a Hermes
+//                Lite. Found by Joe Torrey (WD5Y). J.J. Boyd (KG4VCF),
+//                AI-assisted via Anthropic Claude Code.
 // =================================================================
 
 /*  MeterManager.cs
@@ -1699,6 +1703,7 @@ warren@wpratt.com
 #include "core/PaTempUnit.h"
 #include "core/RadioStatus.h"
 #include "core/PinnedRadioWait.h"
+#include "core/RadioIdentityCheck.h"
 #include "core/RadioDiscovery.h"
 #include "core/WdspEngine.h"
 #include "core/FFTEngine.h"
@@ -2666,6 +2671,12 @@ MainWindow::MainWindow(const RemoteStationOptions& station, QWidget* parent,
             if (!macMatch && !addressMatch) { return; }
             finishStartupDiscoveryWait();
             RadioInfo radio = withSavedRadioIdentity(info, m_autoConnectProbeTarget);
+            const auto saved = AppSettings::instance().savedRadio(m_autoConnectProbeTarget);
+            if (saved && RadioIdentityCheck::needsAnswer(saved->info)) {
+                AppSettings& settings = AppSettings::instance();
+                settings.saveRadioOnConnect(radio);
+                settings.save();
+            }
             m_radioModel->setAutoConnectInProgress(true, m_autoConnectProbeTarget);
             m_radioModel->connectToRadio(radio);
         });
@@ -25904,6 +25915,8 @@ bool MainWindow::localDisconnectAvailable() const
 //      also surfaces via RadioModel::autoConnectFailed Ã¢â€ â€™ MainWindow lambdas.
 //   3b. pinToMac=false Ã¢â€ â€™ direct connect to saved IP. Arm m_autoConnectInProgress
 //      so RadioConnection::connectFailed is forwarded as autoConnectFailed.
+//      A radio saved without ever answering is asked what it is first
+//      (RadioIdentityCheck); one saved by address alone has no MAC to pin to.
 //
 // m_autoReconnectInProgress gates the disconnect auto-open in onConnectionStateChanged
 // so the background probe does not flash the ConnectionPanel while in flight.
@@ -26110,7 +26123,7 @@ void MainWindow::tryAutoReconnect()
                          << "at" << saved->info.address.toString()
                          << "(pinToMac=" << saved->pinToMac << ")";
 
-    if (saved->pinToMac) {
+    if (saved->pinToMac && !chosenMac.startsWith(QLatin1String("MANUAL:"))) {
         RadioDiscovery* disc = m_radioModel->discovery();
         // Use Fast profile Ã¢â‚¬â€ ~480ms per NIC, shorter than the SafeDefault
         // that the user's manual Start Discovery uses. Only for a scan the
@@ -26210,6 +26223,8 @@ void MainWindow::tryAutoReconnect()
         // booting. Wait for it to answer discovery before opening a
         // connection; a silent radio then costs one short probe per tick, not
         // a connection and its audio chain built only to be torn down again.
+        // A typed-in radio saved on Auto is asked what it is from that answer
+        // (RadioIdentityCheck) before it is driven.
         RadioInfo ri = saved->info;
         const HPSDRModel modelOverride = AppSettings::instance().modelOverride(ri.macAddress);
         if (modelOverride != HPSDRModel::FIRST) {
@@ -26233,8 +26248,14 @@ void MainWindow::tryAutoReconnect()
         };
 
         if (const auto ready = discoveredTarget()) {
+            RadioInfo radio = withSavedRadioIdentity(*ready, chosenMac);
+            if (RadioIdentityCheck::needsAnswer(ri)) {
+                AppSettings& settings = AppSettings::instance();
+                settings.saveRadioOnConnect(radio);
+                settings.save();
+            }
             m_radioModel->setAutoConnectInProgress(true, chosenMac);
-            m_radioModel->connectToRadio(withSavedRadioIdentity(*ready, chosenMac));
+            m_radioModel->connectToRadio(radio);
             return;
         }
 
