@@ -7,6 +7,10 @@
 //
 // =================================================================
 // Modification history (NereusSDR):
+//   2026-12-25 - Keep this width: saved in the container's keepWidthPx.
+//                 J.J. Boyd (KG4VCF), AI-assisted via Anthropic Claude Code.
+//   2026-12-21 - J.J. Boyd (KG4VCF), assisted by OpenAI Codex. Adapted
+//                Joe Torrey's (WD5Y) edge strip fix (#915, ac1b6b927).
 //   2026-12-15 - WD5Y overlay: a container's width anchor (config
 //                 "anchorWidthPx") is applied on reconcile, saved on commit
 //                 and written at once from the container menu. J.J. Boyd
@@ -2414,6 +2418,25 @@ void ContainerManager::reconcileWorkspace(const WorkspaceDocument& document)
                         view->setAnchorWidthPx(saved);
                     }
                 }
+            // Workspace preview: Keep this width. Saved at once; the
+            // reconcile that follows gives the panel its width.
+            connect(c, &ContainerWidget::keepWidthRequested, this, [this, id = d.id](int width) {
+                auto draft = m_store->snapshot();
+                // The strip as it stands goes with it: ticking moves nothing.
+                if (m_edgeArea) {
+                    captureArrangement(draft);
+                }
+                for (auto& value : draft.containers) {
+                    if (value.id != id) {
+                        continue;
+                    }
+                    if (width > 0) {
+                        value.config[QLatin1String(ContainerWidget::kKeepWidthConfigKey)] = width;
+                    } else {
+                        value.config.remove(QLatin1String(ContainerWidget::kKeepWidthConfigKey));
+                    }
+                }
+                commitWorkspace(draft, draft.revision);
             });
             connect(c, &ContainerWidget::headerModeRequested, this,
                     [this, id = d.id](HeaderMode mode) {
@@ -2615,6 +2638,7 @@ void ContainerManager::reconcileWorkspace(const WorkspaceDocument& document)
             if (WorkspacePreview::enabled()) {
                 applyWorkspaceHeader(c, d);
                 c->setDockEdge(d.edge);
+                c->setKeptWidth(d.config.value(QLatin1String(ContainerWidget::kKeepWidthConfigKey)).toInt(0));
                 // The one drop rule needs the edge area to judge a release.
                 c->setArrangeDropRule(edgeMode());
                 c->setGridAlignment(document.arrangement.gridAlignment ? kWorkspaceSnapGridPx : 0);
