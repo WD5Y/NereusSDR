@@ -208,6 +208,12 @@
   `WD5Y-README.md` and `docs/manual/10-customize.md`, and guarded by
   `overlay/verify.ps1`.
 
+### Radio control
+
+- The wait between keying up and RF is now a steady 30 ms. On Windows the
+  coarse system clock could make it shorter or longer. Thanks to Joe Torrey
+  (WD5Y).
+
 ## [2026.12.2] - 2026-12-19
 
 Update the desktop and Core together. See the
