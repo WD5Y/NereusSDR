@@ -19,6 +19,10 @@
 //
 // =================================================================
 // Modification history (NereusSDR):
+//   2026-12-25: The VAX transmit gain reaches the transmitted audio
+//               (pullVaxTxMicImpl). Bug found and first fixed by Joe Torrey
+//               (WD5Y). J.J. Boyd (KG4VCF), AI-assisted via Anthropic Claude
+//               Code.
 //   2026-11-16: The microphone clip tap in pullTxMic (recording plan Task
 //               12). J.J. Boyd (KG4VCF), AI-assisted via Anthropic Claude
 //               Code.
@@ -5579,9 +5583,10 @@ int AudioEngine::pullVaxTxMicImpl(float* dst, int n, int maxBacklogFrames)
 
     const int gotFrames = static_cast<int>(gotBytes / kVaxTxBytesPerFrame);
     const float* src = reinterpret_cast<const float*>(scratch.data());
-    // VAC's TX preamp, as Thetis applies it in ivac.c:129-143. Read once so
-    // a UI change takes effect on the next block, not mid-buffer.
-    const float vaxGain = m_vaxTxGain.load(std::memory_order_acquire);
+    // The VAX panel's TX gain, read once per block, as rxBlockReady reads
+    // the receive gains. Thetis scales its VAC transmit audio at the same
+    // point (ivac.c:139 [v2.10.3.15], vac_preamp). 1.0 changes nothing.
+    const float txGain = m_vaxTxGain.load(std::memory_order_acquire);
 
     // Stereo → mono via 0.5 * (L + R).  Apps writing to "NereusSDR
     // TX" send stereo (FreeDV/WSJT-X usually mirror to both channels);
@@ -5591,7 +5596,7 @@ int AudioEngine::pullVaxTxMicImpl(float* dst, int n, int maxBacklogFrames)
     for (int i = 0; i < gotFrames; ++i) {
         const float l = src[i * 2];
         const float r = src[i * 2 + 1];
-        dst[i] = 0.5f * (l + r) * vaxGain;
+        dst[i] = 0.5f * (l + r) * txGain;
     }
     return gotFrames;
 }
