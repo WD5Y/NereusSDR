@@ -9,6 +9,9 @@
 //
 // =================================================================
 // Modification history (NereusSDR):
+//   2026-12-25 - The DSP > NR menu lists the four NNR models. Idea by Joe
+//                Torrey (WD5Y). J.J. Boyd (KG4VCF), AI-assisted via
+//                Anthropic Claude Code.
 //   2026-12-17 - Reflect the RADE noise bypass in the DSP menu.
 //                J.J. Boyd (KG4VCF), AI-assisted via OpenAI Codex.
 //   2026-12-13 - Follow the detailed TX trace once per spectrum frame.
@@ -765,14 +768,27 @@ public:
     // shown; a VFO flag click shows its own.
     static QString applyNrMenuChoice(SliceModel* slice, NereusSDR::NrSlot slot);
     // R-R3-49, Sub-epic C-1 (tx-followup-4): the DSP > NR menu's entries
-    // (label, slot) in order. BNR is not among them.  The NNR slot expands
-    // to the four model actions from nnrModelMenuEntries().
-    static QList<std::pair<QString, NereusSDR::NrSlot>> nrMenuEntries();
-    // The four NNR model choices (label, model slot) in table order, so the
-    // DSP > NR menu offers the same full four-model suite as the NNR Model
-    // selector in Setup and the VFO flag's NNR popup.
-    static QList<std::pair<QString, int>> nnrModelMenuEntries();
-    static constexpr int kNnrModelActionDataBase = 1000;
+    // (label, slot) in order. BNR is not among them.
+    // NNR has one entry per model (nnrModel, ControlRanges::kNnrModels);
+    // every other reducer has one entry and no model (-1).
+    struct NrMenuEntry {
+        QString label;
+        NereusSDR::NrSlot slot;
+        int nnrModel{-1};
+    };
+    static QList<NrMenuEntry> nrMenuEntries();
+    // An NR action's data is its NrSlot; an NNR action also carries its
+    // model in this property.
+    static constexpr const char* kNnrModelProperty = "nnrModel";
+    // The menu's NNR choice: the model first, then NNR on. Returns the
+    // reason to show when the slice took neither or only the model.
+    static QString applyNnrMenuChoice(SliceModel* slice, int nnrModel);
+    // Checks the entry `slice` runs, without sending anything.
+    static void syncNrMenuChecks(QActionGroup& nr, const SliceModel* slice);
+    // Why an NNR model cannot be chosen for `slice` now, in plain words;
+    // empty when it can.
+    static QString nnrMenuUnavailableReason(const RadioModel& model, const SliceModel& slice,
+                                            int nnrModel);
     static void refreshNoiseMenu(const RadioModel& model, const SliceModel* slice,
                                  QActionGroup& nr, QAction& anf, QAction& snb);
     // R-R3-43 / R-R3-44: the VAX page's note about the Core's receiver
