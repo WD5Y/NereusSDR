@@ -29,6 +29,8 @@
 //
 // =================================================================
 // Modification history (NereusSDR):
+//   2026-12-25 - insertUnderButtons, for the audio stage lights. J.J. Boyd
+//                 (KG4VCF), AI-assisted via Anthropic Claude Code.
 //   2026-10-25 - The row's parts (SectionParts), which a container copy
 //                 hides and orders from its entry config. J.J. Boyd
 //                 (KG4VCF), AI-assisted via Anthropic Claude Code.
@@ -628,6 +630,11 @@ void TxChainSection::setStageReadings(const StageReadings& readings)
                           .arg(guardParts.join(QStringLiteral(", "))));
         }
     }
+}
+
+void TxChainSection::insertUnderButtons(QWidget* row)
+{
+    static_cast<QVBoxLayout*>(layout())->insertWidget(1, row);
 }
 
 } // namespace NereusSDR

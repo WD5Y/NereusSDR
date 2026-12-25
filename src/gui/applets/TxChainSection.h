@@ -171,6 +171,10 @@ public:
     QLabel* compBadge() const { return m_compBadge; }
     QLabel* alcBadge() const { return m_alcBadge; }
 
+    // Puts `row` under the LEV, EQ and CFC buttons, above the TX profile:
+    // the transmit panel's audio stage lights (TxStageLights).
+    void insertUnderButtons(QWidget* row);
+
     // The row's parts, which a container copy hides and orders
     // (SectionParts::apply).  The applet's own row never applies a config.
     SectionParts& parts() { return m_parts; }
