@@ -2418,6 +2418,7 @@ void ContainerManager::reconcileWorkspace(const WorkspaceDocument& document)
                         view->setAnchorWidthPx(saved);
                     }
                 }
+            });
             // Workspace preview: Keep this width. Saved at once; the
             // reconcile that follows gives the panel its width.
             connect(c, &ContainerWidget::keepWidthRequested, this, [this, id = d.id](int width) {
