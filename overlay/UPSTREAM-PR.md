@@ -321,7 +321,7 @@ its old path as well as added at its new one.
 ## Verification
 
 - Release build: Visual Studio 18 2026, x64, Release.
-- `overlay/verify.ps1`: passes all WD5Y marker and patch-series checks
+- `overlay/verify.ps1`: passes all 543 WD5Y marker and patch-series checks
   (including upstream 2026.12.2 merge preservation, PA smoothing and
   text/text-box checks).
 - `overlay/patches/0001`â€“`0015` apply to `9cf603d51` and reconstruct the WD5Y
