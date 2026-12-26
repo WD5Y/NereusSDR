@@ -1235,7 +1235,7 @@ void TxChannel::runDexpBlock(const double* interleavedIn, double* gatedOut)
     // m_dexpBuffer is DEXP's input and its output (WdspEngine's create_dexp
     // call), so it now holds the gated block. A run flag that changes
     // between the two calls costs one block of the other state, no more.
-    if (gatedOut != nullptr && pdexp[kDexpId]->run_dexp) {
+    if (gatedOut != nullptr && getRun_dexp(pdexp[kDexpId])) {
         std::memcpy(gatedOut, m_dexpBuffer, m_dexpBufferSizeDoubles * sizeof(double));
     }
 #else
