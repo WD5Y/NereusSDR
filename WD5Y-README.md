@@ -46,6 +46,22 @@ The Thetis work is older still, starting 2023-01-14.
 - **Portability:** GUI export macros for Longpath instrument/filter/overlay
   classes, MSVC `/bigobj` for the remote media controller test, and wording
   audit coverage for the local PureSignal auto-tune status helpers.
+- **Phone/iPad branch integrated in full (`claude/rel-20261203-phone-6ba5c9`):**
+  WaveNode USB meter and remote selection; Palstar HF-Auto controls from its
+  panel/remote; PA Gain Calibration band by band with Copy Bands (superseding
+  the old WD5Y Auto-Calibrate/linearization panel); per-band RF Power and
+  Tune limits with red marks, right-click Limit menus, Setup > Power Limits
+  rows and station-link/iOS support; TX stage lights; CAT serial-port PTT;
+  docked-panel Keep this width combined with the WD5Y width anchor; iOS ANF/
+  APF/preamp/watt-meter/FreeDV spots/power-limit/calibration screens and
+  updated link fixtures (135 capabilities, 178 SliceModel properties, 57
+  TransmitState properties, 251 commands); plus radio/audio/UI fixes (30 ms
+  TX timer, RX1 preamp gating, ANF controls, VAX TX gain, noise gate output,
+  HL2 output pins, typed-radio identification, MMIO naming, first-run speaker
+  volume, text-box fill, ANF naming, NNR model menu, controller/CAT CW and
+  search controls, Windows CW sync, wording cleanup). All WD5Y overlay items
+  and attributions remain; the phone branch's fixes and UI are credited to
+  J.J. Boyd (KG4VCF), Simo (IU3QEZ) and the WD5Y contributors.
 - Version, title, MSI (`1.12.25.0`), portable ZIP, docs and overlay patch
   series move to `2026.12.25-wd5y`.
 

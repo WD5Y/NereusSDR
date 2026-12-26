@@ -11,26 +11,28 @@ reviewed upstream branch work and re-versioned as 2026.12.21, then given the
 WD5Y PureSignal 3.0 fine-tuning and manual/auto Auto-tune IMD3 additions and
 re-versioned as 2026.12.24, then updated with reviewed upstream additions for
 NNR ARM64, filter display/CW passband, recording before PureSignal, RADE V2
-and audio reliability and re-versioned as 2026.12.25. Every changed file
-belongs to exactly one group; the series applies in order.
+and audio reliability, and the full phone/iPad release branch
+(`upstream/claude/rel-20261203-phone-6ba5c9`, 65 non-merge commits), then
+re-versioned as 2026.12.25. Every changed file belongs to exactly one group;
+the series applies in order.
 
 | Group | Feature | Patch | Files | Original era / release |
 |---|---|---|---:|---|
-| 0001 | Version, packaging, scripts, licences, release docs | `0001-version-and-packaging.patch` | 78 | 2026-11-21 → 2026-12-21 |
+| 0001 | Version, packaging, scripts, licences, release docs | `0001-version-and-packaging.patch` | 81 | 2026-11-21 → 2026-12-21 |
 | 0002 | Containers, edge strips, workspace, locks, minimums | `0002-containers-and-workspace.patch` | 56 | 2026-11-21 → 2026-12-19 |
-| 0003 | WaveNode panel, faces, readouts, USB reader, Output Spectrum | `0003-wavenode.patch` | 19 | 2026-11-23 → 2026-12-19 |
-| 0004 | HF-Auto panel, controls, MMIO bridge, follow | `0004-hf-auto.patch` | 12 | 2026-11-09/10 handoff → 2026-12-11 |
+| 0003 | WaveNode panel, faces, readouts, USB reader, Output Spectrum | `0003-wavenode.patch` | 26 | 2026-11-23 → 2026-12-19 |
+| 0004 | HF-Auto panel, controls, MMIO bridge, follow | `0004-hf-auto.patch` | 14 | 2026-11-09/10 handoff → 2026-12-11 |
 | 0005 | Helper runtime, start/exit scripts, station options | `0005-helpers-and-scripts.patch` | 8 | 2026-11-21 → 2026-12-11 |
-| 0006 | RX/TX applets, stage badges, chain sections | `0006-rx-tx-applets.patch` | 15 | 2026-11-21 → 2026-12-11 |
+| 0006 | RX/TX applets, stage badges, chain sections | `0006-rx-tx-applets.patch` | 16 | 2026-11-21 → 2026-12-11 |
 | 0007 | Audio tools, EQ/CFC, Power Hold, guards, DSP | `0007-audio-and-dsp.patch` | 32 | 2026-11-21 → 2026-12-21 |
-| 0008 | Main window, VFO flag, station/status chrome | `0008-chrome-and-status.patch` | 19 | 2026-11-21 → 2026-12-18 |
-| 0009 | Models, radio, core (Anvelina, TX/RX, audio engine, PA smoothing) | `0009-models-and-core.patch` | 228 | 2026-11-21 → 2026-12-21 |
-| 0010 | Meters, presets, legacy items, WaveNode items | `0010-meters-and-presets.patch` | 24 | 2026-11-21 → 2026-12-11 |
-| 0011 | Setup pages and dialogs | `0011-setup-and-dialogs.patch` | 35 | 2026-11-21 → 2026-12-21 |
-| 0012 | Tests (including PA reading smoothing and PR #916 suites) | `0012-tests.patch` | 404 | 2026-11-21 → 2026-12-21 |
+| 0008 | Main window, VFO flag, station/status chrome | `0008-chrome-and-status.patch` | 22 | 2026-11-21 → 2026-12-18 |
+| 0009 | Models, radio, core (Anvelina, TX/RX, audio engine, PA smoothing) | `0009-models-and-core.patch` | 262 | 2026-11-21 → 2026-12-21 |
+| 0010 | Meters, presets, legacy items, WaveNode items | `0010-meters-and-presets.patch` | 25 | 2026-11-21 → 2026-12-11 |
+| 0011 | Setup pages and dialogs | `0011-setup-and-dialogs.patch` | 39 | 2026-11-21 → 2026-12-21 |
+| 0012 | Tests (including PA reading smoothing and PR #916 suites) | `0012-tests.patch` | 453 | 2026-11-21 → 2026-12-21 |
 | 0013 | Third-party WDSP/FFTW/helper payloads | `0013-third-party.patch` | 214 | 2026-11-21 → 2026-12-21 |
-| 0014 | Architecture and handoff documentation | `0014-docs.patch` | 67 | 2026-11-09 → 2026-12-21 |
-| 0015 | Remaining GUI files and root assets | `0015-misc-gui-and-root.patch` | 307 | 2026-11-21 → 2026-12-19 |
+| 0014 | Architecture and handoff documentation | `0014-docs.patch` | 74 | 2026-11-09 → 2026-12-21 |
+| 0015 | Remaining GUI files and root assets | `0015-misc-gui-and-root.patch` | 349 | 2026-11-21 → 2026-12-19 |
 
 ## Notes
 
@@ -89,11 +91,29 @@ belongs to exactly one group; the series applies in order.
   candidate sweep, restore-on-cancel/failure and best-candidate recalibration.
   Documentation, release note and version/packaging checks are in `0001`,
   `0014` and `0015`; tests are in `0012`.
-- **PA Gain settings** (WD5Y): `src/gui/setup/PaSetupPages.cpp/.h` is in group
-  `0011`; `CalibrationController.*` is in group `0009`; the RF Power/Tune Power
-  LimitSlider rows are in groups `0006` and `0015`. The inventory lists the
-  Auto-Calibrate Sequence, the per-band watt targets, the nine wattage point
-  buttons, the RF/Tune Power trackbar drive and the on-air gating.
+- **PA Gain, calibration and power limits** (WD5Y + phone branch):
+  `src/gui/setup/PaSetupPages.cpp/.h` is in group `0011`;
+  `PaGainCalibrationRun.*` and `PaGainCalibrationService.*` are in group `0009`;
+  the sliders use `PowerLimitSlider` in groups `0006` and `0015`. The phone
+  branch's band-by-band **PA Gain Calibration** panel (Start/Go/Skip/Stop or
+  Esc, dummy-load confirm, Keep/Revert, new `AutoCal` profile) and Copy Bands
+  supersede the old WD5Y Auto-Calibrate Sequence and linearization popup; Max W
+  and Use Max are grayed because per-band RF Power and Tune limits now set
+  power. The RF/Tune limits, Setup > Power Limits rows, `powerLimitsVersion`
+  link data and `PowerLimitSlider` context menu are carried in the same
+  groups.
+- **2026.12.25 phone/iPad branch integration:** all 65 non-merge commits of
+  `upstream/claude/rel-20261203-phone-6ba5c9` are merged. Added: WaveNode USB
+  power meter (`0003`/`0009`), Palstar HF-Auto control (`0004`/`0009`), TX
+  stage lights (`0006`), CAT serial PTT (`0009`/`0011`), per-band RF Power and
+  Tune limits (`0006`/`0009`/`0011`/`0015`), PA Gain Calibration
+  (`0009`/`0011`), docked-panel Keep this width unified with WD5Y width anchor
+  (`0002`), iPhone/iPad screens and link fixtures (`0001`/`0012`/`0014`/
+  `0015`), plus the radio/audio/UI fixes listed in `RELEASE-2026.12.25-wd5y.md`.
+  WD5Y overlay blocks, attribution and WDSP 2.2.0 behavior remain. The
+  phone-branch commit that only stopped the old Auto-Calibrate sweep
+  (`b42635f36`) is intentionally not applied because PA Gain Calibration
+  supersedes it.
 
 - **WaveNode SWR Protect test (WD5Y):** the test control is in the right-click
   menus and Container Settings, never on the face. Its interface/state lives in

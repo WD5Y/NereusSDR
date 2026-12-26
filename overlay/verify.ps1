@@ -31,22 +31,42 @@ function Check-Exists([string]$path, [string]$what) {
     }
 }
 
-# --- PA Gain settings (groups 0011 / 0009 / 0006 / 0015) -------------------
-Check-Contains "src/gui/setup/PaSetupPages.cpp" "Auto-Calibrate Sequence" "PA Gain Auto-Calibrate"
-Check-Contains "src/gui/setup/PaSetupPages.cpp" "m_autoCalPanel" "PA Gain Auto-Calibrate panel"
-Check-Contains "src/gui/setup/PaSetupPages.cpp" "m_autoCalTuneButton" "PA Gain TUNE keying"
-Check-Contains "src/gui/setup/PaSetupPages.cpp" "m_autoCalTargetWatts" "PA Gain target watts"
-Check-Contains "src/gui/setup/PaSetupPages.cpp" "onAutoCalWatchdog" "PA Gain watchdog"
-Check-Contains "src/gui/setup/PaSetupPages.cpp" "openLinearizationPopup" "PA Band Linearization popup"
-Check-Contains "src/gui/setup/PaSetupPages.cpp" "refreshAdjustTargets" "per-band watt targets"
-Check-Contains "src/gui/setup/PaSetupPages.cpp" "m_linearPointButtons" "wattage point buttons"
-Check-Contains "src/gui/setup/PaSetupPages.cpp" "selectLinearPoint" "wattage point selection"
-Check-Contains "src/gui/setup/PaSetupPages.cpp" "applyAutoCalGain" "Auto-Calibrate gain apply"
-Check-Contains "src/gui/setup/PaSetupPages.cpp" "PaAutoCal/PowerSource" "Auto-Calibrate power source"
-Check-Contains "src/gui/setup/PaSetupPages.cpp" "setTunePowerForBand" "RF/Tune Power drive during calibration"
+# --- PA Gain / calibration settings (groups 0011 / 0009 / 0006 / 0015) -----
+Check-Contains "src/gui/setup/PaSetupPages.cpp" "PA Gain Calibration" "PA Gain Calibration panel"
+Check-Contains "src/gui/setup/PaSetupPages.cpp" "buildCalibrationPanel" "PA Gain Calibration panel builder"
+Check-Contains "src/gui/setup/PaSetupPages.cpp" "m_calPanel" "PA Gain Calibration panel"
+Check-Contains "src/gui/setup/PaSetupPages.cpp" "m_calGoButton" "PA Gain Calibration Go"
+Check-Contains "src/gui/setup/PaSetupPages.cpp" "m_calStopButton" "PA Gain Calibration Stop/Esc"
+Check-Contains "src/gui/setup/PaSetupPages.cpp" "Keep calibration profile" "PA Gain Calibration keep profile"
+Check-Contains "src/gui/setup/PaSetupPages.cpp" "Revert to previous profile" "PA Gain Calibration revert profile"
+Check-Contains "src/gui/setup/PaSetupPages.cpp" "AutoCal" "PA Gain Calibration AutoCal copy"
+Check-Exists "src/core/PaGainCalibrationRun.cpp" "PA Gain Calibration run engine"
+Check-Contains "src/core/PaGainCalibrationRun.cpp" "PaGainCalibrationRun" "PA Gain Calibration run class"
+Check-Exists "src/core/PaGainCalibrationService.cpp" "PA Gain Calibration Core service"
+Check-Contains "src/core/PaGainCalibrationService.cpp" "PaGainCalibrationService" "PA Gain Calibration service class"
 Check-Contains "src/core/CalibrationController.cpp" "m_loaded" "CalibrationController loaded guard"
-Check-Contains "src/gui/applets/TxPowerSection.cpp" "LimitSlider" "RF/Tune Power LimitSlider"
+Check-Contains "src/gui/applets/TxPowerSection.h" "PowerLimitSlider" "RF/Tune Power LimitSlider"
+Check-Contains "src/gui/applets/TxPowerSection.cpp" "limitMarkRect" "RF/Tune Power limit mark"
 Check-Exists "src/gui/widgets/LimitSlider.cpp" "LimitSlider widget"
+Check-Contains "src/gui/applets/TxApplet.cpp" "fillPowerLimitMenu" "Power limit context menu"
+Check-Contains "src/gui/setup/TransmitSetupPages.cpp" "Power Limits" "Setup Power Limits group"
+Check-Contains "src/models/TransmitModel.cpp" "limitPowerByBandJson" "Power limits per-band model"
+Check-Contains "src/core/session/StationCapabilities.h" "powerLimitsVersion" "Power limits station capability"
+Check-Exists "tests/tst_power_limits.cpp" "Power limits test"
+
+# --- Phone-branch features (WaveNode USB, HF-Auto, TX stage lights) ------
+Check-Exists "src/core/accessories/WaveNodeUsb.cpp" "WaveNode USB meter"
+Check-Exists "src/core/accessories/WaveNodeUsb.h" "WaveNode USB meter header"
+Check-Exists "src/gui/applets/WaveNodeUsbPanel.cpp" "WaveNode USB panel"
+Check-Exists "src/gui/applets/HfAutoPanel.cpp" "HF-Auto panel"
+Check-Exists "src/core/accessories/HfAutoControl.cpp" "HF-Auto control"
+Check-Contains "src/core/session/StationCapabilities.h" "hfAutoControlVersion" "HF-Auto control station capability"
+Check-Exists "src/gui/applets/TxStageLights.cpp" "TX stage lights"
+Check-Contains "src/core/cat/CatService.cpp" "setPttState" "CAT serial PTT state"
+Check-Exists "docs/protocols/wavenode-usb.md" "WaveNode USB protocol note"
+Check-Contains "tests/tst_hot_key_bindings.cpp" "msg.8" "Phone message hotkeys"
+Check-Contains "ios/NereusApp/Main/PowerLimits.swift" "PowerLimits" "iOS power limits"
+Check-Contains "tests/data/link/v1/surface.json" "hfAutoControlVersion" "Link surface HF-Auto control"
 
 # --- WaveNode / HF-Auto -----------------------------------------------------
 Check-Exists "src/gui/applets/WaveNodeApplet.cpp" "WaveNode native applet"
@@ -126,8 +146,11 @@ Check-Contains "src/gui/applets/WaveNodeApplet.cpp" "temperatureCelsiusTwin" "te
 Check-Contains "src/gui/applets/WaveNodeApplet.cpp" "temperatureTwinName" "temperature twin follows placed item"
 
 # --- VFO / CPU / GPU --------------------------------------------------------
-Check-Contains "src/gui/widgets/VfoWidget.cpp" "FrequencyDigitsLabel" "VFO per-digit toggle"
-Check-Contains "src/gui/widgets/VfoWidget.cpp" "followWheelDigit" "VFO wheel-digit follow"
+Check-Contains "src/gui/widgets/VfoWidget.cpp" "FlagFrequencyLabel" "VFO per-digit flag label"
+Check-Contains "src/gui/widgets/VfoWidget.cpp" "wheelTunesDigits" "VFO wheel-digit setting"
+Check-Contains "src/gui/widgets/VfoWidget.cpp" "digitPlaceFor" "VFO wheel-digit selection"
+Check-Contains "src/gui/widgets/VfoWidget.cpp" "continueDigitTurn" "VFO wheel-digit hold"
+Check-Contains "src/gui/setup/GeneralOptionsPage.cpp" "chkWheelTunesDigit" "VFO wheel-digit option"
 Check-Contains "src/gui/widgets/VfoWidget.cpp" "muteChanged" "VFO mute/audio icon"
 Check-Contains "src/gui/MainWindow.cpp" "readGpuPercent" "GPU usage readout"
 Check-Contains "src/gui/widgets/SystemTile.cpp" "setGpuPercent" "GPU tile row"
@@ -135,7 +158,8 @@ Check-Contains "src/gui/widgets/SystemTile.cpp" "No GPU detected" "GPU badge NA 
 Check-Exists "src/core/platform/ProcessPriority.cpp" "High CPU/GPU priority option"
 Check-Contains "src/core/platform/ProcessPriority.cpp" "HIGH_PRIORITY_CLASS" "Windows High CPU priority"
 Check-Contains "src/gui/setup/GeneralOptionsPage.cpp" "chkGeneralHighPriority" "High priority checkbox"
-Check-Contains "src/gui/MainWindow.cpp" "nnrModelMenuEntries" "Four NNR menu model entries"
+Check-Contains "src/gui/MainWindow.cpp" "nrMenuEntries" "NR/NNR menu entries"
+Check-Contains "src/core/ControlRanges.h" "kNnrModels" "Four NNR menu models"
 Check-Exists "src/gui/SystemUsageDialog.cpp" "process CPU/GPU usage window"
 Check-Exists "src/core/platform/HybridCpu.cpp" "Intel P-core support"
 
@@ -269,7 +293,8 @@ Check-Contains "src/gui/MainWindow.cpp" "m_actHelperWaveNode" "Helpers menu"
 Check-Contains "src/gui/setup/StationHelperOptions.cpp" "Run at NereusSDR start" "start/exit script options"
 Check-Contains "src/gui/ScriptRunner.cpp" "runStartScript" "ScriptRunner start script"
 Check-Contains "src/models/RadioModel.cpp" "m_txAudioCheckMuteSaved" "TX/N RX mute model"
-Check-Contains "src/gui/MainWindow.cpp" "scheduleAutoConnectRetry" "auto-connect retry"
+Check-Contains "src/gui/MainWindow.cpp" "tryAutoReconnect" "auto-connect retry"
+Check-Contains "src/core/StartupRadioWait.h" "StartupRadioWait" "startup radio wait"
 Check-Contains "src/models/RadioModel.cpp" "withDiscoveredWireFacts" "Anvelina wire facts"
 
 # --- 2026.12.25 release version and packaging ------------------------------
@@ -388,9 +413,11 @@ if (-not $patches) {
     $failures.Add("overlay patch series missing")
 } else {
     $all = ($patches | ForEach-Object { Get-Content $_.FullName -Raw }) -join "`n"
-    foreach ($needle in @("Auto-Calibrate Sequence", "m_autoCalPanel", "onAutoCalWatchdog",
-                          "openLinearizationPopup", "refreshAdjustTargets", "m_linearPointButtons",
-                          "selectLinearPoint", "applyAutoCalGain", "PaAutoCal/PowerSource",
+    foreach ($needle in @("PA Gain Calibration", "buildCalibrationPanel", "m_calGoButton",
+                          "m_calStopButton", "Keep calibration profile", "AutoCal",
+                          "PaGainCalibrationRun", "PaGainCalibrationService",
+                          "PowerLimitSlider", "fillPowerLimitMenu", "limitPowerByBandJson",
+                          "hfAutoControlVersion", "TxStageLights", "WaveNodeUsb",
                           "m_loaded", "WaveNodeSwrTest", "containerWaveNodeSwrTest",
                           "setLocalOverride", "outboundQueued", "SWR TRIPPED",
                           "containerWaveNodeExciterTxProtect",

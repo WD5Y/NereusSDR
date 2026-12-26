@@ -11,7 +11,67 @@
   `RELEASE-2026.12.25-wd5y.md`. Official WDSP 2.2.0 behavior and every WD5Y
   overlay feature (PureSignal 3.0 fine-tuning, Anvelina Pro 3 feedback target,
   manual/auto Auto-tune IMD3, Signal / Max Bin, highest CPU/GPU priority, GPU
-  NA badge, four NNR menu choices, PA Gain, helpers) remain in place.
+  NA badge, four NNR menu choices, PA Gain profiles and PA Gain Calibration, helpers) remain in place. Per-digit flag wheel tuning stays on by default, with the `Wheel over a digit tunes that digit` option able to turn it off.
+- **Phone and iPad release branch merged in full
+  (`upstream/claude/rel-20261203-phone-6ba5c9`):** every non-merge change
+  from the reviewed phone lane is integrated on top of the WD5Y overlay, with
+  conflict resolutions keeping the WD5Y width anchor, helper panels, PA reading
+  smoothing, Signal / Max Bin and PureSignal work. The superseded WD5Y passive
+  Auto-Calibrate UI is replaced by the Core's PA Gain Calibration (phone-branch
+  fix `b42635f36`, which only stopped the old sweep, is intentionally omitted
+  because the new calibration supersedes it). The release keeps branch
+  `wd5y/2026.12.25` and replaces only the `wd5y-2026.12.25` tag/artifacts;
+  earlier tags and releases stay intact.
+- **WaveNode USB power meter:** the Core can read a WaveNode power meter over
+  USB (`WaveNodeUsb`, `docs/protocols/wavenode-usb.md`, `waveNodeUsbVersion`),
+  the desktop shows its panel and a remote window can select the Core's
+  meter; covered by `tst_wavenode_usb`, `tst_wavenode_usb_station` and link
+  fixtures.
+- **Palstar HF-Auto control:** Auto, Bypass and antenna buttons work from the
+  HF-Auto panel and from a remote window through the Core
+  (`HfAutoControl`, `HfAutoPanel`, `hfAutoControlVersion`, `hfAuto.control`),
+  with station tests.
+- **PA Gain Calibration band by band:** Setup > PA > PA Gain and a remote
+  window can run the Core's `PaGainCalibrationService`/`PaGainCalibrationRun`
+  into a dummy load (confirm, ticked bands, Go, Skip, Stop/Esc, Keep/Revert),
+  saving into a new `AutoCal` profile; Copy Bands copies selected bands'
+  gains and drive steps from another profile. The old WD5Y passive
+  Auto-Calibrate/linearization UI is superseded; the PA Gain table keeps the
+  phone branch layout and Max W/Use Max stay disabled because RF Power and
+  Tune limits now constrain power. `paGainCalibrationVersion` is carried over
+  the station link and the iOS app describes the same calibration.
+- **Per-band RF Power and Tune power limits:** right-click either slider for
+  **Limit**, a red mark shows the limit, and Setup > Transmit > Power gains
+  Power Limits rows for every band; limits only lower power and follow the
+  transmitting band. `powerLimitsVersion`, `limitPowerByBandJson` and
+  `limitTunePowerByBandJson` carry them to remote windows and the iOS app;
+  the sliders use the combined `PowerLimitSlider`/`LimitSlider` behaviour.
+  Tests: `tst_power_limits`, `tst_remote_pa_pages`, `PowerLimitsTests`.
+- **TX stage lights:** an optional row on the transmit panel and container
+  menu shows LEV, EQ, CFC, COMP and ALC stage lights (`TxStageLights`,
+  `tst_tx_stage_lights`).
+- **CAT serial PTT:** a switch wired to the Input PTT serial port can key the
+  radio (`CatSerialTransport`, `CatService`, Setup pages,
+  `tst_cat_serial_ptt`).
+- **Phone/iPad screens and link:** ANF controls, CW peak filter shape,
+  RX1 preamp gating, FreeDV Reporter spot visibility, per-band watt meter
+  correction, power limits and PA calibration are exposed on iPhone/iPad;
+  link conformance now carries 135 capabilities, 178 SliceModel properties,
+  57 TransmitState properties and 251 commands, and the regenerated surface
+  and session fixtures keep the WD5Y fields.
+- **Radio, audio and interface fixes:** precise 30 ms TX RF wait timer; RX1
+  preamp grayed where no switchable RX1 preamp exists; Filter Display
+  repaint/stretch; ANF Taps, Delay, Gain, Leak and Position; VAX TX gain and
+  noise gate output reach the transmitter; HL2 operator output pins kept with
+  N2ADR filter off; slice flag starts at present values; typed-in radio
+  identification; MMIO reading names exclude the outer XML tag; speaker
+  volume starts at half on first run; text overlay box fill on RX/TX swap;
+  Automatic Notch Filter naming; NR slider layout; gray disabled slider
+  handles and dropdowns; four NNR choices in DSP menu; CW break-in/QSK/speed
+  and APF from controllers and CAT; controller search and direct
+  bands/modes/noise/AGC; Windows CW-settings sync; clearer PA/radio wording;
+  and docked-panel **Keep this width** (`keepWidthPx`) combined with WD5Y's
+  width anchor (`anchorWidthPx`).
 - **WDSP NNR Linux ARM64 acceleration and verification (PRs #921, #924,
   #926):** specialized five-tap NNR convolution kernels for Pi 4/Pi 5 preserve
   TAPR accumulation order and exact model output; non-ARM64/other geometries

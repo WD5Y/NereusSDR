@@ -22,7 +22,9 @@ patch series:
   apply-plus-recalibrate of the winner. Auto-Cal preference is preserved.
 - Fifth **Signal / Max Bin** S-meter RX selection (`SMeter_RxSelect=4`),
   highest CPU/GPU priority option, GPU badge NA fallback, four-model NNR menus,
-  PA Gain controls, helper applications and all earlier WD5Y additions.
+  PA Gain table/profiles and PA Gain Calibration, per-digit flag wheel tuning
+  on by default with an option to turn it off, helper applications and all
+  earlier WD5Y additions.
 - Official WDSP 2.2.0 behavioral defaults: PureSignal 3.0 NURBS default, four
   bundled NNR models, adaptive/automatic broadband and floor nulling, Broadcast
   FM 384 kHz, half-band resampler, CFC/ALC, true-peak ALC and the TX safety
@@ -115,14 +117,88 @@ intact and were re-exported from the resulting tree.
 - Upstream documentation, attribution records, link/settings fixtures and
   tests accompanying the adopted changes are included.
 
+## Phone and iPad release branch merged in full
+
+All changes from `upstream/claude/rel-20261203-phone-6ba5c9` (tip
+`11c2675b8`; 65 non-merge commits) are cherry-picked onto the WD5Y tree.
+WD5Y overlay features, attribution and WDSP 2.2.0 behavior are preserved;
+where the branch superseded early WD5Y experiments the newer upstream work is
+kept (the old passive Auto-Calibrate panel is replaced by PA Gain Calibration,
+and phone-branch commit `b42635f36` is intentionally omitted because it only
+stopped that old sweep). Conflicts were resolved in favour of keeping the
+WD5Y width anchor, helper panels, PA reading smoothing, Signal / Max Bin and
+PureSignal work.
+
+### Station gear, Core and link
+
+- **WaveNode USB power meter.** The Core reads a WaveNode meter directly over
+  USB (`src/core/accessories/WaveNodeUsb.*`, `WaveNodeInput`,
+  `docs/protocols/wavenode-usb.md`); the desktop adds its panel
+  (`src/gui/applets/WaveNodeUsbPanel.*`) and a remote window can pick the
+  Core's meter. Carried by station capability `waveNodeUsbVersion` and
+  `waveNode.meter`.
+- **Palstar HF-Auto control.** Auto, Bypass and antenna controls operate from
+  the HF-Auto panel and from a remote window through the Core
+  (`HfAutoControl`, `HfAutoPanel`, `hfAuto.control`,
+  `hfAutoControlVersion`), including the panel's own status/control flow.
+- **CAT serial PTT.** A switch wired to the Input PTT serial port keys the
+  radio (`CatSerialTransport`, `CatService`, Setup pages,
+  `tests/tst_cat_serial_ptt.cpp`).
+- **Per-band RF Power and Tune limits.** `PowerLimitSlider` (combining the
+  WD5Y `LimitSlider` and phone branch limit API), right-click **Limit** menus,
+  red limit marks, Setup > Transmit > Power Limits rows, Core/remote
+  `powerLimitsVersion` with `limitPowerByBandJson` /
+  `limitTunePowerByBandJson`, iOS controls and `tst_power_limits`.
+- **PA Gain Calibration.** `PaGainCalibrationRun` and
+  `PaGainCalibrationService` run band-by-band calibration into a dummy load;
+  Setup > PA > PA Gain and remote windows drive it (Start/Go/Skip/Stop or Esc,
+  dummy-load confirm, Keep/Revert, new `AutoCal` profile); Copy Bands copies
+  chosen bands from another profile. Carried by `paGainCalibrationVersion`
+  and the iOS PA description/pictures. The new calibration supersedes the
+  old WD5Y Auto-Calibrate/linearization UI; Max W/Use Max are grayed with
+  their reason and RF/Tune limits now set power.
+- **Link conformance.** The surface manifest and session fixtures were
+  regenerated for 135 capabilities, 178 `SliceModel` properties, 57
+  `TransmitState` properties and 251 commands, and the Swift link/mirror test
+  expectations were updated to match.
+
+### Desktop, audio and interface
+
+- **TX stage lights.** `TxStageLights` adds an optional row of LEV/EQ/CFC/
+  COMP/ALC stage lights on the transmit panel and its container menu, with
+  `tests/tst_tx_stage_lights.cpp`.
+- **Docked-panel keep width.** **Keep this width** (`keepWidthPx`) keeps a
+  top/bottom-docked panel at its width across resizes and restarts; it is
+  unified with the WD5Y width anchor (`anchorWidthPx`).
+- **Audio and DSP fixes.** 30 ms TX RF wait uses a precise timer; VAX TX gain
+  and the noise gate output reach the transmitter; ANF gains its own Taps,
+  Delay, Gain, Leak and Position; NNR offers all four models in the DSP menu;
+  APF exposes type, bandwidth and gain; CW break-in, QSK, speed and APF are
+  controllable from controllers and CAT; control lists gain direct
+  bands/modes/noise/AGC choices and search; Windows follows CW settings
+  changed elsewhere in Setup.
+- **Radio and UI fixes.** RX1 preamp is grayed out on radios without a
+  switchable RX1 preamp; Filter Display repaints and stretches in its own
+  container; HL2 operator output pins stay set with the N2ADR filter off; a
+  slice flag starts at the slice's present values; a typed-in radio is asked
+  what it is instead of guessed; MMIO reading names omit the outer XML tag;
+  speaker volume starts at half on a first run; the text overlay box fills
+  the whole box across RX/TX swap; ANF is named Automatic Notch Filter; NR
+  labels sit beside their sliders; disabled slider handles and drop-downs are
+  grayed consistently; wording drops "yet" from PA/radio texts; and the
+  phone branch's filter, audio and helper fixes are included.
+- **Phone and iPad screens.** The iPhone/iPad app gains ANF, CW peak filter
+  and RX1 preamp settings, FreeDV Reporter spot visibility, per-band watt
+  meter correction, power-limit and PA-calibration screens, VoiceOver grayed
+  state, release pictures/tour updates, and the regenerated link fixtures.
+
 ## Not merged from the reviewed branches
 
-The unmerged station-logbook feature branch, the phone release-picture/PA
-batch and the transverter design notes were reviewed but not merged into this
-WD5Y overlay release because they are separate feature/design branches not
-yet part of upstream main and are outside the WD5Y overlay integration. They
-remain untouched on their own branches. The WD5Y source, overlay patch groups
-and credits remain authoritative.
+The separate station-logbook feature branch and transverter design notes are
+not part of this WD5Y overlay release and remain untouched. The phone/iPad
+release branch above is fully integrated, including its documentation,
+screens and link fixtures. The WD5Y source, overlay patch groups and credits
+remain authoritative.
 
 ## Version and packaging
 

@@ -30,18 +30,28 @@ a future upstream pull. See `GROUPS.md`, `INVENTORY.md` and
 | Upstream merged in 2026.12.19 (upstream 2026.12.2) | `main` `49005f8ae` (RADE Auto/FreeDV RADE 2.5 refresh, Roundtable chat read/clear, dock Fit to dock/tabbed applets, Blank Canvas placement fixes, Andromeda/TCI fixes) |
 | WD5Y source | `wd5y/2026.12.14` (`2d3556d01`) + 2026.12.17 merges + 2026.12.19 upstream merge + 2026-12-18 PA reading smoothing + 2026-12-19 text/box items |
 | Re-versioned tree | `wd5y/2026.12.20` (`2026.12.20-wd5y`) |
-| Current tree (2026.12.25) | `wd5y/2026.12.25` (`2026.12.25-wd5y`): reviewed upstream additions on the complete 2026.12.24 WD5Y overlay; keeps `wd5y-2026.12.24`, `wd5y-2026.12.21`, `wd5y-2026.12.20` and earlier tags/releases intact |
+| Current tree (2026.12.25) | `wd5y/2026.12.25` (`2026.12.25-wd5y`): reviewed upstream additions and the full phone/iPad branch (`claude/rel-20261203-phone-6ba5c9`, tip `11c2675b8`, 65 non-merge commits) on the complete 2026.12.24 WD5Y overlay; keeps `wd5y-2026.12.24`, `wd5y-2026.12.21`, `wd5y-2026.12.20` and earlier tags/releases intact |
 | WDSP upgraded in 2026.12.20 | Official WDSP 2.2.0 (release 2026-12-15, version 220) with the retained Nereus/WD5Y extensions; 2026.12.21 integrates the remaining PR #916 WDSP 2.2.0 product features and verification |
 | Post-2026.12.20 WD5Y overlay addition | **Signal / Max Bin** fifth S-meter mode (linear, peak-responding in-filter channel-power + Max Bin hybrid, true -73 dBm S9 reference, S9 = -73 dBm), carried by overlay groups `0001`, `0008`, `0009`, `0010`, `0012`, `0015` |
 | Post-2026.12.21 WD5Y overlay addition | **PureSignal 3.0 fine-tuning (WDSP 2.2.0 optional calcc controls)** plus the Anvelina Pro 3 feedback-target offset, carried by overlay groups `0007`, `0009`, `0012`, `0013`, `0014`, `0015` |
 | Post-2026.12.21 WD5Y overlay addition | **Manual/auto Auto-tune IMD3 (two-tone bench)** with persisted `imd3AutoTuneEnabled`, Manual safe default, local two-tone/MOX/valid-frame gating, bounded candidate sweep, baseline restore on cancel/failure, best-candidate recalibration, carried by overlay groups `0001`, `0009`, `0012`, `0014`, `0015` |
 | Post-2026.12.24 upstream additions | WDSP NNR ARM64 optimization/verification (PRs #921/#924/#926), filter display/CW passband fixes (#920/#931), recording/monitor before PureSignal with levels and limiter, RADE V2 1000 Hz filter, remote/local audio reliability, and Windows export/test portability; carried by the regenerated 2026.12.25 groups |
+| Phone/iPad branch merged in 2026.12.25 | `upstream/claude/rel-20261203-phone-6ba5c9` (`11c2675b8`): WaveNode USB power meter, Palstar HF-Auto control, TX stage lights, CAT serial PTT, per-band RF Power/Tune limits, PA Gain Calibration (superseding old WD5Y Auto-Calibrate), docked-panel keep width combined with WD5Y width anchor, iOS screens/link fixtures; phone commit `b42635f36` omitted because PA Gain Calibration supersedes it |
 | Patch series | `overlay/patches/0001…0015` |
 | Verification | all patches apply to `9cf603d51`; the resulting code tree matches the WD5Y tree (the `overlay/` documentation folder is the series itself and is not part of the delta) |
 
 No WD5Y feature is removed or rewritten by this organisation. The patches are
 a byte-for-byte split of the existing delta; applying all of them reconstructs
 the WD5Y tree exactly.
+
+The 2026.12.25 update also integrates, without removing any WD5Y overlay
+feature, the complete phone/iPad branch `claude/rel-20261203-phone-6ba5c9`:
+WaveNode USB power meter, Palstar HF-Auto controls, TX stage lights, CAT
+serial-port PTT, per-band RF Power and Tune limits, PA Gain Calibration with
+Copy Bands, docked-panel Keep this width alongside the WD5Y width anchor, iOS
+screens and link fixtures, and the phone branch's radio/audio/UI fixes. The
+old WD5Y passive Auto-Calibrate/linearization UI is superseded by PA Gain
+Calibration; all other WD5Y features remain. See `RELEASE-2026.12.25-wd5y.md`.
 
 The post-2026.12.20 WD5Y overlay feature **Signal / Max Bin** is included in
 the series as well: the S-meter right-click menu and VFO-flag S-meter menu
@@ -135,8 +145,11 @@ specializations that preserve exact output (PRs #921/#924/#926), CW passband
 and filter display fixes (#920/#931), recording/monitor audio before
 PureSignal correction with independent levels and a -1 dB look-ahead limiter,
 RADE V2 1000 Hz filters with schema-11 migration, remote/local audio recovery
-and speaker catch-up fixes, and Windows export/test portability. Detailed
-attribution and the full addition list are in `RELEASE-2026.12.25-wd5y.md`.
+and speaker catch-up fixes, Windows export/test portability, and the entire
+phone/iPad branch (WaveNode USB, HF-Auto control, PA Gain Calibration,
+power limits, stage lights, CAT serial PTT, docked-panel keep width, iOS
+screens and link fixtures). Detailed attribution and the full addition list
+are in `RELEASE-2026.12.25-wd5y.md`.
 
 ## Apply it
 

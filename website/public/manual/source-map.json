@@ -606,8 +606,8 @@
     },
     {
       "output": "manual/17-hardware-antennas-calibration.html",
-      "output_sha256": "0fb3d417040ea44e19b7f3af8ad16ae7d9b293988bc8f2e8ecea15f2453c390d",
-      "sha256": "e08c9049f9866ecec7719bf50769408d3181d0a4e864d38159afb90feff7e6b0",
+      "output_sha256": "396627cf7f49a01c00d3a0e34c30f962b5dd5b6a98b58ad0b4527bfbd023f447",
+      "sha256": "5b095cbd619d3933c7cd8c9ee467caa5fdea8a45864061402db406ae81eeb05a",
       "source": "docs/manual/17-hardware-antennas-calibration.md"
     },
     {

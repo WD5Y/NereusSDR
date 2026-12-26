@@ -22,14 +22,18 @@ history. This inventory is the feature map used by the overlay.
 
 ## Release timeline
 
-- **2026.12.25-wd5y - reviewed upstream updates on the WD5Y overlay.**
-  Builds on 2026.12.24-wd5y and preserves all overlay features and prior tags.
-  Adopts WDSP NNR Linux ARM64/Pi 4/Pi 5 acceleration with exact output and
-  verification records (PRs #921/#924/#926); CW passband/filter display and
-  Alex zoom-bypass fixes (#920/#931); recording/MON audio before PureSignal
-  with separate levels and a -1 dB look-ahead limiter; RADE V2 1000 Hz filter
-  and schema-11 migration; remote audio concealment/arrival-gap/worker-delay
-  recovery and P1/P2 speaker catch-up; and Windows GUI export/test fixes.
+- **2026.12.25-wd5y - reviewed upstream updates and the full phone/iPad
+  release branch on the WD5Y overlay.** Builds on 2026.12.24-wd5y and
+  preserves all overlay features and prior tags. Adopts WDSP NNR Linux
+  ARM64/Pi 4/Pi 5 acceleration with exact output and verification records
+  (PRs #921/#924/#926); CW passband/filter display and Alex zoom-bypass fixes
+  (#920/#931); recording/MON audio before PureSignal with separate levels and
+  a -1 dB look-ahead limiter; RADE V2 1000 Hz filter and schema-11 migration;
+  remote audio concealment/arrival-gap/worker-delay recovery and P1/P2 speaker
+  catch-up; Windows GUI export/test fixes; and all 65 non-merge commits of
+  `claude/rel-20261203-phone-6ba5c9` (WaveNode USB, HF-Auto control, PA Gain
+  Calibration, per-band RF Power/Tune limits, TX stage lights, CAT serial PTT,
+  docked-panel keep width, iPhone/iPad screens and link fixtures).
   Version/title/package: `2026.12.25-wd5y`, MSI `1.12.25.0`; release note
   `RELEASE-2026.12.25-wd5y.md`.
 - **2026.12.24-wd5y - PureSignal 3.0 fine-tuning and optional manual/auto
@@ -153,7 +157,7 @@ history. This inventory is the feature map used by the overlay.
 
 | Item | Where | Notes |
 |---|---|---|
-| Per-digit frequency toggle | `src/gui/widgets/VfoWidget.cpp/.h` (`FrequencyDigitsLabel`, `followWheelDigit`) | Click/wheel a digit to change its place value; the flag follows the resulting frequency |
+| Per-digit flag wheel tuning | `src/gui/widgets/VfoWidget.cpp/.h` (`FlagFrequencyLabel`, `wheelTunesDigits`, `digitPlaceFor`, `continueDigitTurn`), `src/gui/setup/GeneralOptionsPage.cpp` (`chkWheelTunesDigit`) | The wheel over a digit of the slice flag changes that digit, highlights with the workspace look, and holds the chosen digit for a turn; **Wheel over a digit tunes that digit** in Setup > General > Options turns it off. WD5Y keeps per-digit tuning on by default |
 | VFO mute fix and audio icon | `VfoWidget.cpp/.h` (`muteChanged`, `pc-on` / `pc-muted`), `MainWindow.cpp` | Flag mute reaches the slice; the audio-tab icon follows mute; listened flag uses the device mute |
 | Flag audio seed | `MainWindow.cpp` (`setMuted`, `setAudioPan`, `setSsqlEnabled`, `setBinauralEnabled`, `setLocked`) | A slice that starts muted shows muted, so the first click unmutes |
 | VFO lock banner | `MainWindow.cpp`, `VfoWidget.*` | Session-only lock, red banner, memory recall releases it |
@@ -201,19 +205,28 @@ designed and built by **Yury (EU2AV)** and **Aivars (Anvelina Pro 3)**.
 | 2-Tone / IMD3 | `TxApplet.*`, `PureSignalApplet.*` | IMD3 button and measurement overlay |
 | Anvelina PureSignal / Rx Bypass | `RadioModel.*`, `src/core/AnvelinaDxOutputs.*` | BYPS feedback and Rx bypass on TX auto |
 
-### PA Gain settings, Auto-Calibrate and power controls
+### PA Gain, calibration and power controls
 
 | Item | Where | Notes |
 |---|---|---|
-| PA Gain by band tab | `src/gui/setup/PaSetupPages.cpp/.h` (`PaGainByBandPage`) | Profile New/Copy/Delete/Reset, per-band PA gain dB table, Max W ceiling, Use Max watt targets; patch group `0011` |
-| Auto-Calibrate Sequence | `PaSetupPages.cpp` (`m_autoCalPanel`, `onAutoCalibrateToggled`, `startAutoCal`, `onAutoCalMeasureReady`, `onAutoCalWatchdog`, `applyAutoCalSuggestion`, `stopAutoCal`) | Dummy-load confirm, band, power source (`Anvelina FWD (radio)` or `WaveNode PWR1..4` over `Zjjg` `fwdpwr/refpwr`), key limit, tolerance, target watts, PA Gain dB, mode, key-time countdown, Measure/TUNE/Apply/Clear/PA Bnd Ln; watchdog unkeys at 100 W / target+10 W / key-limit timeout; patch group `0011` |
-| PA Band Linearization popup | `PaSetupPages.cpp` (`openLinearizationPopup`, `selectLinearPoint`, `refreshLinearPointButtons`, `applyAutoCalGain`) | Base Gain (Max W) plus nine trim-point buttons showing percent and wattage (`% (% W)` — the wattage pointers), per-point dB trim spins, TUNE/Measure/Apply/Clear; patch group `0011` |
-| RF Power and Tune Power during calibration | `PaSetupPages.cpp` (`selectLinearPoint`) → `TransmitModel::setPower`, `setTunePowerForBand`, `setTuneDrivePowerSource`, `setPowerLimit(100)`, `setTunePowerLimit(100)`, `refreshDrivePower` | Selecting a wattage point sets the RF Power or Tune Power trackbar/PTB to the point percentage, then restores the drive after measuring |
-| Per-band watt targets | `PaSetupPages.cpp` (`refreshAdjustTargets`) | Nine trim points as a percentage of Max W (or Use Max ceiling); Auto-Cal target capped at 100 W; patch group `0011` |
-| On-air gating | `PaSetupPages.cpp` (`applyOnAirState`, `refreshOnAirBand`, `applyCeilingEditOnAir`, `applyPaGates`) | PA profiles/bands follow the transmitting band and lock while keyed; watt-meter points kept available |
-| Calibration controller | `src/core/CalibrationController.cpp/.h` | Loaded guard and WD5Y calibration state; patch group `0009` |
-| RF Power / Tune Power rows | `src/gui/applets/TxPowerSection.cpp/.h`, `TxApplet.cpp/.h`, `src/gui/widgets/LimitSlider.cpp/.h` | WD5Y LimitSlider right-drag power limit on RF Power and Tune Power, power hold target in the row's units; patch groups `0006` and `0015` |
-| Watt Meter tab | `PaSetupPages.cpp` (`PaWattMeterPage`) | Show PA values, reset peak/min, PA readout table and calibrated watt points; patch group `0011` |
+| PA Gain by band tab | `src/gui/setup/PaSetupPages.cpp/.h` (`PaGainByBandPage`) | Profile New/Copy/Copy Bands/Delete/Reset, per-band PA gain dB table, nine drive-step adjustments (10-90%), Max W and Use Max columns. Max W/Use Max are grayed with their reason because they do not limit power; RF Power and Tune limits do. Values already saved stay. Group `0011` |
+| PA Gain Calibration | `src/core/PaGainCalibrationRun.cpp/.h`, `src/core/PaGainCalibrationService.cpp/.h`, `src/gui/setup/PaSetupPages.cpp` (`buildCalibrationPanel`, `m_calPanel`, `m_calGoButton`, `m_calStopButton`, `m_calKeepButton`, `m_calRevertButton`) | Core service runs band-by-band into a dummy load after confirm: tick bands, Start, optional Skip band, Go keys the 10 W to 90 W steps then Max Power with corrected drive, Stop/Esc unkeys at once, Keep calibration profile or Revert to previous profile; results save into a new dated `AutoCal` profile. The run stops on high SWR, open antenna, no forward power, non-settling reading, too much power or lost connection. A remote window can drive the Core's run with transmit permission; HL2/G2E and radios without PA power readings are grayed with reason. Supersedes the old WD5Y passive Auto-Calibrate/linearization UI (phone commit `b42635f36` intentionally omitted). Group `0011`/`0009` |
+| RF Power and Tune Power rows and limits | `src/gui/applets/TxPowerSection.cpp/.h` (`PowerLimitSlider`, `setPowerLimits`, `limitMarkRect`), `TxApplet.cpp/.h` (`fillPowerLimitMenu`, `refreshPowerLimits`), `src/gui/widgets/LimitSlider.*` | Both sliders keep the WD5Y right-drag `LimitSlider` interaction and add the phone branch `PowerLimitSlider` API: right-click **Limit** menu, red limit mark, numbers show the power actually sent, and limits only lower power. Setup > Transmit > Power has Power Limits rows for every band (`TransmitSetupPages.cpp`), and remote links carry `powerLimitsVersion` with `limitPowerByBandJson`/`limitTunePowerByBandJson`. Groups `0006`, `0009`, `0011`, `0015` |
+| Calibration controller | `src/core/CalibrationController.cpp/.h` | Loaded guard and calibration state; group `0009` |
+| Watt Meter tab and band correction | `PaSetupPages.cpp` (`PaWattMeterPage`), `src/models/RadioModel.*`, `src/core/session/StationCapabilities.*` | Show PA values, reset peak/min, PA readout table and calibrated watt points; Watt Meter Correction by Band multiplies forward/reflected readings per band, carried to remote windows and iOS. Groups `0009`/`0011` |
+| On-air gating | `PaSetupPages.cpp` (`applyOnAirState`, `refreshOnAirBand`, `applyCeilingEditOnAir`, `applyPaGates`), `PaGainCalibrationService.*` | PA profiles/bands follow the transmitting band and lock while keyed; Tune limits are lifted during PA calibration and restored after; watt-meter points stay available. Group `0011` |
+
+### Phone/iPad branch additions (2026-12-25)
+
+| Item | Where | Notes |
+|---|---|---|
+| WaveNode USB power meter | `src/core/accessories/WaveNodeUsb.*`, `src/gui/applets/WaveNodeUsbPanel.*`, `docs/protocols/wavenode-usb.md` | Core reads a WaveNode meter directly over USB; station capability `waveNodeUsbVersion` and `waveNode.meter`; desktop panel and remote-window meter selection. Groups `0001`/`0003`/`0009`/`0014` |
+| Palstar HF-Auto control | `src/core/accessories/HfAutoControl.*`, `src/gui/applets/HfAutoPanel.*` | Auto/Bypass/antenna controls from the panel and remote windows through the Core (`hfAutoControlVersion`, `hfAuto.control`). Groups `0004`/`0009` |
+| TX stage lights | `src/gui/applets/TxStageLights.*`, `TxApplet.*`, `TxChainSection.*` | Optional row of LEV/EQ/CFC/COMP/ALC stage lights on the transmit panel and container menu. Groups `0006` |
+| CAT serial PTT | `src/core/cat/CatSerialTransport.*`, `CatService.*`, `src/gui/setup/CatLiveSetupPages.cpp` | A switch wired to the Input PTT serial port keys the radio. Groups `0009`/`0011` |
+| Keep docked panel width | `src/gui/containers/ContainerWidget.*`, `ContainerManager.*` | **Keep this width** saves `keepWidthPx` for top/bottom docked panels across resizes and restarts; unified with WD5Y `anchorWidthPx`/`applyWidthSizing` so both width behaviours share one limit calculation. Group `0002` |
+| Phone/iPad screens and link | `ios/NereusApp/**`, `ios/NereusKit/**`, `tests/data/link/v1/**` | ANF controls, CW peak filter shape, RX1 preamp gating, FreeDV Reporter spots, per-band watt-meter correction, power limits, PA calibration descriptions/pictures, VoiceOver grayed states; link surface now 135 capabilities, 178 SliceModel properties, 57 TransmitState properties, 251 commands. Groups `0001`/`0012`/`0014`/`0015` |
+| Radio/audio/UI fixes | `RadioModel.*`, `TxChannel.*`, `VfoWidget.*`, `MainWindow.*`, `Anf*`, `HfAuto*`, `OcOutputs*`, `GeneralOptionsPage.*` | 30 ms TX timer, VAX TX gain, noise gate output, ANF Taps/Delay/Gain/Leak/Position, four NNR model choices, CW break-in/QSK/speed/APF via controllers/CAT, controller search/direct controls, HL2 pins with N2ADR off, slice flag present values, typed-radio identification, MMIO XML name cleanup, speaker volume half on first run, text-box fill, ANF naming, disabled slider/dropdown look, clearer wording, Windows CW settings sync. Groups `0001`/`0003`/`0006`/`0007`/`0008`/`0009`/`0011` |
 
 ### Text and text box items (2026-12-19)
 
@@ -241,7 +254,8 @@ designed and built by **Yury (EU2AV)** and **Aivars (Anvelina Pro 3)**.
 | Round meter item | `src/gui/meters/WaveNodeRoundMeterItem.*` | Native cross-needle dial item |
 | Readout item | `src/gui/meters/WaveNodeReadoutItem.*` | Movable FWD/REF/SWR numeric block |
 | Output Spectrum | `src/gui/instruments/HelperContent.*` (`helper.wavenode_spectrum`) | WNFS fast-sample spectrum, `9390`, Shdr/IMD3 |
-| USB reader | `src/wavenode/*` (`WaveNodeUsb.*`, `main.cpp`) | Direct WN-2 USB, status packets, fast frames, own panel |
+| USB reader (helper) | `src/wavenode/*` (`WaveNodeUsb.*`, `main.cpp`) | Direct WN-2 USB, status packets, fast frames, own panel |
+| Core USB power meter | `src/core/accessories/WaveNodeUsb.*`, `src/gui/applets/WaveNodeUsbPanel.*`, `docs/protocols/wavenode-usb.md` | Core reads a WaveNode power meter over USB for local and remote windows (`waveNodeUsbVersion`, `waveNode.meter`) |
 | MMIO bridge | `HelperApps.*`, `Zjjg` endpoint | `fwdpwr1..4`, `refpwr1..4`, `swr1..4`, `tempC/F1..2` |
 | Faces and layout | `Helpers/WaveNodeFace`, `Helpers/WaveNodePanel`, `Container Files/WaveNode-*.dat` | Classic/Modern face, saved item layout |
 | Controls | `WaveNodeApplet.*`, `HfAutoControls`-style strip | Output Spectrum, Hold, PK/AVG, SWR Protect, Reset, amp buttons |
@@ -260,6 +274,7 @@ designed and built by **Yury (EU2AV)** and **Aivars (Anvelina Pro 3)**.
 | Frequency follow | `HfAutoApplet.*`, `MainWindow.*` | TX frequency and Tuner Follow, startup seed, Manual holds TF off |
 | Helper | `HelperApps.*`, `HF-Auto MMIO`, `HF-Auto Controller` | Frontend supervises the controller; CAT 13013 owned by helper |
 | Face and persistence | `Helpers/HfAutoFace`, `Container Files/Palstar_HF-Auto.dat` | Saved face and follow setting |
+| Core/remote control | `src/core/accessories/HfAutoControl.*`, `src/gui/applets/HfAutoPanel.*` | Auto, Bypass and antenna controls from the panel and remote windows through the Core (`hfAutoControlVersion`, `hfAuto.control`) |
 
 ### Containers, layout and chrome
 
@@ -270,6 +285,7 @@ designed and built by **Yury (EU2AV)** and **Aivars (Anvelina Pro 3)**.
 | Container locks | `ContainerManager.*`, `ContainerWidget.*`, `MainWindow.*` | Lock all containers, all items, or both |
 | Minimum Set/Reset | `ContainerSettingsDialog.*`, `ContainerManager.*` | Orientation-aware guarded minimum, persisted |
 | Width anchor (fixed) | `ContainerWidget.*`, `ContainerManager.*`, `ContainerSettingsDialog.*`, `GroupContainerHost.cpp` | WD5Y: a Top/Bottom strip pallet or a **horizontal group pallet such as Main Panel 2** keeps a fixed width while the other pallets flex. Set from the container menu's **Anchor width (fixed)** or the same checkbox in Container Settings; saved as config `anchorWidthPx`. For Main Panel 2 and other horizontal groups: right-click the group pallet → **Anchor widths of all pallets** / **Release all pallet anchors**, or the same two actions on any child pallet. Patch group `0002`. |
+| Keep docked width | `ContainerWidget.*`, `ContainerManager.*` | **Keep this width** saves `keepWidthPx` for top/bottom docked panels across resizes/restarts; unified with WD5Y `anchorWidthPx`/`applyWidthSizing` |
 | Main-panel pallets | `ContainerManager.*`, `HelperContent.*` | Pallet arrangement, stable helper pane sizes |
 | Group fill / child widths | `ContainerManager.*` | Horizontal/vertical fill and persisted extents |
 | Memories | `FrequencyMemoryStore.*`, `MainWindow.*` | Frequency memories menu and store |
@@ -332,16 +348,23 @@ Do not remove or reword these while syncing upstream:
 - `Container Files/*.dat`, `SDR Scripts`, `WaveNodeUsb`, `HF-Auto MMIO`,
   `HF-Auto Controller`, `thetis-dat-bridge.exe`.
 - The MSI docs staging in `packaging/windows/build-msi.ps1`.
-- **PA Gain settings (group 0011):** `PaGainByBandPage`, `m_autoCalPanel`,
-  `m_autoCalTuneButton`, `m_autoCalTargetWatts`, `onAutoCalWatchdog`,
-  `openLinearizationPopup`, `refreshAdjustTargets`, `m_linearPointButtons`,
-  `selectLinearPoint`, `applyAutoCalGain`, `PaAutoCal/PowerSource`,
-  `PaAutoCal/KeyLimitSec`, `PaAutoCal/Tolerance`, and the Watt Meter page's
-  PA values controls.
+- **PA Gain and calibration (groups 0009/0011):** `PaGainByBandPage`, the
+  PA Gain Calibration panel (`buildCalibrationPanel`, `m_calPanel`,
+  `m_calGoButton`, `m_calStopButton`, `Keep calibration profile`,
+  `Revert to previous profile`, `AutoCal`), `PaGainCalibrationRun`,
+  `PaGainCalibrationService`, and the Watt Meter page's PA values/watt-meter
+  correction controls.
 - **Calibration controller (group 0009):** `CalibrationController` loaded
   guard.
-- **Power rows (groups 0006/0015):** `LimitSlider` wiring on RF Power and Tune
-  Power, `setTunePowerForBand`, and the calibration drive switching.
+- **Power rows and per-band limits (groups 0006/0009/0011/0015):**
+  `PowerLimitSlider`, `LimitSlider` right-drag behaviour, `limitMarkRect`,
+  `fillPowerLimitMenu`, `setPowerLimits`, `limitPowerByBandJson`,
+  `limitTunePowerByBandJson`, `powerLimitsVersion` and Setup > Power Limits.
+- **Phone-branch features (groups 0002/0003/0004/0006/0009/0011):**
+  `WaveNodeUsb`, `waveNodeUsbVersion`, `HfAutoControl`,
+  `hfAutoControlVersion`, `TxStageLights`, `CatService::setPttState`,
+  `keepWidthPx`, `FlagFrequencyLabel`, `chkWheelTunesDigit`/`wheelTunesDigits`,
+  and the default-on per-digit flag wheel tuning.
 - **WaveNode SWR Protect test (groups 0002/0003/0009):**
   `WaveNodeSwrTest` (`active`, `protectEnabled`, `statusText`, `start`,
   `reset`), `WaveNodeSwrTest.h`, `containerWaveNodeSwrTest`,

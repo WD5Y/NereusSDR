@@ -26,6 +26,7 @@ through one large change.
 | WDSP upgraded in 2026.12.20 | Official WDSP 2.2.0 (release 2026-12-15, version 220), full WD5Y/Nereus extension set retained |
 | Release commit | `wd5y/2026.12.25` (`2026.12.25-wd5y`); previous `wd5y/2026.12.24`, `wd5y/2026.12.21` and `wd5y/2026.12.20` tags/releases intact |
 | Reviewed upstream branches (2026-12-21) | PR #917 `codex/wd5y-display-build`, PR #918 `codex/wd5y-pa-tile`, PR #916 `codex/wdsp-2.2.0-integration`, `codex/wdsp-2.2.0` |
+| Phone/iPad branch merged (2026-12-25) | `upstream/claude/rel-20261203-phone-6ba5c9` (`11c2675b8`; 65 non-merge commits; `b42635f36` intentionally omitted as superseded by PA Gain Calibration) |
 
 The patch series applies cleanly to `9cf603d51` and reconstructs the
 2026.12.20 WD5Y tree. The 2026.12.17 and 2026.12.19 upstream merges are
@@ -58,6 +59,45 @@ helper payload stays.
 - **Test portability:** `NEREUS_GUI_EXPORT` on Longpath instrument/filter/
   overlay classes, MSVC `/bigobj` for the remote media test, and local
   PureSignal auto-tune status wording allowlist.
+
+## Phone/iPad release branch integrated (2026.12.25-wd5y)
+
+All non-merge commits of `upstream/claude/rel-20261203-phone-6ba5c9` are
+included, with conflicts resolved to keep WD5Y overlay features, attribution
+and WDSP 2.2.0 behavior:
+
+- **WaveNode USB power meter:** Core reads a WaveNode meter directly over USB
+  (`WaveNodeUsb`, `docs/protocols/wavenode-usb.md`, `waveNodeUsbVersion`),
+  desktop panel and remote-window meter selection.
+- **Palstar HF-Auto control:** Auto, Bypass and antenna controls from the
+  panel and from a remote window (`HfAutoControl`, `HfAutoPanel`,
+  `hfAutoControlVersion`, `hfAuto.control`).
+- **PA Gain Calibration band by band:** `PaGainCalibrationRun`,
+  `PaGainCalibrationService`, Setup > PA > PA Gain panel and remote-window
+  drive (Start/Go/Skip/Stop-Esc, dummy-load confirm, Keep/Revert), dated
+  `AutoCal` profile and Copy Bands. Supersedes the old WD5Y passive
+  Auto-Calibrate/Linearization UI (`b42635f36` omitted).
+- **Per-band RF Power and Tune limits:** `PowerLimitSlider`/`LimitSlider`,
+  right-click Limit menu, red mark, Setup > Transmit > Power Limits rows,
+  `powerLimitsVersion` with `limitPowerByBandJson`/`limitTunePowerByBandJson`,
+  iOS controls and `tst_power_limits`.
+- **TX stage lights:** optional LEV/EQ/CFC/COMP/ALC row (`TxStageLights`).
+- **CAT serial PTT:** Input PTT serial-port switch keys the radio
+  (`CatSerialTransport`, `CatService`, `tst_cat_serial_ptt`).
+- **Docked-panel keep width:** `keepWidthPx`/Keep this width unified with the
+  WD5Y `anchorWidthPx`/`applyWidthSizing` width calculation.
+- **Phone/iPad screens and link:** ANF controls, CW peak filter shape, RX1
+  preamp gating, FreeDV Reporter spot visibility, per-band watt meter
+  correction, power limits, PA calibration screens/pictures, link surface
+  fixtures (135 capabilities, 178 SliceModel properties, 57 TransmitState
+  properties, 251 commands) and Swift test updates.
+- **Radio/audio/UI fixes:** precise 30 ms TX RF wait timer; VAX TX gain and
+  noise-gate output; ANF Taps/Delay/Gain/Leak/Position; four NNR model
+  choices; CW break-in/QSK/speed/APF from controllers and CAT; controller
+  search and direct controls; HL2 output pins with N2ADR off; slice flag
+  present values; typed-in radio identification; MMIO reading names; speaker
+  volume half on first run; text-box fill on RX/TX swap; ANF naming; disabled
+  slider/dropdown look; clearer wording; Windows CW-settings sync.
 
 ## Reviewed upstream branches (2026.12.21-wd5y)
 
@@ -209,21 +249,21 @@ and never overlap.
 
 | # | Patch | Files | What it covers |
 |---|---|---:|---|
-| 0001 | `0001-version-and-packaging.patch` | 74 | Version/title bumps, MSI + portable packaging, docs staging, build/export lists, release notes, licences, root README/WD5Y notes |
-| 0002 | `0002-containers-and-workspace.patch` | 55 | Containers, edge strips, workspace profiles, locks, minimums, width anchor, WaveNode items menu action, container text/text-box add and quick edit |
-| 0003 | `0003-wavenode.patch` | 19 | Native WaveNode panel, faces, readouts, USB reader, Output Spectrum, SWR protect test, WaveNode items dialog (Text / Text box catalog and editor) |
-| 0004 | `0004-hf-auto.patch` | 12 | Palstar HF-Auto panel, controls, MMIO bridge, tuner follow |
+| 0001 | `0001-version-and-packaging.patch` | 81 | Version/title bumps, MSI + portable packaging, docs staging, build/export lists, release notes, licences, root README/WD5Y notes, phone-branch assets/docs |
+| 0002 | `0002-containers-and-workspace.patch` | 56 | Containers, edge strips, workspace profiles, locks, minimums, width anchor, WaveNode items menu action, container text/text-box add and quick edit |
+| 0003 | `0003-wavenode.patch` | 26 | Native WaveNode panel, faces, readouts, USB reader, Output Spectrum, SWR protect test, WaveNode items dialog (Text / Text box catalog and editor) |
+| 0004 | `0004-hf-auto.patch` | 14 | Palstar HF-Auto panel, controls, MMIO bridge, tuner follow |
 | 0005 | `0005-helpers-and-scripts.patch` | 8 | Helper runtime/supervision, start/exit scripts, station helper options |
-| 0006 | `0006-rx-tx-applets.patch` | 15 | RX/TX applets, stage badges, chain sections, RF/Tune power rows |
+| 0006 | `0006-rx-tx-applets.patch` | 16 | RX/TX applets, stage badges, chain sections, TX stage lights, RF/Tune power rows |
 | 0007 | `0007-audio-and-dsp.patch` | 32 | RX/TX EQ, CFC, live waveforms, Power Hold, StageGuard, Audio Engine/TX channel audio tools |
-| 0008 | `0008-chrome-and-status.patch` | 19 | Main window integration, VFO flag, station/status chrome, 10 Hz PA tile pacing |
-| 0009 | `0009-models-and-core.patch` | 206 | RadioModel, calibration, Anvelina PureSignal/DX outputs, OC matrix, audio engine, PA reading smoother, Core helpers, PR #916 model/station wiring |
-| 0010 | `0010-meters-and-presets.patch` | 23 | Meter items, presets, legacy items, WaveNode per-item fit/Arrange |
-| 0011 | `0011-setup-and-dialogs.patch` | 33 | Setup pages and dialogs, OC Outputs, PA Gain/Auto-Calibrate, hardware pages |
-| 0012 | `0012-tests.patch` | 383 | Unit/regression tests, including `tst_pa_reading_smoother`, PR #916 test suites and container/WaveNode workflows |
-| 0013 | `0013-third-party.patch` | 213 | Vendored WDSP/FFTW/helper payloads, PR #916 WDSP 2.2.0 integration and shipped container-face files |
-| 0014 | `0014-docs.patch` | 56 | Architecture, manual, handoff, WDSP 2.2.0 verification records and operator documentation |
-| 0015 | `0015-misc-gui-and-root.patch` | 292 | Remaining GUI files and root assets |
+| 0008 | `0008-chrome-and-status.patch` | 22 | Main window integration, VFO flag, station/status chrome, 10 Hz PA tile pacing |
+| 0009 | `0009-models-and-core.patch` | 262 | RadioModel, calibration, Anvelina PureSignal/DX outputs, OC matrix, audio engine, PA reading smoother, Core helpers, PR #916 model/station wiring |
+| 0010 | `0010-meters-and-presets.patch` | 25 | Meter items, presets, legacy items, WaveNode per-item fit/Arrange |
+| 0011 | `0011-setup-and-dialogs.patch` | 39 | Setup pages and dialogs, OC Outputs, PA Gain Calibration/power limits, hardware pages |
+| 0012 | `0012-tests.patch` | 453 | Unit/regression tests, including `tst_pa_reading_smoother`, PR #916 test suites and container/WaveNode workflows |
+| 0013 | `0013-third-party.patch` | 214 | Vendored WDSP/FFTW/helper payloads, PR #916 WDSP 2.2.0 integration and shipped container-face files |
+| 0014 | `0014-docs.patch` | 74 | Architecture, manual, handoff, WDSP 2.2.0 verification records and operator documentation |
+| 0015 | `0015-misc-gui-and-root.patch` | 349 | Remaining GUI files and root assets |
 
 See `overlay/GROUPS.md` for the detailed per-feature notes (PA Gain,
 Anvelina DX outputs, WaveNode SWR protect, text/text boxes, PA smoothing, etc.)
@@ -281,7 +321,7 @@ its old path as well as added at its new one.
 ## Verification
 
 - Release build: Visual Studio 18 2026, x64, Release.
-- `overlay/verify.ps1`: passes all 416 WD5Y marker and patch-series checks
+- `overlay/verify.ps1`: passes all WD5Y marker and patch-series checks
   (including upstream 2026.12.2 merge preservation, PA smoothing and
   text/text-box checks).
 - `overlay/patches/0001`â€“`0015` apply to `9cf603d51` and reconstruct the WD5Y
