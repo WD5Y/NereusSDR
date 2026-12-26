@@ -1,8 +1,19 @@
 diff --git a/src/core/AudioEngine.cpp b/src/core/AudioEngine.cpp
-index 2672dea87..6bb8f386f 100644
+index 2672dea87..5621477ce 100644
 --- a/src/core/AudioEngine.cpp
 +++ b/src/core/AudioEngine.cpp
-@@ -424,6 +424,7 @@
+@@ -19,6 +19,10 @@
+ //
+ // =================================================================
+ // Modification history (NereusSDR):
++//   2026-12-25: The VAX transmit gain reaches the transmitted audio
++//               (pullVaxTxMicImpl). Bug found and first fixed by Joe Torrey
++//               (WD5Y). J.J. Boyd (KG4VCF), AI-assisted via Anthropic Claude
++//               Code.
+ //   2026-11-16: The microphone clip tap in pullTxMic (recording plan Task
+ //               12). J.J. Boyd (KG4VCF), AI-assisted via Anthropic Claude
+ //               Code.
+@@ -424,6 +428,7 @@
  
  #include "AudioEngine.h"
  #include <QDateTime>
@@ -10,7 +21,7 @@ index 2672dea87..6bb8f386f 100644
  #include "core/settings/SettingsScope.h"
  
  #include "AppSettings.h"
-@@ -447,6 +448,7 @@
+@@ -447,6 +452,7 @@
  #include "audio/LinuxPipeBus.h"
  #endif
  #if defined(Q_OS_LINUX) && defined(NEREUS_HAVE_PIPEWIRE)
@@ -18,7 +29,7 @@ index 2672dea87..6bb8f386f 100644
  #include "core/audio/PipeWireBus.h"
  #include "core/audio/PipeWireThreadLoop.h"
  #endif
-@@ -465,8 +467,6 @@
+@@ -465,8 +471,6 @@
  #include <bit>
  #include <array>
  #include <thread>
@@ -27,7 +38,7 @@ index 2672dea87..6bb8f386f 100644
  #include <vector>
  
  #ifdef HAVE_WDSP
-@@ -578,9 +578,27 @@ int AudioEngine::paTerminateCallsForTest()
+@@ -578,9 +582,27 @@ int AudioEngine::paTerminateCallsForTest()
  }
  #endif
  
@@ -55,7 +66,7 @@ index 2672dea87..6bb8f386f 100644
      // R-R3-45 fix wave: the mix scratch rxBlockReady uses, sized here and
      // grown only by ensureMixScratchFrames(), never on the DSP thread.
      m_mixScratch.assign(static_cast<size_t>(kMixScratchMinFrames) * 2, 0.0f);
-@@ -597,6 +615,10 @@ AudioEngine::AudioEngine(QObject* parent)
+@@ -597,6 +619,10 @@ AudioEngine::AudioEngine(QObject* parent)
      m_cwSidetoneScratch.assign(static_cast<size_t>(kMixScratchMinFrames) * 2, 0.0f);
      m_cwSidetone.setEdge(CwSidetone::kRaisedCosineEdge, CwSidetone::kDefaultEdgeSeconds);
      m_cwSidetone.configure(kMasterMixSampleRateHz, kMixScratchMinFrames);
@@ -66,7 +77,7 @@ index 2672dea87..6bb8f386f 100644
      for (int k = 0; k < kMaxOwnerMixes; ++k) {
          m_ownerSpeakersScratch[static_cast<size_t>(k)].assign(
              static_cast<size_t>(kMixScratchMinFrames) * 2, 0.0f);
-@@ -672,7 +694,7 @@ AudioEngine::AudioEngine(QObject* parent)
+@@ -672,7 +698,7 @@ AudioEngine::AudioEngine(QObject* parent)
      // drain for kStallTolerance periods on every TX transition.
      m_masterMix.setSliceOpportunistic(kTxMonitorSlotId, true);
  
@@ -75,7 +86,7 @@ index 2672dea87..6bb8f386f 100644
      // for the same reason as the monitor's (no insert once the DSP thread
      // reads the map). Each reaches only the speakers sum that names it, and
      // never the anti-VOX mixer.
-@@ -941,6 +963,13 @@ void AudioEngine::preregisterSlices(int count)
+@@ -941,6 +967,13 @@ void AudioEngine::preregisterSlices(int count)
      }
  }
  
@@ -89,7 +100,7 @@ index 2672dea87..6bb8f386f 100644
  void AudioEngine::setSliceStreaming(int sliceId, bool streaming)
  {
      if (!streaming) {
-@@ -1913,6 +1942,10 @@ IAudioDeviceCatalog* AudioEngine::catalogue()
+@@ -1913,6 +1946,10 @@ IAudioDeviceCatalog* AudioEngine::catalogue()
  
  bool AudioEngine::ensureCatalogue()
  {
@@ -100,7 +111,7 @@ index 2672dea87..6bb8f386f 100644
      if (m_catalogue) {
          return true;
      }
-@@ -1923,6 +1956,37 @@ bool AudioEngine::ensureCatalogue()
+@@ -1923,6 +1960,37 @@ bool AudioEngine::ensureCatalogue()
          m_backends = makeSystemAudioBackends(m_backendContext);
      }
      linkAsioBackend();
@@ -138,7 +149,7 @@ index 2672dea87..6bb8f386f 100644
      m_defaultEngine = defaultAudioEngine(m_backends);
      m_catalogue = std::make_unique<AudioDeviceCatalog>(m_backends);
      // The older drivers are listed, and PortAudio started, only on need.
-@@ -1976,6 +2040,27 @@ bool AudioEngine::prepareAudioDevices()
+@@ -1976,6 +2044,27 @@ bool AudioEngine::prepareAudioDevices()
      return ensureAudioDevices(DeviceStart::MicOnly);
  }
  
@@ -166,7 +177,7 @@ index 2672dea87..6bb8f386f 100644
  AudioRoleStatus AudioEngine::roleStatus(AudioRole role) const
  {
      return m_streamSupervisor ? m_streamSupervisor->status(role) : AudioRoleStatus{};
-@@ -4172,43 +4257,6 @@ void AudioEngine::setOwnerMixPlayback(int slot, bool on)
+@@ -4172,43 +4261,6 @@ void AudioEngine::setOwnerMixPlayback(int slot, bool on)
      m_ownerMixes[static_cast<size_t>(slot)].playback.store(on, std::memory_order_release);
  }
  
@@ -210,7 +221,7 @@ index 2672dea87..6bb8f386f 100644
  bool AudioEngine::ownerMixPlayback(int slot) const
  {
      return validOwnerMixSlot(slot)
-@@ -4303,6 +4351,43 @@ int AudioEngine::ownerMixCount() const
+@@ -4303,6 +4355,43 @@ int AudioEngine::ownerMixCount() const
      return count;
  }
  
@@ -254,7 +265,7 @@ index 2672dea87..6bb8f386f 100644
  void AudioEngine::closeAndDrainSliceTap(SliceTapSlot& slot)
  {
      // As the master tap: close first, then wait for an admitted callback.
-@@ -4422,8 +4507,86 @@ void AudioEngine::skipSliceTaps(int sliceId, int frames) noexcept
+@@ -4422,8 +4511,86 @@ void AudioEngine::skipSliceTaps(int sliceId, int frames) noexcept
      }
  }
  
@@ -341,7 +352,7 @@ index 2672dea87..6bb8f386f 100644
      // R-R3-45 fix wave: seq_cst on both sides of this gate (a Dekker
      // pattern: store-closed then load-count against increment then
      // load-closed), as the tap gates beside it already are. Acquire and
-@@ -4498,6 +4661,10 @@ void AudioEngine::rxBlockReady(int sliceId, const float* samples, int frames)
+@@ -4498,6 +4665,10 @@ void AudioEngine::rxBlockReady(int sliceId, const float* samples, int frames)
      // it.
      if (m_moxActive.load(std::memory_order_acquire)
          && sliceId == m_moxWithdrawnSlice.load(std::memory_order_acquire)) {
@@ -352,7 +363,7 @@ index 2672dea87..6bb8f386f 100644
          // R-R3-43: a receiver tap hears nothing either, but is told how
          // many frames were withheld so its positions keep real time.
          skipSliceTaps(sliceId, frames);
-@@ -4534,10 +4701,42 @@ void AudioEngine::rxBlockReady(int sliceId, const float* samples, int frames)
+@@ -4534,10 +4705,42 @@ void AudioEngine::rxBlockReady(int sliceId, const float* samples, int frames)
      // R-R3-45: the route rides in the same way (VAX design 6.2): the mixer
      // builds this slice into the speakers sum or the headphones sum.
      const bool toHeadphones = slice.headphones;
@@ -396,7 +407,7 @@ index 2672dea87..6bb8f386f 100644
      //
      // Receive leveler (RxLeveler.h): the speakers, the remote listeners
      // (their sums are built from this same mix) and anti-VOX hear the
-@@ -4566,7 +4765,7 @@ void AudioEngine::rxBlockReady(int sliceId, const float* samples, int frames)
+@@ -4566,7 +4769,7 @@ void AudioEngine::rxBlockReady(int sliceId, const float* samples, int frames)
      if (!leveled) {
          rxLeveler.process(nullptr, 0, kMasterMixSampleRateHz, RxLevelerParams{});  // resets once
          m_masterMix.accumulate(sliceId, samples, frames, slice.muted,
@@ -405,7 +416,7 @@ index 2672dea87..6bb8f386f 100644
      } else {
          for (int done = 0; done < frames;) {
              const int n = std::min(chunkMax, frames - done);
-@@ -4575,9 +4774,9 @@ void AudioEngine::rxBlockReady(int sliceId, const float* samples, int frames)
+@@ -4575,9 +4778,9 @@ void AudioEngine::rxBlockReady(int sliceId, const float* samples, int frames)
                        samples + static_cast<std::ptrdiff_t>(done + n) * 2, copy);
              rxLeveler.process(copy, n, kMasterMixSampleRateHz, leveler);
              m_masterMix.accumulate(sliceId, copy, n, slice.muted,
@@ -417,7 +428,7 @@ index 2672dea87..6bb8f386f 100644
              done += n;
          }
      }
-@@ -4609,7 +4808,7 @@ void AudioEngine::rxBlockReady(int sliceId, const float* samples, int frames)
+@@ -4609,7 +4812,7 @@ void AudioEngine::rxBlockReady(int sliceId, const float* samples, int frames)
      // (The leveled path above has queued anti-VOX with the leveled copy.)
      if (!leveled) {
          m_antiVoxMix.accumulate(sliceId, samples, frames, slice.muted,
@@ -426,7 +437,7 @@ index 2672dea87..6bb8f386f 100644
      }
  
      // VAX tap receives raw demodulated audio — pre-MasterMixer gain/pan,
-@@ -4693,6 +4892,45 @@ void AudioEngine::rxBlockReady(int sliceId, const float* samples, int frames)
+@@ -4693,6 +4896,45 @@ void AudioEngine::rxBlockReady(int sliceId, const float* samples, int frames)
      drainMixes(frames);
  }
  
@@ -472,7 +483,7 @@ index 2672dea87..6bb8f386f 100644
  // Remote-window parity Task 32: the drain, the taps and the output pushes,
  // split out of rxBlockReady unchanged so the MOX-gated slice's own call
  // runs them too. Called only from rxBlockReady, inside its mix region.
-@@ -4802,8 +5040,8 @@ void AudioEngine::drainMixes(int frames, bool monitorOnly)
+@@ -4802,8 +5044,8 @@ void AudioEngine::drainMixes(int frames, bool monitorOnly)
      // CW transmit (R-CW-39, D15): the computer sidetone into the monitor
      // slot, the frames this drain will take, just before it sums.
      produceCwSidetone(drainFrames);
@@ -483,7 +494,7 @@ index 2672dea87..6bb8f386f 100644
      feedPlaybackSlot(kLocalPlaybackSlotId, drainFrames);
      for (int k = 0; k < ownerCount; ++k) {
          if (owners[static_cast<size_t>(k)].playbackSlot != MasterMixer::kNoPlaybackSlot) {
-@@ -4989,6 +5227,8 @@ void AudioEngine::drainMixes(int frames, bool monitorOnly)
+@@ -4989,6 +5231,8 @@ void AudioEngine::drainMixes(int frames, bool monitorOnly)
          }
      }
  
@@ -492,7 +503,7 @@ index 2672dea87..6bb8f386f 100644
      // Radio codec (2026-09-30): the radio's own speaker out. Thetis hands
      // the receive audio mixer's output, every receiver and MON, to the
      // radio when the codec is the radio's (netInterface.c:1571-1575
-@@ -5252,9 +5492,10 @@ int AudioEngine::pullTxMic(float* dst, int n)
+@@ -5252,9 +5496,10 @@ int AudioEngine::pullTxMic(float* dst, int n)
          }
      }
  
@@ -506,30 +517,51 @@ index 2672dea87..6bb8f386f 100644
      if (gotMonoSamples > 0 && m_txMicClipTapOn.load(std::memory_order_acquire)) {
          m_txMicClipTapRateHz.store(fmt.sampleRate > 0 ? fmt.sampleRate : 48000,
                                     std::memory_order_release);
-@@ -5338,6 +5579,9 @@ int AudioEngine::pullVaxTxMicImpl(float* dst, int n, int maxBacklogFrames)
+@@ -5338,6 +5583,10 @@ int AudioEngine::pullVaxTxMicImpl(float* dst, int n, int maxBacklogFrames)
  
      const int gotFrames = static_cast<int>(gotBytes / kVaxTxBytesPerFrame);
      const float* src = reinterpret_cast<const float*>(scratch.data());
-+    // VAC's TX preamp, as Thetis applies it in ivac.c:129-143. Read once so
-+    // a UI change takes effect on the next block, not mid-buffer.
-+    const float vaxGain = m_vaxTxGain.load(std::memory_order_acquire);
++    // The VAX panel's TX gain, read once per block, as rxBlockReady reads
++    // the receive gains. Thetis scales its VAC transmit audio at the same
++    // point (ivac.c:139 [v2.10.3.15], vac_preamp). 1.0 changes nothing.
++    const float txGain = m_vaxTxGain.load(std::memory_order_acquire);
  
      // Stereo → mono via 0.5 * (L + R).  Apps writing to "NereusSDR
      // TX" send stereo (FreeDV/WSJT-X usually mirror to both channels);
-@@ -5347,7 +5591,7 @@ int AudioEngine::pullVaxTxMicImpl(float* dst, int n, int maxBacklogFrames)
+@@ -5347,7 +5596,7 @@ int AudioEngine::pullVaxTxMicImpl(float* dst, int n, int maxBacklogFrames)
      for (int i = 0; i < gotFrames; ++i) {
          const float l = src[i * 2];
          const float r = src[i * 2 + 1];
 -        dst[i] = 0.5f * (l + r);
-+        dst[i] = 0.5f * (l + r) * vaxGain;
++        dst[i] = 0.5f * (l + r) * txGain;
      }
      return gotFrames;
  }
 diff --git a/src/core/AudioEngine.h b/src/core/AudioEngine.h
-index 05fe6f626..8d3b9d3c5 100644
+index 05fe6f626..776dad42c 100644
 --- a/src/core/AudioEngine.h
 +++ b/src/core/AudioEngine.h
-@@ -466,8 +466,6 @@ enum class RemotePlaybackRefusal : int { None = 0, Unavailable = 1, Format = 2 }
+@@ -21,6 +21,9 @@
+ //
+ // =================================================================
+ // Modification history (NereusSDR):
++//   2026-12-25: setVaxTxGain now changes the transmitted audio. Bug found
++//               and first fixed by Joe Torrey (WD5Y). J.J. Boyd (KG4VCF),
++//               AI-assisted via Anthropic Claude Code.
+ //   2026-11-16: The microphone clip tap (recording plan Task 12):
+ //               setTxMicClipTap / drainTxMicClipTap, a copy of what
+ //               pullTxMic hands the transmitter, for recording a voice
+@@ -204,8 +207,7 @@
+ //                 m_vaxMuted[1..4], m_vaxTxGain plus setters/getters/change-
+ //                 signals. rxBlockReady now skips the push entirely when a
+ //                 channel is muted and applies gain via a thread_local scratch
+-//                 buffer when gain != 1.0f. TX gain is storage-only pending
+-//                 Phase 3M TX pull wiring. Matches VaxApplet control-wiring
++//                 buffer when gain != 1.0f. Matches VaxApplet control-wiring
+ //                 rows in docs/architecture/2026-04-19-vax-design.md §6.4.
+ //   2026-04-27 — Phase 3M-1b E.3 by J.J. Boyd (KG4VCF), AI-assisted via
+ //                 Anthropic Claude Code. Adds txMonitorBlockReady(samples,frames)
+@@ -466,8 +468,6 @@ enum class RemotePlaybackRefusal : int { None = 0, Unavailable = 1, Format = 2 }
  // how you sound on air, and it goes where you want to hear it.
  enum class TxMonitorOutput : int { Speakers = 0, Headphones = 1 };
  
@@ -538,7 +570,7 @@ index 05fe6f626..8d3b9d3c5 100644
  class MasterMixAudioTap {
  public:
      virtual ~MasterMixAudioTap() = default;
-@@ -581,6 +579,9 @@ public:
+@@ -581,6 +581,9 @@ public:
      static constexpr int kMaxSliceAudioViews = 32;  // the VAX slice mask's width
      // Main thread only. Ids outside the range are ignored.
      void setSliceAudioView(int sliceId, const SliceAudioView& view) noexcept;
@@ -548,7 +580,7 @@ index 05fe6f626..8d3b9d3c5 100644
      // Any thread: one acquire load.
      SliceAudioView sliceAudioView(int sliceId) const noexcept;
  
-@@ -955,6 +956,20 @@ public:
+@@ -955,6 +958,20 @@ public:
      void setTxInputConfig(const AudioDeviceConfig& cfg);
      AudioDeviceConfig txInputConfig() const;
  
@@ -569,7 +601,7 @@ index 05fe6f626..8d3b9d3c5 100644
      // R-R3-36: PC microphone capture runs in the supervised helper process.
      // captureStatus() is the supervisor's last published status;
      // acquireCaptureDemand() returns one unit of demand (the first active
-@@ -1105,23 +1120,34 @@ public:
+@@ -1105,23 +1122,34 @@ public:
      /// Any thread; the audio thread reads it at the next drain.
      void setOwnerMixMonitor(int slot, MasterMixer::OwnerMonitor monitor);
      MasterMixer::OwnerMonitor ownerMixMonitor(int slot) const;
@@ -617,7 +649,7 @@ index 05fe6f626..8d3b9d3c5 100644
  
      // Slice control plan Task 6: listening. An owner mix (or the local
      // output, for the station device) hears a slice it does not control
-@@ -1324,8 +1350,27 @@ public:
+@@ -1324,8 +1352,27 @@ public:
      // Task 9 moved that tap here from RxDspWorker, where it forked slice
      // A's demod output alone; see the note at the bottom of RxDspWorker's
      // drain loop.
@@ -645,7 +677,7 @@ index 05fe6f626..8d3b9d3c5 100644
      /// TX-monitor block consumer. Called via Qt::DirectConnection from
      /// TxChannel::sip1OutputReady on the transmit thread (TxWorkerThread).
      /// When monitor is enabled, converts the mono block from the transmit
-@@ -1349,8 +1394,8 @@ public:
+@@ -1349,8 +1396,8 @@ public:
      void txMonitorBlockReady(const float* samples, int frames);
  
      /// The sample rate of the blocks txMonitorBlockReady receives: the
@@ -656,7 +688,7 @@ index 05fe6f626..8d3b9d3c5 100644
      /// at any other rate is resampled on its way in. Thetis does the same
      /// inside its mixer, where the transmitter's input is registered at
      /// the transmit channel's output rate and every input has a resampler:
-@@ -1406,19 +1451,6 @@ public:
+@@ -1406,19 +1453,6 @@ public:
      // redesign (removal of accumulator side effects).
      int pullTxMic(float* dst, int n);
  
@@ -676,16 +708,28 @@ index 05fe6f626..8d3b9d3c5 100644
      // Pull VAX-TX audio samples from the VAX TX shared-memory bus.
      //
      // This is the consumer side of the VAX TX route: 3rd-party apps
-@@ -1619,7 +1651,7 @@ public:
+@@ -1435,7 +1469,8 @@ public:
+     // float32 → mono float32 by averaging L+R, and writes up to `n`
+     // samples to `dst`. Returns the number of mono samples written;
+     // returns 0 if m_vaxTxBus is null, not open, dst is null, n <= 0,
+-    // or no data is ready.
++    // or no data is ready. The samples carry the VAX TX gain
++    // (setVaxTxGain).
+     //
+     // Format contract: VAX TX shm is fixed at 48 kHz stereo float32 by
+     // the plugin↔CoreAudioHalBus contract (hal-plugin/NereusSDRVAX.cpp
+@@ -1618,8 +1653,8 @@ public:
+     // m_masterVolume handshake. `channel` is 1..4; out-of-range calls are
      // silent no-ops. setVaxRxGain clamps to [0.0, 1.0] before comparing
      // against the prior value; change-signals fire only when the value
-     // actually changes. setVaxTxGain is storage + signal only — applying it
+-    // actually changes. setVaxTxGain is storage + signal only — applying it
 -    // on the TX pull side lives in Phase 3M (see TODO next to m_vaxTxGain).
-+    // on the TX pull side is implemented in pullVaxTxMicImpl (VAC preamp).
++    // actually changes. setVaxTxGain clamps the same way; pullVaxTxMic
++    // applies it to the audio it hands the transmitter.
      void setVaxRxGain(int channel, float gain);
      void setVaxMuted(int channel, bool muted);
      void setVaxTxGain(float gain);
-@@ -1748,6 +1780,9 @@ signals:
+@@ -1748,6 +1783,9 @@ signals:
      /// resetAudioSettings, stop). A container's VAX button and Setup >
      /// Audio > VAX's channel card follow it at once.
      void vaxBusOpenChanged(int channel);
@@ -695,7 +739,7 @@ index 05fe6f626..8d3b9d3c5 100644
  
      // (Phase 3M-1c D.1 added a micBlockReady(const float*, int) signal
      //  that fired on every kMicBlockFrames=720-sample accumulator block.
-@@ -1915,6 +1950,19 @@ private:
+@@ -1915,6 +1953,19 @@ private:
      // Slice control plan Task 6: 64 bits, the AF level's float in the high
      // half.
      std::array<std::atomic<quint64>, kMaxSliceAudioViews> m_sliceAudioViews{};
@@ -715,7 +759,7 @@ index 05fe6f626..8d3b9d3c5 100644
      // Receive leveler: the packed RxLevelerParams per slice id (main thread
      // writes, audio thread reads) and the leveler itself, audio thread only
      // (its gain reading is atomic).
-@@ -1927,6 +1975,17 @@ private:
+@@ -1927,6 +1978,17 @@ private:
      // resetCount), audio thread only: a new count starts that leveler over.
      std::array<int, kMaxSliceAudioViews> m_rxLevelerResetSeen{};
  
@@ -733,7 +777,7 @@ index 05fe6f626..8d3b9d3c5 100644
      // Sub-Phase 12 Task 12.2 — live-reconfig safety mutex for the speakers
      // bus. setSpeakersConfig() acquires this during tear-down + rebuild.
      // rxBlockReady() uses try_lock and drops the block if it can't acquire
-@@ -2319,7 +2378,8 @@ private:
+@@ -2319,7 +2381,8 @@ private:
      // micSource=PC via setMicSourceLocked, and the resulting
      // micSourceChanged emit lands here as true.
      std::atomic<bool> m_micSourceWantsPc{false};
@@ -743,7 +787,7 @@ index 05fe6f626..8d3b9d3c5 100644
      SpscFloatRing m_txMicClipTap{kTxMicClipTapFloats};
      std::atomic<bool> m_txMicClipTapOn{false};
      std::atomic<int> m_txMicClipTapRateHz{48000};
-@@ -2376,8 +2436,8 @@ private:
+@@ -2376,8 +2439,8 @@ private:
      std::array<float, kTxMonitorPumpFrames> m_txMonitorPumpMono{};
      std::array<float, kTxMonitorPumpFrames * 2> m_txMonitorPumpStereo{};
  
@@ -754,17 +798,26 @@ index 05fe6f626..8d3b9d3c5 100644
      void feedPlaybackSlot(int slotId, int frames);
      std::atomic<RecordingPlaybackFeed*> m_playbackFeed{nullptr};
      std::atomic<unsigned> m_playbackFeedCalls{0};
-@@ -2403,7 +2463,8 @@ private:
+@@ -2397,16 +2460,13 @@ private:
+ 
+     // Sub-Phase 9 Task 9.2a — per-channel VAX rx gain / mute and master
+     // VAX tx gain. Main-thread writes via set*() setters, DSP-thread
+-    // reads inside rxBlockReady for the RX path. One atomic per control
++    // reads inside rxBlockReady for the RX path and in pullVaxTxMicImpl
++    // for the TX path. One atomic per control
+     // per channel; defaults are unity-gain and not-muted so a fresh
+     // AudioEngine (or one that has never had a setter called) preserves
      // the pre-Sub-Phase-9 passthrough behavior exactly.
      std::array<std::atomic<float>, 4> m_vaxRxGain{{1.0f, 1.0f, 1.0f, 1.0f}};
      std::array<std::atomic<bool>,  4> m_vaxMuted{};
 -    // TODO(phase3M): apply m_vaxTxGain in TX pull path. Storage-only in
-+    // VAC's TX preamp, applied to the VAX TX pull in pullVaxTxMicImpl
-+    // (Thetis ivac.c:129-143). Range 0..1 matches the UI.
-     // Sub-Phase 9 — the consumer that pulls from m_vaxTxBus / mic lives
-     // in Phase 3M (TxChannel). Kept here so the VaxApplet tx slider has
-     // a setter to bind to today.
-@@ -2418,6 +2479,8 @@ private:
+-    // Sub-Phase 9 — the consumer that pulls from m_vaxTxBus / mic lives
+-    // in Phase 3M (TxChannel). Kept here so the VaxApplet tx slider has
+-    // a setter to bind to today.
+     std::atomic<float> m_vaxTxGain{1.0f};
+ 
+     // Flow-state FSM (sub-PR-2 B.4).
+@@ -2418,6 +2478,8 @@ private:
      // part of it (it starts on first need).  In a test run makeBus supplies
      // only the test's fake devices (R-R3-21).
      bool m_deviceLayerReady{false};
@@ -1141,10 +1194,21 @@ index 000000000..a7ef7074d
 +
 +} // namespace NereusSDR
 diff --git a/src/core/TxChannel.cpp b/src/core/TxChannel.cpp
-index 1e0a551d1..d3d267e67 100644
+index 1e0a551d1..6a385e4eb 100644
 --- a/src/core/TxChannel.cpp
 +++ b/src/core/TxChannel.cpp
-@@ -421,6 +421,7 @@ warren@wpratt.com
+@@ -67,6 +67,10 @@ warren@wpratt.com
+ //
+ // =================================================================
+ // Modification history (NereusSDR):
++//   2026-12-25 - The noise gate (DEXP) reaches the transmitted audio
++//                 (pumpDexpGated). Bug found and first fixed by Joe Torrey
++//                 (WD5Y). J.J. Boyd (KG4VCF), AI-assisted via Anthropic
++//                 Claude Code.
+ //   2026-11-02 - Issue #734: reject nonfinite/nonpositive PureSignal hardware
+ //                 peaks before WDSP divides by them. J.J. Boyd (KG4VCF),
+ //                 with OpenAI Codex assistance.
+@@ -421,6 +425,7 @@ warren@wpratt.com
  #include "WdspEngine.h"  // for rebuild() delegate to WdspEngine::rebuildTxChannel()
  #include "platform/ThreadPlacement.h"
  
@@ -1152,7 +1216,7 @@ index 1e0a551d1..d3d267e67 100644
  #include <QElapsedTimer>
  
  #include <QByteArray>   // toUtf8() return type for psSaveCorr / psRestoreCorr (Task 7)
-@@ -907,6 +908,10 @@ TxChannel::TxChannel(int channelId,
+@@ -907,6 +912,10 @@ TxChannel::TxChannel(int channelId,
      , m_outputBufferSize(outputBufferSize > 0 ? outputBufferSize : 64)
      , m_channelId(channelId)
  {
@@ -1163,7 +1227,7 @@ index 1e0a551d1..d3d267e67 100644
      // Allocate fexchange0 I/O buffers at correct sizes.
      //
      // Phase 3M-1c TX pump v3: switched from fexchange2 (separate float
-@@ -920,7 +925,8 @@ TxChannel::TxChannel(int channelId,
+@@ -920,7 +929,8 @@ TxChannel::TxChannel(int channelId,
      m_in.assign(static_cast<size_t>(m_inputBufferSize) * 2, 0.0);
      m_out.assign(static_cast<size_t>(m_outputBufferSize) * 2, 0.0);
      m_outInterleavedFloat.assign(static_cast<size_t>(m_outputBufferSize) * 2, 0.0f);
@@ -1173,40 +1237,63 @@ index 1e0a551d1..d3d267e67 100644
  
      // R-R3-39: the transmit lane. A lane wrapper is made before its WDSP
      // channel opens (the open is the first job queued for it), so the
-@@ -1177,6 +1183,16 @@ void TxChannel::setDexpBuffer(double* dexpBuf, std::size_t sizeDoubles)
+@@ -1162,12 +1172,17 @@ void TxChannel::setDexpBuffer(double* dexpBuf, std::size_t sizeDoubles)
+ // Mirrors Thetis cmaster.c:388 [v2.10.3.13] xdexp(tx) call BEFORE
+ // fexchange0 at cmaster.c:389.
+ //
+-// Buffer architecture is PARALLEL-ONLY in NereusSDR (see WdspEngine.cpp
+-// create_dexp callsite for the full narrative): the block is copied
+-// byte-for-byte into the WdspEngine-owned per-channel DEXP buffer, then
+-// xdexp() runs.  The DEXP module's output is discarded — only the
+-// VOX-keying side effect (pushvox callback firing inside the DEXP state
+-// machine, see dexp.c:330,339 [v2.10.3.13]) is observable downstream.
++// The block is copied into the WdspEngine-owned DEXP buffer, xdexp() runs
++// on that copy (firing the pushvox callback for VOX-keying, see
++// dexp.c:330,339 [v2.10.3.13]), and pumpDexpGated copies the result back
++// when the gate applies. pumpDexp leaves the caller's block alone.
++//
++// Where ours differs from Thetis: Thetis runs xdexp in place on the block
++// fexchange0 reads next (cmaster.c:388-389 [v2.10.3.15]), in every mode and
++// whether or not DEXP is on, so its transmit audio always carries the
++// look-ahead delay. Here the block changes only with DEXP on and only in a
++// voice mode: digital modes skip the gate because it can cut weak tones,
++// and with DEXP off (VOX on or off) no delay is added.
+ //
+ // Null-safe degradation: skips the WDSP call if any precondition is
+ // missing (no buffer pointer, no input pointer, pdexp[id] null in test
+@@ -1177,6 +1192,16 @@ void TxChannel::setDexpBuffer(double* dexpBuf, std::size_t sizeDoubles)
  // buffer pointer immediately after.
  // ---------------------------------------------------------------------------
  void TxChannel::pumpDexp(const double* interleavedIn)
 +{
-+    pumpDexpImpl(interleavedIn, nullptr);
++    runDexpBlock(interleavedIn, nullptr);
 +}
 +
-+void TxChannel::pumpDexpApply(double* interleavedIn)
++void TxChannel::pumpDexpGated(double* interleaved)
 +{
-+    pumpDexpImpl(interleavedIn, interleavedIn);
++    runDexpBlock(interleaved, m_dexpGateMode.load(std::memory_order_acquire) ? interleaved : nullptr);
 +}
 +
-+void TxChannel::pumpDexpImpl(const double* interleavedIn, double* audioOut)
++void TxChannel::runDexpBlock(const double* interleavedIn, double* gatedOut)
  {
      if (interleavedIn == nullptr || m_dexpBuffer == nullptr ||
          m_dexpBufferSizeDoubles == 0) {
-@@ -1207,6 +1223,15 @@ void TxChannel::pumpDexp(const double* interleavedIn)
+@@ -1207,7 +1232,14 @@ void TxChannel::pumpDexp(const double* interleavedIn)
      // internally via dexp.cs_update; no additional locking needed here.
      std::memcpy(m_dexpBuffer, interleavedIn, m_dexpBufferSizeDoubles * sizeof(double));
      xdexp(kDexpId);
-+    // Thetis runs xdexp on the TX input buffer itself (cmaster.c:388), so the
-+    // expanded audio is what fexchange0 sees. Apply the same here when the
-+    // audio expander is on; with only VOX running the audio is untouched.
-+    const DEXP dexp = pdexp[kDexpId];
-+    if (audioOut != nullptr && dexp != nullptr && getRun_dexp(dexp)
-+        && getOut_dexp(dexp) != nullptr) {
-+        std::memcpy(audioOut, getOut_dexp(dexp),
-+                    m_dexpBufferSizeDoubles * sizeof(double));
++    // m_dexpBuffer is DEXP's input and its output (WdspEngine's create_dexp
++    // call), so it now holds the gated block. A run flag that changes
++    // between the two calls costs one block of the other state, no more.
++    if (gatedOut != nullptr && getRun_dexp(pdexp[kDexpId])) {
++        std::memcpy(gatedOut, m_dexpBuffer, m_dexpBufferSizeDoubles * sizeof(double));
 +    }
  #else
++    Q_UNUSED(gatedOut);
      // Non-HAVE_WDSP build: still copy into the buffer so the storage
      // exercise path matches between configs (the DEXP module isn't there
-@@ -1227,7 +1252,7 @@ bool TxChannel::dexpTimingRunning() const
+     // to consume it, but the memcpy itself stays exercised).
+@@ -1227,7 +1259,7 @@ bool TxChannel::dexpTimingRunning() const
          return false;
      }
      const DEXP a = pdexp[kDexpId];
@@ -1215,7 +1302,7 @@ index 1e0a551d1..d3d267e67 100644
          return false;
      }
      // From Thetis wdsp/dexp.c [v2.10.3.15]: the state machine's first state
-@@ -1236,7 +1261,7 @@ bool TxChannel::dexpTimingRunning() const
+@@ -1236,7 +1268,7 @@ bool TxChannel::dexpTimingRunning() const
      // DECAY counts ndecay (:373-377), and back in LOW the VOX turn-off waits
      // for vox_count samples (:333-342; audelay * rate at :144).
      constexpr int kDexpLow = 0;
@@ -1224,7 +1311,7 @@ index 1e0a551d1..d3d267e67 100644
  #else
      return false;
  #endif
-@@ -1352,59 +1377,59 @@ bool TxChannel::stageRunningNow(Stage s) const
+@@ -1352,59 +1384,59 @@ bool TxChannel::stageRunningNow(Stage s) const
      const int ch = m_channelId;
      switch (s) {
      // From TXA.c:40   run=0 — rsmpin (turned on later if rate conversion needed)
@@ -1308,7 +1395,7 @@ index 1e0a551d1..d3d267e67 100644
      // TAPR WDSP 2.10 makes CALCC opaque.  Read the run state through the
      // narrow compatibility getter rather than dereferencing its structure.
      case Stage::Calcc: {
-@@ -1421,9 +1446,9 @@ bool TxChannel::stageRunningNow(Stage s) const
+@@ -1421,9 +1453,9 @@ bool TxChannel::stageRunningNow(Stage s) const
      // From TXA.c:434  run=0 — cfir (custom CIC FIR, turned on if needed)
      case Stage::Cfir:      return getRun_cfir(txa[ch].cfir.p) != 0;
      // From TXA.c:451  run=0 — rsmpout (output resampler, turned on if needed)
@@ -1320,7 +1407,7 @@ index 1e0a551d1..d3d267e67 100644
      default:
          qCWarning(lcDsp) << "TxChannel::stageRunning: unknown stage" << static_cast<int>(s);
          return false;
-@@ -1531,6 +1556,70 @@ void TxChannel::setTuneTone(bool on, double freqHz, double magnitude)
+@@ -1531,6 +1563,70 @@ void TxChannel::setTuneTone(bool on, double freqHz, double magnitude)
  #endif
  }
  
@@ -1391,7 +1478,15 @@ index 1e0a551d1..d3d267e67 100644
  // ---------------------------------------------------------------------------
  // setRunning()
  //
-@@ -3908,76 +3997,79 @@ void TxChannel::driveOneTxBlockFromInterleaved(const double* interleavedIn)
+@@ -2138,6 +2234,7 @@ void TxChannel::setStageRunning(Stage s, bool run)
+ void TxChannel::setTxMode(DSPMode mode)
+ {
+     m_mode = mode;  // carry — always updated regardless of WDSP state
++    m_dexpGateMode.store(isDexpGateDspMode(mode), std::memory_order_release);
+ 
+     // Phase 3R K-bench: RADE_U / RADE_L are NereusSDR-native dispatch
+     // modes (DSPMode::RADE_U = 12, RADE_L = 13). WDSP's SetTXAMode only
+@@ -3908,76 +4005,79 @@ void TxChannel::driveOneTxBlockFromInterleaved(const double* interleavedIn)
      // m_running flips true via MoxController::txReady → setRunning(true)
      // and the radio-write resumes normally on the next pump cycle.
      //
@@ -1529,22 +1624,22 @@ index 1e0a551d1..d3d267e67 100644
  }
  
  // ---------------------------------------------------------------------------
-@@ -4022,9 +4114,338 @@ void TxChannel::setMicPreamp(double linearGain)
+@@ -4022,9 +4122,338 @@ void TxChannel::setMicPreamp(double linearGain)
      // NaN-aware idempotent guard (matching D.3 pattern for double setters).
      if (!std::isnan(m_micPreampLast) && linearGain == m_micPreampLast) return;
      m_micPreampLast = linearGain;
 +    m_micPreampBase = linearGain;
-     recomputeTxAPanelGain1();
- }
- 
++    recomputeTxAPanelGain1();
++}
++
 +void TxChannel::setAutoDriveTrimDb(double dB)
 +{
 +    dB = std::clamp(dB, -24.0, 0.0);
 +    if (qFuzzyCompare(m_autoDriveTrimDb + 1.0, dB + 1.0)) { return; }
 +    m_autoDriveTrimDb = dB;
-+    recomputeTxAPanelGain1();
-+}
-+
+     recomputeTxAPanelGain1();
+ }
+ 
 +// ===========================================================================
 +// 2026.11.29 per-stage guards
 +// ===========================================================================
@@ -1868,7 +1963,7 @@ index 1e0a551d1..d3d267e67 100644
  // ---------------------------------------------------------------------------
  // recomputeTxAPanelGain1()
  //
-@@ -4043,6 +4464,26 @@ void TxChannel::setMicPreamp(double linearGain)
+@@ -4043,6 +4472,26 @@ void TxChannel::setMicPreamp(double linearGain)
  // From Thetis console.cs:28805-28817 [v2.10.3.13] — setAudioMicGain.
  // From Thetis wdsp/patchpanel.c:209-216 [v2.10.3.13] — SetTXAPanelGain1.
  // ---------------------------------------------------------------------------
@@ -1895,7 +1990,7 @@ index 1e0a551d1..d3d267e67 100644
  void TxChannel::recomputeTxAPanelGain1()
  {
  #ifdef HAVE_WDSP
-@@ -4050,7 +4491,12 @@ void TxChannel::recomputeTxAPanelGain1()
+@@ -4050,7 +4499,12 @@ void TxChannel::recomputeTxAPanelGain1()
          return;
      }
      // R-R3-39: the lane gets the value, not the member.
@@ -1909,7 +2004,7 @@ index 1e0a551d1..d3d267e67 100644
          // From Thetis wdsp/patchpanel.c:209-216 [v2.10.3.13]
          if (!txaOpenLive()) return;
          SetTXAPanelGain1(m_channelId, gain);
-@@ -4144,10 +4590,10 @@ float TxChannel::getAlcMeter() const
+@@ -4144,10 +4598,10 @@ float TxChannel::getAlcMeter() const
  //   getCfcMeter()  → GetTXAMeter(ch, TXA_CFC_PK)   TXA.h:58 [v2.10.3.13]
  //   getCompMeter() → GetTXAMeter(ch, TXA_COMP_PK)  TXA.h:61 [v2.10.3.13]
  // ---------------------------------------------------------------------------
@@ -1924,7 +2019,7 @@ index 1e0a551d1..d3d267e67 100644
  
  // ---------------------------------------------------------------------------
  // getDexpPeakSignal()  — Phase 3M-3a-iii Task 6
-@@ -4678,24 +5124,33 @@ void TxChannel::setTxEqRunning(bool on)
+@@ -4678,24 +5132,33 @@ void TxChannel::setTxEqRunning(bool on)
  
  void TxChannel::setTxEqGraph10(const std::array<int, 11>& preampPlus10Bands)
  {
@@ -1966,7 +2061,7 @@ index 1e0a551d1..d3d267e67 100644
  #endif
  }
  
-@@ -4741,16 +5196,36 @@ void TxChannel::setTxEqProfile(const std::vector<double>& F, const std::vector<d
+@@ -4741,16 +5204,36 @@ void TxChannel::setTxEqProfile(const std::vector<double>& F, const std::vector<d
      m_txEqProfileFLast = F;  // R-R3-49: test read-back only
      m_txEqProfileGLast = G;
      m_txEqProfileQLast = Q;
@@ -2006,7 +2101,7 @@ index 1e0a551d1..d3d267e67 100644
      runKeyed(laneParameter("setTxEqProfile"), [this, f, g, q]() mutable {
          if (!txaOpenLive()) return;
          // From Thetis eqform.cs:3067-3071 [v2.10.3.15]:
-@@ -4758,13 +5233,19 @@ void TxChannel::setTxEqProfile(const std::vector<double>& F, const std::vector<d
+@@ -4758,13 +5241,19 @@ void TxChannel::setTxEqProfile(const std::vector<double>& F, const std::vector<d
          //                        _state.TX_ParametricEQ ? Qptr : null);
          // SetTXAEQProfile copies the arrays; it takes non-const pointers.
          const int nfreqs = static_cast<int>(f.size()) - 1;
@@ -2031,7 +2126,7 @@ index 1e0a551d1..d3d267e67 100644
  #endif
  }
  
-@@ -4869,21 +5350,23 @@ void TxChannel::setTxLevelerOn(bool on)
+@@ -4869,21 +5358,23 @@ void TxChannel::setTxLevelerOn(bool on)
  
  void TxChannel::setTxLevelerTopDb(double dB)
  {
@@ -2064,7 +2159,7 @@ index 1e0a551d1..d3d267e67 100644
  #endif
  }
  
-@@ -4908,21 +5391,23 @@ void TxChannel::setTxLevelerDecayMs(int ms)
+@@ -4908,21 +5399,23 @@ void TxChannel::setTxLevelerDecayMs(int ms)
  
  void TxChannel::setTxAlcMaxGainDb(double dB)
  {
@@ -2097,7 +2192,7 @@ index 1e0a551d1..d3d267e67 100644
  #endif
  }
  
-@@ -5075,23 +5560,26 @@ void TxChannel::setTxCfcProfile(const std::vector<double>& F,
+@@ -5075,23 +5568,26 @@ void TxChannel::setTxCfcProfile(const std::vector<double>& F,
  
  void TxChannel::setTxCfcPrecompDb(double dB)
  {
@@ -2133,7 +2228,7 @@ index 1e0a551d1..d3d267e67 100644
  #endif
  }
  
-@@ -5156,19 +5644,23 @@ void TxChannel::setTxCpdrOn(bool on)
+@@ -5156,19 +5652,23 @@ void TxChannel::setTxCpdrOn(bool on)
  
  void TxChannel::setTxCpdrGainDb(double dB)
  {
@@ -2164,7 +2259,7 @@ index 1e0a551d1..d3d267e67 100644
  #endif
  }
  
-@@ -5592,14 +6084,17 @@ void TxChannel::setTxFilterSizeSamples(int nc)
+@@ -5592,14 +6092,17 @@ void TxChannel::setTxFilterSizeSamples(int nc)
  
  #ifdef NEREUS_BUILD_TESTS
  // R-IOS-13: RxChannel::bandpassMinimumPhaseForTest's read of rxa[] (no
@@ -2184,7 +2279,7 @@ index 1e0a551d1..d3d267e67 100644
  #else
      Q_UNUSED(channelId);
      return -1;
-@@ -5612,7 +6107,7 @@ int TxChannel::bandpassMinimumPhaseForTest() const
+@@ -5612,7 +6115,7 @@ int TxChannel::bandpassMinimumPhaseForTest() const
      if (m_channelId < 0 || m_channelId >= MAX_CHANNELS || txa[m_channelId].bp0.p == nullptr) {
          return -1;
      }
@@ -2193,7 +2288,7 @@ index 1e0a551d1..d3d267e67 100644
  #else
      return -1;
  #endif
-@@ -6500,6 +6995,126 @@ void TxChannel::setPSFeedbackRate(int rate)
+@@ -6500,6 +7003,126 @@ void TxChannel::setPSFeedbackRate(int rate)
  #endif
  }
  
@@ -2321,10 +2416,21 @@ index 1e0a551d1..d3d267e67 100644
  {
      if (samplesPerStream <= 0) {
 diff --git a/src/core/TxChannel.h b/src/core/TxChannel.h
-index 498f02514..119649229 100644
+index 498f02514..84e0eeda9 100644
 --- a/src/core/TxChannel.h
 +++ b/src/core/TxChannel.h
-@@ -397,7 +397,8 @@ warren@wpratt.com
+@@ -371,6 +371,10 @@ warren@wpratt.com
+ //                 and the AM monitor tap, all zeros; the gate, the run
+ //                 sequence and rfGateOpened are untouched. NereusSDR-original.
+ //                 J.J. Boyd (KG4VCF), AI-assisted via Anthropic Claude Code.
++//   2026-12-25 - pumpDexpGated: the noise gate (DEXP) reaches the
++//                 transmitted audio. Bug found and first fixed by Joe Torrey
++//                 (WD5Y). J.J. Boyd (KG4VCF), AI-assisted via Anthropic
++//                 Claude Code.
+ //   2026-11-04 - SSB Mod Monitor added. Brian Sutton (W4KZO),
+ //                 AI-assisted via xAI Grok.
+ //   2026-11-05 - Corrections for review findings. J.J. Boyd (KG4VCF),
+@@ -397,7 +401,8 @@ warren@wpratt.com
  #include <vector>
  
  #include "WdspTypes.h"
@@ -2334,7 +2440,7 @@ index 498f02514..119649229 100644
  #include "dsp/ChannelConfig.h"
  #include "dsp/Ps3DisplayAdapter.h"
  #include "dsp/TxChannelState.h"
-@@ -480,9 +481,13 @@ class WdspEngine;  // forward declaration for rebuild()
+@@ -480,9 +485,13 @@ class WdspEngine;  // forward declaration for rebuild()
  // Ported from Thetis wdsp/TXA.c:31-479 [v2.10.3.13] — create_txa() signal
  // flow order determines the Stage enum ordinal values.
  class NEREUS_CORE_EXPORT TxChannel : public QObject {
@@ -2348,7 +2454,7 @@ index 498f02514..119649229 100644
      // ── Stage identity ──────────────────────────────────────────────────────
      //
      // Ordinal values MUST match the signal-flow order from create_txa() in
-@@ -627,6 +632,13 @@ public:
+@@ -627,6 +636,13 @@ public:
  
      int channelId() const noexcept { return m_channelId; }
  
@@ -2362,7 +2468,7 @@ index 498f02514..119649229 100644
      // WDSP keeps its DEXP (VOX / downward expander) objects in a lookup table
      // with only four slots, separate from the channel table. The TX WDSP
      // channel id (WdspEngine::kTxChannelId, 5) is past its end, so DEXP is
-@@ -818,6 +830,24 @@ public:
+@@ -818,6 +834,24 @@ public:
                       double freqHz   = 0.0,
                       double magnitude = kMaxToneMag);
  
@@ -2387,7 +2493,7 @@ index 498f02514..119649229 100644
      // ── TX I/Q production loop (3M-1a G.1) ──────────────────────────────────
      //
      // Attach or detach the RadioConnection that receives TX I/Q output from
-@@ -1429,6 +1459,59 @@ public:
+@@ -1429,6 +1463,59 @@ public:
      /// call when invoked (subject to HAVE_WDSP + null-guard).
      void recomputeTxAPanelGain1();
  
@@ -2447,7 +2553,7 @@ index 498f02514..119649229 100644
      // ── TX meter readouts (3M-1b D.7) ───────────────────────────────────────
  
      /// Sentinel value returned by active meters when the WDSP channel is not
-@@ -1868,6 +1951,10 @@ public:
+@@ -1868,6 +1955,10 @@ public:
      void setTxEqProfile(const std::vector<double>& F, const std::vector<double>& G,
                          const std::vector<double>& Q);
  
@@ -2458,7 +2564,7 @@ index 498f02514..119649229 100644
      /// TX EQ — filter coefficient count.
      ///
      /// Wraps SetTXAEQNC(channel, nc).  Default 2048 per WDSP create_eqp
-@@ -2496,6 +2583,20 @@ public:
+@@ -2496,6 +2587,20 @@ public:
      /// From Thetis wdsp/calcc.c:1073 [v2.10.3.13].
      void setPSFeedbackRate(int rate);
  
@@ -2479,23 +2585,38 @@ index 498f02514..119649229 100644
      /// Save the active correction tables to a user-chosen file.  Wraps
      /// PSSaveCorr(channelId, filename).  Used by PsForm Save button and the
      /// PureSignalApplet Save button — see PSForm.cs btnPSSave_Click
-@@ -2801,6 +2902,7 @@ public slots:
-     ///   fexchange0 (chid (stream, 0), pcm->in[stream],
-     ///               pcm->xmtr[tx].out[0], &error);
-     void driveOneTxBlockFromInterleaved(const double* interleavedIn);
-+    void pumpDexpImpl(const double* interleavedIn, double* audioOut);
- 
-     // ── DEXP per-block driver (3M-3a-iii Task 20) ────────────────────────────
-     //
-@@ -2845,6 +2947,7 @@ public slots:
-     /// From Thetis wdsp/cmaster.c:388 [v2.10.3.13] — `xdexp (tx)`.
+@@ -2829,10 +2934,9 @@ public slots:
+     /// if the HOLD timer expires after audio drops below threshold.
+     ///
+     /// Mirrors Thetis cmaster.c:388 [v2.10.3.13] xdexp(tx) call BEFORE
+-    /// fexchange0 at cmaster.c:389.  NereusSDR uses a parallel-only buffer
+-    /// architecture (see WdspEngine.cpp create_dexp comment) so the DEXP
+-    /// output is discarded — only the VOX-keying side effect of xdexp()
+-    /// is observable downstream.
++    /// fexchange0 at cmaster.c:389.  This call leaves `interleavedIn`
++    /// unchanged and drives only the detector and VOX-keying; pumpDexpGated
++    /// also applies the gate.
+     ///
+     /// Thread context: called from TxWorkerThread.  WDSP synchronizes
+     /// internally via dexp.cs_update.
+@@ -2846,6 +2950,16 @@ public slots:
      /// From Thetis wdsp/dexp.c:266-396 [v2.10.3.13] — xdexp impl.
      void pumpDexp(const double* interleavedIn);
-+void pumpDexpApply(double* interleavedIn);
  
++    /// As pumpDexp, and with DEXP on in a voice mode (isDexpGateDspMode of
++    /// the mode last given to setTxMode) `interleaved` then holds the gated
++    /// block, which is what fexchange0 gets (Thetis cmaster.c:388-389
++    /// [v2.10.3.15], in place). That audio is late by DEXP's look-ahead (60
++    /// ms by default) plus its side-channel filter's delay. In every other
++    /// case the block is left bit for bit as it came. VOX is decided on the
++    /// audio before the delay. No allocation; no lock but WDSP's own
++    /// dexp.cs_update, which xdexp has always taken.
++        void pumpDexpGated(double* interleaved);
++
      /// R-IOS-13 (2026-09-27): whether DEXP's own timing is running now: the
      /// expander or VOX is on and DEXP is past its low state (attack, open,
-@@ -2877,10 +2980,13 @@ signals:
+     /// hold, decay) or VOX's turn-off countdown is still counting. DEXP
+@@ -2877,10 +2991,13 @@ signals:
  
      // ── MON siphon signal (3M-1b D.5) ────────────────────────────────────────
      //
@@ -2513,7 +2634,7 @@ index 498f02514..119649229 100644
      ///
      /// **DirectConnection ONLY.** The pointer is only valid during the
      /// synchronous slot dispatch. Subscribers MUST connect with
-@@ -2888,22 +2994,12 @@ signals:
+@@ -2888,22 +3005,12 @@ signals:
      /// be reused on the next driveOneTxBlock() cycle before the queued
      /// slot runs, leading to silent data corruption.
      ///
@@ -2542,7 +2663,7 @@ index 498f02514..119649229 100644
      void sip1OutputReady(const float* samples, int frames);
  
      // ── Phase 3M-3a-iii Task 17 — DEXP pushvox bridge signal ─────────────────
-@@ -3022,6 +3118,18 @@ private:
+@@ -3022,6 +3129,18 @@ private:
          Ps3FileOperationKind kind) const;
      bool stageRunningNow(Stage s) const;
  
@@ -2561,7 +2682,7 @@ index 498f02514..119649229 100644
      DspControlThread* m_lane{nullptr};
      // Shared with every queued job: false once the wrapper is retired, so a
      // job still queued never touches it.
-@@ -3149,10 +3257,8 @@ private:
+@@ -3149,10 +3268,8 @@ private:
      std::atomic<class AmModulationAnalyzer*> m_amModTap{nullptr};  // AM Mod Monitor tap
      std::atomic<class SsbModulationAnalyzer*> m_ssbModTap{nullptr}; // SSB Mod Monitor tap
  
@@ -2574,7 +2695,19 @@ index 498f02514..119649229 100644
  
  #ifdef NEREUS_BUILD_TESTS
      // Mutable test caches — populated lazily by inIForTest/inQForTest so
-@@ -3444,7 +3550,14 @@ private:
+@@ -3342,6 +3459,11 @@ private:
+     // samples) — matches the create_dexp `size` argument doubled.
+     double*     m_dexpBuffer{nullptr};
+     std::size_t m_dexpBufferSizeDoubles{0};
++    // Body of pumpDexp and pumpDexpGated; gatedOut null leaves the gate out.
++    void runDexpBlock(const double* interleavedIn, double* gatedOut);
++    // Whether the noise gate may change this mode's audio: written by
++    // setTxMode, read by the transmit pump. Starts as m_mode does (USB).
++    std::atomic<bool> m_dexpGateMode{isDexpGateDspMode(DSPMode::USB)};
+ 
+     // ── VOX / anti-VOX last-set values (D.3) ─────────────────────────────────
+     //
+@@ -3444,7 +3566,14 @@ private:
      // From Thetis console.cs:28805-28817 [v2.10.3.13] — setAudioMicGain:
      //   Audio.MicPreamp = 0.0  (mute=true)
      //   Audio.MicPreamp = Math.Pow(10.0, gain_db / 20.0)  (mute=false)
@@ -2589,7 +2722,7 @@ index 498f02514..119649229 100644
  
      // ── TX fixed-gain last-set value (issue #167 Phase 1 Agent 1C) ───────────
      //
-@@ -3569,6 +3682,40 @@ private:
+@@ -3569,6 +3698,40 @@ private:
      // CPDR carry (mirrors WDSP-wired setTxCpdrOn/GainDb)
      bool    m_cpdrOn       {false};
      double  m_cpdrLevelDb  {0.0};
@@ -4943,15 +5076,17 @@ index 000000000..8621e5fe2
 +} // namespace NereusSDR
 diff --git a/src/gui/applets/AudioToolsDialog.cpp b/src/gui/applets/AudioToolsDialog.cpp
 new file mode 100644
-index 000000000..b7b81b243
+index 000000000..5543b027a
 --- /dev/null
 +++ b/src/gui/applets/AudioToolsDialog.cpp
-@@ -0,0 +1,465 @@
+@@ -0,0 +1,516 @@
 +// SPDX-License-Identifier: GPL-3.0-or-later
 +// no-port-check: NereusSDR-original. J.J. Boyd (KG4VCF) with Codex, 2026-12-11.
 +// Read-only inspection and separate opt-in trims based on WD5Y 5b8117fb2.
 +#include "AudioToolsDialog.h"
 +#include "TxEqDialog.h"
++#include "WaveNodeUsbPanel.h"
++#include "core/accessories/WaveNodeUsb.h"
 +#include "models/AudioTools.h"
 +#include "models/MainPowerMeter.h"
 +#include "models/RadioModel.h"
@@ -4985,6 +5120,19 @@ index 000000000..b7b81b243
 +    return slice && !slice->isReadOnlyListener() && (!controls || controls(slice));
 +}
 +
++bool audioChainTxBypassed(const TransmitModel& tx, AudioChainTxReading reading)
++{
++    switch (reading) {
++    case AudioChainTxReading::Eq: return !tx.txEqEnabled();
++    case AudioChainTxReading::Cfc: return !tx.cfcEnabled();
++    case AudioChainTxReading::Compressor: return !tx.cpdrOn();
++    case AudioChainTxReading::Leveler: return !tx.txLevelerOn();
++    case AudioChainTxReading::Microphone:
++    case AudioChainTxReading::Alc: break;
++    }
++    return false;
++}
++
 +namespace {
 +using Q = QObject;
 +QDialog* window(QWidget* owner, const QString& title)
@@ -5000,6 +5148,7 @@ index 000000000..b7b81b243
 +    const QPointer<SliceModel> rx = receivers.selected();
 +    const int id = rx ? rx->sliceIndex() : -2;
 +    auto* dlg = window(parent, Q::tr("Audio Chain · Peak levels"));
++    dlg->setObjectName(QLatin1String(kAudioChainDialogName));
 +    if (rx) {
 +        Q::connect(rx.data(), &QObject::destroyed, dlg, &QWidget::close);
 +        Q::connect(model, &RadioModel::sliceRemoved, dlg, [dlg, id](int removed) {
@@ -5008,9 +5157,9 @@ index 000000000..b7b81b243
 +    }
 +    auto* layout = new QVBoxLayout(dlg);
 +    auto* timer = new QTimer(dlg);
-+    for (int channel : {id, -1}) {
-+        if (channel < -1) { continue; }
-+        const bool tx = channel == -1;
++    for (int channel : {id, kAudioChainTx}) {
++        if (channel < kAudioChainTx) { continue; }
++        const bool tx = channel == kAudioChainTx;
 +        auto* group = new QLabel(tx ? Q::tr("TX · after each stage") : Q::tr("RX · Slice %1").arg(channel + 1), dlg);
 +        layout->addWidget(group);
 +        auto* form = new QFormLayout();
@@ -5057,25 +5206,24 @@ index 000000000..b7b81b243
 +                }
 +                for (int i = 0; i < rows.size(); ++i) {
 +                    const bool off = tx
-+                        ? ((i == 1 && !state.txEqEnabled()) || (i == 2 && !state.cfcEnabled())
-+                            || (i == 3 && !state.cpdrOn()) || (i == 4 && !state.txLevelerOn()))
++                        ? audioChainTxBypassed(state, AudioChainTxReading(i))
 +                        : ((i == 1 && !AudioTools::receiveEqActive(*rx))
 +                            || (i == 2 && rx->agcMode() == AGCMode::Off)
 +                            || (i == 3 && rx->activeNr() == NrSlot::Off));
 +                    const double db = data.at(i);
 +                    rows[i]->setText(off ? Q::tr("Bypassed") : !std::isfinite(db) ? Q::tr("Unavailable") :
-+                        Q::tr("%1 dBFS%2").arg(db, 0, 'f', 1).arg(db >= 0 ? Q::tr("  OVER") : QString()));
++                        Q::tr("%1 dBFS%2").arg(db, 0, 'f', 1).arg(db >= kAudioChainOverDb ? Q::tr("  OVER") : QString()));
 +                }
 +            });
 +        Q::connect(timer, &QTimer::timeout, tools, [=] {
 +            if (!dlg->isVisible() || (!tx && !receivers.permits(rx))) { return; }
-+            if (!stamp->isValid() || stamp->elapsed() > 400) {
++            if (!stamp->isValid() || stamp->elapsed() > kAudioChainFreshMs) {
 +                for (auto* row : rows) { row->setText(tx && !model->isTransmitting() ? Q::tr("Idle") : Q::tr("No fresh data")); }
 +            }
 +            tools->requestFrame(channel, false, true);
 +        });
 +    }
-+    timer->start(100);
++    timer->start(kAudioChainPollMs);
 +    dlg->show();
 +}
 +void guards(QWidget* parent, RadioModel* model, AudioTools* tools)
@@ -5280,12 +5428,14 @@ index 000000000..b7b81b243
 +        p.drawText(rect(), Qt::AlignHCenter | Qt::AlignBottom, accessibleName());
 +    }
 +};
-+QWidget* bridge(QWidget* owner, QPointer<RadioModel> model, bool live)
++constexpr int kUsbRole = Qt::UserRole + 1;
++QWidget* bridge(QWidget* owner, QPointer<RadioModel> model, bool live, bool compact)
 +{
 +    auto* panel = new QWidget(owner);
 +    auto* layout = new QVBoxLayout(panel);
 +    auto* header = new QHBoxLayout();
 +    auto* devices = new QComboBox(panel);
++    devices->setPlaceholderText(Q::tr("No WaveNode"));
 +    auto* sensor = new QSpinBox(panel);
 +    sensor->setRange(1, 4);
 +    sensor->setPrefix(Q::tr("Sensor "));
@@ -5296,9 +5446,18 @@ index 000000000..b7b81b243
 +    layout->addLayout(header);
 +    auto* face = new BridgeFace(panel);
 +    layout->addWidget(face, 1);
-+    auto* reading = new QLabel(Q::tr("Select a WaveNode MMIO source"), panel);
++    auto* reading = new QLabel(Q::tr("Choose a WaveNode"), panel);
 +    reading->setWordWrap(true);
 +    layout->addWidget(reading);
++    const QString caution = Q::tr("These watts have not been checked against a real WaveNode. "
++                                  "Compare them with a power you know.");
++    // One line in a container, where the dial needs the room.
++    auto* unchecked = new QLabel(compact ? Q::tr("Watts not checked on a real meter.") : caution, panel);
++    unchecked->setToolTip(compact ? caution : QString());
++    unchecked->setObjectName(QStringLiteral("waveNodeUnchecked"));
++    unchecked->setWordWrap(true);
++    unchecked->hide();
++    layout->addWidget(unchecked);
 +    if (!live || !model) { return panel; }
 +    Q::connect(round, &QCheckBox::toggled, face, &BridgeFace::setRound);
 +    // The meter editor accepts the station UUID even when the provider
@@ -5314,7 +5473,8 @@ index 000000000..b7b81b243
 +    // station / sensor under the new label, even for one refresh period.
 +    const auto clear = [=] {
 +        face->setMeasurement(-1, -1);
-+        reading->setText(Q::tr("Waiting for a compatible MMIO source on the Core"));
++        reading->setText(Q::tr("Waiting for a WaveNode"));
++        unchecked->hide();
 +        if (model && model->mainPowerMeter()) { model->mainPowerMeter()->setWaveNodeReport(panel, {}); }
 +    };
 +    face->setOnHidden(clear);
@@ -5323,7 +5483,7 @@ index 000000000..b7b81b243
 +    const auto describe = [devices, copy, sensor] {
 +        const QUuid id(devices->currentData().toString());
 +        copy->setEnabled(!id.isNull());
-+        devices->setToolTip(id.isNull() ? Q::tr("Waiting for a WaveNode provider")
++        devices->setToolTip(id.isNull() ? Q::tr("Waiting for a WaveNode. Set one up in Tools > WaveNode.")
 +            : Q::tr("Right-click to copy the MMIO source UUID. Use fwdpwr%1, refpwr%1 or swr%1 in a container meter.")
 +                .arg(sensor->value()));
 +    };
@@ -5341,18 +5501,40 @@ index 000000000..b7b81b243
 +            const int index = devices->findData(guid);
 +            const auto name = sources.value(guid).toObject().value("name").toString();
 +            const QString label = name.isEmpty() ? guid : name;
-+            if (index < 0) { devices->addItem(label, guid); }
++            if (index < 0) {
++                devices->addItem(label, guid);
++                if (devices->currentIndex() < 0) { devices->setCurrentIndex(0); }
++            }
 +            else if (devices->itemText(index) != label) { devices->setItemText(index, label); }
++            devices->setItemData(devices->findData(guid), sources.value(guid).toObject().value("usb").toBool(),
++                                 kUsbRole);
++        }
++        // A USB meter that was switched off, or a finished replay, leaves the
++        // list. An MMIO source can come back, so it stays.
++        for (int index = devices->count() - 1; index >= 0; --index) {
++            if (devices->itemData(index, kUsbRole).toBool()
++                && !sources.contains(devices->itemData(index).toString())) {
++                devices->removeItem(index);
++            }
 +        }
 +        const auto source = sources.value(devices->currentData().toString()).toObject();
 +        const double f = source.value("fwdpwr").toDouble(-1);
 +        const double r = source.value("refpwr").toDouble(-1);
 +        const double s = source.value("swr").toDouble(-1);
++        const double peak = source.value("peakpwr").toDouble(-1);
++        const QString note = source.value("note").toString();
++        const bool usb = source.value("usb").toBool();
++        const QString swr = s >= 1 ? QString::number(s, 'f', 2) : Q::tr("unavailable");
 +        face->setMeasurement(f, r);
-+        reading->setText(source.isEmpty() ? Q::tr("Waiting for a compatible MMIO source on the Core") :
++        unchecked->setVisible(usb);
++        reading->setText(source.isEmpty() ? Q::tr("Waiting for a WaveNode") :
++            usb && !note.isEmpty() ? note :
++            usb && (f < 0 || r < 0) ? Q::tr("USB · no reading") :
++            usb ? Q::tr("USB · live   FWD %1 W   Peak %2 W   REF %3 W   SWR %4").arg(f, 0, 'f', 1)
++                .arg(peak, 0, 'f', 1).arg(r, 0, 'f', 1).arg(swr) :
 +            f < 0 || r < 0 ? Q::tr("MMIO · missing or stale forward / reflected power") :
 +            Q::tr("MMIO · live   FWD %1 W   REF %2 W   SWR %3").arg(f, 0, 'f', 1).arg(r, 0, 'f', 1)
-+                .arg(s >= 1 ? QString::number(s, 'f', 2) : Q::tr("unavailable")));
++                .arg(swr));
 +        if (auto* meter = model->mainPowerMeter()) {
 +            const auto report = devices->currentIndex() < 0 ? QString()
 +                : Q::tr("WaveNode · %1 · %2 · %3")
@@ -5369,7 +5551,7 @@ index 000000000..b7b81b243
 +    const QString type = QStringLiteral("meter.waveNodePanel");
 +    registry.registerWidgetFactory(type, {type, QStringLiteral("WaveNode"), false, true, {}},
 +        [radio](const ContentEntry&, QWidget* parent, ContentRenderMode mode) {
-+            return bridge(parent, radio, mode == ContentRenderMode::Live);
++            return bridge(parent, radio, mode == ContentRenderMode::Live, true);
 +        });
 +}
 +void registerAudioTools(QMenu* menu, RadioModel* radio, QWidget* parent, AudioToolReceivers receivers)
@@ -5387,7 +5569,8 @@ index 000000000..b7b81b243
 +        dlg->show();
 +        dlg->raise();
 +    });
-+    menu->addAction(Q::tr("Audio Chain…"), parent, [=] { inspector(parent, radio, tools, receivers); });
++    menu->addAction(Q::tr("Audio Chain…"), parent, [=] { inspector(parent, radio, tools, receivers); })
++        ->setObjectName(QLatin1String(kAudioChainActionName));
 +    menu->addAction(Q::tr("TX Audio Guards…"), parent, [=] { guards(parent, radio, tools); });
 +    // Draft previews never edit a live source. This dialog changes only
 +    // the desktop's own providers and cannot configure a remote Core.
@@ -5406,18 +5589,19 @@ index 000000000..b7b81b243
 +    menu->addAction(Q::tr("WaveNode…"), parent, [=] {
 +        auto* dlg = window(parent, Q::tr("WaveNode"));
 +        auto* layout = new QVBoxLayout(dlg);
-+        layout->addWidget(bridge(dlg, radio, true));
-+        dlg->resize(470, 300);
++        layout->addWidget(bridge(dlg, radio, true, false), 1);
++        layout->addWidget(waveNodeUsbPanel(radio->findChild<WaveNodeUsb*>(), !radio->ownsLocalDsp(), dlg));
++        dlg->resize(520, 460);
 +        dlg->show();
 +    });
 +}
 +}
 diff --git a/src/gui/applets/AudioToolsDialog.h b/src/gui/applets/AudioToolsDialog.h
 new file mode 100644
-index 000000000..a3ae07dc3
+index 000000000..1af774de0
 --- /dev/null
 +++ b/src/gui/applets/AudioToolsDialog.h
-@@ -0,0 +1,25 @@
+@@ -0,0 +1,41 @@
 +// SPDX-License-Identifier: GPL-3.0-or-later
 +// no-port-check: NereusSDR-original. J.J. Boyd (KG4VCF) with Codex, 2026-12-11.
 +#pragma once
@@ -5429,6 +5613,22 @@ index 000000000..a3ae07dc3
 +class RadioModel;
 +class ContainerContentRegistry;
 +class SliceModel;
++class TransmitModel;
++
++// What the Audio Chain window and the transmit panel's stage lights share,
++// so both call a stage bypassed, stale or over by the same rule
++// (J.J. Boyd (KG4VCF), 2026-12-25, AI-assisted via Anthropic Claude Code).
++// The transmit channel's id and its readings, in AudioTools::audioFrame order.
++inline constexpr int kAudioChainTx = -1;
++enum class AudioChainTxReading { Microphone, Eq, Cfc, Compressor, Leveler, Alc };
++inline constexpr int kAudioChainTxReadings = 6;
++inline constexpr int kAudioChainPollMs = 100;
++inline constexpr int kAudioChainFreshMs = 400;
++inline constexpr double kAudioChainOverDb = 0.0;
++bool audioChainTxBypassed(const TransmitModel& tx, AudioChainTxReading reading);
++// The object names the lights' click finds the window and its menu item by.
++inline constexpr auto kAudioChainDialogName = "AudioChainDialog";
++inline constexpr auto kAudioChainActionName = "toolsAudioChain";
 +
 +// Resolve the window's RX once at open. Recheck the bound slice on each
 +// operation, including replies that were in flight during a handoff.
@@ -11603,10 +11803,10 @@ index a3daa0099..dafccd6dc 100644
      double           m_globalGainDb            = 0.0;
 diff --git a/src/models/AudioTools.cpp b/src/models/AudioTools.cpp
 new file mode 100644
-index 000000000..d3a5960b0
+index 000000000..244c149fb
 --- /dev/null
 +++ b/src/models/AudioTools.cpp
-@@ -0,0 +1,750 @@
+@@ -0,0 +1,755 @@
 +// SPDX-License-Identifier: GPL-3.0-or-later
 +// no-port-check: NereusSDR-original. J.J. Boyd (KG4VCF) with Codex, 2026-12-11.
 +// Stage order and measurement points follow the vendored RXA.c and TXA.c.
@@ -11639,6 +11839,7 @@ index 000000000..d3a5960b0
 +#include <limits>
 +#include "core/mmio/ExternalVariableEngine.h"
 +#include "core/mmio/MmioEndpoint.h"
++#include "core/accessories/WaveNodeUsb.h"
 +
 +namespace NereusSDR {
 +namespace {
@@ -11772,10 +11973,9 @@ index 000000000..d3a5960b0
 +            m_waveRequests[sensor] = now;
 +            emit remoteRead(-2, sensor);
 +        }
-+        if (!m_waveTimes.contains(sensor)) { return {}; }
 +        const qint64 elapsed = now - m_waveTimes.value(sensor);
-+        if (elapsed > kWaveCacheMs) { return {}; }
-+        auto providers = m_wave.value(sensor);
++        const bool fresh = m_waveTimes.contains(sensor) && elapsed <= kWaveCacheMs;
++        auto providers = fresh ? m_wave.value(sensor) : QJsonObject{};
 +        for (const auto& guid : providers.keys()) {
 +            auto entry = providers.value(guid).toObject();
 +            const auto ages = entry.value("ageMs").toObject();
@@ -11791,8 +11991,11 @@ index 000000000..d3a5960b0
 +                    entry.insert(key, -1.0);
 +                }
 +            }
++            if (entry.value("fwdpwr").toDouble(-1.0) < 0) { entry.insert("peakpwr", -1.0); }
 +            providers.insert(guid, entry);
 +        }
++        // A WaveNode or a replay on this computer needs nothing from the Core.
++        if (auto* usb = m_model->findChild<WaveNodeUsb*>()) { usb->addReadings(providers, sensor, true); }
 +        return providers;
 +    }
 +    QJsonObject providers;
@@ -11814,6 +12017,7 @@ index 000000000..d3a5960b0
 +            providers.insert(source->guid().toString(), data);
 +        }
 +    }
++    if (auto* usb = m_model->findChild<WaveNodeUsb*>()) { usb->addReadings(providers, sensor, false); }
 +    return providers;
 +}
 +QString AudioTools::snapshot(int channel, int flags, quint64 session, quint64 holderEpoch)
@@ -11825,6 +12029,7 @@ index 000000000..d3a5960b0
 +    if (channel == kTx && session && checking()) { return QStringLiteral("{}"); }
 +    if (channel == -2) {
 +        reply = waveNode(flags);
++        reply.remove(WaveNodeUsb::replayId());
 +    } else {
 +        const bool spectrum = flags & 1;
 +        const bool meters = flags & 2;

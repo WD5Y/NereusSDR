@@ -157,7 +157,7 @@ index 000000000..1812817e0
 +(`NEREUS_GPU_SPECTRUM=OFF` on Windows); the application then renders the
 +spectrum/waterfall with QPainter and is stable.
 diff --git a/docs/architecture/2026-09-23-station-link-v1.md b/docs/architecture/2026-09-23-station-link-v1.md
-index 19c0536c6..98f47173d 100644
+index 19c0536c6..f271942e1 100644
 --- a/docs/architecture/2026-09-23-station-link-v1.md
 +++ b/docs/architecture/2026-09-23-station-link-v1.md
 @@ -850,7 +850,7 @@ remote window declares it too: its Manage Radios model choice is the
@@ -195,7 +195,69 @@ index 19c0536c6..98f47173d 100644
  **`firmwareBeta` 1** (the radio's second firmware number): the client words
  the firmware release of the Core's radio in full, as a window running that
  radio does. A release is two numbers (22 and 14 read "22.14"), and
-@@ -1238,7 +1248,7 @@ table.
+@@ -1110,6 +1120,61 @@ sees exactly the wire it was built for, with no `meterReadingNs`, and a
+ change to it alone sends that peer no slice delta. The station does not
+ declare it; the desktop's remote window does. The phone app does not.
+ 
++**`anfTuning` 1** (the automatic notch's settings): the client shows and sets
++each slice's automatic notch (ANF) Taps, Delay, Gain, Leak and Position. A
++peer at agreed minor 11 that declares it is sent `anfTuningVersion` (section
++6.3) and each slice's `anfTaps`, `anfDelay`, `anfGain`, `anfLeakage` and
++`anfPosition` (section 7). A peer that does not sees exactly the wire it was
++built for, and a write of any of the five from it is refused with "Update
++this app to change the ANF settings on this Core.". The station does not
++declare it; the desktop's remote window does.
++
++**`apfShape` 1** (the CW peak filter's shape): the client shows and sets each
++slice's CW peak filter type, bandwidth and gain. A peer at agreed minor 11
++that declares it is sent `apfShapeVersion` (section 6.3) and each slice's
++`apfType`, `apfBandwidthHz` and `apfGain` (section 7). A peer that does not
++sees exactly the wire it was built for, and a write of any of the three from
++it is refused with "Update this app to change the CW peak filter settings on
++this Core.". `apfEnabled` and `apfTuneHz` need no declaration; the Core holds
++the tune to -250 to 250 Hz. The station does not declare the feature; the
++desktop's remote window does.
++
++**`wattMeterCorrection` 1** (the watt meter correction for each band): the
++client shows and sets the correction the Core applies to its forward and
++reflected watts on each band. A peer at agreed minor 11 that declares it is
++sent `wattMeterCorrectionVersion` (section 6.3). The values are settings
++(section 8), so nothing else on the wire changes for a peer that does not.
++The station does not declare it; the desktop's remote window does.
++
++**`paGainCalibration` 1** (PA gain calibration from a window): the client
++starts the Core's PA gain calibration, answers its prompts and shows its
++progress. A peer at agreed minor 11 that declares it is sent
++`paGainCalibrationVersion` (section 6.3) and `radio`'s `paGainCalibration`
++(section 7). A peer that does not sees exactly the wire it was built for.
++The station does not declare it; the desktop's remote window does.
++
++**`powerLimits` 1** (a power limit for each band): the client shows and
++sets the most the Core's RF Power and Tune sliders can send on each band. A
++peer at agreed minor 11 that declares it is sent `powerLimitsVersion`
++(section 6.3) and `transmit`'s `limitPowerByBandJson` and
++`limitTunePowerByBandJson` (section 7.1). A peer that does not sees exactly
++the wire it was built for. The station does not declare it; the desktop's
++remote window does.
++**`waveNodeUsb` 1** (the WaveNode meter): the client shows and picks the
++WaveNode power meter plugged into the Core's USB port. A paired peer at
++agreed minor 11 that declares it, on a Core that can read USB meters, is sent
++`waveNodeUsbVersion` (section 6.3) and may send `waveNode.meter` (section 9).
++The readings need no declaration of their own: they are one more source in
++`audioTools.read` on channel -2. The station does not declare it; the
++desktop's remote window does.
++
++**`hfAutoControl` 1** (the HF-Auto's buttons): the client works the Palstar
++HF-Auto on the Core's serial port. A paired peer at agreed minor 11 that
++declares it with `hfAuto`, on a Core with that port open, is sent
++`hfAutoControlVersion` (section 6.3) and may send `hfAuto.control`
++(section 9). The station does not declare it; the desktop's remote window
++does.
++
+ **`roundtable` 1** (Roundtable plan Task 11): the client shows the Core's
+ Roundtable. A peer at agreed minor 11 that declares it, on a Core that runs
+ Roundtable, is sent `stationRoundtableVersion` (section 6.3), the
+@@ -1238,7 +1303,7 @@ table.
  | `stationTelemetryVersion` | 6 |
  | `remoteTgxlConfigVersion` | 1 |
  | `remoteFourO3AControlVersion` | 1 |
@@ -204,7 +266,7 @@ index 19c0536c6..98f47173d 100644
  | `wdspCompatibilityVersion` | 1 |
  | `nnrVersion` | 1 |
  | `psAlgorithmVersion` | 3 |
-@@ -1253,7 +1263,7 @@ table.
+@@ -1253,7 +1318,7 @@ table.
  | `radioHardwareVersion` | 14 |
  | `remotePgxlControlVersion` | 4 |
  | `remoteRfKitControlVersion` | 4 |
@@ -213,7 +275,7 @@ index 19c0536c6..98f47173d 100644
  | `accessoryDataVersion` | 3 |
  | `remoteTgxlControlVersion` | 4 |
  | `stationIdentityVersion` | 1 |
-@@ -1296,7 +1306,7 @@ table.
+@@ -1296,7 +1361,7 @@ table.
  | `txEqCurveVersion` | 2 |
  | `band2mVersion` | 1 |
  | `diversityPatternVersion` | 1 |
@@ -222,7 +284,7 @@ index 19c0536c6..98f47173d 100644
  | `logCategoryListVersion` | 1 |
  | `radioModelsVersion` | 0 |
  | `coreAddressesVersion` | 1 |
-@@ -1304,7 +1314,7 @@ table.
+@@ -1304,7 +1369,7 @@ table.
  | `stationTciSettingsVersion` | 1 |
  | `adcAttenuatorVersion` | 1 |
  | `paProfileVersion` | 1 |
@@ -231,7 +293,7 @@ index 19c0536c6..98f47173d 100644
  | `txInhibitReasonVersion` | 1 |
  | `paTransmitBandVersion` | 1 |
  | `sliceAccessVersion` | 3 |
-@@ -1323,8 +1333,12 @@ table.
+@@ -1323,8 +1388,19 @@ table.
  | `stationRoundtableVersion` | 2 |
  | `nnrLoadWarningVersion` | 1 |
  | `bandStackVersion` | 1 |
@@ -242,10 +304,17 @@ index 19c0536c6..98f47173d 100644
 +| `hfAutoVersion` | 1 |
 +| `audioToolsVersion` | 1 |
 +| `usbBcdVersion` | 1 |
++| `anfTuningVersion` | 1 |
++| `apfShapeVersion` | 1 |
++| `wattMeterCorrectionVersion` | 1 |
++| `paGainCalibrationVersion` | 1 |
++| `powerLimitsVersion` | 1 |
++| `waveNodeUsbVersion` | 1 |
++| `hfAutoControlVersion` | 1 |
  
  <!-- /surface -->
  
-@@ -1670,16 +1684,22 @@ When a feature is off, its version is 0:
+@@ -1670,16 +1746,22 @@ When a feature is off, its version is 0:
    document, and `recordings.saveSoundOnly` and `recordings.openStretch`; a
    peer that declared
    `recordings` 1 is sent 4, and a client below 4 leaves its recorder
@@ -271,7 +340,7 @@ index 19c0536c6..98f47173d 100644
    neither this entry nor the properties. An app on a Core that sends no
    entry shows the RADE row from `snrDb` alone, as it did before.
  - `txInhibitReasonVersion` (HL2 I/O board fault): optional, sent only at
-@@ -1755,7 +1775,11 @@ When a feature is off, its version is 0:
+@@ -1755,7 +1837,11 @@ When a feature is off, its version is 0:
    runs a station TCI server. Version 2 adds its four read-only option
    properties, the `tciClients` record stream, `setStationTciOptions`, and
    `disconnectStationTciClient`. The Core keeps the options; a window does
@@ -284,7 +353,7 @@ index 19c0536c6..98f47173d 100644
  - `stationCatVersion`: optional, sent only at agreed minor 11 to a peer
    whose hello declared `stationCat` 1, on a Core that runs CAT (the Local
    role: `nereusd`, or a desktop running its own radio) and keeps record
-@@ -2243,6 +2267,9 @@ When a feature is off, its version is 0:
+@@ -2243,6 +2329,9 @@ When a feature is off, its version is 0:
    window shows its FreeDV tab's Start and "Hide my station" and the FreeDV
    Reporter dialog's Send QSY, Send and Clear disabled with "This Core does
    not run FreeDV Reporter for this app. Updating the Core may help.".
@@ -294,7 +363,7 @@ index 19c0536c6..98f47173d 100644
  - `mediaReplaceVersion` (the iPhone app plan's Task 29, R-IOS-16): sent
    only at agreed minor 11, after `stationFreedvVersion`, and 1 whenever
    media is on for that device (as `txDisplayVersion`), 0 otherwise. At 1 the Core takes the media `replace` operation (the
-@@ -2306,6 +2333,14 @@ When a feature is off, its version is 0:
+@@ -2306,6 +2395,14 @@ When a feature is off, its version is 0:
    window shows the panel disabled with "This Core does not send the SSB
    modulation monitor. Updating the Core may help.".
  
@@ -309,7 +378,94 @@ index 19c0536c6..98f47173d 100644
  - `mediaTunnelVersion` (Task 29 step 2b): 1 when media is on, after every
    previously emitted minor-11 entry (including conditional transmit
    readings). This unpublished field was ordered here at trunk integration
-@@ -2828,7 +2863,12 @@ older window sees only the values it was built for.
+@@ -2544,6 +2641,68 @@ last entry before it when that is absent) and before `coreBuildInfo`. At 1
+ each `slice:<id>` object carries `meterReadingNs` (section 7). A peer that
+ did not declare the feature is sent no entry and no `meterReadingNs`.
+ 
++**The automatic notch's settings.** A client at agreed minor 11 that declared
++`anfTuning` 1 is sent `anfTuningVersion`, an `i64`, 1, after
++`manualRadioModel` (or after the last entry before it when that is absent)
++and before `coreBuildInfo`. At 1 each `slice:<id>` object carries `anfTaps`,
++`anfDelay`, `anfGain`, `anfLeakage` and `anfPosition`, and the Core takes
++writes of them from that client. With no entry a window shows the five
++controls disabled with "This Core does not have these ANF settings. Update
++the Core to use them.", sends no write of them, and holds the values an older
++Core runs: the defaults in section 7.4.
++
++**The CW peak filter's shape.** A client at agreed minor 11 that declared
++`apfShape` 1 is sent `apfShapeVersion`, an `i64`, 1, after `anfTuningVersion`
++(or after the last entry before it when that is absent) and before
++`coreBuildInfo`. At 1 each `slice:<id>` object carries `apfType`,
++`apfBandwidthHz` and `apfGain`, and the Core takes writes of them from that
++client. With no entry a window shows the three controls disabled with "This
++Core does not have these CW peak filter settings. Update the Core to use
++them." and sends no write of them.
++
++**The watt meter correction for each band.** A client at agreed minor 11 that
++declared `wattMeterCorrection` 1 is sent `wattMeterCorrectionVersion`, an
++`i64`, 1, after `apfShapeVersion` (or after the last entry before it when
++that is absent) and before `coreBuildInfo`. At 1 the Core multiplies its
++forward and reflected watts by the transmit band's number before the
++calibration points, so `forwardPowerWatts`, `reflectedPowerWatts` and
++`forwardRawPowerWatts` carry it, and takes the settings
++`hardware/<mac>/paCalibration/bandCorrection/...` (section 8). The raw ADC
++counts and volts do not carry it. With no entry a window shows the boxes
++disabled at 1.00 with "This Core does not have a watt meter correction for
++each band. Update the Core to use it.".
++
++**PA gain calibration from a window.** A client at agreed minor 11 that
++declared `paGainCalibration` 1 is sent `paGainCalibrationVersion`, an `i64`,
++1, after `wattMeterCorrectionVersion` (or after the last entry before it when
++that is absent) and before `coreBuildInfo`. At 1 the Core takes
++`startPaGainCalibration` and `paGainCalibration` (section 9) from that
++client. With no entry a window shows the panel disabled with "This Core
++cannot calibrate PA gain for this app. Update the Core to use it.".
++
++**Power limits.** A client at agreed minor 11 that declared `powerLimits` 1
++is sent `powerLimitsVersion`, an `i64`, 1, after `paGainCalibrationVersion`
++(or after the last entry before it when that is absent) and before
++`coreBuildInfo`. At 1 the Core takes `setPowerLimit` (section 9) from that
++client. With no entry a window shows the limits disabled with "This Core
++cannot set power limits for this app. Update the Core to use them.".
++
++**The WaveNode meter.** A paired client at agreed minor 11 that declared
++`waveNodeUsb` 1 is sent `waveNodeUsbVersion`, an `i64`, 1, after
++`paGainCalibrationVersion` (or after the last entry before it when that is
++absent) and before `coreBuildInfo`. At 1 the Core takes `waveNode.meter`
++(section 9) from that client. With no entry a window shows the Core's meter
++controls disabled with "Update the Core to read a WaveNode plugged into
++it.".
++
++**The HF-Auto buttons.** A paired client at agreed minor 11 that declared
++`hfAutoControl` 1 and `hfAuto` 1 is sent `hfAutoControlVersion`, an `i64`, 1,
++whenever it is sent `hfAutoVersion`. It comes after `waveNodeUsbVersion` (or
++after the last entry before it when that is absent) and before
++`coreBuildInfo`. At 1 the Core takes `hfAuto.control` (section 9) from that
++client. With no entry a window shows the buttons disabled with "Update the
++Core to control its tuner.".
++
+ **The display codec.** A client at agreed minor 11 that declared
+ `displayCodec` 2 is sent `displayCodecVersion`, an `i64`, 2, while media is
+ available and the Core's `RemoteDisplayCodecV2` setting is on, after
+@@ -2614,6 +2773,17 @@ for a peer that declared `spectrumPicture` while media is available;
+ `waveformVersion` only for a peer that declared `waveform` while media is
+ available on a Core that is not itself a remote client;
+ `rxMeterStampsVersion` only for a peer that declared `rxMeterStamps`;
++`anfTuningVersion` only for a peer that declared `anfTuning`;
++`apfShapeVersion` only for a peer that declared `apfShape`;
++`wattMeterCorrectionVersion` only for a peer that declared
++`wattMeterCorrection`;
++`paGainCalibrationVersion` only for a peer that declared
++`paGainCalibration`;
++`powerLimitsVersion` only for a peer that declared `powerLimits`;
++`waveNodeUsbVersion` only for a paired peer that declared `waveNodeUsb`, on a
++Core that can read USB meters;
++`hfAutoControlVersion` only beside `hfAutoVersion`, for a paired peer that
++declared `hfAutoControl`;
+ `displayCodecVersion` only for a peer that declared `displayCodec` 2 while
+ media is available and the Core's `RemoteDisplayCodecV2` setting is on;
+ `stationRoundtableVersion` only for a peer that declared `roundtable` on a
+@@ -2828,7 +2998,19 @@ older window sees only the values it was built for.
  | 120 | `bandStackVersion` | `i64` |
  | 121 | `recordingsVersion` | `i64` |
  | 122 | `txSsbModMonitorVersion` | `i64` |
@@ -319,20 +475,35 @@ index 19c0536c6..98f47173d 100644
 +| 125 | `audioToolsVersion` | `i64` |
 +| 126 | `usbBcdVersion` | `i64` |
 +| 127 | `manualRadioModel` | `bool` |
-+| 128 | `coreBuildInfo` | `utf8` |
++| 128 | `anfTuningVersion` | `i64` |
++| 129 | `apfShapeVersion` | `i64` |
++| 130 | `wattMeterCorrectionVersion` | `i64` |
++| 131 | `paGainCalibrationVersion` | `i64` |
++| 132 | `powerLimitsVersion` | `i64` |
++| 133 | `waveNodeUsbVersion` | `i64` |
++| 134 | `hfAutoControlVersion` | `i64` |
++| 135 | `coreBuildInfo` | `utf8` |
  
  <!-- /surface -->
  
-@@ -3272,7 +3312,7 @@ resume below 250 ms remains independent of warning presentation.
+@@ -3137,6 +3319,7 @@ resume below 250 ms remains independent of warning presentation.
+ | 46 | `coreSpeakerDevices` | `utf8` | outbound |  |
+ | 47 | `coreSpeakerState` | `utf8` | outbound |  |
+ | 48 | `coreSpeakerDetails` | `utf8` | bidirectional |  |
++| 49 | `paGainCalibration` | `utf8` | outbound |  |
+ 
+ **RecordingsFacade** (2 properties)
+ 
+@@ -3272,7 +3455,7 @@ resume below 250 ms remains independent of warning presentation.
  | 12 | `streamIndex` | `i64` | outbound |  |
  | 13 | `psPaused` | `bool` | outbound |  |
  
 -**SliceModel** (163 properties)
-+**SliceModel** (168 properties)
++**SliceModel** (176 properties)
  
  | Ordinal | Property | Wire kind | Direction | Enum values |
  | --- | --- | --- | --- | --- |
-@@ -3439,6 +3479,11 @@ resume below 250 ms remains independent of warning presentation.
+@@ -3439,6 +3622,19 @@ resume below 250 ms remains independent of warning presentation.
  | 160 | `rxLevelerReleaseMs` | `i64` | bidirectional |  |
  | 161 | `rxLevelerMaxCutDb` | `i64` | bidirectional |  |
  | 162 | `rxLevelerGainDb` | `f64` | outbound |  |
@@ -341,10 +512,36 @@ index 19c0536c6..98f47173d 100644
 +| 165 | `radeDetectedMode` | `utf8` | outbound |  |
 +| 166 | `nnrModel2Available` | `bool` | outbound |  |
 +| 167 | `nnrModel3Available` | `bool` | outbound |  |
++| 168 | `anfTaps` | `i64` | bidirectional |  |
++| 169 | `anfDelay` | `i64` | bidirectional |  |
++| 170 | `anfGain` | `f64` | bidirectional |  |
++| 171 | `anfLeakage` | `f64` | bidirectional |  |
++| 172 | `anfPosition` | `enum` | bidirectional | 0, 1 |
++| 173 | `apfType` | `i64` | bidirectional |  |
++| 174 | `apfBandwidthHz` | `i64` | bidirectional |  |
++| 175 | `apfGain` | `i64` | bidirectional |  |
  
  **SpotSourceHost** (13 properties)
  
-@@ -3830,10 +3875,10 @@ destroyed during the session.
+@@ -3570,7 +3766,7 @@ resume below 250 ms remains independent of warning presentation.
+ | 23 | `rx2AutoAttUndoDelayMs` | `i64` | bidirectional |  |
+ | 24 | `rx2PreampMode` | `i64` | bidirectional |  |
+ 
+-**TransmitModel** (120 properties)
++**TransmitModel** (122 properties)
+ 
+ | Ordinal | Property | Wire kind | Direction | Enum values |
+ | --- | --- | --- | --- | --- |
+@@ -3694,6 +3890,8 @@ resume below 250 ms remains independent of warning presentation.
+ | 117 | `cwxMemory7` | `utf8` | bidirectional |  |
+ | 118 | `cwxMemory8` | `utf8` | bidirectional |  |
+ | 119 | `cwQskUnavailableReason` | `utf8` | outbound |  |
++| 120 | `limitPowerByBandJson` | `utf8` | outbound |  |
++| 121 | `limitTunePowerByBandJson` | `utf8` | outbound |  |
+ 
+ **TransmitState** (57 properties)
+ 
+@@ -3830,10 +4028,10 @@ destroyed during the session.
  
  Notes on the keys:
  
@@ -357,7 +554,7 @@ index 19c0536c6..98f47173d 100644
    `state` `idle`, `armed` or `recording`, `startUtc`, `startedBy` with "" for
    the Core's own window, `elapsedMs`, `myVoice`), `kept` (the last recording
    kept: `seq`, moving by one for each and 0 for none yet, `slice`, `id`,
-@@ -3850,7 +3895,10 @@ Notes on the keys:
+@@ -3850,7 +4048,10 @@ Notes on the keys:
    `onAirUseCfc`, `onAirUsePhaseRotator`, each false by default: while a
    recording goes on the air the TX EQ, compressor, leveler, CFC and phase
    rotator are off unless their switch is on, and return to the transmit
@@ -369,7 +566,7 @@ index 19c0536c6..98f47173d 100644
    (`slots`, eight of `n` 1 to 8, `name`, `lengthMs`, `empty`; `repeat`;
    `repeatDelaySec` 1 to 60, 5 by default; `sending`, null unless a message
    goes out or waits to repeat: `n`, `positionMs`, `lengthMs`, `waitingMs`,
-@@ -3993,7 +4041,9 @@ Notes on the keys:
+@@ -3993,7 +4194,9 @@ Notes on the keys:
    (f64), outbound, no WRITE, declared after `diversityPattern` in
    `SliceModel`; `radeStatusVersion` 1. The RADE decoder's sync and its
    frequency offset in Hz, below ("The RADE status"). Sent only to a peer
@@ -380,7 +577,44 @@ index 19c0536c6..98f47173d 100644
  - **`slice:<id>` RADE reason.** `radeReason` (utf8, outbound, no WRITE,
    declared after `radeFreqOffsetHz` in `SliceModel`; `radeReasonVersion` 1) is why the slice is
    in RADE with no working RADE decoder, empty when it has one or is not in
-@@ -5275,13 +5325,31 @@ desktop's flag reads (`RadeChannel::syncChanged` and
+@@ -4016,6 +4219,19 @@ Notes on the keys:
+   WRITE, declared last in `SliceModel`; `rxMeterStampsVersion` 1) is when
+   the Core measured the slice's RX meter readings, below ("The RX meter
+   stamps"). Sent only to a peer that declared `rxMeterStamps` 1.
++- **`slice:<id>` automatic notch settings.** `anfTaps` (i64), `anfDelay`
++  (i64), `anfGain` (f64), `anfLeakage` (f64) and `anfPosition` (enum
++  `NrPosition`: 0 Pre-AGC, 1 Post-AGC), bidirectional, declared last in
++  `SliceModel`; `anfTuningVersion` 1. `anfGain` and `anfLeakage` are the
++  values WDSP takes: the control's number x 1e-6 and x 1e-3 (section 7.4,
++  `noiseReduction.anf`). `anfPosition` moves the automatic notch alone; each
++  noise reduction keeps its own position. Sent only to a peer that declared
++  `anfTuning` 1.
++- **`slice:<id>` CW peak filter shape.** `apfType` (i64: 0 Double Pole,
++  1 Matched, 2 Gaussian, 3 Bi-Quad), `apfBandwidthHz` (i64, 10 to 150) and
++  `apfGain` (i64, 0 to 100, tenths of a dB), bidirectional;
++  `apfShapeVersion` 1. The Core holds a value outside its range to the
++  nearest end. Sent only to a peer that declared `apfShape` 1.
+ - **Max Bin is measured by the client, not sent.** The S-meter's Max Bin
+   mode (and a container meter bound to Max Bin) reads the strongest point
+   of the slice's passband on the slice's own panadapter, from the trace as
+@@ -4533,6 +4749,16 @@ Notes on the keys:
+   Core falls back to Semi, and an app that sees this property become non-empty
+   with QSK selected says so once. Sent only with the other CW settings, to a
+   peer that declared `cwSettings` 1.
++- **Power limits** (`limitPowerByBandJson`, `limitTunePowerByBandJson`,
++  `utf8`, outbound, after `cwQskUnavailableReason`). Each band's limit on the
++  RF Power slider and on the Tune slider, as compact JSON with the bands of
++  `powerByBandJson`: 0 to 100, and 100, where every band starts, is no limit.
++  The power sent is the slider or the limit for the transmit band, whichever
++  is lower; the slider itself may stand above it. An app marks the limit on
++  the slider and shows the lower of the two as the number. On a Hermes Lite 2,
++  whose sliders stop at 90 and 99, a limit at or above the slider's top is no
++  limit. Sent only to a peer that declared `powerLimits` 1; it sets them with
++  `setPowerLimit` (section 9).
+ - **Whose each slice is** (iPhone app plan Task 73; the several-devices
+   design, rulings 5.1 to 5.6). With several devices on one Core every
+   slice has an owner: the device that made it, the device that adopted it
+@@ -5275,13 +5501,31 @@ desktop's flag reads (`RadeChannel::syncChanged` and
    signed, as reported. The decoder reports it only while it holds sync,
    so after sync is lost this holds the last value; it is 0 until the
    first report.
@@ -414,7 +648,7 @@ index 19c0536c6..98f47173d 100644
    deltas carry the fields. Every other peer's carry none of them, and a
    delta that would carry only these is not sent to them.
  
-@@ -5710,8 +5778,16 @@ the take, so `slices` is `[{sliceId, letter, frequencyHz, mode, band,
+@@ -5710,8 +5954,16 @@ the take, so `slices` is `[{sliceId, letter, frequencyHz, mode, band,
  incarnation, controlRevision}]`; a peer below 2 is sent `takeBack` false
  and the entry without `incarnation` and `controlRevision`, exactly as
  before),
@@ -433,7 +667,53 @@ index 19c0536c6..98f47173d 100644
  (iPhone app plan Task 77 fix round 4) tells a device that its accepted
  `tx.tunerTune` ended without keying because the Power Genius did not go
  to standby for it (it never reported standby within 1.5 s, or was put
-@@ -6130,6 +6206,7 @@ the Core keeps:
+@@ -5868,7 +6120,7 @@ The object has exactly these seventeen keys (a Core from before
+ `radeV2Enabled` sends sixteen, one from before `noiseReduction` fifteen, and
+ one from before `display` fourteen; an
+ app detects each by its presence, as it does `board`'s `transmit`,
+-`rx1Preamp` and `relays`):
++`rx1Preamp`, `rx1PreampReason` and `relays`):
+ 
+ | Key | Holds |
+ | --- | --- |
+@@ -5915,7 +6167,8 @@ app detects each by its presence, as it does `board`'s `transmit`,
+ | `paRatingW` | Its PA rating in watts |
+ | `micJack` | Whether it has a microphone input of its own |
+ | `transmit` | `{power, tunePowerForTxBand, tunePower, micGainDb}`: the transmit controls' ranges on this radio (below) |
+-| `rx1Preamp` | Whether it has the RX applet's RX1 preamp toggle (the dual-ADC boards; `rx1Preamp` true is refused elsewhere) |
++| `rx1Preamp` | Whether it shows the RX applet's RX1 preamp toggle (the dual-ADC boards) |
++| `rx1PreampReason` | Why that toggle is disabled, in operator words, when `rx1Preamp` is true and the radio has no RX1 preamp it can switch (every radio today; `stepAtt`'s `rx1Preamp` true is refused with the same words); `null` otherwise. A Core from before it sends no key, and an app then leaves the toggle disabled |
+ | `relays` | `{rxOutOnTx, ext1OutOnTx, ext2OutOnTx, rxOutOverride}`: the antenna relays it has (below) |
+ | `rx2Attenuator` | `{min, max, step}` in dB for RX2's own input attenuator, 0 to 31 in 1 dB steps on the radios with a second ADC (ANAN-100D, 200D, OrionMKII, 7000D, 8000D, Anvelina Pro3, G2, G2 1K), or `null`. An app draws a slider and writes `stepAtt`'s `rx2AttenuationDb` with `rx2StepAttEnabled` true (`adcAttenuatorVersion` 1) |
+ | `rx2PreampItems` | `[{id, label}]`: RX2's preamp choices where RX2's input has two states instead (the HPSDR's second Mercury: `0dB`, `-20dB`), `id` the `stepAtt` object's `rx2PreampMode`; empty elsewhere |
+@@ -5966,7 +6219,7 @@ Tx`), `null` where the radio has none; `rxOutOverride` is whether it has
+ the RX out override. An ANAN-G2 has Ext 1 and Ext 2 on TX only; a Hermes
+ Lite 2 has none of them.
+ 
+-`noiseReduction`: `{nr1, nr2, nr3, nr4, dfnr, mnr, nnr}`, each a list of
++`noiseReduction`: `{anf, nr1, nr2, nr3, nr4, dfnr, mnr, nnr}`, each a list of
+ the slot's quick controls in the VFO flag's order, from the one table the
+ popups, NNR's controls and a new slice's values read (`ControlRanges.h`),
+ so they cannot differ. It is the same on every radio. Each entry names the
+@@ -5982,11 +6235,16 @@ the control's `label`, and by `kind`:
+ - `choice`: `options: [{id, label}]`, `id` the property's value; `default`
+   the default `id`; `reset` the `id` Reset restores, or `null`.
+ 
+-The Core refuses none of the NR1 to NR4, DFNR and MNR values; NNR's values
++`anf` is the automatic notch, not a noise reduction slot: the desktop has its
++controls on Setup > DSP > NR/ANF, not in a VFO flag popup, and its properties
++need `anfTuningVersion` 1 (section 6.3). A Core before that has no `anf` key.
++
++The Core refuses none of the ANF, NR1 to NR4, DFNR and MNR values; NNR's values
+ outside their range are refused.
+ 
+ | Slot | Controls |
+ | --- | --- |
++| `anf` | Taps 1 to 1024 (64), Delay 1 to 1023 (16), Gain 1 to 1000 x 1e-6 (100), Leak 1 to 1000 x 1e-3 (100): Thetis's ANF spinboxes and conversion; Position Pre-AGC or Post-AGC (Pre-AGC) |
+ | `nr1` | Taps 1 to 1024 (64), Delay 1 to 1023 (16), Gain 1 to 1000 x 1e-6 (100), Leak 1 to 1000 x 1e-3 (100): Thetis's NR spinboxes and conversion; Position Pre-AGC or Post-AGC (Post-AGC) |
+ | `nr2` | Gain Method Linear, Log, Gamma, Trained (Gamma); NPE Method OSMS, MMSE, NSTAT (OSMS); AE Filter (on); Noise post proc (off); Factor 0 to 100 in 0.1 steps (15); Rate 0 to 100 in 0.1 steps (5) |
+ | `nr3` | Position (Post-AGC); Use fixed gain for input samples (on) |
+@@ -6130,6 +6388,7 @@ the Core keeps:
  | --- | --- | --- |
  | `spots` | 500 | One spot the Core holds (its SpotModel: the station sources' spots, and FreeDV Reporter's once the Core runs it), `id` its index: `timeUtc` (string, ISO 8601 UTC), `frequencyHz` (number, whole Hz), `call`, `mode`, `source` (the source's label: `Cluster`, `RBN`, `POTA`, `PSK`, `FreeDV`), `spotter`, `comment` (strings), `band` (number, the Band as the catalogue's `bands` numbers it: 11 for GEN, 27 for 2 m; a peer without `band2mVersion` 1 reads 11 for 2 m, section 6.1), `dxccColour` (string, `#rrggbb`, empty when the Core does not colour it) and `dxccPriority` (number: 4 a new DXCC entity, 3 a new band, 2 a new mode, 1 worked before, 0 not known or colouring off); `bearingDeg` (number, the short-path great-circle bearing in degrees from the Core's grid square to the spot's cty.dat position, 0 to under 360 to one decimal, -1 when not known: no grid square, one that cannot be read, or a call cty.dat cannot place; never 0 for not known; sent by a Core of this build whatever the window advertises, and read by a window only when the Core advertises `remoteRotorControlVersion` 1, docs/architecture/2026-10-07-remote-rotor-control-v1.md); with `recordStreamVersion` 2, `resolvedMode` (number, the slice's `dspMode` value 0 to 13 a click on the spot selects, as the desktop resolves it: `CWU` 4 or `CWL` 3 for CW by the 10 MHz rule, `USB` 1, `LSB` 0, `DIGU` 7, `DIGL` 9, `AM` 6, `SAM` 10, `FM` 5 (NFM too), `RADE_U` 12 or `RADE_L` 13 for a FreeDV spot; absent when the resolver has none: the spot or its comment names a mode it does not map, or names none and the spot is below 1.8 MHz or in a band's digital segment, whose inferred `DIGU` the resolver's table does not map) |
  | `spotConsole:<source>` | 200 | One console line of a station source (`dxCluster`, `rbn`, `pota`, `pskReporter`, and with `stationFreedvVersion` 1 `freedvReporter`), `id` a rising number: `line` (string). A command typed from any device shows as `> <command>` |
@@ -441,7 +721,13 @@ index 19c0536c6..98f47173d 100644
  | `freedvStations` | 1000 | With `stationFreedvVersion` 1: one station FreeDV Reporter lists, as the Core hears it, `id` its FreeDV Reporter session id: the FreeDV Reporter dialog's 14 columns, `callsign`, `gridSquare` (strings), `distanceKm` and `headingDeg` (numbers, from the Core's own grid square; 0 with `headingCardinal` empty while either grid square is not known), `headingCardinal` (string, `N` to `NNW`), `version` (string), `frequencyHz` (number, whole Hz, 0 not known), `txMode` (string), `status` (string: `Active`, `TX` or `RX Only`), `userMessage` (string), `lastTxUtc` (string, ISO 8601 UTC, empty when never), `lastRxCallsign`, `lastRxMode` (strings), `snrDb` (number, -99 not known) and `lastUpdateUtc` (string, ISO 8601 UTC, empty when not known); then `transmitting` (boolean), `receivingFrom` (string: whom its latest receive report heard, the last callsign it named, while that report stands; empty once a frequency change clears it), `messageChangedAtMs` (number, the Core's clock in ms since the epoch when `userMessage` last changed, 0 never) and `lastRxUtc` (string, ISO 8601 UTC, when its latest receive report came, empty when none stands); with `stationFreedvVersion` 2, `band` (number, the Band as the `spots` record numbers it: 0 160 m, 1 80 m, 2 60 m, 3 40 m, 4 30 m, 5 20 m, 6 17 m, 7 15 m, 8 12 m, 9 10 m, 10 6 m, 11 GEN for a frequency outside those bands, 12 WWV within 5 kHz of 2.5, 5, 10, 15, 20 or 25 MHz, 27 2 m (144 to 148 MHz; a peer without `band2mVersion` 1 reads 11, section 6.1); each band's edges belong to it; absent while `frequencyHz` is 0). The list starts again (a reset) each time the Core's connection to FreeDV Reporter connects or ends |
  | `coreLog` | 200 | With `supportBundleVersion` 1: one line of the Core's log as its log file has it (`[HH:mm:ss.zzz] INF: text`, addresses already shortened), `id` its number in the Core's log (rising): `line` (string). Keys, tokens and pairing codes are removed as the support bundle removes them. The Core reads its log every 250 ms while a peer follows the stream, and only then; its first backlog is the newest lines at the first subscribe |
  | `txCfcCompression` | 1 | With `txReadingsVersion` 1: the CFC display, one record, `id` `"0"`, replaced each time the Core reads new data: `atMs` (number, when the Core read it, in milliseconds on its own monotonic clock) and `binsDbTenths` (string: the 1025 values of the CFC compression display, each rounded to a tenth of a dB, as little-endian int16 tenths, in base64). Bin `i` is `i * 48000 / 1024` Hz; a chart draws the bins over its own frequency range as the local CFC dialog does (Thetis's frmCFCConfig `timerTick`: `binsPerHz` = 1025 / 48000). The Core reads the display every 50 ms, Thetis's interval, only while at least one peer subscribes and its radio is on the air with CFC on, and sends a record only when WDSP says new data is ready |
-@@ -6257,6 +6334,11 @@ computer, never sent). `classifySettingsKey` (`SettingsScope.cpp`) decides:
+@@ -6252,11 +6511,17 @@ computer, never sent). `classifySettingsKey` (`SettingsScope.cpp`) decides:
+ | 1. exact key (exception) | `FreeDvReporter/DistanceMiles` | operatorLocal |
+ | 1. exact key (exception) | `FreeDvReporter/DirectionAsCardinal` | operatorLocal |
+ | 1. exact key (exception) | `FreeDvReporter/FrequencyAsKhz` | operatorLocal |
++| 1. exact key (exception) | `FreeDvSpotsOnPanadapter` | operatorLocal |
+ | 1. exact key (exception) | `Roundtable/EarlierTurnsShown` | operatorLocal |
+ | 1. exact key (exception) | `Roundtable/PanelOpensOn` | operatorLocal |
  | 1. exact key (exception) | `Roundtable/SignalFormat` | operatorLocal |
  | 1. exact key (exception) | `Roundtable/FirstRunSeen` | operatorLocal |
  | 1. exact key (exception) | `Roundtable/WindowGeometry` | operatorLocal |
@@ -453,7 +739,7 @@ index 19c0536c6..98f47173d 100644
  | 2. prefix | `hardware/` | station |
  | 2. prefix | `Slice` | station |
  | 2. prefix | `Vfo` | station |
-@@ -6277,6 +6359,8 @@ computer, never sent). `classifySettingsKey` (`SettingsScope.cpp`) decides:
+@@ -6277,6 +6542,8 @@ computer, never sent). `classifySettingsKey` (`SettingsScope.cpp`) decides:
  | 2. prefix | `Snb` | station |
  | 2. prefix | `Rade` | station |
  | 2. prefix | `filters/` | station |
@@ -462,7 +748,7 @@ index 19c0536c6..98f47173d 100644
  | 2. prefix | `DisplayGridMax_` | station |
  | 2. prefix | `DisplayGridMin_` | station |
  | 2. prefix | `Tci` | operatorLocal |
-@@ -6284,6 +6368,7 @@ computer, never sent). `classifySettingsKey` (`SettingsScope.cpp`) decides:
+@@ -6284,6 +6551,7 @@ computer, never sent). `classifySettingsKey` (`SettingsScope.cpp`) decides:
  | 2. prefix | `ConnectionTargets/` | operatorLocal |
  | 2. prefix | `RemoteVax/` | operatorLocal |
  | 2. prefix | `RemoteRigctld/` | operatorLocal |
@@ -470,7 +756,7 @@ index 19c0536c6..98f47173d 100644
  | 2. prefix | `SpotCollector` | operatorLocal |
  | 2. prefix | `Wsjtx` | operatorLocal |
  | 3. whole key | `DisplayFftSize` | station |
-@@ -6328,6 +6413,7 @@ computer, never sent). `classifySettingsKey` (`SettingsScope.cpp`) decides:
+@@ -6328,6 +6596,7 @@ computer, never sent). `classifySettingsKey` (`SettingsScope.cpp`) decides:
  | 3. whole key | `MultimeterDelayMs` | station |
  | 3. whole key | `NetworkWatchdogEnabled` | station |
  | 3. whole key | `LimitFiltersToSidebands` | station |
@@ -478,7 +764,20 @@ index 19c0536c6..98f47173d 100644
  | 3. whole key | `MoxTimeOutEnabled` | station |
  | 3. whole key | `MoxTimeOutSeconds` | station |
  | 3. whole key | `PingTimeOutEnabled` | station |
-@@ -6679,7 +6765,7 @@ letter, controllerDeviceId}`) in its `values` (section 7.5).
+@@ -6464,7 +6733,11 @@ keys, `hardware/<mac>/pa/...` (the PA profiles: the profile list
+ `pa/profile/_names`, each profile `pa/profile/<name>`, and the active
+ profile `pa/profile/active`) and `hardware/<mac>/paCalibration/...` (the
+ PA forward-power table, `boardClass` and `calPoint1` to `calPoint10`),
+-from a peer at agreed minor 11. A taken key, or its removal, applies to
++from a peer at agreed minor 11. The watt meter corrections beside that table,
++`hardware/<mac>/paCalibration/bandCorrection/<band>` (`160m` to `6m`, 0.50 to
++2.00) and `bandCorrection/StartingValues` (`True`: a band with no value has
++the radio's starting one; `False`: 1.00), change only the meter, so one the
++Core takes applies at once, on the air too. A taken key, or its removal, applies to
+ the Core's PA profiles or calibration at once, and a window reloads its
+ copies of both when those keys change. At `transmitSettingsVersion` 8 the
+ same off-air rule holds for Hardware Config's OC transmit pins,
+@@ -6679,7 +6952,7 @@ letter, controllerDeviceId}`) in its `values` (section 7.5).
  | `recordings.rename` | `id` utf8, `name` utf8 | `recordingsVersion` | 1 | 11 |
  | `recordings.delete` | `ids` utf8 | `recordingsVersion` | 1 | 11 |
  | `recordings.export` | `id` utf8, `offset` i64 | `recordingsVersion` | 1 | 11 |
@@ -487,7 +786,7 @@ index 19c0536c6..98f47173d 100644
  | `voiceKeyer.send` | `n` i64 | `recordingsVersion` | 3 | 11 |
  | `voiceKeyer.stop` | none | `recordingsVersion` | 3 | 11 |
  | `voiceKeyer.beginImport` | `n` i64, `name` utf8, `size` i64, `imported` bool (optional) | `recordingsVersion` | 3 | 11 |
-@@ -6718,6 +6804,7 @@ letter, controllerDeviceId}`) in its `values` (section 7.5).
+@@ -6718,6 +6991,7 @@ letter, controllerDeviceId}`) in its `values` (section 7.5).
  | `rfkit.operate` | none | `accessoryTxVersion` | 1 | 11 |
  | `rfkit.standby` | none | `accessoryTxVersion` | 1 | 11 |
  | `rfkit.antenna` | `port` i64 | `accessoryTxVersion` | 1 | 11 |
@@ -495,15 +794,18 @@ index 19c0536c6..98f47173d 100644
  | `setStationTci` | `enabled` bool, `port` i64 | `stationTciVersion` | 1 | 11 |
  | `setStationTciOptions` | `emulateExpertSdr3` bool, `emulateSunSdr2Pro` bool, `cwluBecomesCw` bool, `sendInitialState` bool | `stationTciVersion` | 2 | 11 |
  | `disconnectStationTciClient` | `id` utf8 | `stationTciVersion` | 2 | 11 |
-@@ -6781,6 +6868,7 @@ letter, controllerDeviceId}`) in its `values` (section 7.5).
+@@ -6781,6 +7055,10 @@ letter, controllerDeviceId}`) in its `values` (section 7.5).
  | `resetLevelCalibration` | none | `radioHardwareVersion` | 12 | 11 |
  | `startLevelCalibration` | `levelDbm` f64, `frequencyHz` f64, `sliceId` i64 | `radioHardwareVersion` | 12 | 11 |
  | `cancelLevelCalibration` | none | `radioHardwareVersion` | 12 | 11 |
++| `startPaGainCalibration` | `bands` utf8 | `paGainCalibrationVersion` | 1 | 11 |
++| `paGainCalibration` | `action` utf8 | `paGainCalibrationVersion` | 1 | 11 |
++| `setPowerLimit` | `slider` utf8, `band` utf8, `watts` i64 | `powerLimitsVersion` | 1 | 11 |
 +| `zeroBeat` | `sliceId` i64 | `zeroBeatVersion` | 1 | 11 |
  | `dsp.filterResponse` | `sliceId` i64, `highResolution` bool | `dspInfoVersion` | 1 | 11 |
  | `records.subscribe` | `stream` utf8, `backlog` i64 | `recordStreamVersion` | 1 | 11 |
  | `records.unsubscribe` | `stream` utf8 | `recordStreamVersion` | 1 | 11 |
-@@ -6838,6 +6926,7 @@ letter, controllerDeviceId}`) in its `values` (section 7.5).
+@@ -6838,6 +7116,7 @@ letter, controllerDeviceId}`) in its `values` (section 7.5).
  | `confirm.cancel` | `id` i64 | `sessionHolderVersion` | 1 | 11 |
  | `notice.takeBack` | `id` i64 | `sessionHolderVersion` | 1 | 11 |
  | `session.pathTicket` | none | `controlSwitchVersion` | 1 | 11 |
@@ -511,7 +813,7 @@ index 19c0536c6..98f47173d 100644
  | `diversity.setTarget` | `enabled` bool, `stateRevision` i64, `sourceSliceId` i64, `sourceIncarnation` i64, `sourceControlRevision` i64, `targetSliceId` i64, `targetIncarnation` i64, `targetControlRevision` i64 | `diversityControlVersion` | 1 | 11 |
  | `slice.listen` | `sliceId` i64, `incarnation` i64 | `sliceAccessVersion` | 1 | 11 |
  | `slice.stopListening` | `sliceId` i64, `incarnation` i64 | `sliceAccessVersion` | 1 | 11 |
-@@ -6847,6 +6936,10 @@ letter, controllerDeviceId}`) in its `values` (section 7.5).
+@@ -6847,6 +7126,12 @@ letter, controllerDeviceId}`) in its `values` (section 7.5).
  | `station.settingsExport.begin` | none | `settingsBackupVersion` | 1 | 11 |
  | `station.settingsExport.read` | `transferId` utf8, `offset` i64 | `settingsBackupVersion` | 1 | 11 |
  | `station.settingsExport.cancel` | `transferId` utf8 | `settingsBackupVersion` | 1 | 11 |
@@ -519,10 +821,12 @@ index 19c0536c6..98f47173d 100644
 +| `audioTools.read` | `channel` i64, `flags` i64 | `audioToolsVersion` | 1 | 11 |
 +| `audioTools.resetGuards` | `token` utf8 | `audioToolsVersion` | 1 | 11 |
 +| `usbBcd.adapter` | `request` utf8 | `usbBcdVersion` | 1 | 11 |
++| `waveNode.meter` | `request` utf8 | `waveNodeUsbVersion` | 1 | 11 |
++| `hfAuto.control` | `request` utf8 | `hfAutoControlVersion` | 1 | 11 |
  
  <!-- /surface -->
  
-@@ -7145,7 +7238,8 @@ These command groups need a sentence beyond the table:
+@@ -7145,7 +7430,8 @@ These command groups need a sentence beyond the table:
    `recordings.setSettings` takes any of the document's settings names, and
    from version 4 the recorder's `dsrEnabled`, `dsrDisk` (a disk's `root`
    from `disks`, "" for the Core's own; an SD card is taken, and the recorder
@@ -532,10 +836,66 @@ index 19c0536c6..98f47173d 100644
    Refusals: "Update this app to use recordings on this Core." without the
    feature, "The request for recordings was not understood." for a missing or
    wrong argument, "That slice is not open.", "That recording is no longer
-@@ -7411,6 +7505,26 @@ These command groups need a sentence beyond the table:
+@@ -7411,6 +7697,82 @@ These command groups need a sentence beyond the table:
    and puts the receiver back; it is taken from any window and is accepted
    when nothing runs. "The Core could not read this request." answers
    arguments either verb does not take.
++- **PA gain calibration** (`paGainCalibrationVersion` 1).
++  `startPaGainCalibration` (`bands` utf8, the bands in order, such as
++  "160m,80m") starts the Core's calibration as the device that sent it;
++  `paGainCalibration` (`action` utf8: `go`, `skip`, `stop`, `keep` or
++  `revert`) answers its prompts. The Core keys TUNE itself, on a `go` only,
++  and every key is that device's: it needs the device's transmit permission,
++  follows the transmit holder's rules, and a refusal is the one a `tx.tune`
++  would get. The start is refused on a radio the calibration does not cover,
++  while the radio is on the air, and while a run is going on. Answers are
++  taken only from the session that started the run ("Another device is
++  running the PA gain calibration."), and the Core's own window may stop any
++  run. For the whole run, at a prompt too, the client sends `tx.keepalive` as
++  it does while keyed. When none arrives for 3 seconds, or the link closes,
++  the Core unkeys, puts the radio back, returns to the profile that was
++  active before and ends the run; the new profile stays in the list. The run
++  also ends when the device's transmit permission goes, when another device
++  takes transmit, on Stop All TX, and on any key press, which keys nothing.
++  `radio`'s `paGainCalibration` (utf8, outbound only, only for a peer that
++  declared the feature) is the run's state as compact JSON, empty before the
++  first run. "The Core could not read this request." answers arguments
++  either verb does not take.
++- **Power limits** (`powerLimitsVersion` 1). `setPowerLimit` (`slider`
++  utf8, `rfPower` or `tune`; `band` utf8, the band's key as in
++  `powerByBandJson`; `watts` i64, 0 to 100, 100 for no limit) sets one band's
++  limit on the Core, which saves it and holds its drive to it at once when
++  that is the transmit band. It follows the rules of `setTunePowerForTxBand`:
++  while another device holds transmit it is refused, and on the air it is
++  taken from a peer that may change transmit settings. It keys nothing.
++  "Choose a power limit from 0 to 100." answers another value. A `tune` limit
++  is refused while the PA gain calibration runs ("PA gain calibration is
++  running. Set the Tune limit when it has finished."), because the
++  calibration puts the limits it lifted back when it ends. "The Core could
++  not read this request." answers arguments the verb does not take.
++- **WaveNode meter** (`waveNodeUsbVersion` 1). `waveNode.meter` (`request`
++  utf8, compact JSON) picks or looks at the WaveNode on the Core's USB port:
++  `{"action":"read"}`, `{"action":"scan"}` (look again for meters) or
++  `{"action":"select","device":"<serial number>"}` (empty: off). The Core
++  keeps the choice. The result's `meter` (utf8) is
++  `{"device":...,"devices":[...],"status":"..."}`, the status in words for
++  the operator. Only a paired device may send it, at any time: the meter is
++  only ever read, never written to, so nothing here waits for transmit. A
++  refusal says "The WaveNode meter is unavailable on this Core.".
++- **HF-Auto buttons** (`hfAutoControlVersion` 1). `hfAuto.control`
++  (`request` utf8, compact JSON) works the tuner on the Core's serial port:
++  `{"action":"read"}`, `{"action":"allow","on":true}` (the operator's Allow
++  control, kept by the Core for that port), `{"action":"follow","on":true}`
++  (Follow my transmit frequency, kept by the Core) or
++  `{"action":"send","command":"auto"}`, where `command` is `auto`, `bypass`,
++  `antenna1`, `antenna2`, `antenna3` or `frequency`. The result's `tuner`
++  (utf8) is `{"allowed":...,"following":...,"refusal":"...",
++  "frequencyRefusal":"...","status":"..."}`: why the buttons cannot be used
++  now (empty when they can), the same for the frequency button, and what the
++  last command is waiting for. Only a paired device may send it. The Core
++  sends nothing to the tuner while its radio is on the air, whatever is asked,
++  and what the tuner then did is read with `hfAuto.read`. A refusal says "The
++  Core's tuner cannot be controlled now.".
 +- **Zero beat** (`zeroBeatVersion` 1). `zeroBeat` (`sliceId` i64, the slice,
 +  -1 for the Core's active slice) runs Thetis's `btnZeroBeat_Click`
 +  (console.cs:36095-36182 [v2.10.3.15]) on the Core: it takes one spectrum
@@ -1859,6 +2219,21 @@ index d38958baa..09650e6c0 100644
  
  Authoritative movable Diversity contract, agreed 2026-10-01.
  
+diff --git a/docs/architecture/pa-calibration-hotfix.md b/docs/architecture/pa-calibration-hotfix.md
+index a074795dc..3d14b59b6 100644
+--- a/docs/architecture/pa-calibration-hotfix.md
++++ b/docs/architecture/pa-calibration-hotfix.md
+@@ -375,8 +375,8 @@ pages instead of two.
+ | `btnCopyPAProfile` | `m_btnCopy` (QPushButton) | ✅ Phase 6 |
+ | `btnDeletePAProfile` | `m_btnDelete` (QPushButton) | ✅ Phase 6 |
+ | `btnResetPAProfile` (Reset Defaults) | `m_btnReset` (QPushButton) | ✅ Phase 6 |
+-| `chkAutoPACalibrate` | `m_autoCalibrateCheck` (QCheckBox) | ✅ Phase 6 |
+-| `panelAutoPACalibrate` (sweep config) | `m_autoCalPanel` (QGroupBox: target W spinbox + status label + progress bar + cancel button) | ⚠️ Partial (Phase 7) — 4 of 17 sub-controls ported; per-band selectors, all-vs-selected radio pair, ANAN bypass, explicit Calibrate trigger deferred to F1. |
++| `chkAutoPACalibrate` | none: the panel below is always shown where calibration is allowed | Replaced (2026-12-08) |
++| `panelAutoPACalibrate` + `btnPAGainCalibration` | `m_calPanel` (QGroupBox: per-band ticks, Start, Go / Skip / Stop, prompt, progress line, keep or revert, per-band results), driving `PaGainCalibrationService` on the Core | ✅ F1 done (2026-12-08). The Phase 7 passive sweep is removed. Thetis `CalibratePAGain` (console.cs:10241 [v2.10.3.15]) is ported as `PaGainCalibrationRun`: TUNE is keyed band by band, from low to high power. The 10 W to 90 W drive steps below the band's Max Power come first, then Max Power after a second Go. Each reading is repeated with a corrected drive until it is within tolerance; the base gain and the adjust cells are calculated when the band is done. Not ported: the all-vs-selected radio pair (ticks replace it) and the ANAN bypass. Disabled with the reason on the HL2, the ANAN-G2E and a radio with no PA power reading. A remote window with transmit permission runs it on the Core (2026-12-25). |
+ 
+ NereusSDR-spin densification: Thetis ships only the row for the
+ currently-selected band via `panelAdjustGain`. NereusSDR exposes the
 diff --git a/docs/architecture/wdsp220-verification/pi4-cw-live.csv b/docs/architecture/wdsp220-verification/pi4-cw-live.csv
 new file mode 100644
 index 000000000..d5a016258
@@ -3309,16 +3684,20 @@ index 000000000..1e9c6fca6
 +* Exit 7 preserves the JSON when the panel or model follows a wrong room,
 +  final history is incomplete, no audio block ran, or any block failed.
 diff --git a/docs/development/project-status.md b/docs/development/project-status.md
-index 493a97760..410914195 100644
+index 493a97760..9130bbcc0 100644
 --- a/docs/development/project-status.md
 +++ b/docs/development/project-status.md
-@@ -7,6 +7,12 @@ verbatim from `CLAUDE.md` as of commit 86a1b20d6.
+@@ -7,6 +7,16 @@ verbatim from `CLAUDE.md` as of commit 86a1b20d6.
  
  ## Current status
  
 +The desktop and Core are at **2026.12.2**. See the
 +[release summary](../MASTER-PLAN.md), [upgrade checklist](../guides/upgrading-to-2026.12.2.md)
 +and [release notes](../../CHANGELOG.md). iPhone and iPad builds ship separately.
++
++2026.12.3 is being prepared and is not released. See its
++[upgrade checklist](../guides/upgrading-to-2026.12.3.md) and the unreleased
++part of the [release notes](../../CHANGELOG.md).
 +
 +## Historical status before 2026.12.0
 +
@@ -3733,8 +4112,180 @@ index 000000000..8ecc9e716
 +meters visible, choose **Group applets into tabs**. Give related applets
 +the same **Tab group** name and choose **Apply**. See
 +[desktop layout](../manual/10-customize.md#fit-a-dock-and-group-applets).
+diff --git a/docs/guides/upgrading-to-2026.12.3.md b/docs/guides/upgrading-to-2026.12.3.md
+new file mode 100644
+index 000000000..bd4b8def4
+--- /dev/null
++++ b/docs/guides/upgrading-to-2026.12.3.md
+@@ -0,0 +1,129 @@
++# Upgrading to NereusSDR 2026.12.3
++
++Use this checklist when moving from 2026.12.2. If you are coming from an
++older release, first review the [2026.12.2 upgrade guide](upgrading-to-2026.12.2.md)
++and the ones it links to.
++
++## Update while the radio is idle
++
++1. Close the console normally. Back up your settings and microphone
++   profiles, including the settings on a separate Core.
++2. Update the desktop and Core together. Reconnect and check both versions.
++   The iPhone and iPad app updates separately through TestFlight.
++3. Run through the transmit checks below before your first contact.
++
++A window connected to a Core that has not been updated grays out the new
++settings it cannot use there, such as ANF tuning, the CW peak filter's type,
++bandwidth and gain, watt meter correction and PA gain calibration.
++
++## Check your VAX transmit level
++
++The **TX** slider on the **VAX** applet now sets the level of the audio you
++transmit from VAX. It did nothing before. **If yours was saved below 100%,
++you will see less drive after this update.** Raise the slider to get it back.
++Look at it before your first digital transmission.
++
++## Listen to your noise gate
++
++**DEXP** now lowers the background noise you transmit between words. Before,
++it only moved its meter. If it was left on, what you send changes with this
++update, and your voice goes out about 62 ms later at the standard **Look
++Ahead** setting. The end of a short final word may not be sent if you unkey
++at once. DIGU, DIGL, DRM and RADE are not gated. **Audio from a digital
++program sent in USB or LSB is gated too.** For FT8 and other digital
++programs, use DIGU or DIGL, or turn DEXP off. Turn it off to transmit as
++before. See
++[voice processing](../manual/14-voice-profiles.md#use-proc-leveler-and-alc).
++
++## Expect a different CW peak filter
++
++With **APF** on, the filter now starts as **Gaussian** at **150 Hz**. It is
++about as wide as before, but signals more than 100 Hz from the center drop
++much more. To hear more of the signals around you, choose **Double Pole** as
++the **Type**, in **Setup > DSP > CW** or in the VFO flag's DSP tab. See
++[APF for CW reception](../manual/13-receiver-dsp.md#apf-for-cw-reception).
++
++In CWL and CWU, the filter passband pane and Filter Display are now drawn
++around your dial frequency, as the panadapter is.
++
++## Expect lower watts on an Anvelina's low bands
++
++The Anvelina PRO III reads high on the low bands. NereusSDR now multiplies
++the watts it shows by 0.91 on 160 m, 0.92 on 80 m and 0.96 on 40 m. The power
++you transmit and SWR do not change. If you had changed the calibration points
++on the **Watt Meter** page yourself, every band stays at 1.00. See
++[watt meter correction](../manual/17-hardware-antennas-calibration.md#correct-the-watt-meter-band-by-band).
++
++## Check your PA gain table
++
++The **Auto-Calibrate** box on **Setup > PA > PA Gain** is gone. While it was
++ticked, it saved any forward power reading into the table. If you ever ticked
++it, check your table. **Reset Defaults** brings back the factory values.
++**Max W** and **Use Max** on the same page are now grayed out. They never
++limited power, and your saved values are kept.
++
++The page can now
++[calibrate PA gain into a dummy load](../manual/17-hardware-antennas-calibration.md#calibrate-pa-gain-into-a-dummy-load).
++It transmits by itself, so read that section before you press **Start**.
++
++## Receive and noise reduction
++
++- **NNR** now has four choices: Voice Standard, Voice Premium, CW Standard
++  and CW Premium. Your earlier choice carries over, in CW too. From then on
++  each receiver remembers one choice for CW and one for the other modes. See
++  [choosing a model](../manual/13-receiver-dsp.md#choose-voice-or-cw-noise-reduction).
++- On a Raspberry Pi 4 Core, **CW Premium** has very little headroom. In our
++  tests with one receiver we saw occasional dropouts. If an amber warning
++  appears, choose **Use Standard** or turn NNR off.
++- **ANF** has its own settings for each receiver. They start where ANF has
++  always run, so it sounds the same until you change one.
++- With Extended View on, when **B** switches to a narrower band the old
++  display width no longer briefly bypasses the Alex filter.
++
++## Connecting and hardware
++
++- Radio lists show the model you chose, or the one the radio reports. A radio
++  you added by address and the same radio found on the network are now one
++  row.
++- A radio added by address with **Model** on auto-detect is asked what it is
++  before the first connection. If an old entry still shows Hermes Lite and it
++  is not one, edit it and choose the right model.
++- If your radio is still starting up when NereusSDR opens, auto-connect now
++  keeps trying for 60 seconds. **Stop waiting** ends it.
++- On the ANAN-7000DLE, ANAN-8000DLE and Anvelina PRO III, the **RX1 preamp**
++  checkbox is grayed out. It switched RX2's input. Use the step attenuator for
++  RX1.
++- A Hermes Lite 2 with the **N2ADR** filter off now keeps the output pins you
++  set yourself.
++
++## Containers
++
++The text item that shows a reading is now called **Text readout**. Use
++**Text** or **Text box** for words of your own, and **Edit text** to change
++them.
++
++## Not yet tried on real hardware
++
++These passed their software tests, but at the time of writing nobody had
++tried them on the equipment they are meant for. Treat the first use as a
++test.
++
++- **PA gain calibration** has run only against a simulated radio. No real
++  radio has been keyed by it. Use a dummy load, watch your own wattmeter and
++  be ready to press **Stop**.
++- **The VAX TX slider and the noise gate** have not been tried on a radio or
++  by ear. The gate has also not been tried with a remote microphone, VAX or a
++  recording.
++- **ANF settings and the CW peak filter** have not been tried on a radio or
++  by ear.
++- **The new key, controller, deck and CAT actions** have not been tried with
++  a radio, controller, deck or CAT program.
++- **Watt meter correction** has not been tried on a radio by us. The values
++  are Yurij's (EU2AV).
++- **Waiting for a radio that is starting up**, and asking a typed-in radio
++  what it is, have been tried only against a simulated radio, and not against
++  a Protocol 2 one.
++- **macOS and Linux:** the new screens had been tried only on Windows.
++
++If transmit audio or power is not what you expect, see
++[troubleshooting](../manual/11-troubleshooting.md#transmit-audio-or-power-is-not-what-you-expect).
+diff --git a/docs/manual/01-desktop-connect.md b/docs/manual/01-desktop-connect.md
+index 3d0c8ad9a..30b0c8eb9 100644
+--- a/docs/manual/01-desktop-connect.md
++++ b/docs/manual/01-desktop-connect.md
+@@ -16,6 +16,10 @@ Before connecting, power the radio and attach it to the network. A local desktop
+ 
+ 1. Open **Radio > Connections…**. This opens the **Connections** picker. In a normal local window, its **This computer's Core** row means that the local Core is selected as the operating context; it is not itself a radio. Select a radio under **Radios on this network**. If the list is stale, press **Scan** and wait for discovery to refresh. The window stays usable while it searches. Discovery pauses while a radio connection starts and for about 3 seconds after a connect or disconnect, so the list can fill in a few seconds late. The picker's columns can be resized by dragging their dividers; hover a cell to read its full text.
+ 2. Select the radio row and press **Connect**. If the model or address is not discovered, use **Add Radio…**, enter the radio address and model requested by the editor, save it, then select the saved row and connect. Check the address and model against the radio/Core information you have; a saved row is only a target record, not proof that the endpoint is reachable.
++
++   You can leave **Model:** on **Auto-detect**. If the radio is off when you save it, NereusSDR asks it what it is before the first connection, both from **Connect** and at startup. If the radio does not answer, a message says so: turn it on and try again, or use **Edit…** to choose its model. An entry saved this way by an earlier version, and shown as a Hermes Lite, is put right the same way. If an old entry still shows Hermes Lite and the radio is not one, edit it and choose the right model.
++
++   The list shows the model you chose, or the one the radio reports, rather than the name of its board, and **Connected as** shows the model NereusSDR treats it as. A radio you added by address and the same radio found on the network appear as one row, with your name and settings.
+ 3. The picker closes by itself once the radio you chose connects. While the attempt is pending, or if it fails, the picker stays open so you can read why. To check the result later, reopen **Radio > Connections…** and read **Current connection**. For a radio on this computer's Core it reads **Connected using this computer's Core**, followed by the radio's IP address and port; it does not show the radio's name, so confirm the radio from the address. Wait for the panadapter trace to update. Open **RX** or select the active VFO's audio controls and unmute a suitable output; a moving spectrum alone confirms data, not that the selected speaker is audible.
+ 
+ Some desktop windows present **Connect to Radio** directly instead of the full picker. In that dialog select a row under **Discovered Radios**, use **↻ Scan** to refresh, or choose **Add Manually...** to enter a target, then press **Connect**. The dialog's own **Connected** state is the readback. Follow the labels actually displayed by the window.
+@@ -215,6 +219,8 @@ it saves the last radio's launch choice; in a dedicated remote window it saves
+ the selected Core target's choice on this computer. It does not start a Core
+ service or change another computer's startup policy.
+ 
++A radio on this computer that is still starting up gets more time. If auto-connect gets no answer, NereusSDR keeps looking for 60 seconds. The title bar reads **Waiting for the radio**, and a notice has **Stop waiting**. **Stop waiting**, **Cancel retry** in **Connections**, **Disconnect** or connecting to something else ends the wait. If another radio answers at the saved address, the wait ends at once with a message.
++
+ If the toggle is disabled, connect/save the target first and reopen the page;
+ the reason distinguishes a missing saved radio from a missing Core target.
+ Check the choice remains set when revisiting the page. On a later application
+diff --git a/docs/manual/02-desktop-window.md b/docs/manual/02-desktop-window.md
+index c65e3222e..3ab6e6eef 100644
+--- a/docs/manual/02-desktop-window.md
++++ b/docs/manual/02-desktop-window.md
+@@ -300,7 +300,7 @@ keying the transmitter or changing station hardware.
+ 
+ The title bar has two volume controls, each a speaker button with a slider and a level readout from 0 to 100.
+ 
+-- **PC** is this computer's speakers. Click the speaker to mute or unmute; drag the slider to set the volume. It is the same control as **Volume** under **This computer** in **File > Settings... > Audio > Outputs**. It does not change the headphones.
++- **PC** is this computer's speakers. Click the speaker to mute or unmute; drag the slider to set the volume. It is the same control as **Volume** under **This computer** in **File > Settings... > Audio > Outputs**. The first time you run NereusSDR it starts at 50; after that it keeps the level you set. It does not change the headphones.
+ - **RADIO** is the radio's own speaker output. It plays the receiving slices, and each slice's AF level and mute still apply. In a window connected to a remote Core it is the speaker at the Core, shared with every window and the phone, and its tooltip reads **Radio speaker at the Core (shared with every window and the phone)**. With no radio connected it is grayed and its tooltip reads **No radio connected**; on a Hermes Lite 2 without the audio add-on board the tooltip adds that it needs the board.
+ 
+ PC mute can silence a correctly configured slice, so check it before changing receiver gain or the Core's DSP. PC also controls this computer's playback in a remote desktop window.
 diff --git a/docs/manual/03-receive.md b/docs/manual/03-receive.md
-index fa82ff1b6..55101efcc 100644
+index fa82ff1b6..bfbdcf49d 100644
 --- a/docs/manual/03-receive.md
 +++ b/docs/manual/03-receive.md
 @@ -36,6 +36,11 @@ offsets, RTTY mark and shift, and AGC-T AUTO.
@@ -3880,6 +4431,15 @@ index fa82ff1b6..55101efcc 100644
  AF and AGC-T solve different problems. If audio is simply too loud, adjust
  AF or output volume. If background noise is being raised between signals,
  review AGC mode and AGC-T while holding AF steady. Changing AF alone cannot
+@@ -262,7 +335,7 @@ The RX applet's input controls can affect the ADC feeding several slices,
+ which makes them different from per-slice AF and AGC. The label may read
+ **ATT**, **S-ATT** or **A-ATT**, depending on stepped and automatic attenuation
+ state. The available range and preamp choices come from the connected radio.
+-A slice using the other ADC can have that ADC's own settings. NereusSDR
++A slice using the other ADC can have that ADC's own settings. On the ANAN-7000DLE, ANAN-8000DLE and Anvelina PRO III the **RX1 preamp** checkbox is grayed out, because the radio has no switchable RX1 preamp; use the step attenuator for RX1. NereusSDR
+ remembers the attenuator and preamp settings and sends them to the radio when
+ it connects, so check them after connecting to a radio you last used at a
+ different station. A desktop Core also keeps the changes that signed-in windows
 @@ -283,7 +356,10 @@ another. Hardware setup and antenna routing are covered separately.
  ## Select noise treatment by the problem
  
@@ -3892,6 +4452,15 @@ index fa82ff1b6..55101efcc 100644
  
  | Control | Implemented purpose and access |
  | --- | --- |
+@@ -294,7 +370,7 @@ NB/NB2, SNB and the automatic notch are separate controls.
+ | **NR4** | Spectral baseline noise reduction. Right-click opens its parameter popup. |
+ | **DFNR** | DeepFilter noise reduction when offered by the Core/build. |
+ | **MNR** | macOS noise reduction when available. |
+-| **NNR** | Neural noise reduction with its settings/model choices. An amber indicator reports measured processing trouble while your selected model keeps running. Open the controls to choose Standard or turn NNR off; an older Core's applied limit is shown separately. |
++| **NNR** | Neural noise reduction with a choice of [Voice or CW models](13-receiver-dsp.md#choose-voice-or-cw-noise-reduction) and its own settings. An amber indicator reports measured processing trouble while your selected model keeps running. Open the controls to choose Standard or turn NNR off; an older Core's applied limit is shown separately. |
+ | **ANF** | Automatic notch filtering for suitable unwanted tones. |
+ | **SNB** | Spectral noise blanker, independently switchable from NB/NB2. Right-click opens NB/SNB setup. |
+ | **APF** | CW audio peak filter, with its frequency adjustment where applicable. |
 diff --git a/docs/manual/04-slices.md b/docs/manual/04-slices.md
 index 53a4dce01..c416f78a8 100644
 --- a/docs/manual/04-slices.md
@@ -3978,6 +4547,33 @@ index 53a4dce01..c416f78a8 100644
  ## Zoom a pan wider than its receiver
  
  On a radio and ADC that offer wideband spectrum, you can zoom a pan out past its receiver's sample rate. The receiver's own span stays in the middle, with wideband spectrum on each side, and the pan shows **WIDE**. While it does, the radio's band-pass filter is bypassed for every receiver on that filter chain, which can let in strong out-of-band signals. A zoomed-out pan keeps its zoom across a reconnect, so the filter stays bypassed until you zoom back in to the receiver's rate or less.
+diff --git a/docs/manual/05-transmit.md b/docs/manual/05-transmit.md
+index 0bbe80e8f..5426cbe4f 100644
+--- a/docs/manual/05-transmit.md
++++ b/docs/manual/05-transmit.md
+@@ -46,6 +46,8 @@ check:
+    remote receiver decodes or sounds. See [Listen to the transmit audio
+    monitor](#listen-to-the-transmit-audio-monitor).
+ 
++Two settings change what you send after the microphone or program. The **TX** slider on the **VAX** applet sets the level of VAX transmit audio; if a digital program makes less power than you expect, check it first. **DEXP**, the noise gate, lowers background noise between words in the voice modes and sends your voice about 62 ms later at its standard setting. See [Voice processing and profiles](14-voice-profiles.md#use-proc-leveler-and-alc).
++
+ ## Select profile, transmit slice, and TX owner
+ 
+ Select the intended mic/TX profile in the TX applet's profile selector. Its profile controls are described in [Voice processing and profiles](14-voice-profiles.md). Profile editing is reached from **File > Profiles > TX Profiles...**, **File > Profiles > Mic Profiles...**, or **File > Settings... > Audio > TX Profile**. Both File profile entries open the same profile editor. **File > Profiles > Import...** and **File > Profiles > Export...** instead open Diagnostics configuration backup/restore (**File > Settings... > Diagnostics > Export / Import**); one TX profile is exported and imported with **Export...** and **Import...** in the profile editor. A profile is also separate from radio-authoritative power, antenna state and transmit ownership.
+@@ -75,11 +77,11 @@ that target.
+ 
+ ## Set drive and read the meters
+ 
+-The TX applet's **RF Power** slider sets transmit drive. **Tune Pwr** stores the transmit band's tune drive. TUNE and 2-Tone each have a selectable drive source; check that source before keying. Their numerical labels are relative drive values unless a supported PA profile is configured with **MAX watts @ 100%**. Do not read either slider as watts by default. Hardware-specific scales differ; Hermes Lite 2 uses fewer drive steps and displays its own dB values. The **Power** page can expose radio/PA limits and controls according to hardware and permissions. Use the station's verified output meter, not the slider number, to establish RF power.
++The TX applet's **RF Power** slider sets transmit drive. **Tune Pwr** stores the transmit band's tune drive. TUNE and 2-Tone each have a selectable drive source; check that source before keying. Their numerical labels are relative drive values unless a supported PA profile is configured with **MAX watts @ 100%**. Do not read either slider as watts by default. Hardware-specific scales differ; Hermes Lite 2 uses fewer drive steps and displays its own dB values. The **Power** page can expose radio/PA limits and controls according to hardware and permissions. Use the station's verified output meter, not the slider number, to establish RF power. If the watts NereusSDR shows disagree with that meter on some bands, set [Watt Meter Correction by Band](17-hardware-antennas-calibration.md#correct-the-watt-meter-band-by-band).
+ 
+ Before a first transmission, move RF and Tune drive to a conservative setting appropriate to the radio, amplifier, and load. Watch forward power and SWR meters during a brief authorized test. A meter with no reading can mean no transmit, a radio/PA without that telemetry, an unavailable feedback path, or an incorrect output route; it is not proof of zero RF. Keep the Tune setting conservative because TUNE produces a continuous single-tone carrier while active.
+ 
+-For a PA-scaled watts workflow, use **File > Settings... > PA > PA Gain** only when a supported PA profile is offered. Follow that page's bands, gain and maximum-watts controls and the displayed calibration readiness. The profile's maximum-watts setting is what permits a drive control to be interpreted on that scale; it is not a power measurement by itself. The [hardware chapter](17-hardware-antennas-calibration.md) covers **Watt Meter**, **PA Values**, and calibration controls. If no supported profile is active, keep describing RF Power and Tune Pwr as drive and use an independent station meter for actual watts.
++For a PA-scaled watts workflow, use **File > Settings... > PA > PA Gain** only when a supported PA profile is offered. Follow that page's bands and gain controls, or [calibrate them into a dummy load](17-hardware-antennas-calibration.md#calibrate-pa-gain-into-a-dummy-load). **Max W** and **Use Max** there are grayed out and do not limit power. The profile's maximum-watts setting is what permits a drive control to be interpreted on that scale; it is not a power measurement by itself. The [hardware chapter](17-hardware-antennas-calibration.md) covers **Watt Meter**, **PA Values**, and calibration controls. If no supported profile is active, keep describing RF Power and Tune Pwr as drive and use an independent station meter for actual watts.
+ 
+ ## Choose the TUNE drive source and transmit attenuation
+ 
 diff --git a/docs/manual/06-iphone-connect.md b/docs/manual/06-iphone-connect.md
 index f266d1df5..bcc0b789a 100644
 --- a/docs/manual/06-iphone-connect.md
@@ -4081,7 +4677,7 @@ index 095702122..0553c4832 100644
  | **FreeDV Reporter** | [Reporter station list and RADE operation](15-rade-freedv.md). Core station service. |
  | **TX Equalizer** | [Voice processing and profiles](14-voice-profiles.md). Core transmitter; changing it is not personal receive tone adjustment. |
 diff --git a/docs/manual/09-tools.md b/docs/manual/09-tools.md
-index 8392c98ed..6da3439c8 100644
+index 8392c98ed..cfebc341d 100644
 --- a/docs/manual/09-tools.md
 +++ b/docs/manual/09-tools.md
 @@ -4,6 +4,11 @@ This chapter covers the audio paths and network controls used by digital-mode pr
@@ -4096,7 +4692,12 @@ index 8392c98ed..6da3439c8 100644
  ## Route receive audio through VAX
  
  ### Desktop setup
-@@ -17,6 +22,8 @@ Start with a connected radio and an active slice tuned to the signal you want to
+@@ -13,10 +18,12 @@ Start with a connected radio and an active slice tuned to the signal you want to
+ 1. Turn **On** on. The channel becomes available as an audio input to consumer applications. To route a receiver, select its VFO and use the VFO's **VAX** tab/channel selector to assign the desired VAX channel. The VAX applet's slice-letter tag confirms which receiver is assigned. Use distinct channels if you need separate receiver feeds.
+ 2. Use **Rename…** to give the channel a recognizable name if your operating system or decoder lists several similar NereusSDR devices. Use **Copy name** when you need the exact device name to paste into another program (on Linux it copies the PipeWire node name). This name does not change the slice being routed.
+ 3. Read **Format** and **Used by:** as status, not selection controls. The operating system exposes the VAX source when the channel is on; choose the matching NereusSDR VAX source in the external digital program.
+-4. Show the **VAX** applet from the desktop applet/container controls (**Tools > VAX Audio...** opens **File > Settings... > Audio > Digital modes**, not the applet). The VAX row is labeled by channel number and assigned slice letter. The applet also lists channel device and contributing slices, with RX level, meter and mute; its transmit row, labeled **TX:**, shows the transmit slice and TX level/meter. RX mute suppresses only that VAX channel for apps, not the speaker. TX gain controls the VAX transmit level and may be disabled when transmit settings are not permitted. Its level control changes the level delivered to that virtual output; **Mute** suppresses only that VAX tap and does not mute the normal speaker output. Unmute and confirm activity on the row while a signal is present.
++4. Show the **VAX** applet from the desktop applet/container controls (**Tools > VAX Audio...** opens **File > Settings... > Audio > Digital modes**, not the applet). The VAX row is labeled by channel number and assigned slice letter. The applet also lists channel device and contributing slices, with RX level, meter and mute; its transmit row, labeled **TX:**, shows the transmit slice and TX level/meter. RX mute suppresses only that VAX channel for apps, not the speaker. **TX** gain sets the level of the audio you transmit from VAX, and may be disabled when transmit settings are not permitted. Turning it down lowers your drive on VAX, so check it first if a digital program makes less power than you expect. In a window connected to a remote Core it sets the level of this computer's VAX audio before it goes to the Core. Its level control changes the level delivered to that virtual output; **Mute** suppresses only that VAX tap and does not mute the normal speaker output. Unmute and confirm activity on the row while a signal is present.
  
  The desktop page configures VAX sources on this computer, including when the receiver stream arrives from a remote Core. On Windows the cable you pick is the operating-system device; on Mac and Linux NereusSDR makes it. If a channel is enabled but the program receives silence, verify in order: the channel is routed to the intended slice, that slice is producing audio, the row is not muted or turned down, the program selected the same VAX endpoint, and the operating system still has the virtual device. Re-select the device, or press **Rescan** on Windows, after changing audio drivers. An exposed channel with no consumer means the application has not opened it. A live level does not certify a decode.
  
@@ -4120,7 +4721,17 @@ index 8392c98ed..6da3439c8 100644
  TCI refuses a connection that comes from a web page, so a page open in your browser cannot key the radio. Native TCI programs connect as usual. If a TCI program stops answering while it holds the key, NereusSDR releases the key after about 3 seconds, as if the program had disconnected.
  
  Before a TCI program requests transmit, confirm that the desktop window
-@@ -147,4 +162,270 @@ The **TCI Clients** applet is in the default meter/container panel when WebSocke
+@@ -127,7 +142,8 @@ Open **File > Settings... > CAT & Network** and use these pages, or choose **Too
+ 3. A network listener that is open to your network shows a warning: any device that can reach the port can tune and key the radio, and there is no password. Listen on the local address unless the program runs on another computer you trust.
+ 4. **CAT Options** holds compatibility and automatic-information choices (**Report identity:**, **Send TCP welcome banner**, **Allow Kenwood AI command**, **Enable automatic frequency information**, **Report DIGL / DIGU as LSB / USB**, **Apply power limits to CAT power queries**, **Always recenter VFOs** and the RTTY frequency reporting offsets). Its **CAT Tester** sends one command on a channel and shows the reply; commands that transmit are refused there. **Show CAT Log…** opens the log.
+ 5. **CAT PTT** lets a hardware push-to-talk line key the radio. Tick **Enable input PTT**, choose the **Input source:** (**None**, **CAT1** to **CAT4**, or **Physical** with a **Separate physical device:**); tick the box that begins **Legacy RTS wiring** (it samples the CTS input) or the one that begins **Legacy DTR wiring** (it samples the DSR input) to match your cable, and set the serial fields for a separate device. Opening the page or restoring settings never keys the radio, and NereusSDR never drives the RTS or DTR pins.
+-6. The **CAT** applet shows a light for each channel (hover for its state). On the pages, a network channel's status line shows whether it is listening, its address and its clients; a serial channel's shows its port state.
++6. A CAT program can read and set the CW peak filter's gain, bandwidth and type with `ZZAA`, `ZZAB` and `ZZAY`, and the radio's sidetone with `ZZCM`.
++7. The **CAT** applet shows a light for each channel (hover for its state). On the pages, a network channel's status line shows whether it is listening, its address and its clients; a serial channel's shows its port state.
+ 
+ In a window signed in to a Core, the CAT channels above are the Core's. To control the window itself from a program on this computer, such as WSJT-X, open **File > Settings... > CAT & Network > rigctld**, tick **Enable rigctld**, and point the program's Hamlib NET rigctl at the **Listen on:** address and **Port:** (127.0.0.1 and 4532 unless you change them). The program controls the slice this window transmits on; when the window does not control that one, its active slice; failing that, the lowest-numbered slice it controls. It keys as this window. While it keys, what it plays into NereusSDR TX goes on the air, never this computer's microphone. While it is on the air, changes to the slice's frequency, mode, filter, band, TX antenna and XIT are refused, as the Core freezes them while transmitting. A slice the window only listens to is never tuned. VFO B is refused, so set the program's split operation to None or Fake It. **Status:** shows whether it is listening and how many programs are connected.
+ 
+@@ -147,4 +163,270 @@ The **TCI Clients** applet is in the default meter/container panel when WebSocke
  
  For a local desktop client, its **Disconnect** button closes that client's WebSocket immediately. For an app attached to a remote Core, inspect the separate **The Core's TCI server** rows. They report app name/address, TX badge, subscriptions and last command. Their **Disconnect** requests removal from the Core and is disabled while that Core is on air; the tooltip directs you to try again when transmission stops. An empty client list means no apps are connected to that server. A server unavailable reason means the Core lacks that TCI capability. A listed connection and subscriptions do not confirm successful audio reception or permission to transmit.
  
@@ -4299,7 +4910,7 @@ index 8392c98ed..6da3439c8 100644
 +```
 +
 +Expect 25 W forward, 1 W reflected and SWR 1.50. The names must match
-+exactly. A nested object produces different names. If the list is empty,
++exactly. A nested object produces different names. With **XML**, a reading's name leaves out the outer tag, as in Thetis; a meter you set up with the longer name keeps working. If the list is empty,
 +check that the sender and listener agree on the address, port and format.
 +To verify the feed, vary the simulated values and check the live panel
 +below. Stop the sender after the test. Select the test source and click
@@ -4392,7 +5003,7 @@ index 8392c98ed..6da3439c8 100644
 +
  For RADE receive and FreeDV Reporter, see [chapter 15](15-rade-freedv.md). For Spot Hub sources, see [chapter 16](16-spots-reporters.md). For receiver noise reduction and filter setup, see [chapter 13](13-receiver-dsp.md).
 diff --git a/docs/manual/10-customize.md b/docs/manual/10-customize.md
-index 1b92576ef..d3a89070a 100644
+index 1b92576ef..78bae6880 100644
 --- a/docs/manual/10-customize.md
 +++ b/docs/manual/10-customize.md
 @@ -47,6 +47,12 @@ Open **File > Settings... > Display > Levels** for the waterfall's levels and **
@@ -4424,10 +5035,14 @@ index 1b92576ef..d3a89070a 100644
  
  ### Create and configure a source-associated container
  
-@@ -143,6 +152,18 @@ current committed state while retaining unrelated draft edits. Inspect the
+@@ -143,6 +152,22 @@ current committed state while retaining unrelated draft edits. Inspect the
  result and retry Apply. A storage/save failure leaves a reason and is not a
  successful commit; do not assume the preview is now the persisted layout.
  
++### Put your own words in a container
++
++**Text** and **Text box** are under **Available** in **Container Settings**. **Text** is plain words; **Text box** has a filled background that stands out from the panel. They work in a vertical stack and on a canvas. To change the words, right-click the item and choose **Edit text…**, or double-click it while arranging. New items show the same words in receive and transmit. The item that shows a live reading as text is now named **Text readout**; items you already had keep their names.
++
 +### Fit a dock and group applets
 +
 +Open **Containers > Edit Container** and choose **Vertical stack**.
@@ -4443,7 +5058,7 @@ index 1b92576ef..d3a89070a 100644
  ### Put TX applet rows or a large frequency readout in a container
  
  **Available** also lists the TX applet's rows as separate items: **TX
-@@ -182,6 +203,11 @@ button. It has the same settings as **Band Buttons**, plus a **Nereus colours**
+@@ -182,6 +207,11 @@ button. It has the same settings as **Band Buttons**, plus a **Nereus colours**
  group: **Button text**, **Background top**, **Background bottom**, **Selected
  top** and **Selected bottom**.
  
@@ -4455,7 +5070,7 @@ index 1b92576ef..d3a89070a 100644
  **Frequency (Custom)** is a frequency readout you can size and style, beside
  the fixed **Frequency (Longpath)** item. Its properties are **Font size** (12
  to 160), **Fit font to the width**, **Font color**, **Center in the box**, and
-@@ -246,6 +272,29 @@ specific operating procedure. **Presets…**, **Copy settings** and **Paste
+@@ -246,6 +276,29 @@ specific operating procedure. **Presets…**, **Copy settings** and **Paste
  settings** from the earlier editor are hidden in this draft editor;
  choose its offered faces or duplicate a compatible ordinary object instead.
  
@@ -4485,7 +5100,7 @@ index 1b92576ef..d3a89070a 100644
  ### Choose Classic or Modern bar meters
  
  Bar meters in a container have two faces. **Classic** is the familiar bar and is
-@@ -300,6 +349,40 @@ The workspace look is how the main window opens. Its container headers, Arrange
+@@ -300,6 +353,40 @@ The workspace look is how the main window opens. Its container headers, Arrange
  
  **Recordings and Voice keyer.** **Containers > Applets** also shows or hides the **Recordings** panel and the **Voice keyer** panel. Both start hidden. See [Recordings](21-recordings.md).
  
@@ -4526,13 +5141,13 @@ index 1b92576ef..d3a89070a 100644
  ### Copy a container item layout between containers
  
  Use **Save… / Load…** for the selected container's portable file, including
-@@ -353,6 +436,36 @@ or the optional second-axis selector does not provide missing telemetry.
+@@ -353,9 +440,39 @@ or the optional second-axis selector does not provide missing telemetry.
  
  **Microphone waveform** and **Decoded speech waveform** are meters for RADE digital voice. In **Containers > Edit Container**, set the container's **Slice** to a slice that is in a RADE mode, select the meter in **Available**, press **Add →**, and set its **Time span**, **Face Height** and **Trace Color** under **Appearance and waveform**. The microphone meter also has **Microphone stage**. They watch audio that is already running and change nothing. A meter on a slice that is not in a RADE mode reads "Select a RADE slice for this waveform". The full procedure, and what each waiting message means, is in [chapter 15](15-rade-freedv.md#watch-the-rade-audio-in-a-container).
  
 +### Adjust the LongPath Filter passband
 +
-+Add **Filter passband** to a container and select the receiver slice. Drag either edge to change the cutoffs or drag the band to shift it. Double-click the plot to choose a mode preset or enter **Low**, **Width**, **High** and **Centre** in Hz. The edges are signed offsets from the VFO. For example, −3,000 to −100 Hz gives a 2,900 Hz lower-sideband filter. In USB and LSB, editing the width holds the last cutoff you edited in the popup, within the receiver’s limits. Changes apply as you confirm each field.
++Add **Filter passband** to a container and select the receiver slice. Drag either edge to change the cutoffs or drag the band to shift it. Double-click the plot to choose a mode preset or enter **Low**, **Width**, **High** and **Centre** in Hz. The edges are signed offsets from the VFO. For example, −3,000 to −100 Hz gives a 2,900 Hz lower-sideband filter. In USB and LSB, editing the width holds the last cutoff you edited in the popup, within the receiver’s limits. Changes apply as you confirm each field. In CWL and CWU the passband, its handles and the response line are drawn around your dial frequency, as on the panadapter; the numbers stay audio offsets.
 +
 +Select **Filter passband** in **Contents** to set **Display span (Hz)** from 2,000 to 20,000 Hz. This changes the view only. **Show WDSP filter shape** draws a bright green line over the passband. Hover over either blue edge handle in a sufficiently large pane to inspect the response within 100 Hz of the cutoff. The dashed line marks the selected cutoff. It shows the main WDSP receive filter design before notch edits and phase conversion, with its peak at the top and −120 dB at the bottom. The signal trace uses the separate dBm scale. If the Core cannot provide the slice spectrum, the pane falls back to the panadapter trace and omits the response.
 +
@@ -4562,8 +5177,12 @@ index 1b92576ef..d3a89070a 100644
 +
  ### Add and tune a Filter Display
  
- **Filter Display** is implemented and can be added from **Available > FilterDisplay** in the catalog (older editors group it under **Special**). It is a compact receiver display that draws a panadapter, waterfall, or both, with the current receive/transmit filter edges and notch markers. It needs live analyzer frames to show signal detail; without a feed it can still appear as a blank configured item. The display follows its effective source: the container's **Slice** unless **Advanced bindings > Source** overrides it. Check both before tuning its item.
-@@ -368,7 +481,11 @@ This item is a visual aid; it does not edit filter edges or notch frequencies. M
+-**Filter Display** is implemented and can be added from **Available > FilterDisplay** in the catalog (older editors group it under **Special**). It is a compact receiver display that draws a panadapter, waterfall, or both, with the current receive/transmit filter edges and notch markers. It needs live analyzer frames to show signal detail; without a feed it can still appear as a blank configured item. The display follows its effective source: the container's **Slice** unless **Advanced bindings > Source** overrides it. Check both before tuning its item.
++**Filter Display** is implemented and can be added from **Available > FilterDisplay** in the catalog (older editors group it under **Special**). It is a compact receiver display that draws a panadapter, waterfall, or both, with the current receive/transmit filter edges and notch markers. It needs live analyzer frames to show signal detail; without a feed it can still appear as a blank configured item. The display follows its effective source: the container's **Slice** unless **Advanced bindings > Source** overrides it. Check both before tuning its item. A Filter Display in its own container updates by itself, fills the container's height and follows a resize. In CWL and CWU its receive window is centered on your dial frequency.
+ 
+ 1. Create or edit a container, choose its **Slice** association, then add **Filter Display**. Select it in **Contents** to show its properties.
+ 2. Set **Display mode** to **Panadapter**, **Waterfall**, or **Panafall**; **None** hides the rendering while retaining the item. For a spectrum view, enable **Fill spectrum** if desired and set **Padding**, **Min dB**, and **Max dB** using the live preview to frame the signal detail. Keep Min below Max so the displayed level scale remains useful; the exact padding effect depends on the item's rendered geometry.
+@@ -368,7 +485,11 @@ This item is a visual aid; it does not edit filter edges or notch frequencies. M
  
  A **Rotator** item can render azimuth, elevation, or both. It shows the rotor of the window it sits in, which is set up under **File > Settings... > CAT & Network > Rotor** (see [chapter 8](08-shared-core.md#play-the-core-speaker) for how that rotor is shared). Drag the pointer to a new heading and let go to turn the rotor; the turn is sent on release, not while you drag. Set its display mode to **Azimuth**, **Elevation**, or **Both**. If no rotor is set up, the item stays a visual object with no live value.
  
@@ -4576,17 +5195,39 @@ index 1b92576ef..d3a89070a 100644
  
  The MMIO endpoint editor configures a data connection and exposes received variable values. It does not certify that a sender is connected or that arbitrary external devices are compatible. Start with a non-critical test value and confirm the value readback before relying on it at the operating position.
  
-@@ -412,7 +529,7 @@ On a Mac, Ctrl in this list is the Command key.
+@@ -412,7 +533,20 @@ On a Mac, Ctrl in this list is the Command key.
  | Comma / period (hold) | CW dot and dash, in CW mode. |
  | Slash (hold) | CW straight key, in CW mode. |
  
 -On a Mac, CW message 5 has no key until you give it one, because Command+F5 turns VoiceOver on or off. A key you set yourself is kept. **VOX on or off** has no key until you give it one. It turns on the same VOX as the TX panel's **VOX** button. **Escape** stops a voice message only when nothing else wants it: in a text field or an open popup it keeps its usual meaning. A voice message imported from a file goes out at a fixed level, whatever the mic gain, and a message recorded on the mic goes out like your live voice.
 +On a Mac, CW message 5 has no key until you give it one, because Command+F5 turns VoiceOver on or off. A key you set yourself is kept. **VOX on or off** has no key until you give it one. It turns on the same VOX as the TX panel's **VOX** button. **Zero beat** has no key until you give it one either. It listens for about 1 s and moves the slice onto the signal that stays strongest in its filter; with **Zero Beat -  RIT** ticked in **File > Settings... > General > Options**, it moves RIT instead and the transmit frequency stays. **Escape** stops a voice message only when nothing else wants it: in a text field or an open popup it keeps its usual meaning. A voice message imported from a file goes out at a fixed level, whatever the mic gain, and a message recorded on the mic goes out like your live voice.
++
++These actions start with no key, and work from the keyboard, MIDI, knobs and decks once you assign them:
++
++| Category | Actions |
++| --- | --- |
++| **CW** | **CW break-in off or semi**, **CW break-in semi or QSK**, **CW speed up** and **down** (1 WPM). |
++| **DSP** | **CW peak filter**: on or off, type, tune, width and gain. **RIT** and **XIT** up, down (10 Hz) and clear. **NR1** to **NR4**, **NB1**, **NB2** and the spectral noise blanker. AGC speed, AGC threshold and its automatic setting. Squelch on or off, up and down, for the mode in use. |
++| **Filter** | Wider and narrower (50 Hz), shift, high edge and low edge up and down (20 Hz in CW and digital modes, 50 Hz in the others). |
++| **Band and mode** | Each band from 160 m to 2 m, and each mode: LSB, USB, CWL, CWU, AM, SAM, DSB, FM, DIGU, DIGL, DRM. |
++| **Tuning** | Up or down 100 kHz, **CTUN on or off**. |
++| **Audio** | **Binaural**, balance left and right. |
++
++Break-in lets the paddle key the radio, so its two actions go on a key or a button, never on a knob. If the radio can't do QSK, the reason shows and nothing changes. A MIDI fader's full travel covers the whole range of the CW speed and of the peak filter's tune, width and gain.
  
  ### Where keys work
  
+@@ -438,7 +572,7 @@ Space keys the radio while you hold it and unkeys when you let go. If MOX was al
+ 
+ These have not been tried with real devices yet. Each page marks its devices **Untested**.
+ 
+-- **MIDI:** **File > Settings... > Keys and controllers > MIDI**, or **Tools > MIDI Mapping...**. Choose the **Device:** and a **Profile:**. A controller starts empty: choose an action under **Learn:**, then move the control. Each control is a **Button**, **Fader** or **Endless knob**.
++- **MIDI:** **File > Settings... > Keys and controllers > MIDI**, or **Tools > MIDI Mapping...**. Choose the **Device:** and a **Profile:**. A controller starts empty: choose an action under **Learn:**, then move the control. Each control is a **Button**, **Fader** or **Endless knob**. An action list opens with a search field: type part of the name or category, such as `80m` or `filter up`, then press Enter or click.
+ - **Knobs:** the **Knobs** page lists the RC-28, PowerMate, ShuttleXpress, ShuttlePro v2, FlexControl, TMate 2, Stream Deck+ and Ulanzi Dial, with each one's state and its actions, which you can change. A knob you turn can't run a transmit action; a button can. On Linux, a knob needs an access rule: copy `60-nereussdr-controllers.rules` to `/etc/udev/rules.d`, then plug the knob in again. The AppImage carries the file in `usr/share/nereussdr/udev/` (run the AppImage with `--appimage-extract` to unpack it), and a build you install yourself puts it in `share/nereussdr/udev/` under its install folder.
+ - **Deck plugins:** the **Deck Plugins** page installs plugins for the Stream Deck app and Ulanzi Studio (macOS and Windows) and StreamController (Linux). They connect only to NereusSDR on the same computer. Clear **Let deck plugins connect** to stop them.
+ 
 diff --git a/docs/manual/11-troubleshooting.md b/docs/manual/11-troubleshooting.md
-index 5d3952486..a5b2ba70c 100644
+index 5d3952486..ef57a2774 100644
 --- a/docs/manual/11-troubleshooting.md
 +++ b/docs/manual/11-troubleshooting.md
 @@ -2,6 +2,13 @@
@@ -4603,10 +5244,12 @@ index 5d3952486..a5b2ba70c 100644
  ## The desktop cannot connect to the radio
  
  1. Open **Radio > Connections…** (or **Manage Radios…** in a radio-panel window) and follow the [connection flow for this window](01-desktop-connect.md). In **Connections**, scan for and select the radio, then click its **Connect** button. A dedicated remote window using **Manage Radios…** can open **This Core** instead; inspect that Core's radio and link state.
-@@ -12,6 +19,14 @@ Start with the indicator or message that changed. Check whether the problem is o
+@@ -12,6 +19,16 @@ Start with the indicator or message that changed. Check whether the problem is o
  
  Do not infer that a radio is connected merely because the application opened. The spectrum and radio status indicators should update after connection.
  
++**The radio at ... did not answer, so its model is not known.** You added it by address with the model on **Auto-detect**, and it has not answered yet. Check that it is on and that the address is right, then connect again, or edit the entry and choose its model. **Waiting for the radio** in the title bar means auto-connect is still looking for a radio that is starting up; press **Stop waiting** to end it.
++
 +## The desktop could not take ownership of this Core profile
 +
 +If you see **No Core answered** with a local `nereusd-control` path at launch, check for another copy of NereusSDR on this computer. The desktop checks local profile ownership even when your radio uses a remote Core. The remote station may still be connected in the first window.
@@ -4618,7 +5261,7 @@ index 5d3952486..a5b2ba70c 100644
  ## NereusSDR says the profile is in use on another computer
  
  A profile folder that came from another computer, after a crash there or from a backup, can still be marked as in use on that computer.
-@@ -21,6 +36,12 @@ A profile folder that came from another computer, after a crash there or from a
+@@ -21,6 +38,12 @@ A profile folder that came from another computer, after a crash there or from a
  - A Core does not ask. It stops, and its log names the other computer and the profile's lock file. Stop NereusSDR on the other computer, or, if it is not running there, move that file aside and start the Core again.
  - If NereusSDR could not remove the mark, or could not read which computer set it, the message names the file. Quit NereusSDR wherever it is running, then try again. If it is not running anywhere, move that file aside and start NereusSDR again.
  
@@ -4631,11 +5274,46 @@ index 5d3952486..a5b2ba70c 100644
  ## The iPhone cannot reach its Core
  
  Read the **Core isn't answering** sheet and its tried-path results. If it says local-network access is denied, open iOS **Settings > Privacy & Security > Local Network**, allow NereusSDR, then tap **Try again**. Otherwise check that the Core computer is awake, its NereusSDR Core switch is on, and the home internet or intended remote route is available. Reconnect on the same Wi-Fi first when at the station. If the app says the Core or app needs updating, follow the named side of the version message; the sheet says which one must be updated.
+@@ -41,6 +64,13 @@ Check the selected TX slice and the transmit permission/ownership indication. Wh
+ 
+ *Read the reason beside the control: this example says the Core microphone is muted and that transmit readings are absent. Empty stage bars are unavailable data, not measured zero levels. The native simulator screen uses scripted Core state; the indicated values are not a voice setup recipe.*
+ 
++## Transmit audio or power is not what you expect
++
++- **A digital program makes less power.** Check the **TX** slider on the **VAX** applet. It sets the level of the audio you transmit from VAX.
++- **Your voice reaches the air late, or quiet words are cut.** **DEXP** is on. It delays your audio and lowers anything below its threshold. See [Voice processing](14-voice-profiles.md#use-proc-leveler-and-alc).
++- **A digital program's signal is weak or broken in USB.** DEXP also gates program audio sent in a voice mode. Use DIGU or DIGL, or turn DEXP off.
++- **The watt meter reads lower than you remember on an Anvelina PRO III.** It now corrects 160, 80 and 40 m. See [Watt Meter Correction by Band](17-hardware-antennas-calibration.md#correct-the-watt-meter-band-by-band).
++
+ ## A control is grayed or a change does not stick
+ 
+ Read its reason before reconnecting or repeating the request. Common cases
 diff --git a/docs/manual/12-reference.md b/docs/manual/12-reference.md
-index 4c7d136d4..f00002d91 100644
+index 4c7d136d4..877fad403 100644
 --- a/docs/manual/12-reference.md
 +++ b/docs/manual/12-reference.md
-@@ -242,7 +242,7 @@ desktop build. Those are different from the explicit unbuilt surfaces above.
+@@ -34,7 +34,10 @@ Use this chapter to locate common commands and distinguish which part of the sta
+ | Filter bank | **File > Settings... > DSP > Filter Presets** | Offered Core-described Setup page; quick presets in Modes | Shared Core bank; choosing a preset applies to one slice |
+ | Advanced receive DSP | **File > Settings... > DSP > AGC/ALC, NR/ANF, NB/SNB, CW, TNF, Options** | **Modes**, then offered Core Setup pages | Core receive processing; some pages include separate TX groups |
+ | Antennas and radio hardware | **File > Settings... > Hardware > Hardware Config** | **Radio**, **Setup > Hardware** as offered | Physical radio/front end, often shared by several slices |
+-| PA calibration and readings | **File > Settings... > PA > PA Gain / Watt Meter / PA Values** | Offered Core Setup pages | Radio/Core; compatible PA profile required |
++| PA calibration and readings | **File > Settings... > PA > PA Gain / Watt Meter / PA Values** | Offered Core Setup pages; no calibration run and no band correction boxes | Radio/Core; compatible PA profile required |
++| PA gain calibration into a dummy load | **File > Settings... > PA > PA Gain > PA Gain Calibration** | Desktop only | Keys TUNE; a remote window needs transmit permission. See [Calibrate PA gain](17-hardware-antennas-calibration.md#calibrate-pa-gain-into-a-dummy-load). |
++| Noise reduction models and ANF settings | **DSP > NR**; VFO **NNR** popup; **File > Settings... > DSP > NR/ANF** | **Modes**, **RX** panel, offered Core Setup pages | Per receiver; see [Receiver DSP](13-receiver-dsp.md). |
++| Container text | **Containers > New / Edit Container**, **Text** and **Text box** | No desktop container designer on phone | Desktop layout |
+ | Voice processor, expander, VOX | **File > Settings... > Transmit > Speech Processor / DEXP/VOX**; **File > Settings... > DSP > CFC** | Offered Core controls, Modes transmit section | Core TX, subject to transmit-settings permission |
+ | External amplifiers and tuners | **File > Settings... > CAT & Network > 4O3A / RF-Kit**, accessory applets | **Radio** accessory pages, offered Core Setup | Core station accessories |
+ | Waterfall history and 3D | Band display; **File > Settings... > Display > Waterfall / View** | Main Display; **Setup > Display > On this phone** | Local picture/history; Core capability governs feeds |
+@@ -198,7 +201,7 @@ The operator-facing exclusions below explain common missing controls.
+ | Transverters and VHF band/OC pages. | Current implemented band selection and HF hardware controls. |
+ | Minimal Mode, UI Scale/Theme page, desktop Navigation editor and skins. | Supported layout/colors and phone Navigation. |
+ | Receive DSP Equalizer. | TX Equalizer is a separate implemented feature. |
+-| SAM advanced options and APF bandwidth/gain fields. | SAM demodulation and APF enable/frequency have their own implemented paths. |
++| SAM advanced options. | SAM demodulation has its own implemented path. |
+ | Container Var1/Var2, RX2/Sub RX/Pan Swap, macros, Voice, Click Box. | Slices and ordinary filter presets; only wired designer items should be used. |
+ | FDX and container RX/TX antenna-split switch. | Display duplex **DUP** is implemented separately and is not full-duplex transmit support. |
+ | Container AVG, Multimeter averaging/holds/global history-enable checkbox and PBSNR. | Spectrum averaging, S-meter peak hold and a bound container History Graph first series are implemented; History duration updates existing graphs. The graph's second-axis editor has no live update path. |
+@@ -242,7 +245,7 @@ desktop build. Those are different from the explicit unbuilt surfaces above.
  | Listen to two parts of a band or arrange multiple panes. | [Slices and panadapters](04-slices.md). |
  | Prepare a microphone and make an over. | [Transmit](05-transmit.md), then [voice profiles](14-voice-profiles.md). |
  | Connect a digital application. | [Complete VAX receive/TX/restore route](09-tools.md#worked-route-receive-through-vax-key-from-nereussdr). |
@@ -4644,7 +5322,7 @@ index 4c7d136d4..f00002d91 100644
  | Watch the RADE microphone or decoded speech. | [Watch the RADE audio in a container](15-rade-freedv.md#watch-the-rade-audio-in-a-container). |
  | Configure the radio front end, antenna or PA readings. | [Hardware/calibration](17-hardware-antennas-calibration.md). |
  | Operate feedback calibration or two-ADC diversity. | [PureSignal/diversity](18-puresignal-diversity.md). |
-@@ -266,6 +266,6 @@ desktop build. Those are different from the explicit unbuilt surfaces above.
+@@ -266,6 +269,6 @@ desktop build. Those are different from the explicit unbuilt surfaces above.
  
  **VAX**: Virtual audio channels for routing receive and transmit sound to digital-mode software on the computer running those channels.
  
@@ -4652,6 +5330,131 @@ index 4c7d136d4..f00002d91 100644
 +**RADE**: A digital voice mode with receive decoding and a Core transmit vocoder. Select **RADE-U** or **RADE-L** for the appropriate sideband, then use the RADE applet for profile and decode status. The experimental **RADE2-U** and **RADE2-L** modes are available by default on updated Cores.
  
  **TXcontrol**: Ownership held by the desktop window that is allowed to control transmit. TCI transmit requires this ownership.
+diff --git a/docs/manual/13-receiver-dsp.md b/docs/manual/13-receiver-dsp.md
+index 82b85cd60..7b23569f3 100644
+--- a/docs/manual/13-receiver-dsp.md
++++ b/docs/manual/13-receiver-dsp.md
+@@ -37,7 +37,7 @@ RXL starts off, and each receiver keeps its own setting. It levels LSB, USB, DSB
+ 
+ ## Select a noise reduction method
+ 
+-Use the selected slice's VFO **NR** control or **DSP > NR** to choose one receiver noise-reduction method. Start with the same wanted signal, filter, AGC and audio level for every comparison. Change only the NR choice, listen with it off and on, and keep the method only if the wanted speech or tone is clearer. A neural or platform-specific option can be unavailable while ordinary methods remain available; use its displayed readiness reason.
++Use the selected slice's VFO **NR** control or **DSP > NR** to choose one receiver noise-reduction method. **DSP > NR** lists **NR1** to **NR4**, **DFNR**, the four NNR choices (**NNR Voice Standard**, **NNR Voice Premium**, **NNR CW Standard** and **NNR CW Premium**) and **MNR**. It follows the active slice, and a choice you cannot use is grayed out with the reason. Start with the same wanted signal, filter, AGC and audio level for every comparison. Change only the NR choice, listen with it off and on, and keep the method only if the wanted speech or tone is clearer. A neural or platform-specific option can be unavailable while ordinary methods remain available; use its displayed readiness reason.
+ 
+ Choose a control that matches the symptom before changing an NR method:
+ 
+@@ -57,7 +57,7 @@ For a method comparison, use this sequence:
+ 4. Keep the method only when intelligibility improves without unacceptable artifacts. If it is worse, turn it off or restore its previous tuning value, then confirm the NR readback.
+ 5. If the option is disabled or shows a warning, follow the Core/build reason under [Neural receiver methods and model assets](#neural-receiver-methods-and-model-assets). A changed number or enabled indicator alone does not establish better reception.
+ 
+-The detailed entry point is **Setup > DSP > NR/ANF**. These controls apply to the selected receiver as you change them; they are not a staged profile editor. Use the row for the active method only:
++The detailed entry point is **Setup > DSP > NR/ANF**. These controls apply to the selected receiver as you change them; they are not a staged profile editor. The number beside each slider also follows a change you make somewhere else, such as the slice flag. Use the row for the active method only:
+ 
+ | Method | Available tuning and scope | Use the readback to |
+ | --- | --- | --- |
+@@ -74,7 +74,7 @@ For the neural methods, compare against the same short speech passage and note t
+ 
+ ## Neural receiver methods and model assets
+ 
+-DFNR, NR3 and NNR use neural processing; MNR is a separate macOS MMSE-Wiener method. Their readiness paths differ. DFNR depends on build/runtime support and Core resources, MNR on the Core platform, and NNR on Core-managed Standard and Premium model slots. A phone requests Core-side processing; it does not run these receiver methods locally.
++DFNR, NR3 and NNR use neural processing; MNR is a separate macOS MMSE-Wiener method. Their readiness paths differ. DFNR depends on build/runtime support and Core resources, MNR on the Core platform, and NNR on the model files the Core can load. A phone requests Core-side processing; it does not run these receiver methods locally.
+ 
+ ### Choose the NR3 model
+ 
+@@ -83,12 +83,21 @@ DFNR, NR3 and NNR use neural processing; MNR is a separate macOS MMSE-Wiener met
+ 3. To add, save or review the Core's NR3 models, choose **Models…** to open **NR3 Models**.
+ 4. Read the status line under the selector. If it says the model list could not be loaded right now, wait for the Core and reopen the page before changing anything.
+ 
++### Choose Voice or CW noise reduction
++
++NNR has four model choices: **Voice Standard**, **Voice Premium**, **CW Standard** and **CW Premium**. The Voice choices are for speech and the CW choices are for Morse. Premium uses more processing on the computer that runs the receiver.
++
++Each receiver remembers two choices: one for CWU and CWL, and one for all other modes. Changing between CW and another mode brings back the choice you made there. **Voice Standard** is the default, and a choice you had already made carries over. Pick a choice from **DSP > NR**, from **Model** in the VFO **NNR** popup or on **Setup > DSP > NR/ANF > NNR**, or with the phone's **NNR model** buttons. A window or phone connected to an older Core cannot use a model that Core does not have.
++
+ ### Select or repair an NNR model
+ 
+-1. Open **Setup > DSP > NR/ANF > NNR**. Read the **Standard model** and
+-   **Premium model** selections, **Active** labels and **Status** before
+-   replacing a choice. NNR tuning is per slice; these model assignments and
+-   their files belong to the Core.
++The CW models are built in. The files you can replace are the two Voice
++ones, shown as **Standard model** and **Premium model**.
++
++1. Open **Setup > DSP > NR/ANF > NNR** and choose **Models…**. Read the
++   **Standard model** and **Premium model** selections, **Active** labels and
++   **Status** before replacing a choice. NNR tuning is per slice; these model
++   assignments and their files belong to the Core.
+ 2. If a selected model is missing or incompatible, choose a bundled model or
+    a valid compatible Core asset from the appropriate selector. A saved name
+    is not proof that the Core can run the file.
+@@ -112,7 +121,7 @@ DFNR, NR3 and NNR use neural processing; MNR is a separate macOS MMSE-Wiener met
+    repair their assets.
+ 
+ 
+-The VFO **NNR** popup offers **Standard** or **Premium** and **Suppression** (-50 to -10 dB, default -25 dB). More-negative values permit stronger suppression. **Advanced** exposes **Position**, **Alpha**, **Alpha knee**, **Noise time**, **Maximum gain**, **Attack** and **Release**. **Reset tuning** restores these tuning values without changing the model assignment. The **Diagnostics** group is temporary until reconnect: **Runtime**, **Models**, **Rate / latency**, **Source** and **Status** report Core processing state. **Test Mode** offers **Network**, **Identity** or **Low-pass**; **Output Mode** offers **Duplicate I/Q** or **Q zero**. **Apply until reconnect** applies these diagnostic modes to the current session. Restore **Network** and **Q zero** before resuming normal reception; reconnect also resets the diagnostic choices. These diagnostics are status checks, not routine audio adjustments.
++The VFO **NNR** popup offers **Model** (the four choices above) and **Suppression** (-50 to -10 dB, default -25 dB). More-negative values permit stronger suppression. **Advanced** exposes **Position**, **Alpha**, **Alpha knee**, **Noise time**, **Maximum gain**, **Attack** and **Release**. **Reset tuning** restores these tuning values without changing the model assignment. The **Diagnostics** group is temporary until reconnect: **Runtime**, **Models**, **Rate / latency**, **Source** and **Status** report Core processing state. **Test Mode** offers **Network**, **Identity** or **Low-pass**; **Output Mode** offers **Duplicate I/Q** or **Q zero**. **Apply until reconnect** applies these diagnostic modes to the current session. Restore **Network** and **Q zero** before resuming normal reception; reconnect also resets the diagnostic choices. These diagnostics are status checks, not routine audio adjustments.
+ 
+ | NNR control | Range and default | Meaning shown by the controls |
+ | --- | --- | --- |
+@@ -125,24 +134,34 @@ The VFO **NNR** popup offers **Standard** or **Premium** and **Suppression** (-5
+ 
+ For ordinary NNR tuning, **Position** chooses processing before or after AGC. **Alpha** reshapes gains below **Alpha knee**: 1 leaves them unchanged, above 1 deepens them, and below 1 lifts them. **Noise time** sets the input-power normalization time constant; **Maximum gain** limits added gain. **Attack** and **Release** set suppression transitions, with zero using the model response. For a repeatable comparison:
+ 
+-1. Select the intended slice and listen to steady speech with NNR off. Note consonant clarity and background noise, then select a ready Standard or Premium model and enable NNR.
++1. Select the intended slice and listen to steady speech with NNR off. Note consonant clarity and background noise, then select a ready model and enable NNR.
+ 2. Confirm the active model/runtime readback. Start with **Reset tuning** if you need a known baseline, then adjust **Suppression** and compare the same speech with NNR enabled and bypassed.
+ 3. Change one advanced value at a time and note its prior value. Compare **Alpha** with **Alpha knee** as a pair; compare **Attack** and **Release** during speech transitions. Keep diagnostic Test/Output modes at **Network** and **Q zero**.
+ 4. If consonants, level stability or transitions worsen, restore the recorded value or choose **Reset tuning**, then repeat the comparison. The status indicator confirms processor state, not audio quality.
+ 
+-A current Core keeps your selected NNR model running when receiver processing falls behind. An amber warning reports measured queued or skipped receiver input; high CPU activity alone does not trigger it. In the NNR popup or Settings, and on the phone in **Modes > Noise** or the **RX** panel, choose **Use Standard** when Premium is selected and Standard is available, or **Turn NNR off**. Turning NNR off retains your model preference. Leaving the warning alone keeps NNR running. The warning clears after measured recovery; an empty warning is not a guarantee of healthy audio. Compare the sound after any change.
++A current Core keeps your selected NNR model running when receiver processing falls behind. An amber warning reports measured queued or skipped receiver input; high CPU activity alone does not trigger it. In the NNR popup or Settings, and on the phone in **Modes > Noise** or the **RX** panel, choose **Use Standard**, which switches that receiver to **Voice Standard**, or **Turn NNR off**. Turning NNR off retains your model preference. Leaving the warning alone keeps NNR running. The warning clears after measured recovery; an empty warning is not a guarantee of healthy audio. Compare the sound after any change.
+ 
+-An older Core may still reduce Premium to Standard or turn NNR off automatically. Its actual limit remains visible separately, with **Try again** when that Core supports retry. Retry requests the saved model again; the older Core may reduce it again under continuing load. Model availability and runtime errors remain separate from a processing warning. Phone **NNR model** buttons select the Core's Standard or Premium slot; **Reset** resets the tuning controls for this receiver. Readiness does not prove improved audio.
++An older Core may still reduce Premium to Standard or turn NNR off automatically. Its actual limit remains visible separately, with **Try again** when that Core supports retry. Retry requests the saved model again; the older Core may reduce it again under continuing load. Model availability and runtime errors remain separate from a processing warning. Phone **NNR model** buttons select one of the Core's choices; **Reset** resets the tuning controls for this receiver. Readiness does not prove improved audio.
+ 
+ ## Noise blankers and adaptive notch
+ 
+ Choose **DSP > NB** to cycle Off, NB and NB2. The detailed controls are at **Setup > DSP > NB/SNB**. **NB1 Threshold** ranges 1-1000 (default 30); a lower value detects weaker impulses and is more aggressive. **Transition**, **Lead**, and **Lag** each range 0.01-2.00 ms (default 0.01 ms): transition controls the fade toward/from zero around an impulse, lead blanks before the detected impulse, and lag remains at zero after it. **NB2 Mode** selects how NB2 fills blanked samples: **Zero**, **Sample & Hold**, **Mean-Hold**, **Hold & Sample**, or **Linear Interpolate**. There is no NB2 threshold control in this page. NB1/NB2 settings are shared by receivers on the same DDC; SNB settings apply to the selected receiver only. **SNB Threshold 1** ranges 2.0-20.0 (default 8.0) and marks candidate outliers relative to running noise power. **Threshold 2** ranges 4.0-60.0 (default 20.0) and confirms candidates; lower values increase aggressive blanking. **Output Bandwidth** ranges 100-96000 Hz (default 6000) and sets the width of audio SNB processes, centered on zero. Change one field at a time and check that wanted peaks remain intact.
+ 
+-Choose **DSP > ANF** to toggle the Automatic Notch Filter on the selected slice. The **Setup > DSP > NR/ANF > ANF** tab has a live **Enable ANF** checkbox wired to the same slice setting as the quick toggle. Advanced ANF taps, delay, gain and leakage tuning is not exposed. Do not apply NR1 parameter meanings to ANF. ANF is separate from manual TNF notches. Compare the quick toggle on and off for a stable unwanted tone and check nearby wanted audio.
++Choose **DSP > ANF** to toggle the Automatic Notch Filter on the selected slice. The **Setup > DSP > NR/ANF > ANF** tab, headed **Automatic Notch Filter**, has **Enable ANF** for the same slice setting as the quick toggle, and five settings below it. Each receiver keeps its own.
++
++| ANF setting | Range | Default |
++| --- | --- | --- |
++| **Taps** | 1 to 1024 | 64 |
++| **Delay** | 1 to 1023 | 16 |
++| **Gain** | 1 to 1000 | 100 |
++| **Leak** | 1 to 1000 | 100 |
++| **Position** | **Pre-AGC** or **Post-AGC** | **Pre-AGC** |
++
++The defaults are what ANF has always run with, so it sounds the same until you move one. Note the old value, change one setting, and compare the same tone and the audio around it. In a window connected to an older Core the settings are grayed out until the Core is updated. ANF is separate from manual TNF notches.
+ 
+ ## APF for CW reception
+ 
+-For CW reception, choose **CWL** or **CWU**, set the receive filter and pitch, then enable **DSP > APF**. **Setup > DSP > CW** provides the APF enable and center-frequency controls. The phone Modes page also offers **APF tune**; its slider works only in CW with APF on. APF bandwidth and gain controls are not implemented. Align the center/tune readback with the desired tone and compare the audio. The CW Setup page can contain unrelated hidden or unavailable keyer/timing items; the presence of a CW receive mode does not establish CW transmit or a built-in keyer. Use the controls the application actually offers.
++For CW reception, choose **CWL** or **CWU**, set the receive filter and pitch, then enable **DSP > APF**. **Setup > DSP > CW** provides the APF enable, center frequency, type, bandwidth and gain; the VFO flag's DSP tab shows the tune, type, bandwidth and gain in CW with APF on. **Type** chooses the filter: **Gaussian** (the default) has steep skirts and does not ring, **Double Pole** keeps nearby signals audible, **Matched** gives the best signal-to-noise ratio when the bandwidth in Hz is about the speed in WPM, and **Bi-Quad** is the Thetis default. Bandwidth runs from 10 to 150 Hz and starts at 150 Hz, and gain from 0 to 10 dB; a very narrow filter delays the audio. **Center Freq** and the flag's tune slider reach 250 Hz either side of your CW pitch. Each receiver keeps its own settings. In a window connected to an older Core, **Type**, **Bandwidth** and **Gain** are grayed out with the reason; enable and tune still work. To switch the filter or step its settings from a key or controller, see [Keys, knobs and controllers](10-customize.md#keys-knobs-and-controllers). The phone Modes page also offers **APF tune**; its slider works only in CW with APF on. The phone does not offer APF type, bandwidth or gain. Align the center/tune readback with the desired tone and compare the audio. The CW Setup page can contain unrelated hidden or unavailable keyer/timing items; the presence of a CW receive mode does not establish CW transmit or a built-in keyer. Use the controls the application actually offers.
+ 
+ ## Add and adjust tunable notches
+ 
+diff --git a/docs/manual/14-voice-profiles.md b/docs/manual/14-voice-profiles.md
+index 9b7c540a5..a9f7ce6b4 100644
+--- a/docs/manual/14-voice-profiles.md
++++ b/docs/manual/14-voice-profiles.md
+@@ -46,9 +46,13 @@ For detailed controls, open **File > Settings... > DSP > AGC/ALC**. The **TX Lev
+ 
+ In **TX ALC**, **Max Gain** limits gain applied before ALC limiting and **Decay** sets its time constant in milliseconds. ALC itself is always running in this implementation, so there is no separate ALC **Enable** checkbox. Do not treat a visible ALC meter as a request to drive it continuously into limiting. Set the mic and processor for clean speech, then use ALC and forward-power readback to confirm that peaks remain controlled. If the audio is distorted, disable or reduce added processing and correct the level at the earliest stage that is too high.
+ 
++**DEXP** is the noise gate. It lowers what you transmit while the microphone is below the threshold, so there is less room noise between words. It works on LSB, USB, DSB, AM, SAM and FM. DIGU, DIGL, DRM and RADE are never gated. The gate goes by the mode, not by where the audio comes from, so audio from another program sent in USB with DEXP on is gated too. For FT8 and other digital programs, use DIGU or DIGL, or turn DEXP off.
++
++While DEXP is on, your audio goes out later by the **Look Ahead (ms)** time plus a little, about 62 ms at the standard 60 ms. The delay lets the gate open before your first syllable leaves. Let go of PTT a moment after your last word, because the delayed end of it may not be sent. Switching DEXP on or off while transmitting can sound like a short skip or repeat. With DEXP off there is no added delay.
++
+ The Phone/CW **DEXP** button is wired to enable or bypass the downward expander; its adjacent slider is only a decorative threshold marker and does not change the Setup threshold. To adjust DEXP, open **File > Settings... > Transmit > DEXP/VOX**. In **VOX / DEXP**, **Enable DEXP** switches the downward expander on. The shared **Threshold (dBV)** and **Hold (ms)** controls also set the VOX threshold and hang time. **Attack (ms)** is 2–100, **Hold (ms)** 1–2000, **Release (ms)** 2–1000, **Threshold (dBV)** −80 to 0, **Exp. Ratio (dB)** 0–30, **Hyst.Ratio (dB)** 0–10, and **Det.Tau (ms)** 1–100. Use the numeric readbacks rather than the decorative Phone/CW marker to record the active settings.
+ 
+-DEXP reduces low-level audio below its threshold; excessive expansion can clip quiet syllables or word endings. Adjust the threshold in small steps while speaking, compare with **Enable DEXP** on and off, and back it down if quiet speech disappears. Attack, hold, release, ratio, hysteresis, and detector time constant govern how the gain reduction enters and recovers; change one at a time. The **Audio LookAhead** group's **Enable** and **Look Ahead (ms)** (10–999 ms) apply audio lookahead to the VOX trigger timing. The **Side-Channel Trigger Filter** group's **Enable**, **Low Cut**, and **High Cut** (each 100–10000 Hz) restrict the frequency content used to trigger VOX. Keep **Low Cut** below **High Cut**. These controls affect VOX triggering rather than the audio spectrum sent over RF.
++DEXP reduces low-level audio below its threshold; excessive expansion can clip quiet syllables or word endings. Adjust the threshold in small steps while speaking, compare with **Enable DEXP** on and off, and back it down if quiet speech disappears. Attack, hold, release, ratio, hysteresis, and detector time constant govern how the gain reduction enters and recovers; change one at a time. The **Audio LookAhead** group's **Enable** and **Look Ahead (ms)** (10–999 ms, 60 ms to start) hold the gated audio back while the gate decides. The **Side-Channel Trigger Filter** group's **Enable**, **Low Cut**, and **High Cut** (each 100–10000 Hz) restrict the frequency content that opens the gate and triggers VOX. Keep **Low Cut** below **High Cut**. The filter changes what opens the gate, not the tone of the audio you send. VOX listens to your microphone live, ahead of the gate's delay.
+ 
+ The same **VOX / DEXP** group has **Enable VOX**, which allows voice-activated keying. Set the threshold using the actual microphone level readback and confirm VOX keys only when intended speech crosses it. **Hold (ms)** controls the shared hang time before unkeying after speech drops below threshold. The TX applet's **VOX** indicator provides the keying state. First verify a safe station path and timeout behavior from [Set up and transmit](05-transmit.md); if VOX keys from room noise or the selected audio path, disable VOX and correct the source or trigger filter before trying again.
+ 
 diff --git a/docs/manual/15-rade-freedv.md b/docs/manual/15-rade-freedv.md
 index 1eec6323c..6b059beeb 100644
 --- a/docs/manual/15-rade-freedv.md
@@ -4848,19 +5651,28 @@ index 1eec6323c..6b059beeb 100644
 -For an empty Reporter list, verify that the FreeDV Reporter tool/service is available and connected, then check the current band/exact-frequency and column filters, hidden columns, and idle timeout. Clear filters and choose **All** to restore the broadest view. For RADE, verify the slice is actually in RADE-U or RADE-L (or RADE2-U or RADE2-L when you have turned them on), the correct sideband is selected, and the Core reports the necessary codec/model readiness. The phone receive row is shown for the RADE modes: it reads the callsign or “RADE”, lock dot, SNR and signed offset when the Core sends sync status; an older Core shows a specific missing-status reason. On desktop, Profile and Reset vocoder are transmit-permission gated; the phone is a read-only receive row and does not expose those transmit controls. The FreeDV Reporter list is not a substitute for RADE Sync or Last RX, and Spot Hub's FreeDV source is a distinct view described in [chapter 16](16-spots-reporters.md).
 +For an empty Reporter list, verify that the FreeDV Reporter tool/service is available and connected, then check the current band/exact-frequency and column filters, hidden columns, and idle timeout. Clear filters and choose **All** to restore the broadest view. For RADE, verify the slice is actually in RADE-U or RADE-L (or RADE2-U or RADE2-L when offered by the Core), the correct sideband is selected, and the Core reports the necessary codec/model readiness. The phone receive row is shown for the RADE modes: it reads the callsign or “RADE”, lock dot, SNR and signed offset when the Core sends sync status; an older Core shows a specific missing-status reason. On desktop, Profile and Reset vocoder are transmit-permission gated; the phone is a read-only receive row and does not expose those transmit controls. The FreeDV Reporter list is not a substitute for RADE Sync or Last RX, and Spot Hub's FreeDV source is a distinct view described in [chapter 16](16-spots-reporters.md).
 diff --git a/docs/manual/16-spots-reporters.md b/docs/manual/16-spots-reporters.md
-index 2f887b067..de08e5aac 100644
+index 2f887b067..e79605e3c 100644
 --- a/docs/manual/16-spots-reporters.md
 +++ b/docs/manual/16-spots-reporters.md
-@@ -147,10 +147,44 @@ To change the units, open the **Roundtable** tab in Spot Hub and set **Signal fo
+@@ -69,6 +69,8 @@ Desktop **Display** combines the overlay controls with a statistics panel. **Spo
+ 
+ For color, **Override Colors** replaces source/DXCC spot colors with the selected **Spot Color**. With it off, an available DXCC color or the source's spot color is retained. **Override Background** controls the label background; **Auto** selects a background automatically, while the swatch chooses a fixed background when Auto is off. **Background Opacity** runs from 0 to 100. Under **Show spots from source**, check or clear DX Cluster, RBN, WSJT-X, SpotCollector, POTA, FreeDV and PSK Reporter. This is the panadapter-and-list source gate, not a connection switch.
+ 
++To take FreeDV Reporter spots off the panadapter but keep them in the list, clear **Show FreeDV Reporter spots on the panadapter** on Spot Hub's **FreeDV** tab. The box is on to start. The spots stay in the Spot List and in FreeDV Reporter. A call that another source spotted more recently still shows under that source.
++
+ The statistics show table totals, unique callsigns, active sources, cty.dat entries, ADIF QSOs, DXCC entities and new DXCC/band counts in the current feed. They describe loaded/local data and current feed state; they do not verify a contact or award. Source/display changes save as you make them.
+ 
+ On iPhone/iPad, **Display** has an **On the band** group tagged **This phone** and a **Show on the band** row of source pills. **Spots** turns labels on/off. **Auto mode** asks the Core to set the active slice's mode to the mode resolved for a tapped spot; it is unavailable when the Core does not provide a resolved mode. **Levels** ranges from 1 to 10; **Position** from 0 to 100%; **Font size** from 8 to 32; and **Opacity** from 0 to 100%. **Override colors**, **Spot color**, **Override background**, and **Background color** change this phone's presentation. The phone never places labels behind a flag. Its source pills hide those source labels on this phone's band, but do not stop the Core's feed or remove rows from the shared Spot List. A separate **At the Core** section controls shared **Lifetime** and **Clear all spots**. Lifetime starts at 30 minutes and offers 10 to 55 seconds in 5-second steps, 5 to 55 minutes in 5-minute steps, and 1 to 24 hours in 1-hour steps. **Clear all spots** opens a confirmation and clears every device's Core spot set.
+@@ -147,10 +149,44 @@ To change the units, open the **Roundtable** tab in Spot Hub and set **Signal fo
  
  Click any tag, your own line in the strip, or the Roundtable line on any slice's flag. A box opens over the waterfall, just under the strip and lined up with your line, showing that frequency. When the waterfall is too short for it, the box opens upward over the spectrum instead. Your radio does not move. When it is not your frequency, the box says **Viewing** and how far away it is, with **‹ Back to my slice**. It lists who is **On frequency**, with **keyed** and each station's offset, then the readings with distance and bearing. A **Your pan** row first shows the strongest signal your own panadapter sees in that sideband while someone is on the air there. It shows a dash while nobody is on the air, while you transmit, or when the frequency is off your pan.
  
 -To move the box, drag it by its top row. It opens where you left it after you close it, switch panadapters or restart, and it never goes off the panadapter. Every panadapter uses the same spot. Double-click the top row to put it back under the strip.
 +Drag the top row to move the box. In a regular workspace the box stays inside the panadapter and remembers its position between sessions. In a [Blank Canvas workspace](10-customize.md#build-a-workspace-on-a-blank-canvas), drag the box into open space beside the panadapter to clear the waterfall. It stays inside the canvas and moves or hides with the panadapter's container. The canvas remembers the box's position relative to the panadapter. Double-click the top row to put it back under the strip.
++
++Drag the striped grip in the bottom corner to resize the text, rows and buttons together. When the box opens to the left of the dial with its right edge fixed, look for the grip on the left. Double-click the grip to return to 100%.
  
 -**Tune slice A here** moves your slice there and closes the box. It is grayed while you transmit, when no radio is connected, and when the slice is already there. **Messages** opens the Roundtable panel on that frequency. The **⋯** button offers the same choices plus **Read reports**. Click the same thing again, select **×**, or press Escape to close the box. Clicking another tag switches the box to it. Clicking or dragging the band still tunes as usual and leaves the box open. You can look at a frequency while you are transmitting.
-+Drag the striped grip in the bottom corner to resize the text, rows and buttons together. When the box opens to the left of the dial with its right edge fixed, look for the grip on the left. Double-click the grip to return to 100%.
-+
 +Each workspace on this computer remembers your preferred size from 75% to 200%. A small panadapter can temporarily show the box smaller. Scroll inside the box to see more stations. Your preferred size returns when there is room again. Copying or exporting a workspace includes that preference. Other desktops connected to the same Core keep their own sizes.
 +
 +**Tune slice A here** moves your slice there and closes the box. It is grayed while you transmit, when no radio is connected, and when the slice is already there. **Messages** opens a [separate chat window](#read-and-clear-roundtable-messages) for that frequency. The **⋯** button offers the same choices plus **Read reports**. Click the same thing again, select **×**, or press Escape to close the box. Clicking another tag switches the box to it. Clicking or dragging the band still tunes as usual and leaves the box open. You can look at a frequency while you are transmitting.
@@ -4899,7 +5711,7 @@ index 2f887b067..de08e5aac 100644
 +**Messages** again for the same frequency to close the window or bring
 +back a minimized one.
 diff --git a/docs/manual/17-hardware-antennas-calibration.md b/docs/manual/17-hardware-antennas-calibration.md
-index 8ccc79580..d7178abef 100644
+index 8ccc79580..d3cab5fce 100644
 --- a/docs/manual/17-hardware-antennas-calibration.md
 +++ b/docs/manual/17-hardware-antennas-calibration.md
 @@ -44,7 +44,58 @@ The purpose is to keep the ADC in a usable range for current band conditions. If
@@ -4962,7 +5774,7 @@ index 8ccc79580..d7178abef 100644
  
  ## Configure Hermes Lite 2 options and I/O
  
-@@ -62,12 +113,18 @@ The page's **Bandwidth monitor** shows **EP6 ingress (RX I/Q)** and **EP2 egress
+@@ -62,22 +113,30 @@ The page's **Bandwidth monitor** shows **EP6 ingress (RX I/Q)** and **EP2 egress
  
  ## Run the supported receive level calibration
  
@@ -4982,14 +5794,41 @@ index 8ccc79580..d7178abef 100644
  ## Configure PA drive interpretation and read telemetry
  
  Open **File > Settings... > PA > PA Gain** when a supported internal PA profile is available. The profile selector identifies the active profile. **New** creates an empty profile seeded from the connected radio's factory gain row; **Copy** duplicates the selected profile under a new name; **Delete** removes the selected profile but is disabled for the last remaining profile; **Reset Defaults** asks for confirmation and reseeds the active profile from factory values, clearing its drive-step adjustments and max-power columns. A warning appears when the active table differs from factory defaults. These profile lifecycle controls are disabled while the radio is transmitting.
+ 
+-In **PA Gain by Band (dB)**, each band row has **Gain (dB)**, nine drive-step adjustment columns from **10%** through **90%**, **Max W**, and **Use Max**. **Gain (dB)** is the base PA compensation for that band. The nine adjustment values fine-tune each drive step; changing them affects the selected profile immediately. **Max W** holds a per-band watt ceiling; enable **Use Max** on that row to apply the ceiling. The changes write to the active profile as you commit each value. Confirm the active profile name, band row, and edited value before leaving the page. When on air, only the transmitting band's permitted values may remain editable, and remote edits may require this window to hold TX. Radios without an internal PA profile show an unavailable notice; the table is not calibration for an external Ganymede amplifier.
++In **PA Gain by Band (dB)**, each band row has **Gain (dB)**, nine drive-step adjustment columns from **10%** through **90%**, **Max W**, and **Use Max**. **Gain (dB)** is the base PA compensation for that band. The nine adjustment values fine-tune each drive step; changing them affects the selected profile immediately. **Max W** and **Use Max** are grayed out because they do not limit power; the RF Power and Tune limits do. Values already saved there stay in the profile. The changes write to the active profile as you commit each value. Confirm the active profile name, band row, and edited value before leaving the page. When on air, only the transmitting band's permitted values may remain editable, and remote edits may require this window to hold TX. Radios without an internal PA profile show an unavailable notice; the table is not calibration for an external Ganymede amplifier.
+ 
+-Some eligible boards show **Auto-Calibrate (sweep)** with an **Auto-Cal Sweep** panel containing **Status**, **Progress**, **Target watts**, and **Cancel**. The source describes this as a passive sweep that expects the operator to have already keyed TUNE into a dummy load; it does not directly key the radio or manage a complete operator-controlled drive sequence. Each accepted forward-power sample writes a per-band/drive-step adjustment to the active profile, and Cancel keeps adjustments already written while skipping later steps. Because the available controls do not give a reliable operator sequence to set and verify each drive step, this manual does not recommend starting this sweep as a calibration procedure. Use a known reference setup and the per-band table only with a controlled, separately verified calibration method. If the sweep is shown, its exact supported measurement progression remains a source/runtime gap; do not treat its checkbox or progress bar as proof that it has safely calibrated the profile.
++**PA Gain Calibration** is under the table. It is grayed out, with the reason, on the Hermes Lite 2, the ANAN-G2E and any radio without a PA power reading. A remote window needs permission to transmit and an updated Core. It keys TUNE by itself, so connect a dummy load rated for the radio's full power first. Tick the bands and press **Start**. NereusSDR asks whether the dummy load is connected and names the antenna port each band transmits on. Each band runs from low to high power in two parts. The first **Go** keys the 10 W to 90 W steps below that band's Max Power, starting near 10 W. The second **Go** keys Max Power. Each step is keyed again, with a corrected drive, until it reads right. **Skip band** leaves a band out, and **Stop** or Esc unkeys at once. Pressing MOX, TUNE, PTT or a key also ends the run, and that press transmits nothing. A band's **Gain (dB)** and drive-step values are written only after its full-power step, or when full drive cannot reach the next step (**Headroom reached**); a band that is skipped or stopped keeps the values it had. **Outside tolerance** means that at least one step did not reach its power within the allowed readings, so check that band. The results go into a new profile named **AutoCal** with the date, never into the profile you started from. The run stops by itself on high SWR, an open antenna, no forward power, a reading that does not settle, more power than the step allows, or forward power that disappears while TUNE is keyed. If the power disappears, find the cause before you start again: the supply, the radio, or the network link (the transmit signal travels over it). From a remote window, the Core also stops, unkeys and returns to your previous profile when that window closes or loses its connection, loses permission to transmit, or another device takes transmit. The log file lists every reading and the reason of a stop.
+ 
+ Open **File > Settings... > PA > Watt Meter** for a compatible board. **PA Forward Power Calibration** presents up to ten labeled power points for that board; each numeric field is the calibrated forward-power value in watts associated with its adjacent point label. The connected board determines which points and ranges appear. These values are saved to the radio's calibration profile as each field is committed; there is no separate Apply button. Compare forward-power telemetry against a calibrated external meter at the matching labeled points, then adjust only the corresponding point value and compare again. Keep a record of original values so you can restore them if the indicated power becomes less accurate. Do not run a high-power test to reach a label unless the antenna/load and station are rated for it. If the calibration group is hidden or unavailable, that board has no offered PA forward calibration path.
+ 
++**Watt Meter Correction by Band**, on the same page, multiplies the forward and reflected watts shown on each band, 160 to 6 m, by a number from 0.50 to 2.00. Below 1.00 lowers the reading. SWR, the power you transmit and the SWR protection's limits do not change. To set a band, put 1.00 in its box, transmit into a dummy load, divide your wattmeter's watts by the watts NereusSDR shows, and enter the result. An Anvelina PRO III starts with 0.91 on 160 m, 0.92 on 80 m and 0.96 on 40 m, measured by Yurij (EU2AV); every other radio and band starts with 1.00. If you had changed the calibration points before this setting existed, every band stays at 1.00 until you change it. **Reset to defaults** puts back the numbers the radio starts with. The Core applies the correction, so every window, the iPhone app, CAT and TCI show the same watts. The boxes are grayed out on a Core that does not have this setting.
++
+ The same page's **Show PA Values page** checkbox controls whether **PA Values** appears in Setup navigation. **Reset PA Values** clears that page's peak/min trackers; it does not reset Watt Meter calibration. The **PA Values** page reports live and peak/min forward/reflected power, SWR, PA current/temperature, supply voltage, and available raw ADC/voltage telemetry. After a reset, the current value remains and new extrema accumulate as readings arrive. Missing rows reflect unavailable telemetry for that hardware. Use this page to read operating telemetry, not to infer output accuracy without a known reference.
+ 
+ Open **PA > PA Values** only when the connected hardware publishes these readings. It can display live and recorded maximum/minimum voltage, current, and power values. Use its reset action to clear the recorded extrema before a new observation period; confirm they return to current values as telemetry arrives. The page and telemetry are hardware-specific. A blank, disabled, or missing PA Values page means the Core did not provide that measurement path, not that the radio is fault-free.
 diff --git a/docs/manual/18-puresignal-diversity.md b/docs/manual/18-puresignal-diversity.md
-index b3b6a3ccd..77e2c9bb7 100644
+index b3b6a3ccd..65d813d58 100644
 --- a/docs/manual/18-puresignal-diversity.md
 +++ b/docs/manual/18-puresignal-diversity.md
-@@ -88,6 +88,27 @@ The desktop caption explains memory behavior: **Memory (left-click recall, right
+@@ -24,7 +24,7 @@ With the transmitter unkeyed, open the **PureSignal Bench**. It has two rows of
+ 
+ 1. While receiving, choose the intended TX slice and confirm this device holds TX. Configure the test signal and its drive source in **Setup > Test > Two-Tone IMD**, using the [two-tone procedure](05-transmit.md#configure-and-run-a-two-tone-test). Recheck the selected drive source rather than assuming Tune Pwr supplies the test.
+ 2. Press **Single Cal** and inspect any accepted/pending or refused action status. If refused, remain in receive and resolve that reason.
+-3. Start the configured **Two-tone** test. This keys the transmitter and provides samples for calibration. Observe the **CALIBRATION FEEDBACK** reading and class, the calibration stage and **CORRECTION** while the test is active. The configured **MOX Wait** delays collection after keying; an unkeyed pending action is not a completed calibration.
++3. Start the configured **Two-tone** test. This keys the transmitter and provides samples for calibration. Observe the **CALIBRATION FEEDBACK** reading and class, the calibration stage and **CORRECTION** while the test is active. The configured **MOX Wait** delays collection after keying; an unkeyed pending action is not a completed calibration. If the applet or Bench reads **Low TX peaks, calibration waiting**, the peaks are too low for a new calibration; the correction you already have stays applied, and PureSignal recalibrates by itself when the peaks come back up.
+ 4. Stop **Two-tone** promptly after a successful result or any abnormal feedback/protection indication. Verify both the generator and MOX/transmit state are off and receive has returned. If correction never arrives, stop the test rather than waiting indefinitely on air. Inspect the displayed reason, feedback wiring/level and calibration-processing setting before another attempt.
+ 5. Confirm the action result and correction readback. A later brief transmission on the same established path can verify that correction remains applied. Changing the path requires rechecking its compatibility and feedback behavior.
+ 
+@@ -88,6 +88,31 @@ The desktop caption explains memory behavior: **Memory (left-click recall, right
  
  On phone/iPad, open **Tools > Diversity**. Its **Diversity** switch controls Slice A, and **Phase** and **Gain** sliders expose the same ranges and values. **Sensitivity pattern** is the Core-provided response display. The mobile page has a **Store** switch: turn it on to make the next memory tap store the current phase/gain; with Store off, a tap recalls. It offers **M1** through **M8**. Phone memories are saved on that phone per band; desktop memories persist on that computer per band. Check the switch and displayed values before tapping a slot. If the Core pauses diversity or refuses a change, read its reason and confirm the desktop/Core status before continuing. The phone does not create a separate diversity receiver or calculate an independent radar response.
  
++### Null broadband noise automatically
++
++With diversity running on two synchronized antenna inputs, check **Auto null broadband noise** in **Tools > Diversity…**. It works on the computer that runs the radio, or on a paired desktop that is controlling the slice. The status line reads **Auto null** with what the search is doing: **Acquiring**, **Nulling**, **Low coherence**, **Held**, **No lock**, **Obscured** or **Waiting for estimator**. **Paused while the receiver pair is unavailable** means diversity is not running. Listen to the wanted signal as well as the noise. Clear the box to go back to your own phase and gain, which are saved. The ANAN-G2E has one ADC and cannot run diversity or this mode.
++
 +### Check what the antenna mix is doing
 +
 +Choose a steady signal that both antennas receive. Note the current phase
@@ -5051,10 +5890,18 @@ index 231b01492..f9d0142b3 100644
  | **Pinch to zoom the band** | Enables pinch zoom. The waterfall's minus/plus buttons remain available. |
  | **Double-tap action** | Choose **Tune**, **Center** or **None**. Center is a view action; Tune requests a frequency change. |
 diff --git a/docs/manual/21-recordings.md b/docs/manual/21-recordings.md
-index f056edd63..d152c0ad9 100644
+index f056edd63..04551ad4f 100644
 --- a/docs/manual/21-recordings.md
 +++ b/docs/manual/21-recordings.md
-@@ -61,10 +61,12 @@ The voice keyer holds eight messages, M1 to M8, each up to 2 minutes, kept on th
+@@ -46,6 +46,7 @@ Key with **MOX** or PTT while a recording plays on this device, and the recordin
+ - It goes out from where it was playing, not from the start. It stops coming out of your speaker; you hear it through MON the way you hear your own voice.
+ - The desktop label turns red with **ON AIR** and the Play ring turns red. The phone and iPad playing bar turns red and reads, for example, **ON AIR · 0:12 / 3:25**.
+ - It goes out at a fixed level, whatever your mic gain is set to.
++- With **DEXP** on in a voice mode, it passes through the noise gate like your voice, including the gate's delay.
+ - Unkey and it comes back to your speaker and keeps playing from the new spot.
+ - If it ends while you are still keyed, your mic takes over. The radio stays keyed until you let go.
+ - **TUNE**, VOX and CW do not send it. The recording keeps playing on your speaker.
+@@ -61,10 +62,12 @@ The voice keyer holds eight messages, M1 to M8, each up to 2 minutes, kept on th
  
  On the desktop, open the **Voice keyer** panel (**Containers > Applets > Voice keyer**), or press **VOICE** in the transmit row beside TUNE and MOX and choose **Voice keyer panel ›**. On the phone or iPad, open **Tools > Voice Keyer**.
  
@@ -5068,7 +5915,7 @@ index f056edd63..d152c0ad9 100644
  
  ### Send a message
  
-@@ -90,12 +92,14 @@ Desktop: **File > Settings... > Cores > Recordings**. Phone and iPad: **Setup >
+@@ -90,12 +93,14 @@ Desktop: **File > Settings... > Cores > Recordings**. Phone and iPad: **Setup >
  
  | Group | Settings | At first |
  | --- | --- | --- |

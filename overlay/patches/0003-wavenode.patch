@@ -491,6 +491,1182 @@ qqD8h|OB!yHlluQl|BExRYFzn5T6DK2uN8=C5sTB-rlnY7^nU?=X(S~8
 literal 0
 HcmV?d00001
 
+diff --git a/docs/protocols/wavenode-usb.md b/docs/protocols/wavenode-usb.md
+new file mode 100644
+index 000000000..272952234
+--- /dev/null
++++ b/docs/protocols/wavenode-usb.md
+@@ -0,0 +1,147 @@
++# WaveNode power meter over USB, read only
++
++NereusSDR reads a WaveNode WN-2 class meter straight from its USB port. It
++never sends anything to the meter. The reader was written from WaveNode's own
++published documents. **It has not been tried on a real meter on any
++platform.** The section "To confirm on a real meter" lists what that has to
++settle.
++
++## Use the meter
++
++1. Plug the meter into the computer that will read it. This can be the
++   computer in front of you or the one that runs the Core.
++2. Open **Tools > WaveNode…**. In a window onto a remote Core, choose **Core**
++   or **This computer**.
++3. Pick the meter by its serial number. It stays **Off** until you do, and the
++   choice is kept.
++4. Choose the same meter at the top of the panel, and the sensor number.
++
++The WaveNode panel in a container, the RF Power comparison and any meter bound
++to `fwdpwr1` to `fwdpwr4`, `refpwr1` to `refpwr4` or `swr1` to `swr4` use the
++same reading. A meter plugged into the Core shows in every paired window.
++
++**Capture…** saves what the meter sends for up to 10 minutes or 1 MiB, on the
++computer the meter is plugged into. **Replay…** plays a capture back in that
++window only. A replay is never sent to another device.
++
++A program that has the meter open, such as WaveNode's own, keeps NereusSDR out,
++and the other way round.
++
++| Platform | Needs |
++| --- | --- |
++| Windows | FTDI's D2XX driver, which comes with WaveNode's program |
++| macOS | Nothing extra. A serial driver holding the meter gives a message |
++| Linux desktop | The access rule in `packaging/linux/60-nereussdr-controllers.rules` |
++| Linux Core | Access to the USB device for the service account, as the comments in `nereusd.service` describe |
++
++## Sources
++
++- **[Format]** WaveNode, [Description of WaveNode USB Data Format, Rev. 3,
++  3_20_2025](https://wavenodedevelop.com/wp-content/uploads/2025/03/USB_interface_rev_3-1.pdf)
++- **[Table]** WaveNode, [POWER_CAL_3, sensor calibration for customers using
++  WaveNode sensors with their own interface](https://wavenodedevelop.com/wp-content/uploads/2017/12/power_cal_3.pdf)
++- **[Technote]** WaveNode Technote 101, Rev. 3/15/2019, from its
++  [document page](https://wavenodedevelop.com/support/documents/)
++- **[WD5Y]** measured by Joe Torrey (WD5Y): USB ID `0403:B028`, 115200 baud,
++  8 data bits, no parity, 1 stop bit
++
++No source code was read or used, from WaveNode or anyone else.
++
++## The packet
++
++The meter sends about five of these a second [Format], without being asked
++[Format, Note 5]. Fast samples for a scope can come between them (`AA FF 55` to
++`77`); NereusSDR skips those.
++
++| Bytes | Meaning | Used |
++| --- | --- | --- |
++| 0 | Always `01` | Start of the packet |
++| 1 to 16 | Average counts: forward then reflected, sensors 1 to 4 | Forward and reflected watts, SWR |
++| 17 to 32 | Peak counts, same order | Forward peak watts |
++| 33 to 44 | DC voltage, DC current, four analog inputs | No, no scale is published |
++| 45 to 51 | Unused, logic inputs, SWR trip level | No |
++| 52 | Sensor types, two bits each, sensor 1 in the lowest | Which scale |
++| 53 to 55 | Firmware revision, trip and reset state | No |
++| 56 | Packet number, 0 to 255 and round again | Counts missed packets |
++| 57 to 60 | Channel, unused, firmware, USB count | No |
++| 61, 62 | Always `FF F0` | End of the packet |
++
++Each reading is 12 bits: the low 8 bits, then the high 4 [Format, Note 7].
++
++### What we had to interpret
++
++The published table has rows out of line and numbers that overlap. This is how
++each unclear place was read:
++
++1. **Bytes 1 to 32.** The allowed values swap between rows: a low byte is
++   sometimes given as `00` to `0F` and a high byte as `00` to `FF`. Note 7 says
++   low 8 bits first and high 4 bits second, so every odd byte is a low byte and
++   every even byte a high one. A high byte above `0F` marks the packet as
++   damaged.
++2. **Bytes 53 to 60.** The text beside these rows is shifted. Only byte 56 is
++   used. The table puts "Data Packet Number" beside 56, and Note 2 says byte 56
++   counts up with each packet.
++3. **Byte 60** is also called a USB count. It is not used.
++4. **Bytes 61 and 62.** Note 1 confirms them as the fixed end marks.
++5. **Length.** The table ends at byte 62, which is 63 bytes. Notes 2, 7 and 10
++   say 64. The reader needs the 63 described bytes and accepts one more after
++   them, or none.
++6. **Byte 52.** The bit pictures put sensor 4 in the two highest bits and
++   sensor 1 in the two lowest. `00` is HF-1 or UHF-1, `01` 8KW, `10` LP-1 and
++   `11` other.
++
++### Finding packets
++
++A packet starts at an `01` with `FF F0` at 61 and 62 and no high byte above
++`0F`. Anything else is skipped one byte at a time. A damaged packet right where
++the next one was due clears the reading at once. Where fast samples come in
++between, a damaged packet cannot be told from samples, so it is counted as
++missed and the reading clears after 2 seconds without a good one. Unplugging
++clears it at once. A cleared reading shows "no reading", never 0 W or SWR 1.0.
++
++## Watts and SWR
++
++The meter's converter takes 0 to 3.6 V [Technote] and gives 12 bits [Format].
++[Table] lists watts against that voltage. The rows follow
++
++```
++volts = count / 4095 x 3.6
++watts = 200 x volts x volts          HF-1 and UHF-1
++        4 times that                 8KW
++        1/40 of that                 LP-1
++```
++
++Against all 35 rows above zero the formula is off by at most 0.8 %, at 1 W,
++which is the rounding of the table's own voltages. With the nearest whole count
++the most is 1.4 %, also at 1 W, and under 0.3 % from 100 W up.
++
++```
++r = sqrt(reflected / forward)
++SWR = (1 + r) / (1 - r)
++```
++
++This gives the table's own SWR column to its three decimals. SWR has no reading
++below the table's first row: 1 W on an HF-1 or UHF-1, 4 W on an 8KW and
++0.025 W on an LP-1.
++
++A sensor of type "other" has no published scale, so it shows "No scale for this
++sensor" and no number.
++
++## To confirm on a real meter
++
++1. **The 3.6 V full scale and the step from counts to volts.** These come from
++   two documents that were never written to be used together. Compare the watts
++   with a power you know, at a low and a high level. Until then the panel says
++   the watts have not been checked.
++2. The USB ID, and 115200 baud 8N1.
++3. That packets arrive with nothing sent to the meter.
++4. Packet length 63 or 64, and byte 56 counting up by one.
++5. The sensor type bits for the sensors in use.
++6. That unplugging clears the reading and plugging in brings it back.
++
++## Capture format
++
++A `.wvn` file begins with the line `Nereus-WAVENODE-1`. Each line after it is
++the milliseconds since the start, one space, and the bytes received in
++hexadecimal. It is the format the [HF-Auto capture](hf-auto.md#capture-format)
++uses, with another first line.
+diff --git a/src/core/accessories/WaveNodeUsb.cpp b/src/core/accessories/WaveNodeUsb.cpp
+new file mode 100644
+index 000000000..ed78f6162
+--- /dev/null
++++ b/src/core/accessories/WaveNodeUsb.cpp
+@@ -0,0 +1,846 @@
++// SPDX-License-Identifier: GPL-3.0-or-later
++// no-port-check: NereusSDR-original WaveNode reader, written from WaveNode's
++// own published documents. No WaveNode or third-party source was read.
++// 2026-12-25 J.J. Boyd (KG4VCF), AI-assisted via Anthropic Claude Code.
++#include "WaveNodeUsb.h"
++
++#include "core/AppSettings.h"
++
++#include <QFile>
++#include <QJsonArray>
++#include <QJsonDocument>
++#include <QTimer>
++#include <chrono>
++#include <cmath>
++#include <utility>
++#ifdef Q_OS_WIN
++#include <QLibrary>
++#include <windows.h>
++#elif defined(NEREUS_HAVE_LIBFTDI)
++#include <ftdi.h>
++#endif
++
++namespace NereusSDR {
++namespace {
++// WaveNode, "Description of WaveNode USB Data Format", Rev. 3, 3_20_2025.
++// https://wavenodedevelop.com/wp-content/uploads/2025/03/USB_interface_rev_3-1.pdf
++// Notes 1 and 7: bytes 0, 61 and 62 are always the same, and each reading is
++// 12 bits, the low 8 first. docs/protocols/wavenode-usb.md has the whole map.
++constexpr int kFrameSize = 63;
++constexpr quint8 kStart = 0x01;
++constexpr int kEnd1Byte = 61;
++constexpr quint8 kEnd1 = 0xff;
++constexpr int kEnd2Byte = 62;
++constexpr quint8 kEnd2 = 0xf0;
++constexpr int kAverageByte = 1;      // sensor 1 forward, 4 bytes a sensor
++constexpr int kPeakByte = 17;
++constexpr int kReadingsEnd = 33;
++constexpr int kSensorTypeByte = 52;
++constexpr int kPacketNumberByte = 56;
++constexpr quint8 kHighBits = 0x0f;
++// Note 2 says a packet is 64 bytes. The table ends at byte 62, so one byte
++// after it is not described.
++constexpr int kTrailingBytes = 1;
++
++// Technote 101, Rev. 3/15/2019: the meter's converter takes 0 to 3.6 V, after
++// a 4:1 divider. power_cal_3 lists watts against that voltage, which follow
++// 200 x volts squared for the HF-1 and UHF-1, 4 times that for the 8KW and
++// 1/40 of it for the LP-1.
++// https://wavenodedevelop.com/support/documents/
++// https://wavenodedevelop.com/wp-content/uploads/2017/12/power_cal_3.pdf
++constexpr double kFullScaleVolts = 3.6;
++constexpr double kFullScaleCount = 4095.0;
++constexpr double kStandardWattsPerVoltSquared = 200.0;
++constexpr double kEightKwScale = 4.0;
++constexpr double kLp1Scale = 1.0 / 40.0;
++// The table's first row above zero. SWR below it would come from noise.
++constexpr double kLowestStandardWatts = 1.0;
++
++// NereusSDR limits.
++constexpr qint64 kRetryMs = 2000;
++constexpr qint64 kRequestMs = 1000;
++constexpr qint64 kCoreFreshMs = 3000;
++constexpr int kMaxDevices = 16;
++constexpr int kMaxDeviceName = 64;
++constexpr int kMaxReply = 8192;
++
++const QByteArray kSignature = QByteArrayLiteral("Nereus-WAVENODE-1\n");
++const QString kDeviceKey = QStringLiteral("WaveNodeUsb/Device");
++const QString kNoSerial = QStringLiteral("no-serial-number");
++const QUuid kIdNamespace(QStringLiteral("{3f0c7a52-5d3e-4a55-9b1e-6d0f2b9e7c41}"));
++
++qint64 nowMs()
++{
++    using namespace std::chrono;
++    return duration_cast<milliseconds>(steady_clock::now().time_since_epoch()).count();
++}
++
++double scale(WaveNodeSensorType type)
++{
++    switch (type) {
++    case WaveNodeSensorType::Standard: return 1.0;
++    case WaveNodeSensorType::EightKw: return kEightKwScale;
++    case WaveNodeSensorType::Lp1: return kLp1Scale;
++    case WaveNodeSensorType::Other: break;
++    }
++    return 0.0;
++}
++
++bool validFrame(const QByteArray& bytes, qsizetype at)
++{
++    const auto byte = [&](int index) { return static_cast<quint8>(bytes.at(at + index)); };
++    if (byte(0) != kStart || byte(kEnd1Byte) != kEnd1 || byte(kEnd2Byte) != kEnd2) {
++        return false;
++    }
++    for (int index = kAverageByte + 1; index < kReadingsEnd; index += 2) {
++        if (byte(index) > kHighBits) { return false; }
++    }
++    return true;
++}
++
++bool validDevice(const QString& device)
++{
++    if (device.size() > kMaxDeviceName) { return false; }
++    for (const QChar ch : device) {
++        if (!ch.isPrint()) { return false; }
++    }
++    return true;
++}
++
++QString key(const WaveNodeInput::Device& device)
++{
++    return device.serial.trimmed().isEmpty() ? kNoSerial : device.serial;
++}
++
++QString json(const QJsonObject& object)
++{
++    return QString::fromUtf8(QJsonDocument(object).toJson(QJsonDocument::Compact));
++}
++} // namespace
++
++std::optional<double> WaveNodeStream::watts(int count, WaveNodeSensorType type)
++{
++    if (type == WaveNodeSensorType::Other) { return std::nullopt; }
++    const double volts = count / kFullScaleCount * kFullScaleVolts;
++    return kStandardWattsPerVoltSquared * volts * volts * scale(type);
++}
++
++std::optional<double> WaveNodeStream::swr(double forward, double reflected)
++{
++    if (forward <= 0 || reflected < 0 || reflected >= forward) { return std::nullopt; }
++    const double r = std::sqrt(reflected / forward);
++    return (1 + r) / (1 - r);
++}
++
++void WaveNodeStream::feed(QByteArrayView bytes, qint64 atMs)
++{
++    if (atMs - m_lastChunk >= kFreshMs) {
++        m_pending.clear();
++        m_sinceFrame = -1;
++    }
++    m_lastChunk = atMs;
++    m_pending.append(bytes);
++    const auto skip = [this] { if (m_sinceFrame >= 0) { ++m_sinceFrame; } };
++    qsizetype at = 0;
++    while (at < m_pending.size()) {
++        if (static_cast<quint8>(m_pending.at(at)) != kStart) {
++            ++at;
++            skip();
++            continue;
++        }
++        if (m_pending.size() - at < kFrameSize) { break; }
++        if (validFrame(m_pending, at)) {
++            const QByteArray frame = m_pending.mid(at, kFrameSize);
++            if (m_sinceFrame >= 0) {
++                const auto number = static_cast<quint8>(frame.at(kPacketNumberByte));
++                const auto last = static_cast<quint8>(m_frame.at(kPacketNumberByte));
++                m_missed += static_cast<quint8>(number - last - 1);
++            }
++            m_frame = frame;
++            m_received = atMs;
++            m_sinceFrame = 0;
++            at += kFrameSize;
++            continue;
++        }
++        // Damaged where the next packet was due: the last reading is over.
++        // Anywhere else a 01 is only part of the fast samples.
++        if (m_sinceFrame == kTrailingBytes) {
++            ++m_rejected;
++            m_frame.clear();
++            m_sinceFrame = -1;
++        }
++        ++at;
++        skip();
++    }
++    m_pending.remove(0, at);
++}
++
++int WaveNodeStream::count(int lowByte) const
++{
++    return static_cast<quint8>(m_frame.at(lowByte)) | static_cast<quint8>(m_frame.at(lowByte + 1)) << 8;
++}
++
++std::optional<WaveNodeSensor> WaveNodeStream::sensor(int number, qint64 nowMs) const
++{
++    if (number < 1 || number > 4 || age(nowMs) < 0 || age(nowMs) >= kFreshMs) {
++        return std::nullopt;
++    }
++    WaveNodeSensor result;
++    const int index = number - 1;
++    // Byte 52: sensor 1 in the two lowest bits, sensor 4 in the two highest.
++    switch (static_cast<quint8>(m_frame.at(kSensorTypeByte)) >> (2 * index) & 3) {
++    case 0: result.type = WaveNodeSensorType::Standard; break;
++    case 1: result.type = WaveNodeSensorType::EightKw; break;
++    case 2: result.type = WaveNodeSensorType::Lp1; break;
++    default: result.type = WaveNodeSensorType::Other; return result;
++    }
++    const int offset = 4 * index;
++    result.forward = watts(count(kAverageByte + offset), result.type);
++    result.reflected = watts(count(kAverageByte + offset + 2), result.type);
++    result.peak = watts(count(kPeakByte + offset), result.type);
++    if (*result.forward >= kLowestStandardWatts * scale(result.type)) {
++        result.swr = swr(*result.forward, *result.reflected);
++    }
++    return result;
++}
++
++// Lives on the USB thread. It calls the owner back through queued calls, and
++// the owner stops that thread before it goes away.
++class WaveNodeUsb::Reader final : public QObject {
++public:
++    Reader(WaveNodeUsb* owner, std::unique_ptr<WaveNodeInput> input)
++        : m_owner(owner), m_input(std::move(input))
++    {
++        m_timer.setParent(this);
++        connect(&m_timer, &QTimer::timeout, this, [this] { m_open ? readOnce() : tryOpen(); });
++    }
++
++    ~Reader() override { closeInput(); }
++
++    void select(const QString& device)
++    {
++        closeInput();
++        m_device = device;
++        m_timer.stop();
++        if (device.isEmpty()) {
++            tell(Link::Off);
++            return;
++        }
++        tell(Link::Looking);
++        m_timer.start(kRetryMs);
++        tryOpen();
++    }
++
++    void scan()
++    {
++        QList<WaveNodeInput::Device> found;
++        const auto fault = m_input->scan(&found);
++        QStringList names;
++        for (const auto& device : meters(found)) { names.append(key(device)); }
++        // The system can hide the name of a meter that is open, here or elsewhere.
++        if (m_open && !names.contains(m_device)) { names.append(m_device); }
++        names.sort();
++        if (names.size() > kMaxDevices) { names.resize(kMaxDevices); }
++        QMetaObject::invokeMethod(m_owner, [owner = m_owner, names] {
++            owner->m_devices = names;
++            owner->m_scanned = true;
++        }, Qt::QueuedConnection);
++        if (m_device.isEmpty()) {
++            tell(!names.isEmpty() || fault == WaveNodeInput::Fault::None ? Link::Off : state(fault));
++        }
++    }
++
++private:
++    static QList<WaveNodeInput::Device> meters(const QList<WaveNodeInput::Device>& found)
++    {
++        QList<WaveNodeInput::Device> result;
++        for (const auto& device : found) {
++            if (device.usbId == WaveNodeInput::kUsbId && validDevice(key(device))) { result.append(device); }
++        }
++        return result;
++    }
++
++    static Link state(WaveNodeInput::Fault fault)
++    {
++        switch (fault) {
++        case WaveNodeInput::Fault::None: break;
++        case WaveNodeInput::Fault::NoDriver: return Link::NoDriver;
++        case WaveNodeInput::Fault::Denied: return Link::Denied;
++        case WaveNodeInput::Fault::Busy: return Link::Busy;
++        case WaveNodeInput::Fault::Failed: return Link::Failed;
++        }
++        return Link::Open;
++    }
++
++    void tryOpen()
++    {
++        QList<WaveNodeInput::Device> found;
++        const auto fault = m_input->scan(&found);
++        QList<WaveNodeInput::Device> matches;
++        for (const auto& device : meters(found)) {
++            if (key(device) == m_device) { matches.append(device); }
++        }
++        if (matches.isEmpty()) {
++            tell(fault != WaveNodeInput::Fault::None ? state(fault) : Link::Missing);
++            return;
++        }
++        if (matches.size() > 1) {
++            tell(Link::Duplicate);
++            return;
++        }
++        const Link link = state(m_input->open(matches.first()));
++        m_open = link == Link::Open;
++        tell(link);
++        if (m_open) { m_timer.start(m_input->pollMs()); }
++    }
++
++    void readOnce()
++    {
++        QByteArray bytes;
++        if (!m_input->read(&bytes)) {
++            closeInput();
++            tell(Link::Missing);
++            m_timer.start(kRetryMs);
++            return;
++        }
++        if (!bytes.isEmpty()) {
++            QMetaObject::invokeMethod(m_owner, [owner = m_owner, bytes, at = nowMs()] {
++                owner->receive(bytes, at);
++            }, Qt::QueuedConnection);
++        }
++    }
++
++    void closeInput()
++    {
++        if (std::exchange(m_open, false)) { m_input->close(); }
++    }
++
++    void tell(Link link)
++    {
++        QMetaObject::invokeMethod(m_owner, [owner = m_owner, link] {
++            // A meter that went away takes its last reading with it.
++            if (link != Link::Open) { owner->m_stream = {}; }
++            owner->m_link = link;
++        }, Qt::QueuedConnection);
++    }
++
++    WaveNodeUsb* m_owner;
++    std::unique_ptr<WaveNodeInput> m_input;
++    QTimer m_timer;
++    QString m_device;
++    bool m_open = false;
++};
++
++namespace {
++#if defined(Q_OS_WIN) || defined(NEREUS_HAVE_LIBFTDI)
++// 115200 baud, 8 bits, no parity, 1 stop bit: measured by Joe Torrey (WD5Y).
++// WaveNode's document does not give them.
++constexpr int kBaud = 115200;
++constexpr int kTimeoutMs = 100;
++constexpr int kReadSize = 4096;
++#endif
++
++#ifdef Q_OS_WIN
++// FTDI "D2XX Programmer's Guide". Only the calls that find, open, set up,
++// read and close are ever looked up.
++class SystemInput final : public WaveNodeInput {
++public:
++    ~SystemInput() override { close(); }
++
++    Fault scan(QList<Device>* found) override
++    {
++        DWORD count = 0;
++        if (!load() || m_count(&count) != 0) { return Fault::NoDriver; }
++        for (DWORD index = 0; index < count; ++index) {
++            DWORD flags{};
++            DWORD type{};
++            DWORD id{};
++            DWORD location{};
++            char serial[16]{};
++            char description[64]{};
++            void* handle{};
++            if (m_detail(index, &flags, &type, &id, &location, serial, description, &handle) == 0) {
++                found->append({quint32(id), QString::fromLatin1(serial, qstrnlen(serial, sizeof(serial))),
++                               quint32(location)});
++            }
++        }
++        return Fault::None;
++    }
++
++    Fault open(const Device& device) override
++    {
++        close();
++        QByteArray serial = device.serial.toLatin1();
++        void* name = serial.isEmpty() ? reinterpret_cast<void*>(quintptr(device.location)) : serial.data();
++        const DWORD by = serial.isEmpty() ? kOpenByLocation : kOpenBySerial;
++        if (m_open(name, by, &m_handle) != 0) {
++            m_handle = nullptr;
++            return Fault::Busy;
++        }
++        // Check what was opened, not only what was listed.
++        DWORD type{};
++        DWORD id{};
++        char openedSerial[16]{};
++        char description[64]{};
++        if (m_identify(m_handle, &type, &id, openedSerial, description, nullptr) != 0 || id != kUsbId
++            || m_timeouts(m_handle, kTimeoutMs, kTimeoutMs) != 0 || m_baud(m_handle, kBaud) != 0
++            || m_format(m_handle, kEightBits, kOneStopBit, kNoParity) != 0
++            || m_flow(m_handle, kNoFlowControl, 0, 0) != 0) {
++            close();
++            return Fault::Failed;
++        }
++        return Fault::None;
++    }
++
++    bool read(QByteArray* bytes) override
++    {
++        DWORD waiting = 0;
++        if (!m_handle || m_waiting(m_handle, &waiting) != 0) { return false; }
++        if (!waiting) { return true; }
++        bytes->resize(qMin<qsizetype>(waiting, kReadSize));
++        DWORD got = 0;
++        if (m_read(m_handle, bytes->data(), DWORD(bytes->size()), &got) != 0) { return false; }
++        bytes->truncate(got);
++        return true;
++    }
++
++    void close() override
++    {
++        if (m_handle) { m_close(std::exchange(m_handle, nullptr)); }
++    }
++
++    // The driver collects the bytes between reads.
++    int pollMs() const override { return 40; }
++
++private:
++    // D2XX Programmer's Guide, FT_OpenEx, FT_SetDataCharacteristics and
++    // FT_SetFlowControl.
++    static constexpr DWORD kOpenBySerial = 1;
++    static constexpr DWORD kOpenByLocation = 4;
++    static constexpr UCHAR kEightBits = 8;
++    static constexpr UCHAR kOneStopBit = 0;
++    static constexpr UCHAR kNoParity = 0;
++    static constexpr USHORT kNoFlowControl = 0;
++
++    bool load()
++    {
++        if (!m_library.isLoaded()) {
++            wchar_t directory[MAX_PATH];
++            const UINT length = GetSystemDirectoryW(directory, MAX_PATH);
++            if (!length || length >= MAX_PATH) { return false; }
++            m_library.setFileName(QString::fromWCharArray(directory, length) + QStringLiteral("/ftd2xx.dll"));
++            if (!m_library.load()) { return false; }
++        }
++        return resolve(m_count, "FT_CreateDeviceInfoList") && resolve(m_detail, "FT_GetDeviceInfoDetail")
++            && resolve(m_open, "FT_OpenEx") && resolve(m_close, "FT_Close")
++            && resolve(m_identify, "FT_GetDeviceInfo") && resolve(m_timeouts, "FT_SetTimeouts")
++            && resolve(m_baud, "FT_SetBaudRate") && resolve(m_format, "FT_SetDataCharacteristics")
++            && resolve(m_flow, "FT_SetFlowControl") && resolve(m_waiting, "FT_GetQueueStatus")
++            && resolve(m_read, "FT_Read");
++    }
++
++    template<class T>
++    bool resolve(T& function, const char* name)
++    {
++        if (!function) { function = reinterpret_cast<T>(m_library.resolve(name)); }
++        return function != nullptr;
++    }
++
++    QLibrary m_library;
++    void* m_handle{};
++    DWORD (WINAPI* m_count)(DWORD*){};
++    DWORD (WINAPI* m_detail)(DWORD, DWORD*, DWORD*, DWORD*, DWORD*, char*, char*, void**){};
++    DWORD (WINAPI* m_open)(void*, DWORD, void**){};
++    DWORD (WINAPI* m_close)(void*){};
++    DWORD (WINAPI* m_identify)(void*, DWORD*, DWORD*, char*, char*, void*){};
++    DWORD (WINAPI* m_timeouts)(void*, DWORD, DWORD){};
++    DWORD (WINAPI* m_baud)(void*, DWORD){};
++    DWORD (WINAPI* m_format)(void*, UCHAR, UCHAR, UCHAR){};
++    DWORD (WINAPI* m_flow)(void*, USHORT, UCHAR, UCHAR){};
++    DWORD (WINAPI* m_waiting)(void*, DWORD*){};
++    DWORD (WINAPI* m_read)(void*, void*, DWORD, DWORD*){};
++};
++#elif defined(NEREUS_HAVE_LIBFTDI)
++// libftdi1 1.5, src/ftdi.c. Return codes as its documentation lists them.
++class SystemInput final : public WaveNodeInput {
++public:
++    ~SystemInput() override { close(); }
++
++    Fault scan(QList<Device>* found) override
++    {
++        // A context of its own, so a refresh cannot disturb the open meter.
++        Context context(ftdi_new(), &ftdi_free);
++        if (!context) { return Fault::Failed; }
++        bool denied = false;
++        ftdi_device_list* devices = nullptr;
++        if (ftdi_usb_find_all(context.get(), &devices, kVendor, kProduct) >= 0) {
++            for (auto* entry = devices; entry; entry = entry->next) {
++                char serial[256]{};
++                const int result = ftdi_usb_get_strings(context.get(), entry->dev, nullptr, 0, nullptr, 0,
++                                                        serial, sizeof(serial));
++                if (result == kNotOpened) {
++                    denied = true;
++                    continue;
++                }
++                // A meter with no serial number is still a WaveNode.
++                found->append({kUsbId, result == 0 ? QString::fromLatin1(serial) : QString(),
++                               location(entry->dev)});
++            }
++        }
++        ftdi_list_free(&devices);
++        return denied ? Fault::Denied : Fault::None;
++    }
++
++    Fault open(const Device& device) override
++    {
++        close();
++        m_context.reset(ftdi_new());
++        if (!m_context) { return Fault::Failed; }
++        auto* context = m_context.get();
++        context->usb_read_timeout = kTimeoutMs;
++        context->module_detach_mode = AUTO_DETACH_REATACH_SIO_MODULE;
++        int result = kNotOpened;
++        ftdi_device_list* devices = nullptr;
++        if (ftdi_usb_find_all(context, &devices, kVendor, kProduct) >= 0) {
++            for (auto* entry = devices; entry; entry = entry->next) {
++                if (location(entry->dev) == device.location) {
++                    result = ftdi_usb_open_dev(context, entry->dev);
++                    break;
++                }
++            }
++        }
++        ftdi_list_free(&devices);
++        m_opened = result == 0;
++        if (m_opened && ftdi_set_baudrate(context, kBaud) == 0
++            && ftdi_set_line_property(context, BITS_8, STOP_BIT_1, NONE) == 0
++            && ftdi_setflowctrl(context, SIO_DISABLE_FLOW_CTRL) == 0) {
++            return Fault::None;
++        }
++        close();
++        return result == kNotOpened ? Fault::Denied
++            : result == kNotClaimed || result == kNotPermitted ? Fault::Busy : Fault::Failed;
++    }
++
++    bool read(QByteArray* bytes) override
++    {
++        bytes->resize(kReadSize);
++        const int got = m_opened
++            ? ftdi_read_data(m_context.get(), reinterpret_cast<unsigned char*>(bytes->data()), kReadSize) : -1;
++        bytes->truncate(qMax(0, got));
++        return got >= 0 || got == LIBUSB_ERROR_TIMEOUT;
++    }
++
++    void close() override
++    {
++        if (std::exchange(m_opened, false)) { ftdi_usb_close(m_context.get()); }
++        m_context.reset();
++    }
++
++    // Nothing collects the bytes between reads, and the USB chip holds few.
++    int pollMs() const override { return 2; }
++
++private:
++    static constexpr int kVendor = kUsbId >> 16;
++    static constexpr int kProduct = kUsbId & 0xffff;
++    // ftdi_usb_get_strings and ftdi_usb_open_dev: unable to open the device,
++    // unable to claim it, and no permission to take it from its driver.
++    static constexpr int kNotOpened = -4;
++    static constexpr int kNotClaimed = -5;
++    static constexpr int kNotPermitted = -8;
++
++    static quint32 location(libusb_device* device)
++    {
++        return quint32(libusb_get_bus_number(device)) << 8 | libusb_get_device_address(device);
++    }
++
++    using Context = std::unique_ptr<ftdi_context, decltype(&ftdi_free)>;
++    Context m_context{nullptr, &ftdi_free};
++    bool m_opened = false;
++};
++#else
++// A developer build without libftdi.
++class SystemInput final : public WaveNodeInput {
++public:
++    Fault scan(QList<Device>*) override { return Fault::NoDriver; }
++    Fault open(const Device&) override { return Fault::NoDriver; }
++    bool read(QByteArray*) override { return false; }
++    void close() override {}
++    int pollMs() const override { return 1000; }
++};
++#endif
++} // namespace
++
++std::unique_ptr<WaveNodeInput> WaveNodeUsb::systemInput()
++{
++    return std::make_unique<SystemInput>();
++}
++
++WaveNodeUsb::WaveNodeUsb(QObject* parent, std::unique_ptr<WaveNodeInput> input) : QObject(parent)
++{
++    m_core.status = tr("Update the Core to read a WaveNode plugged into it.");
++    if (!input) { return; }
++    m_reader = new Reader(this, std::move(input));
++    m_reader->moveToThread(&m_thread);
++    connect(&m_thread, &QThread::finished, m_reader, &QObject::deleteLater);
++    m_thread.setObjectName(QStringLiteral("WaveNodeUsb"));
++    m_thread.start();
++    const QString saved = AppSettings::instance().value(kDeviceKey).toString();
++    if (!saved.isEmpty() && validDevice(saved)) {
++        m_device = saved;
++        m_link = Link::Looking;
++        QMetaObject::invokeMethod(m_reader, [reader = m_reader, saved] { reader->select(saved); });
++    }
++}
++
++WaveNodeUsb::~WaveNodeUsb()
++{
++    m_thread.quit();
++    m_thread.wait();
++}
++
++QString WaveNodeUsb::deviceLabel(const QString& device)
++{
++    return device == kNoSerial ? tr("WaveNode (no serial number)") : tr("WaveNode %1").arg(device);
++}
++
++QString WaveNodeUsb::replayId()
++{
++    return QUuid::createUuidV5(kIdNamespace, QStringLiteral("replay")).toString();
++}
++
++bool WaveNodeUsb::reading() const
++{
++    return m_link == Link::Open;
++}
++
++QString WaveNodeUsb::status() const
++{
++    switch (m_link) {
++    case Link::Off:
++        if (!m_reader) { return tr("USB meters are not available here."); }
++        return m_scanned && m_devices.isEmpty()
++            ? tr("Off. No WaveNode found. Plug it in, close other programs that use it, then click Refresh.")
++            : tr("Off");
++    case Link::Looking: return tr("Looking for the meter");
++    case Link::Missing: return tr("%1 is not plugged in, or another program is using it.").arg(deviceLabel(m_device));
++    case Link::Duplicate: return tr("Two WaveNodes have the same serial number. Unplug one of them.");
++    case Link::NoDriver:
++#ifdef Q_OS_WIN
++        return tr("The USB driver for the meter is missing. Install the one that comes with WaveNode's own program.");
++#else
++        return tr("This build cannot read USB meters.");
++#endif
++    case Link::Denied:
++#ifdef Q_OS_LINUX
++        return tr("Linux does not let NereusSDR use the WaveNode. Install the NereusSDR device access rule, "
++                  "then plug the meter in again.");
++#else
++        return tr("The WaveNode could not be opened. Close other programs that use it, then plug it in again.");
++#endif
++    case Link::Busy:
++#ifdef Q_OS_MAC
++        return tr("A macOS serial driver or another program is holding the WaveNode. Close other programs that "
++                  "use it, or remove the serial driver, then plug the meter in again.");
++#else
++        return tr("Another program is using the WaveNode. Close that program.");
++#endif
++    case Link::Failed: return tr("The WaveNode could not be set up. Unplug it and plug it in again.");
++    case Link::Open: break;
++    }
++    const qint64 age = m_stream.age(nowMs());
++    if (age < 0) { return tr("Connected. Waiting for data."); }
++    if (age >= WaveNodeStream::kFreshMs) { return tr("Connected, but the meter stopped sending."); }
++    return m_stream.missed() ? tr("Reading. Packets missed: %1").arg(m_stream.missed()) : tr("Reading");
++}
++
++WaveNodeUsb::View WaveNodeUsb::view(bool onCore) const
++{
++    if (!onCore) { return {m_device, m_devices, status()}; }
++    View result = m_core;
++    if (m_coreOffered && (m_answered < 0 || nowMs() - m_answered >= kCoreFreshMs)) {
++        result.status = tr("Waiting for the Core");
++    }
++    return result;
++}
++
++void WaveNodeUsb::select(bool onCore, const QString& device)
++{
++    if (!available(onCore) || !validDevice(device)) { return; }
++    if (onCore) {
++        // The operator's pick goes out even while a status request is open.
++        m_request = 0;
++        emit requestCore(json({{"action", "select"}, {"device", device}}));
++        return;
++    }
++    if (device == m_device) { return; }
++    AppSettings::instance().setValue(kDeviceKey, device);
++    if (capturing()) { finishCapture(); }
++    m_device = device;
++    m_stream = {};
++    m_link = device.isEmpty() ? Link::Off : Link::Looking;
++    QMetaObject::invokeMethod(m_reader, [reader = m_reader, device] { reader->select(device); });
++}
++
++void WaveNodeUsb::scan(bool onCore)
++{
++    if (!available(onCore)) { return; }
++    if (onCore) {
++        m_request = 0;
++        emit requestCore(json({{"action", "scan"}}));
++    } else {
++        QMetaObject::invokeMethod(m_reader, [reader = m_reader] { reader->scan(); });
++    }
++}
++
++void WaveNodeUsb::receive(const QByteArray& bytes, qint64 atMs)
++{
++    // Bytes queued before a change of meter belong to the old one.
++    if (m_link != Link::Open) { return; }
++    m_stream.feed(bytes, atMs);
++    m_recorder.append(atMs, bytes, &m_error);
++}
++
++bool WaveNodeUsb::startCapture(const QString& path)
++{
++    return m_link == Link::Open && !capturing()
++        && m_recorder.start(path, kSignature, nowMs(), [this] { m_recorder.finishAtLimit(&m_error); }, &m_error);
++}
++
++bool WaveNodeUsb::finishCapture()
++{
++    return m_recorder.finish(&m_error);
++}
++
++bool WaveNodeUsb::replayFile(const QString& path)
++{
++    QFile file(path);
++    if (!file.open(QIODevice::ReadOnly)) {
++        m_error = tr("Could not open capture. %1").arg(file.errorString());
++        return false;
++    }
++    const auto chunks = AccessoryRecorder::read(file.read(AccessoryRecorder::kMaxFile + 1), kSignature);
++    if (!chunks) {
++        m_error = tr("This is not a WaveNode capture, or it is damaged.");
++        return false;
++    }
++    stopReplay();
++    m_replay = *chunks;
++    m_replayStart = nowMs();
++    return true;
++}
++
++void WaveNodeUsb::stopReplay()
++{
++    m_error.clear();
++    m_replay.clear();
++    m_replayStream = {};
++    m_next = 0;
++}
++
++void WaveNodeUsb::advanceReplay(qint64 now)
++{
++    while (m_next < m_replay.size() && m_replay[m_next].atMs <= now) {
++        const auto& chunk = m_replay[m_next++];
++        m_replayStream.feed(chunk.data, chunk.atMs);
++    }
++    if (replaying() && m_next == m_replay.size() && now - m_replay.last().atMs >= WaveNodeStream::kFreshMs) {
++        stopReplay();
++        m_error = tr("Replay finished.");
++    }
++}
++
++void WaveNodeUsb::addReadings(QJsonObject& sources, int sensor, bool remoteWindow)
++{
++    const auto add = [&](const QString& id, const QString& name, const WaveNodeStream& stream, qint64 now) {
++        QJsonObject entry{{"name", name}, {"usb", true}};
++        const auto reading = stream.sensor(sensor, now);
++        const qint64 age = reading ? stream.age(now) : -1;
++        entry.insert("fwdpwr", reading ? reading->forward.value_or(-1) : -1);
++        entry.insert("refpwr", reading ? reading->reflected.value_or(-1) : -1);
++        entry.insert("swr", reading ? reading->swr.value_or(-1) : -1);
++        entry.insert("peakpwr", reading ? reading->peak.value_or(-1) : -1);
++        entry.insert("ageMs", QJsonObject{{"fwdpwr", age}, {"refpwr", age}, {"swr", age}});
++        if (reading && reading->type == WaveNodeSensorType::Other) {
++            entry.insert("note", tr("No scale for this sensor. WaveNode publishes none for its type."));
++        }
++        sources.insert(id, entry);
++    };
++    if (!m_device.isEmpty()) {
++        const QString id = remoteWindow ? QStringLiteral("window/") + m_device : m_device;
++        const QString name = remoteWindow ? tr("%1 · USB · this computer") : tr("%1 · USB");
++        add(QUuid::createUuidV5(kIdNamespace, id).toString(), name.arg(deviceLabel(m_device)), m_stream, nowMs());
++    }
++    if (replaying()) {
++        const qint64 now = nowMs() - m_replayStart;
++        advanceReplay(now);
++        if (replaying()) { add(replayId(), tr("Replay · recorded data"), m_replayStream, now); }
++    }
++}
++
++void WaveNodeUsb::offerCore(bool offered)
++{
++    if (offered == m_coreOffered) { return; }
++    m_coreOffered = offered;
++    m_request = 0;
++    m_sent = -1;
++    m_answered = -1;
++    m_core = {};
++    m_core.status = offered ? tr("Waiting for the Core") : tr("Update the Core to read a WaveNode plugged into it.");
++}
++
++void WaveNodeUsb::pollCore()
++{
++    const qint64 now = nowMs();
++    if (m_coreOffered && (m_sent < 0 || now - m_sent >= kRequestMs)) {
++        emit requestCore(json({{"action", "read"}}));
++    }
++}
++
++bool WaveNodeUsb::beginRequest(quint32 id)
++{
++    if (!id || !m_coreOffered || (m_request && nowMs() - m_sent < kRequestMs)) { return false; }
++    m_request = id;
++    m_sent = nowMs();
++    return true;
++}
++
++void WaveNodeUsb::acceptReply(quint32 id, const QString& reply)
++{
++    if (!id || id != m_request || !m_coreOffered) { return; }
++    m_request = 0;
++    const auto object = reply.size() <= kMaxReply
++        ? QJsonDocument::fromJson(reply.toUtf8()).object() : QJsonObject{};
++    View result;
++    result.device = object.value("device").toString();
++    result.status = object.value("status").toString().left(512);
++    const auto devices = object.value("devices").toArray();
++    if (!object.value("device").isString() || !validDevice(result.device) || devices.size() > kMaxDevices) {
++        return;
++    }
++    for (const auto& device : devices) {
++        const QString name = device.toString();
++        if (!name.isEmpty() && validDevice(name)) { result.devices.append(name); }
++    }
++    m_core = result;
++    m_answered = nowMs();
++}
++
++QString WaveNodeUsb::answer(const QString& request)
++{
++    if (!m_reader || request.size() > kMaxReply) { return {}; }
++    const auto object = QJsonDocument::fromJson(request.toUtf8()).object();
++    const QString action = object.value("action").toString();
++    if (action == QLatin1String("select") && object.size() == 2 && object.value("device").isString()
++        && validDevice(object.value("device").toString())) {
++        select(false, object.value("device").toString());
++    } else if (action == QLatin1String("scan") && object.size() == 1) {
++        scan(false);
++    } else if (action != QLatin1String("read") || object.size() != 1) {
++        return {};
++    }
++    const View now = view(false);
++    return json({{"device", now.device}, {"devices", QJsonArray::fromStringList(now.devices)},
++                 {"status", now.status}});
++}
++
++} // namespace NereusSDR
+diff --git a/src/core/accessories/WaveNodeUsb.h b/src/core/accessories/WaveNodeUsb.h
+new file mode 100644
+index 000000000..bba1550cf
+--- /dev/null
++++ b/src/core/accessories/WaveNodeUsb.h
+@@ -0,0 +1,165 @@
++// SPDX-License-Identifier: GPL-3.0-or-later
++// no-port-check: NereusSDR-original WaveNode reader, written from WaveNode's
++// own published documents. No WaveNode or third-party source was read.
++// 2026-12-25 J.J. Boyd (KG4VCF), AI-assisted via Anthropic Claude Code.
++#pragma once
++
++#include "AccessoryRecorder.h"
++#include "core/NereusCoreExport.h"
++
++#include <QByteArray>
++#include <QJsonObject>
++#include <QObject>
++#include <QStringList>
++#include <QThread>
++#include <QUuid>
++#include <memory>
++#include <optional>
++
++namespace NereusSDR {
++
++enum class WaveNodeSensorType { Standard, EightKw, Lp1, Other };
++
++// One of the meter's four couplers. A missing value is no reading, never 0.
++struct WaveNodeSensor {
++    WaveNodeSensorType type = WaveNodeSensorType::Standard;
++    std::optional<double> forward;
++    std::optional<double> reflected;
++    std::optional<double> peak;
++    std::optional<double> swr;
++};
++
++// Finds the meter's 64-byte packets in a stream that also carries its fast
++// samples. docs/protocols/wavenode-usb.md lists each byte we had to interpret.
++class NEREUS_CORE_EXPORT WaveNodeStream {
++public:
++    static constexpr qint64 kFreshMs = 2000;
++
++    static std::optional<double> watts(int count, WaveNodeSensorType type);
++    static std::optional<double> swr(double forward, double reflected);
++
++    void feed(QByteArrayView bytes, qint64 atMs);
++    std::optional<WaveNodeSensor> sensor(int number, qint64 nowMs) const;
++    qint64 age(qint64 nowMs) const { return m_frame.isEmpty() ? -1 : nowMs - m_received; }
++    int rejected() const { return m_rejected; }
++    int missed() const { return m_missed; }
++
++private:
++    int count(int lowByte) const;
++
++    QByteArray m_pending;
++    QByteArray m_frame;
++    qint64 m_received = 0;
++    qint64 m_lastChunk = 0;
++    qint64 m_sinceFrame = -1;
++    int m_rejected = 0;
++    int m_missed = 0;
++};
++
++// The USB side. It has no way to send: nothing here, and nothing in the
++// system version, takes bytes for the meter.
++class NEREUS_CORE_EXPORT WaveNodeInput {
++public:
++    // USB vendor 0403, product B028, measured by Joe Torrey (WD5Y).
++    static constexpr quint32 kUsbId = 0x0403B028;
++
++    struct Device {
++        quint32 usbId = 0;
++        QString serial;
++        quint32 location = 0;
++    };
++    enum class Fault { None, NoDriver, Denied, Busy, Failed };
++
++    virtual ~WaveNodeInput() = default;
++    virtual Fault scan(QList<Device>* found) = 0;
++    virtual Fault open(const Device& device) = 0;
++    // False once the meter is gone. No new bytes is true and empty.
++    virtual bool read(QByteArray* bytes) = 0;
++    virtual void close() = 0;
++    virtual int pollMs() const = 0;
++};
++
++// One per window or Core. Off until the operator picks a meter. All USB work
++// runs on this object's own thread.
++class NEREUS_CORE_EXPORT WaveNodeUsb final : public QObject {
++    Q_OBJECT
++public:
++    // What a panel shows for the meter on this computer or on the Core.
++    struct View {
++        QString device;       // empty: off
++        QStringList devices;
++        QString status;
++        bool operator==(const View&) const = default;
++    };
++
++    explicit WaveNodeUsb(QObject* parent, std::unique_ptr<WaveNodeInput> input);
++    ~WaveNodeUsb() override;
++
++    static std::unique_ptr<WaveNodeInput> systemInput();
++    // The operator's words for a device: its serial number, or that it has none.
++    static QString deviceLabel(const QString& device);
++
++    bool available(bool onCore) const { return onCore ? m_coreOffered : m_reader != nullptr; }
++    View view(bool onCore) const;
++    void select(bool onCore, const QString& device);
++    void scan(bool onCore);
++
++    bool reading() const;
++    bool capturing() const { return m_recorder.active(); }
++    bool startCapture(const QString& path);
++    bool finishCapture();
++    bool replaying() const { return !m_replay.isEmpty(); }
++    bool replayFile(const QString& path);
++    void stopReplay();
++    QString error() const { return m_error; }
++
++    // Adds this computer's meter, or a replay, in the form
++    // AudioTools::waveNode() gives every WaveNode panel and meter. In a window
++    // onto a remote Core this computer's meter keeps an id of its own, so it
++    // is never taken for the Core's.
++    void addReadings(QJsonObject& sources, int sensor, bool remoteWindow);
++    // A recording is for this window only. The Core never sends it on.
++    static QString replayId();
++
++    // The Core's meter, over the station link.
++    void offerCore(bool offered);
++    void pollCore();
++    bool beginRequest(quint32 id);
++    void acceptReply(quint32 id, const QString& reply);
++    QString answer(const QString& request);
++
++signals:
++    void requestCore(const QString& request);
++
++private:
++    friend class WaveNodeUsbTest;
++    class Reader;
++    enum class Link { Off, Looking, Missing, Duplicate, NoDriver, Denied, Busy, Failed, Open };
++
++    void advanceReplay(qint64 now);
++    void receive(const QByteArray& bytes, qint64 atMs);
++    QString status() const;
++
++    QThread m_thread;
++    Reader* m_reader = nullptr;
++    Link m_link = Link::Off;
++    QString m_device;
++    QStringList m_devices;
++    bool m_scanned = false;
++    WaveNodeStream m_stream;
++    AccessoryRecorder m_recorder;
++    QString m_error;
++
++    WaveNodeStream m_replayStream;
++    QVector<AccessoryChunk> m_replay;
++    qsizetype m_next = 0;
++    qint64 m_replayStart = 0;
++
++    bool m_coreOffered = false;
++    View m_core;
++    quint32 m_request = 0;
++    qint64 m_sent = -1;
++    qint64 m_answered = -1;
++};
++
++} // namespace NereusSDR
 diff --git a/src/gui/applets/WaveNodeApplet.cpp b/src/gui/applets/WaveNodeApplet.cpp
 new file mode 100644
 index 000000000..e682cbb09
@@ -2735,6 +3911,195 @@ index 000000000..59916d6c8
 +void reset();
 +
 +} // namespace NereusSDR::WaveNodeSwrTest
+diff --git a/src/gui/applets/WaveNodeUsbPanel.cpp b/src/gui/applets/WaveNodeUsbPanel.cpp
+new file mode 100644
+index 000000000..fe053c609
+--- /dev/null
++++ b/src/gui/applets/WaveNodeUsbPanel.cpp
+@@ -0,0 +1,162 @@
++// SPDX-License-Identifier: GPL-3.0-or-later
++// no-port-check: NereusSDR-original accessory view.
++// 2026-12-25 J.J. Boyd (KG4VCF), AI-assisted via Anthropic Claude Code.
++#include "WaveNodeUsbPanel.h"
++
++#include "core/accessories/WaveNodeUsb.h"
++
++#include <QAbstractItemView>
++#include <QComboBox>
++#include <QFileDialog>
++#include <QGroupBox>
++#include <QHBoxLayout>
++#include <QLabel>
++#include <QPointer>
++#include <QPushButton>
++#include <QSignalBlocker>
++#include <QTimer>
++#include <QVBoxLayout>
++
++namespace NereusSDR {
++namespace {
++using Q = QObject;
++constexpr int kDrawMs = 200;
++
++void fill(QComboBox* list, const WaveNodeUsb::View& view)
++{
++    if (list->view()->isVisible()) { return; }
++    QStringList devices{QString()};
++    devices += view.devices;
++    if (!devices.contains(view.device)) { devices.append(view.device); }
++    QStringList shown;
++    for (int index = 0; index < list->count(); ++index) { shown.append(list->itemData(index).toString()); }
++    const QSignalBlocker blocker(list);
++    if (shown != devices) {
++        list->clear();
++        for (const auto& device : devices) {
++            list->addItem(device.isEmpty() ? Q::tr("Off") : WaveNodeUsb::deviceLabel(device), device);
++        }
++    }
++    list->setCurrentIndex(list->findData(view.device));
++}
++
++void setUsable(QWidget* control, bool usable, const QString& usableTip, const QString& reason)
++{
++    control->setEnabled(usable);
++    control->setToolTip(usable ? usableTip : reason);
++}
++} // namespace
++
++QWidget* waveNodeUsbPanel(WaveNodeUsb* monitor, bool remoteWindow, QWidget* parent)
++{
++    auto* panel = new QGroupBox(Q::tr("USB meter · read only"), parent);
++    auto* layout = new QVBoxLayout(panel);
++    auto* row = new QHBoxLayout;
++    auto* place = new QComboBox(panel);
++    place->setObjectName(QStringLiteral("waveNodePlace"));
++    place->setAccessibleName(Q::tr("Where the WaveNode is plugged in"));
++    if (remoteWindow) { place->addItem(Q::tr("Core"), true); }
++    place->addItem(Q::tr("This computer"), false);
++    setUsable(place, remoteWindow, Q::tr("Where the WaveNode is plugged in"),
++              Q::tr("The radio runs in this window, so the meter is on this computer."));
++    auto* list = new QComboBox(panel);
++    list->setObjectName(QStringLiteral("waveNodeDevice"));
++    list->setAccessibleName(Q::tr("USB meter"));
++    list->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
++    auto* refresh = new QPushButton(Q::tr("Refresh"), panel);
++    refresh->setObjectName(QStringLiteral("waveNodeRefresh"));
++    row->addWidget(place);
++    row->addWidget(list, 1);
++    row->addWidget(refresh);
++    layout->addLayout(row);
++
++    auto* status = new QLabel(panel);
++    status->setObjectName(QStringLiteral("waveNodeUsbStatus"));
++    status->setTextFormat(Qt::PlainText);
++    status->setWordWrap(true);
++    layout->addWidget(status);
++
++    auto* files = new QHBoxLayout;
++    auto* capture = new QPushButton(Q::tr("Capture…"), panel);
++    capture->setObjectName(QStringLiteral("waveNodeCapture"));
++    auto* replay = new QPushButton(Q::tr("Replay…"), panel);
++    replay->setObjectName(QStringLiteral("waveNodeReplay"));
++    files->addWidget(capture);
++    files->addWidget(replay);
++    files->addStretch(1);
++    layout->addLayout(files);
++
++    const QPointer<WaveNodeUsb> input(monitor);
++    const auto draw = [=] {
++        const bool onCore = place->currentData().toBool();
++        if (!input) {
++            for (QWidget* control : {static_cast<QWidget*>(list), static_cast<QWidget*>(refresh),
++                                     static_cast<QWidget*>(capture), static_cast<QWidget*>(replay)}) {
++                control->setEnabled(false);
++            }
++            return;
++        }
++        const auto view = input->view(onCore);
++        const bool usable = input->available(onCore);
++        fill(list, view);
++        setUsable(list, usable, Q::tr("The meter to read. NereusSDR never sends anything to it."), view.status);
++        setUsable(refresh, usable, Q::tr("Look for meters again"), view.status);
++        const bool capturing = input->capturing();
++        capture->setText(capturing ? Q::tr("Finish capture") : Q::tr("Capture…"));
++        setUsable(capture, capturing || (!onCore && input->reading()),
++                  Q::tr("Record what the meter sends, for up to 10 minutes or 1 MiB."),
++                  onCore ? Q::tr("Record on the computer the meter is plugged into.")
++                         : Q::tr("Choose a meter first."));
++        replay->setText(input->replaying() ? Q::tr("Stop replay") : Q::tr("Replay…"));
++        replay->setToolTip(Q::tr("Show the readings from a saved capture. Pick Replay in the list above."));
++        QString text = view.status;
++        if (capturing) { text += QLatin1Char('\n') + Q::tr("Recording what the meter sends."); }
++        if (!input->error().isEmpty()) { text += QLatin1Char('\n') + input->error(); }
++        status->setText(text);
++    };
++    Q::connect(place, &QComboBox::currentIndexChanged, panel, [=] {
++        if (input) { input->scan(place->currentData().toBool()); }
++        draw();
++    });
++    Q::connect(list, &QComboBox::activated, panel, [=] {
++        if (input) { input->select(place->currentData().toBool(), list->currentData().toString()); }
++        draw();
++    });
++    Q::connect(refresh, &QPushButton::clicked, panel, [=] {
++        if (input) { input->scan(place->currentData().toBool()); }
++    });
++    Q::connect(capture, &QPushButton::clicked, panel, [=] {
++        if (!input) { return; }
++        if (input->capturing()) {
++            input->finishCapture();
++            draw();
++            return;
++        }
++        const QString path = QFileDialog::getSaveFileName(
++            panel, Q::tr("Record WaveNode readings"), QStringLiteral("WaveNode.wvn"),
++            Q::tr("WaveNode captures (*.wvn)"));
++        if (input && !path.isEmpty()) { input->startCapture(path); }
++    });
++    Q::connect(replay, &QPushButton::clicked, panel, [=] {
++        if (!input) { return; }
++        if (input->replaying()) {
++            input->stopReplay();
++            draw();
++            return;
++        }
++        const QString path = QFileDialog::getOpenFileName(
++            panel, Q::tr("Replay WaveNode capture"), {}, Q::tr("WaveNode captures (*.wvn)"));
++        if (input && !path.isEmpty()) { input->replayFile(path); }
++    });
++    auto* timer = new QTimer(panel);
++    Q::connect(timer, &QTimer::timeout, panel, [=] {
++        if (!panel->isVisible()) { return; }
++        if (input && place->currentData().toBool()) { input->pollCore(); }
++        draw();
++    });
++    timer->start(kDrawMs);
++    if (input) { input->scan(place->currentData().toBool()); }
++    draw();
++    return panel;
++}
++} // namespace NereusSDR
+diff --git a/src/gui/applets/WaveNodeUsbPanel.h b/src/gui/applets/WaveNodeUsbPanel.h
+new file mode 100644
+index 000000000..a75f83d5b
+--- /dev/null
++++ b/src/gui/applets/WaveNodeUsbPanel.h
+@@ -0,0 +1,15 @@
++// SPDX-License-Identifier: GPL-3.0-or-later
++// no-port-check: NereusSDR-original accessory view.
++// 2026-12-25 J.J. Boyd (KG4VCF), AI-assisted via Anthropic Claude Code.
++#pragma once
++
++#include "gui/NereusGuiExport.h"
++class QWidget;
++
++namespace NereusSDR {
++class WaveNodeUsb;
++
++// Picks the WaveNode to read. In a window onto a remote Core the meter can be
++// plugged into either computer.
++NEREUS_GUI_EXPORT QWidget* waveNodeUsbPanel(WaveNodeUsb* input, bool remoteWindow, QWidget* parent);
++} // namespace NereusSDR
 diff --git a/src/gui/meters/WaveNodeReadoutItem.cpp b/src/gui/meters/WaveNodeReadoutItem.cpp
 new file mode 100644
 index 000000000..e3b1918f4
@@ -5102,6 +6467,818 @@ index 000000000..ca1f45ee1
 +}
 +
 +#include "main.moc"
+diff --git a/tests/tst_wavenode_usb.cpp b/tests/tst_wavenode_usb.cpp
+new file mode 100644
+index 000000000..3ff1ab662
+--- /dev/null
++++ b/tests/tst_wavenode_usb.cpp
+@@ -0,0 +1,697 @@
++// SPDX-License-Identifier: GPL-3.0-or-later
++// no-port-check: NereusSDR-original. Packets are built here from WaveNode's
++// published byte table. No real meter, no recorded data.
++// 2026-12-25 J.J. Boyd (KG4VCF), AI-assisted via Anthropic Claude Code.
++#include "core/AppSettings.h"
++#include "core/accessories/WaveNodeUsb.h"
++#include "gui/applets/AudioToolsDialog.h"
++#include "gui/applets/WaveNodeUsbPanel.h"
++#include "gui/containers/ContainerContentRegistry.h"
++#include "gui/styles/AppTheme.h"
++#include "gui/styles/WorkspacePreview.h"
++#include "models/AudioTools.h"
++#include "models/RadioModel.h"
++
++#include <QComboBox>
++#include <QDialog>
++#include <QDir>
++#include <QLabel>
++#include <QMenu>
++#include <QMutex>
++#include <QPushButton>
++#include <QRegularExpression>
++#include <QSpinBox>
++#include <QTemporaryDir>
++#include <QTimer>
++#include <QtTest>
++#include <array>
++#include <cmath>
++
++namespace NereusSDR {
++namespace {
++using Type = WaveNodeSensorType;
++using Fault = WaveNodeInput::Fault;
++using Device = WaveNodeInput::Device;
++
++// "Description of WaveNode USB Data Format", Rev. 3: the table's bytes 0 to
++// 62 and the one more byte that Note 2's 64 needs.
++struct Packet {
++    std::array<int, 4> forward{};
++    std::array<int, 4> reflected{};
++    std::array<int, 4> peak{};
++    quint8 types = 0;
++    quint8 number = 0;
++
++    QByteArray bytes() const
++    {
++        QByteArray result(64, '\0');
++        const auto put = [&](int at, int count) {
++            result[at] = char(count & 0xff);
++            result[at + 1] = char(count >> 8);
++        };
++        result[0] = 0x01;
++        for (int i = 0; i < 4; ++i) {
++            put(1 + 4 * i, forward[i]);
++            put(3 + 4 * i, reflected[i]);
++            put(17 + 4 * i, peak[i]);
++        }
++        result[52] = char(types);
++        result[56] = char(number);
++        result[61] = char(0xff);
++        result[62] = char(0xf0);
++        return result;
++    }
++};
++
++int countFor(double volts) { return int(std::lround(volts / 3.6 * 4095)); }
++
++// A bench of USB devices, shared with the reader's thread.
++struct Bench {
++    QMutex mutex;
++    QList<Device> devices;
++    QByteArray waiting;
++    QString opened;
++    Fault fault = Fault::None;
++    bool pulled = false;
++    int opens = 0;
++    int closes = 0;
++    QThread* thread = nullptr;
++};
++
++class BenchInput final : public WaveNodeInput {
++public:
++    explicit BenchInput(Bench* bench) : m_bench(bench) {}
++    Fault scan(QList<Device>* found) override
++    {
++        QMutexLocker lock(&m_bench->mutex);
++        *found = m_bench->devices;
++        return Fault::None;
++    }
++    Fault open(const Device& device) override
++    {
++        QMutexLocker lock(&m_bench->mutex);
++        ++m_bench->opens;
++        m_bench->thread = QThread::currentThread();
++        if (m_bench->fault == Fault::None) { m_bench->opened = device.serial; }
++        return m_bench->fault;
++    }
++    bool read(QByteArray* bytes) override
++    {
++        QMutexLocker lock(&m_bench->mutex);
++        *bytes = std::exchange(m_bench->waiting, {});
++        return !m_bench->pulled;
++    }
++    void close() override
++    {
++        QMutexLocker lock(&m_bench->mutex);
++        ++m_bench->closes;
++        m_bench->opened.clear();
++    }
++    int pollMs() const override { return 5; }
++
++private:
++    Bench* m_bench;
++};
++
++// Pictures are taken without a window on the screen.
++class KeepOffScreen final : public QObject {
++public:
++    KeepOffScreen() { qApp->installEventFilter(this); }
++    ~KeepOffScreen() override { qApp->removeEventFilter(this); }
++
++protected:
++    bool eventFilter(QObject* watched, QEvent* event) override
++    {
++        if (event->type() == QEvent::Polish) {
++            if (auto* widget = qobject_cast<QWidget*>(watched); widget && widget->isWindow()) {
++                widget->setAttribute(Qt::WA_DontShowOnScreen, true);
++            }
++        }
++        return false;
++    }
++};
++
++const Device kMeter{WaveNodeInput::kUsbId, QStringLiteral("WN200123"), 1};
++const Device kSecondMeter{WaveNodeInput::kUsbId, QStringLiteral("WN200456"), 2};
++// An FTDI band-data adapter, the device this must never open.
++const Device kAdapter{0x04036001, QStringLiteral("A50285BI"), 3};
++} // namespace
++
++class WaveNodeUsbTest : public QObject {
++    Q_OBJECT
++
++    static QJsonObject reading(WaveNodeUsb& usb, int sensor = 1)
++    {
++        QJsonObject sources;
++        usb.addReadings(sources, sensor, false);
++        return sources.isEmpty() ? QJsonObject{} : sources.begin().value().toObject();
++    }
++
++    static Packet hundredWatts()
++    {
++        Packet packet;
++        packet.forward[0] = countFor(0.707);
++        packet.reflected[0] = countFor(0.071);
++        packet.peak[0] = countFor(0.999);
++        return packet;
++    }
++
++private slots:
++    void init() { AppSettings::instance().remove(QStringLiteral("WaveNodeUsb/Device")); }
++
++    // WaveNode's power_cal_3, every row: converter volts, HF-1 watts, 8KW
++    // watts, LP-1 watts, and the SWR for that power with 1 W reflected.
++    void publishedTable()
++    {
++        struct Row { double volts, standard, eightKw, lp1, swr; };
++        static constexpr Row kRows[] = {
++            {0.000, 0, 0, 0.000, 0},          {0.071, 1, 4, 0.025, 0},
++            {0.100, 2, 8, 0.050, 5.828},      {0.122, 3, 12, 0.075, 3.732},
++            {0.141, 4, 16, 0.100, 3.000},     {0.158, 5, 20, 0.125, 2.618},
++            {0.223, 10, 40, 0.250, 1.925},    {0.316, 20, 80, 0.500, 1.576},
++            {0.353, 25, 100, 0.625, 1.500},   {0.387, 30, 120, 0.750, 1.447},
++            {0.447, 40, 160, 1.000, 1.376},   {0.500, 50, 200, 1.250, 1.329},
++            {0.547, 60, 240, 1.500, 1.296},   {0.591, 70, 280, 1.750, 1.271},
++            {0.632, 80, 320, 2.000, 1.252},   {0.670, 90, 360, 2.250, 1.236},
++            {0.707, 100, 400, 2.500, 1.222},  {0.999, 200, 800, 5.000, 1.152},
++            {1.224, 300, 1200, 7.500, 1.123}, {1.413, 400, 1600, 10.000, 1.105},
++            {1.580, 500, 2000, 12.500, 1.094}, {1.731, 600, 2400, 15.000, 1.085},
++            {1.869, 700, 2800, 17.500, 1.079}, {1.999, 800, 3200, 20.000, 1.073},
++            {2.120, 900, 3600, 22.500, 1.069}, {2.234, 1000, 4000, 25.000, 1.065},
++            {2.344, 1100, 4400, 27.500, 1.062}, {2.448, 1200, 4800, 30.000, 1.059},
++            {2.548, 1300, 5200, 32.500, 1.057}, {2.644, 1400, 5600, 35.000, 1.055},
++            {2.737, 1500, 6000, 37.500, 1.053}, {2.826, 1600, 6400, 40.000, 1.051},
++            {2.913, 1700, 6800, 42.500, 1.050}, {2.998, 1800, 7200, 45.000, 1.048},
++            {3.080, 1900, 7600, 47.500, 1.047}, {3.160, 2000, 8000, 50.000, 1.046},
++        };
++        double largest = 0;
++        for (const auto& row : kRows) {
++            const int count = countFor(row.volts);
++            const auto check = [&](Type type, double expected) {
++                const auto watts = WaveNodeStream::watts(count, type);
++                QVERIFY(watts);
++                if (expected == 0) {
++                    QCOMPARE(*watts, 0.0);
++                    return;
++                }
++                const double error = std::abs(*watts / expected - 1);
++                largest = std::max(largest, error);
++                // The table's three decimals and the nearest whole count.
++                QVERIFY2(error < (row.standard >= 100 ? 0.003 : 0.015), qPrintable(QString::number(expected)));
++            };
++            check(Type::Standard, row.standard);
++            check(Type::EightKw, row.eightKw);
++            check(Type::Lp1, row.lp1);
++            QVERIFY(!WaveNodeStream::watts(count, Type::Other));
++            if (row.swr > 0) {
++                QVERIFY(std::abs(*WaveNodeStream::swr(row.standard, 1) - row.swr) < 0.001);
++            }
++        }
++        qInfo("Largest error against the published table: %.2f %%", largest * 100);
++        // No reading rather than a perfect or an endless SWR.
++        QVERIFY(!WaveNodeStream::swr(0, 0));
++        QVERIFY(!WaveNodeStream::swr(10, 10));
++        QVERIFY(!WaveNodeStream::swr(10, 11));
++        QCOMPARE(*WaveNodeStream::swr(10, 0), 1.0);
++    }
++
++    void fourSensorsAndTheirTypes()
++    {
++        Packet packet;
++        packet.forward = {countFor(0.707), countFor(1.580), countFor(2.998), countFor(1.0)};
++        packet.reflected = {countFor(0.071), countFor(0.100), 0, countFor(0.1)};
++        packet.peak = {countFor(0.999), countFor(1.999), countFor(3.160), countFor(1.0)};
++        packet.types = 0b11100100; // sensor 4 other, 3 LP-1, 2 8KW, 1 HF-1
++        const QByteArray bytes = packet.bytes();
++        for (qsizetype split = 0; split < bytes.size() - 1; ++split) {
++            WaveNodeStream stream;
++            stream.feed(QByteArrayView(bytes).first(split), 10);
++            QVERIFY(!stream.sensor(1, 10));
++            stream.feed(QByteArrayView(bytes).sliced(split), 20);
++            QVERIFY(stream.sensor(1, 20));
++        }
++        WaveNodeStream stream;
++        stream.feed(bytes, 0);
++        const auto one = stream.sensor(1, 0);
++        const auto two = stream.sensor(2, 0);
++        const auto three = stream.sensor(3, 0);
++        const auto four = stream.sensor(4, 0);
++        QVERIFY(one && two && three && four);
++        QVERIFY(std::abs(*one->forward - 100) < 0.5 && std::abs(*one->peak - 200) < 0.6);
++        QVERIFY(std::abs(*one->reflected - 1) < 0.02 && std::abs(*one->swr - 1.222) < 0.003);
++        QVERIFY(std::abs(*two->forward - 2000) < 5 && std::abs(*two->peak - 3200) < 10);
++        QVERIFY(std::abs(*three->forward - 45) < 0.1 && std::abs(*three->peak - 50) < 0.1);
++        QCOMPARE(*three->swr, 1.0);
++        QCOMPARE(four->type, Type::Other);
++        QVERIFY(!four->forward && !four->reflected && !four->peak && !four->swr);
++        QVERIFY(!stream.sensor(0, 0) && !stream.sensor(5, 0));
++        // Under the table's first row SWR has no reading, on every scale.
++        packet.forward = {countFor(0.069), countFor(0.069), countFor(0.069), 0};
++        packet.reflected = {};
++        stream.feed(packet.bytes(), 1);
++        for (int number = 1; number <= 3; ++number) {
++            QVERIFY(stream.sensor(number, 1)->forward && !stream.sensor(number, 1)->swr);
++        }
++    }
++
++    void findsPacketsAgainAfterGarbage()
++    {
++        Packet packet = hundredWatts();
++        packet.number = 254;
++        WaveNodeStream stream;
++        // The tail of one packet, then a fast sample block full of 01s.
++        QByteArray samples = QByteArray::fromHex("aaff5500") + QByteArray(1043, 0x01) + QByteArray(1, 0x77);
++        stream.feed(packet.bytes().sliced(30) + samples + packet.bytes(), 0);
++        QVERIFY(stream.sensor(1, 0));
++        QCOMPARE(stream.missed(), 0);
++        QCOMPARE(stream.rejected(), 0);
++        // The packet number runs over from 255 to 0.
++        for (int number : {255, 0, 1}) {
++            packet.number = quint8(number);
++            stream.feed(samples + packet.bytes(), 100);
++        }
++        QCOMPARE(stream.missed(), 0);
++        packet.number = 4;
++        stream.feed(packet.bytes(), 200);
++        QCOMPARE(stream.missed(), 2);
++    }
++
++    void damagedPacketIsNoReading()
++    {
++        Packet packet = hundredWatts();
++        for (const int bad : {2, 61, 62}) {
++            WaveNodeStream stream;
++            packet.number = 0;
++            stream.feed(packet.bytes(), 0);
++            QVERIFY(stream.sensor(1, 0));
++            packet.number = 1;
++            QByteArray damaged = packet.bytes();
++            damaged[bad] = 0x33;
++            stream.feed(damaged, 200);
++            QVERIFY(!stream.sensor(1, 200));
++            QCOMPARE(stream.rejected(), 1);
++            packet.number = 2;
++            stream.feed(packet.bytes(), 400);
++            QVERIFY(stream.sensor(1, 400));
++        }
++    }
++
++    void staleReadingClears()
++    {
++        WaveNodeStream stream;
++        QVERIFY(!stream.sensor(1, 0));
++        const QByteArray bytes = hundredWatts().bytes();
++        stream.feed(bytes, 1000);
++        QVERIFY(stream.sensor(1, 2999));
++        QVERIFY(!stream.sensor(1, 3000));
++        // Half a packet from before a silence does not join one after it.
++        stream.feed(bytes.first(20), 4000);
++        stream.feed(bytes.sliced(20), 6000);
++        QVERIFY(!stream.sensor(1, 6000));
++    }
++
++    void offUntilPickedAndReadsOffTheGuiThread()
++    {
++        Bench bench;
++        bench.devices = {kAdapter, kMeter};
++        WaveNodeUsb usb(nullptr, std::make_unique<BenchInput>(&bench));
++        usb.scan(false);
++        QTRY_COMPARE(usb.view(false).devices, QStringList{kMeter.serial});
++        QCOMPARE(usb.view(false).status, QStringLiteral("Off"));
++        QCOMPARE(bench.opens, 0);
++        QVERIFY(reading(usb).isEmpty());
++
++        usb.select(false, kMeter.serial);
++        QTRY_VERIFY(usb.reading());
++        {
++            QMutexLocker lock(&bench.mutex);
++            QVERIFY(bench.thread && bench.thread != QThread::currentThread());
++            bench.waiting = hundredWatts().bytes();
++        }
++        QTRY_COMPARE(usb.view(false).status, QStringLiteral("Reading"));
++        const auto now = reading(usb);
++        QVERIFY(std::abs(now.value("fwdpwr").toDouble() - 100) < 0.5);
++        QVERIFY(std::abs(now.value("peakpwr").toDouble() - 200) < 0.6);
++        QVERIFY(now.value("usb").toBool());
++        QVERIFY(now.value("ageMs").toObject().value("swr").toInteger(-1) >= 0);
++
++        usb.select(false, {});
++        QTRY_COMPARE(bench.closes, 1);
++        QVERIFY(reading(usb).isEmpty());
++        QCOMPARE(usb.view(false).status, QStringLiteral("Off"));
++    }
++
++    void refusesAnythingButAWaveNode()
++    {
++        // The saved choice names a device that is not a WaveNode.
++        AppSettings::instance().setValue(QStringLiteral("WaveNodeUsb/Device"), kAdapter.serial);
++        Bench bench;
++        bench.devices = {kAdapter};
++        WaveNodeUsb usb(nullptr, std::make_unique<BenchInput>(&bench));
++        QTRY_VERIFY(usb.view(false).status.contains(QStringLiteral("is not plugged in")));
++        QCOMPARE(bench.opens, 0);
++        QCOMPARE(reading(usb).value("fwdpwr").toDouble(), -1.0);
++        QCOMPARE(reading(usb).value("swr").toDouble(), -1.0);
++    }
++
++    void unplugIsNoReading()
++    {
++        Bench bench;
++        bench.devices = {kMeter};
++        WaveNodeUsb usb(nullptr, std::make_unique<BenchInput>(&bench));
++        usb.select(false, kMeter.serial);
++        QTRY_VERIFY(usb.reading());
++        {
++            QMutexLocker lock(&bench.mutex);
++            bench.waiting = hundredWatts().bytes();
++        }
++        QTRY_VERIFY(reading(usb).value("fwdpwr").toDouble() > 0);
++        {
++            QMutexLocker lock(&bench.mutex);
++            bench.pulled = true;
++            bench.devices.clear();
++        }
++        QTRY_VERIFY(!usb.reading());
++        for (const char* value : {"fwdpwr", "refpwr", "swr", "peakpwr"}) {
++            QCOMPARE(reading(usb).value(QLatin1String(value)).toDouble(), -1.0);
++        }
++        QVERIFY(usb.view(false).status.contains(QStringLiteral("is not plugged in")));
++    }
++
++    void twoWaveNodes()
++    {
++        Bench bench;
++        bench.devices = {kSecondMeter, kMeter};
++        WaveNodeUsb usb(nullptr, std::make_unique<BenchInput>(&bench));
++        usb.scan(false);
++        QTRY_COMPARE(usb.view(false).devices, (QStringList{kMeter.serial, kSecondMeter.serial}));
++        usb.select(false, kSecondMeter.serial);
++        QTRY_VERIFY(usb.reading());
++        {
++            QMutexLocker lock(&bench.mutex);
++            QCOMPARE(bench.opened, kSecondMeter.serial);
++            // The same serial number twice: neither can be told apart.
++            bench.devices = {kMeter, {kMeter.usbId, kMeter.serial, 9}};
++            bench.opens = 0;
++        }
++        usb.select(false, kMeter.serial);
++        QTRY_VERIFY(usb.view(false).status.contains(QStringLiteral("same serial number")));
++        QCOMPARE(bench.opens, 0);
++    }
++
++    void plainMessages_data()
++    {
++        QTest::addColumn<int>("fault");
++        QTest::addColumn<QString>("words");
++#ifdef Q_OS_LINUX
++        QTest::newRow("denied") << int(Fault::Denied) << QStringLiteral("device access rule");
++#else
++        QTest::newRow("denied") << int(Fault::Denied) << QStringLiteral("could not be opened");
++#endif
++#ifdef Q_OS_MAC
++        QTest::newRow("busy") << int(Fault::Busy) << QStringLiteral("serial driver");
++#else
++        QTest::newRow("busy") << int(Fault::Busy) << QStringLiteral("Another program is using");
++#endif
++        QTest::newRow("failed") << int(Fault::Failed) << QStringLiteral("could not be set up");
++    }
++
++    void plainMessages()
++    {
++        QFETCH(int, fault);
++        QFETCH(QString, words);
++        Bench bench;
++        bench.devices = {kMeter};
++        bench.fault = Fault(fault);
++        WaveNodeUsb usb(nullptr, std::make_unique<BenchInput>(&bench));
++        usb.select(false, kMeter.serial);
++        QTRY_VERIFY2(usb.view(false).status.contains(words), qPrintable(usb.view(false).status));
++    }
++
++    void captureAndReplay()
++    {
++        QTemporaryDir home;
++        const QString path = home.filePath(QStringLiteral("meter.wvn"));
++        Bench bench;
++        bench.devices = {kMeter};
++        WaveNodeUsb usb(nullptr, std::make_unique<BenchInput>(&bench));
++        QVERIFY(!usb.startCapture(path));
++        usb.select(false, kMeter.serial);
++        QTRY_VERIFY(usb.reading());
++        QVERIFY(usb.startCapture(path));
++        {
++            QMutexLocker lock(&bench.mutex);
++            bench.waiting = "noise" + hundredWatts().bytes();
++        }
++        QTRY_VERIFY(reading(usb).value("fwdpwr").toDouble() > 0);
++        QVERIFY(usb.finishCapture());
++        usb.select(false, {});
++        QVERIFY(usb.replayFile(path));
++        QTRY_VERIFY(std::abs(reading(usb).value("fwdpwr").toDouble() - 100) < 0.5);
++        QJsonObject sources;
++        usb.addReadings(sources, 1, false);
++        QCOMPARE(sources.keys(), QStringList{WaveNodeUsb::replayId()});
++        // The replay ends by itself and leaves no reading behind.
++        QTRY_VERIFY_WITH_TIMEOUT(reading(usb).isEmpty(), 5000);
++        QCOMPARE(usb.error(), QStringLiteral("Replay finished."));
++        QFile broken(home.filePath(QStringLiteral("broken.wvn")));
++        QVERIFY(broken.open(QIODevice::WriteOnly));
++        broken.write("Nereus-HF-AUTO-1\n0 01\n");
++        broken.close();
++        QVERIFY(!usb.replayFile(broken.fileName()));
++    }
++
++    void localAndRemoteWindowsShareOneReading()
++    {
++        Bench bench;
++        bench.devices = {kMeter};
++        AppSettings::instance().setValue(QStringLiteral("WaveNodeUsb/Device"), kMeter.serial);
++        RadioModel model;
++        WaveNodeUsb usb(&model, std::make_unique<BenchInput>(&bench));
++        auto* tools = model.findChild<AudioTools*>();
++        QVERIFY(tools);
++        QTRY_VERIFY(usb.reading());
++        {
++            QMutexLocker lock(&bench.mutex);
++            bench.waiting = hundredWatts().bytes();
++        }
++        QTRY_VERIFY(tools->waveNode(1).begin().value().toObject().value("fwdpwr").toDouble() > 0);
++
++        RadioModel window(RadioModel::Role::Remote);
++        auto* remote = window.findChild<AudioTools*>();
++        QVERIFY(remote);
++        QVERIFY(remote->beginRead(1, -2, 1));
++        remote->acceptRead(1, tools->snapshot(-2, 1));
++        const auto there = remote->waveNode(1, false);
++        QCOMPARE(there.keys(), tools->waveNode(1).keys());
++        QVERIFY(std::abs(there.begin().value().toObject().value("peakpwr").toDouble() - 200) < 0.6);
++
++        // The same meter model read by the window's own computer is a second
++        // source, never a stand-in for the Core's.
++        WaveNodeUsb own(&window, nullptr);
++        own.m_device = kMeter.serial;
++        const auto both = remote->waveNode(1, false);
++        QCOMPARE(both.size(), 2);
++        remote->clearRemote();
++        QCOMPARE(remote->waveNode(1, false).size(), 1);
++    }
++
++    void requestsAndReplies()
++    {
++        Bench bench;
++        bench.devices = {kMeter};
++        WaveNodeUsb core(nullptr, std::make_unique<BenchInput>(&bench));
++        WaveNodeUsb window(nullptr, nullptr);
++        QVERIFY(!window.available(true) && !window.available(false));
++        QVERIFY(window.view(true).status.startsWith(QStringLiteral("Update the Core")));
++        quint32 id = 0;
++        connect(&window, &WaveNodeUsb::requestCore, &window, [&](const QString& request) {
++            if (window.beginRequest(++id)) { window.acceptReply(id, core.answer(request)); }
++        });
++        window.scan(true);
++        QCOMPARE(id, 0u);
++        window.offerCore(true);
++        window.scan(true);
++        window.select(true, kMeter.serial);
++        QCOMPARE(window.view(true).device, kMeter.serial);
++        QTRY_VERIFY(core.reading());
++        // The window's own meter is untouched by the Core's choice.
++        QCOMPARE(window.view(false).device, QString());
++        window.offerCore(false);
++        QVERIFY(window.view(true).device.isEmpty());
++
++        for (const char* bad : {"", "{}", R"({"action":"write"})", R"({"action":"read","x":1})",
++                                R"({"action":"select"})", R"({"action":"select","device":1})"}) {
++            QVERIFY(core.answer(QString::fromLatin1(bad)).isEmpty());
++        }
++        WaveNodeUsb none(nullptr, nullptr);
++        QVERIFY(none.answer(QStringLiteral(R"({"action":"read"})")).isEmpty());
++    }
++
++    void panelStates()
++    {
++        Bench bench;
++        bench.devices = {kMeter};
++        WaveNodeUsb usb(nullptr, std::make_unique<BenchInput>(&bench));
++        QWidget host;
++        auto* panel = waveNodeUsbPanel(&usb, true, &host);
++        auto* place = panel->findChild<QComboBox*>(QStringLiteral("waveNodePlace"));
++        auto* list = panel->findChild<QComboBox*>(QStringLiteral("waveNodeDevice"));
++        auto* capture = panel->findChild<QPushButton*>(QStringLiteral("waveNodeCapture"));
++        QVERIFY(place && list && capture);
++        host.show();
++        // An older Core: grayed out, with the reason.
++        QVERIFY(place->currentData().toBool());
++        QVERIFY(!list->isEnabled() && !capture->isEnabled());
++        QVERIFY(list->toolTip().startsWith(QStringLiteral("Update the Core")));
++        place->setCurrentIndex(1);
++        QTRY_COMPARE(list->count(), 2);
++        QVERIFY(list->isEnabled() && !capture->isEnabled());
++        list->setCurrentIndex(1);
++        emit list->activated(1);
++        QTRY_VERIFY(capture->isEnabled());
++        QCOMPARE(usb.view(false).device, kMeter.serial);
++    }
++
++    // The dialog in the black look, for looking at. NEREUS_GEAR_CAPTURE_DIR
++    // names the folder; run with QT_QPA_PLATFORM=windows for real fonts.
++    void captures()
++    {
++        const QString dir = qEnvironmentVariable("NEREUS_GEAR_CAPTURE_DIR");
++        if (dir.isEmpty()) { QSKIP("set NEREUS_GEAR_CAPTURE_DIR to save pictures"); }
++        QVERIFY(QDir().mkpath(dir));
++        const KeepOffScreen offScreen;
++        WorkspacePreview::setEnabledForTest(true);
++        applyWorkspacePalette(*qApp);
++        const auto shootContainer = [&](RadioModel& model, const QString& name, QSize size) {
++            ContainerContentRegistry registry;
++            registerWaveNode(registry, &model);
++            QWidget owner;
++            auto* panel = registry.createWidget(registry.makeEntry(QStringLiteral("meter.waveNodePanel")), &owner);
++            QVERIFY(panel);
++            owner.resize(size);
++            panel->resize(size);
++            owner.show();
++            QTest::qWait(700);
++            QVERIFY(owner.grab().save(QDir(dir).filePath(QStringLiteral("wavenode-%1.png").arg(name))));
++        };
++        const auto shoot = [&](RadioModel& model, const QString& name, int sensor = 1) {
++            QWidget owner;
++            QMenu menu;
++            registerAudioTools(&menu, &model, &owner);
++            for (auto* action : menu.actions()) {
++                if (action->text().contains(QStringLiteral("WaveNode"))) { action->trigger(); }
++            }
++            auto* dialog = owner.findChild<QDialog*>();
++            QVERIFY(dialog);
++            dialog->findChild<QSpinBox*>()->setValue(sensor);
++            QTest::qWait(1500);
++            QVERIFY(dialog->grab().save(QDir(dir).filePath(QStringLiteral("wavenode-%1.png").arg(name))));
++        };
++        const auto keepSending = [](Bench& bench, const Packet& packet, QTimer& timer) {
++            connect(&timer, &QTimer::timeout, &timer, [&bench, packet = Packet(packet)]() mutable {
++                QMutexLocker lock(&bench.mutex);
++                bench.waiting += packet.bytes();
++                ++packet.number;
++            });
++            timer.start(100);
++        };
++        Packet packet = hundredWatts();
++        packet.forward[1] = packet.forward[0];
++        packet.types = 0b1100;
++        {
++            Bench bench;
++            RadioModel model;
++            new WaveNodeUsb(&model, std::make_unique<BenchInput>(&bench));
++            shoot(model, QStringLiteral("off-none-found"));
++        }
++        {
++            Bench bench;
++            bench.devices = {kMeter, kSecondMeter};
++            RadioModel model;
++            auto* usb = new WaveNodeUsb(&model, std::make_unique<BenchInput>(&bench));
++            shoot(model, QStringLiteral("off"));
++            usb->select(false, kMeter.serial);
++            QTRY_VERIFY(usb->reading());
++            shoot(model, QStringLiteral("waiting"));
++            QTimer timer;
++            keepSending(bench, packet, timer);
++            shoot(model, QStringLiteral("live"));
++            shoot(model, QStringLiteral("no-scale"), 2);
++            shootContainer(model, QStringLiteral("container"), {360, 260});
++            shootContainer(model, QStringLiteral("container-small"), {256, 171});
++            QTemporaryDir home;
++            QVERIFY(usb->startCapture(home.filePath(QStringLiteral("a.wvn"))));
++            shoot(model, QStringLiteral("capturing"));
++            timer.stop();
++            {
++                QMutexLocker lock(&bench.mutex);
++                bench.pulled = true;
++                bench.devices.clear();
++            }
++            shoot(model, QStringLiteral("unplugged"));
++        }
++        const std::pair<Fault, const char*> kFaults[] = {
++            {Fault::NoDriver, "no-driver"}, {Fault::Denied, "denied"}, {Fault::Busy, "busy"}};
++        for (const auto& [fault, name] : kFaults) {
++            AppSettings::instance().remove(QStringLiteral("WaveNodeUsb/Device"));
++            Bench bench;
++            bench.devices = {kMeter};
++            bench.fault = fault;
++            RadioModel model;
++            auto* usb = new WaveNodeUsb(&model, std::make_unique<BenchInput>(&bench));
++            usb->select(false, kMeter.serial);
++            shoot(model, QLatin1String(name));
++        }
++        AppSettings::instance().remove(QStringLiteral("WaveNodeUsb/Device"));
++        {
++            RadioModel window(RadioModel::Role::Remote);
++            auto* usb = new WaveNodeUsb(&window, nullptr);
++            shoot(window, QStringLiteral("older-core"));
++            Bench bench;
++            bench.devices = {{WaveNodeInput::kUsbId, QStringLiteral("WN-2 WITH A VERY LONG SERIAL NUMBER 0123456789"), 1}};
++            RadioModel station;
++            auto* core = new WaveNodeUsb(&station, std::make_unique<BenchInput>(&bench));
++            QTimer timer;
++            keepSending(bench, packet, timer);
++            quint32 id = 0;
++            connect(usb, &WaveNodeUsb::requestCore, usb, [&](const QString& request) {
++                if (usb->beginRequest(++id)) { usb->acceptReply(id, core->answer(request)); }
++            });
++            auto* here = window.findChild<AudioTools*>();
++            auto* there = station.findChild<AudioTools*>();
++            quint32 read = 0;
++            connect(here, &AudioTools::remoteRead, here, [&](int channel, int sensor) {
++                if (here->beginRead(++read, channel, sensor)) { here->acceptRead(read, there->snapshot(channel, sensor)); }
++            });
++            core->select(false, bench.devices.first().serial);
++            QTRY_VERIFY(core->reading());
++            usb->offerCore(true);
++            shoot(window, QStringLiteral("core-longest"));
++        }
++        WorkspacePreview::setEnabledForTest(false);
++    }
++
++    // The meter is read only. No accessory source for it may name a call that
++    // could send, and the interface it goes through takes no bytes.
++    void nothingCanWriteToTheMeter()
++    {
++        static const QRegularExpression kSends(QStringLiteral(
++            R"(\bFT_(?!CreateDeviceInfoList|GetDeviceInfoDetail|OpenEx|Close|GetDeviceInfo\b|SetTimeouts|SetBaudRate)"
++            R"((?!SetDataCharacteristics|SetFlowControl|GetQueueStatus|Read\b)\w+)"
++            R"(|ftdi_(write|transfer|eeprom|set_bitmode|setdtr|setrts)\w*)"
++            R"(|libusb_(bulk|interrupt|control|submit)\w*|\bWriteFile\b)"));
++        for (const char* name : {"WaveNodeUsb.cpp", "WaveNodeUsb.h"}) {
++            QFile source(QStringLiteral(NEREUS_ACCESSORY_SOURCE_DIR "/") + QLatin1String(name));
++            QVERIFY(source.open(QIODevice::ReadOnly));
++            QString code = QString::fromUtf8(source.readAll());
++            code.remove(QRegularExpression(QStringLiteral("//[^\n]*")));
++            const auto match = kSends.match(code);
++            QVERIFY2(!match.hasMatch(), qPrintable(match.captured()));
++        }
++    }
++};
++} // namespace NereusSDR
++
++QTEST_MAIN(NereusSDR::WaveNodeUsbTest)
++#include "tst_wavenode_usb.moc"
+diff --git a/tests/tst_wavenode_usb_station.cpp b/tests/tst_wavenode_usb_station.cpp
+new file mode 100644
+index 000000000..8cc0eb6a0
+--- /dev/null
++++ b/tests/tst_wavenode_usb_station.cpp
+@@ -0,0 +1,103 @@
++// SPDX-License-Identifier: GPL-3.0-or-later
++// no-port-check: NereusSDR-original paired Core test, no hardware.
++// 2026-12-25 J.J. Boyd (KG4VCF), AI-assisted via Anthropic Claude Code.
++#include "MultiDeviceHarness.h"
++#include "core/AppSettings.h"
++#include "core/accessories/WaveNodeUsb.h"
++
++namespace NereusSDR {
++namespace {
++const QString kSerial = QStringLiteral("WN200123");
++const QString kVersion = QStringLiteral("waveNodeUsbVersion");
++
++class OneMeter final : public WaveNodeInput {
++public:
++    Fault scan(QList<Device>* found) override
++    {
++        *found = {{kUsbId, kSerial, 1}};
++        return Fault::None;
++    }
++    Fault open(const Device&) override { return Fault::None; }
++    bool read(QByteArray*) override { return true; }
++    void close() override {}
++    int pollMs() const override { return 50; }
++};
++} // namespace
++
++class WaveNodeUsbStationTest : public QObject {
++    Q_OBJECT
++
++    static QJsonObject meter(const QJsonObject& response)
++    {
++        SessionMessage result;
++        if (!SessionMessages::decode(QJsonDocument(response).toJson(QJsonDocument::Compact), &result)
++            || result.updates.size() != 1) {
++            return {};
++        }
++        return QJsonDocument::fromJson(result.updates.first().value.toString().toUtf8()).object();
++    }
++
++private slots:
++    void init() { AppSettings::instance().remove(QStringLiteral("WaveNodeUsb/Device")); }
++
++    void pairedDevicePicksTheMeter()
++    {
++        Core core;
++        new WaveNodeUsb(core.model.get(), std::make_unique<OneMeter>());
++        Device a;
++        Device b(QStringLiteral("iPad"), QStringLiteral("tablet"));
++        core.pair(a);
++        core.pair(b);
++        auto requested = kHolder;
++        requested.insert(QByteArrayLiteral("waveNodeUsb"), 1);
++        auto* declared = core.signIn(a, requested);
++        auto* older = core.signIn(b);
++        QVERIFY(admitted(declared) && admitted(older));
++        QCOMPARE(capability(declared->received(), kVersion), 1);
++        QVERIFY(!capability(older->received(), kVersion).has_value());
++        const auto ask = [&](auto* who, const QString& request) {
++            return core.invoke(who, "waveNode.meter", {utf8("request", request)});
++        };
++        const QString read = QStringLiteral(R"({"action":"read"})");
++        QVERIFY(!ask(older, read).value("accepted").toBool());
++        QVERIFY(!ask(declared, QStringLiteral(R"({"action":"write"})")).value("accepted").toBool());
++        QVERIFY(!core.invoke(declared, "waveNode.meter").value("accepted").toBool());
++        QCOMPARE(meter(ask(declared, read)).value("device").toString(), QString());
++        const auto chosen = ask(declared, QStringLiteral(R"({"action":"select","device":"%1"})").arg(kSerial));
++        QVERIFY(chosen.value("accepted").toBool());
++        QCOMPARE(meter(chosen).value("device").toString(), kSerial);
++        // The Core keeps the choice.
++        QCOMPARE(AppSettings::instance().value(QStringLiteral("WaveNodeUsb/Device")).toString(), kSerial);
++        QTRY_VERIFY(core.model->findChild<WaveNodeUsb*>()->reading());
++    }
++
++    void coreWithoutUsbOffersNothing()
++    {
++        Core core;
++        new WaveNodeUsb(core.model.get(), nullptr);
++        Device a;
++        core.pair(a);
++        auto requested = kHolder;
++        requested.insert(QByteArrayLiteral("waveNodeUsb"), 1);
++        auto* window = core.signIn(a, requested);
++        QVERIFY(admitted(window));
++        QVERIFY(!capability(window->received(), kVersion).has_value());
++    }
++
++    void capabilityStrictness()
++    {
++        StationCapabilities caps;
++        caps.waveNodeUsbVersion = 1;
++        const auto updates = caps.toUpdates();
++        QCOMPARE(StationCapabilities::fromUpdates(updates).waveNodeUsbVersion, 1);
++        auto duplicate = updates;
++        duplicate.append({0, "waveNodeUsbVersion", MirrorWireKind::Int64, qlonglong(1)});
++        QCOMPARE(StationCapabilities::fromUpdates(duplicate).waveNodeUsbVersion, 0);
++        caps.waveNodeUsbVersion = 2;
++        QCOMPARE(StationCapabilities::fromUpdates(caps.toUpdates()).waveNodeUsbVersion, 0);
++    }
++};
++} // namespace NereusSDR
++
++QTEST_MAIN(NereusSDR::WaveNodeUsbStationTest)
++#include "tst_wavenode_usb_station.moc"
 diff --git a/website/public/manual/images/desktop-wavenode-waiting-original.png b/website/public/manual/images/desktop-wavenode-waiting-original.png
 new file mode 100644
 index 0000000000000000000000000000000000000000..a7d0a8bf248771426bb376b8ac9771d8c4abdcce

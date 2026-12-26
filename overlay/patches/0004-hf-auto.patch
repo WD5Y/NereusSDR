@@ -1333,13 +1333,15 @@ HcmV?d00001
 
 diff --git a/docs/protocols/hf-auto.md b/docs/protocols/hf-auto.md
 new file mode 100644
-index 000000000..2f43cd2a7
+index 000000000..b7dbde00c
 --- /dev/null
 +++ b/docs/protocols/hf-auto.md
-@@ -0,0 +1,49 @@
-+# Palstar HF-AUTO read-only meter
+@@ -0,0 +1,83 @@
++# Palstar HF-AUTO meter and buttons
 +
-+The meter reads serial status from a local HF-Auto or a paired Core. We have tested simulated reports and serial capture and replay. Verify readings against the tuner display before relying on them. The reader never sends a command, tunes the radio, chooses an antenna or adjusts drive.
++The meter reads serial status from a local HF-Auto or a paired Core. We have tested simulated reports and serial capture and replay. Verify readings against the tuner display before relying on them. The reader never tunes the radio or adjusts drive, and sends nothing to the tuner unless you turn on **Allow control**.
++
++**The tuner buttons have not been tried on a real tuner.** Their bytes come from another project's published code, described under [Commands](#commands). Check the tuner's own display after each one.
 +
 +## Use the meter
 +
@@ -1350,6 +1352,21 @@ index 000000000..2f43cd2a7
 +A desktop can monitor a directly attached tuner even while using a remote radio. A **Core** source is a separate option. To share the tuner's display with paired devices, the Core owner sets `NEREUS_HF_AUTO_PORT` in the `nereusd` service environment to the exact Qt port name, such as `ttyUSB0` on Linux, without `/dev/`. This takes effect at daemon startup. Use the service account's normal serial access. Remove the variable and restart the daemon to disable sharing. Plan any restart while the station is idle. A failed open leaves the input unavailable and logs a warning. After a disconnect, correct the port and restart the daemon before reconnecting the desktop.
 +
 +Only a paired client declaring `hfAuto` version 1 can request a Core report. A visible meter requests one frame at a time. The Core returns only the last checksum-valid frame and its age, or an empty result if stale. The desktop includes the round-trip delay in its freshness check. An older Core, a token session, or a Core without a configured serial input offers no reading. A client cannot choose the Core's port or record on the Core. Demo data, replay files and local desktop serial traffic are never served to other clients.
++
++### Work the tuner
++
++**Tuner control** in **Tools → HF-Auto** is off until you turn on **Allow control**. NereusSDR remembers that for one serial port at a time. Until then the port is opened for reading only.
++
++- **Auto** and **Bypass** set the tuner's mode. Manual can only be set on the tuner's front panel, so there is no button for it.
++- **ANT 1**, **ANT 2** and **ANT 3** choose the antenna.
++- **Set to my transmit frequency** sends the frequency you transmit on, XIT included, once.
++- **Follow my transmit frequency** does the same each time you stop tuning for a second. It uses the slice that transmits, not the one you are looking at. It is off until you turn it on, and is remembered. Starting NereusSDR, connecting to a radio and closing send nothing.
++
++The panel shows only what the tuner reports. If its reports do not match within 3 seconds, the panel says **The tuner did not confirm.** Nothing is sent while the radio transmits. A frequency you tune to while transmitting goes out afterward if Follow is on. Nothing is sent either while the tuner is silent, starting up or in its setup menu.
++
++Only one program can use the tuner's cable at a time. Close any other tuner program before you click **Start**.
++
++In a window onto a remote Core, the **Core** source works the Core's tuner. The Core keeps **Allow control** and **Follow**, and uses its own transmit state. A device has to be paired. An older Core leaves the buttons grayed out.
 +
 +### Device validation
 +
@@ -1364,7 +1381,24 @@ index 000000000..2f43cd2a7
 +- For AUTO and MANUAL only, show the power in byte 8 when the low five bits of byte 7 are clear. [WB0Z’s earlier observations](https://github.com/gauthig/wb0z-ShackControl/blob/fb73ffe0b41ea32cc733455c39b8b30929c53b8c/server/services/tuner.js#L17-L21) place byte 7 near `0x13` at 5 W. The [later interpretation](https://github.com/gauthig/wb0z-ShackControl/blob/bce682936302d53508a8ae36fc2105f498df1955/server/services/tuner.js#L172-L196) would give at least 4,864 W for that byte. A missing reading can therefore occur even at low power. The same earlier observations show status bits in byte 9. Likewise show SWR from bytes 9 and 10 in hundredths only if the high byte is at most 3, the ratio is at least 1 and the power is known and positive. High-bit flags, counts above 255 W, component positions, held or peak selection and firmware-specific scaling need matched device captures.
 +- The [Palstar manual, Bypass mode](https://www.palstar.com/en/product-manuals/manual_hf-auto.pdf#page=5) cautions about power and SWR accuracy in bypass. The [firmware history](https://www.palstar.com/en/hf-auto_firmware-rev.php) describes separate options to retain peak power and SWR after RF stops in V1.29. Bypass, startup, setup and unknown modes clear operating values. The UI reports the age of the serial frame, which is independent of the age of any retained value on the tuner.
 +
-+No third-party source code was imported. The reader, replay format and tests are native NereusSDR code.
++## Commands
++
++Every byte here is from [WB0Z ShackControl, tuner.js](https://github.com/gauthig/wb0z-ShackControl/blob/bce682936302d53508a8ae36fc2105f498df1955/server/services/tuner.js#L27-L39) at commit `bce6829`. None has been checked on a real tuner here.
++
++A command is `7A`, the command byte, a value of `00` and a checksum. As in the reports, the whole frame adds up to zero modulo 256.
++
++| Button | Bytes |
++| --- | --- |
++| Auto | `7A 61 00 25` |
++| Bypass | `7A 62 00 24` |
++| ANT 1 | `7A 31 00 55` |
++| ANT 2 | `7A 32 00 54` |
++| ANT 3 | `7A 33 00 53` |
++| Frequency | `7A 56 00 30`, then `7A 74 00 00`, five ASCII digits of kHz and a checksum, then `7A 56 00 30` |
++
++For 14200 kHz the middle frame is `7A 74 00 00 31 34 32 30 30 1B`. `56` is a "button off" command that goes before and after the frequency. The same source sends the first frequency after connecting twice, 400 ms apart, because the first can recall the wrong settings, and sends none at or above 60 MHz or while the tuner is starting up or in setup. NereusSDR does the same.
++
++No third-party source code was imported. The reader, the buttons, the replay format and the tests are native NereusSDR code.
 +
 +## Capture format
 +
@@ -1386,20 +1420,507 @@ index 000000000..2f43cd2a7
 +```
 +
 +Expect AUTO at 14.180 MHz, antenna 1, 42 W and SWR 1.26. A checksum failure does not refresh the reading. The bars clear at three seconds. At 4.5 seconds MANUAL reports 7.050 MHz, antenna 2, 90 W and SWR 1.60. Bypass blanks both readings. The last AUTO frame reports 0 W with no SWR. The meter clears two seconds later.
+diff --git a/src/core/accessories/HfAutoControl.cpp b/src/core/accessories/HfAutoControl.cpp
+new file mode 100644
+index 000000000..a9fd6e655
+--- /dev/null
++++ b/src/core/accessories/HfAutoControl.cpp
+@@ -0,0 +1,375 @@
++// SPDX-License-Identifier: GPL-3.0-or-later
++// no-port-check: NereusSDR-original. The command bytes are facts from WB0Z
++// ShackControl, cited below. None of its code is used.
++// 2026-12-25 J.J. Boyd (KG4VCF), AI-assisted via Anthropic Claude Code.
++#include "HfAutoControl.h"
++
++#include "HfAutoMonitor.h"
++#include "core/AppSettings.h"
++#include "models/RadioModel.h"
++#include "models/SliceModel.h"
++
++#include <QIODevice>
++#include <QJsonDocument>
++#include <QJsonObject>
++#include <algorithm>
++#include <array>
++#include <utility>
++
++namespace NereusSDR {
++namespace {
++using Command = HfAutoControl::Command;
++using Mode = HfAutoReport::Mode;
++
++// gauthig/wb0z-ShackControl server/services/tuner.js:27-39 and 266-281
++// [@bce6829]: a frame is 7A, the command, a value and a checksum that makes
++// the frame add up to zero. The frequency goes as five digits of kHz between
++// two "button off" frames, and the first one after connecting goes twice,
++// 400 ms apart. No command has been tried on a real tuner.
++constexpr quint8 kHeader = 0x7a;
++constexpr quint8 kButtonOff = 0x56;
++constexpr quint8 kSetFrequency = 0x74;
++constexpr int kFrequencyDigits = 5;
++constexpr int kLimitKhz = 60000;
++constexpr qint64 kRepeatMs = 400;
++
++struct Entry {
++    Command command;
++    quint8 code;
++    const char* name;
++};
++constexpr std::array kCommands{
++    Entry{Command::Auto, 0x61, "auto"},
++    Entry{Command::Bypass, 0x62, "bypass"},
++    Entry{Command::Antenna1, 0x31, "antenna1"},
++    Entry{Command::Antenna2, 0x32, "antenna2"},
++    Entry{Command::Antenna3, 0x33, "antenna3"},
++    Entry{Command::SetFrequency, kSetFrequency, "frequency"},
++};
++
++// NereusSDR limits.
++constexpr int kTickMs = 100;
++constexpr qint64 kConfirmMs = 3000;
++constexpr qint64 kSettledMs = 1000;
++// The frequency the radio comes up on after connecting is not a change.
++constexpr qint64 kConnectMs = 3000;
++constexpr qint64 kRequestMs = 1000;
++constexpr int kMaxReply = 4096;
++constexpr int kMaxText = 256;
++
++const QString kPortKey = QStringLiteral("HfAuto/ControlPort");
++const QString kFollowKey = QStringLiteral("HfAuto/FollowTransmitFrequency");
++
++const Entry& entry(Command command)
++{
++    for (const auto& item : kCommands) {
++        if (item.command == command) { return item; }
++    }
++    return kCommands.front();
++}
++
++QByteArray frame(QByteArray body)
++{
++    quint8 sum = 0;
++    for (const char byte : body) { sum += quint8(byte); }
++    return body.append(char(quint8(0 - sum)));
++}
++
++QByteArray simple(quint8 code)
++{
++    return frame(QByteArray(1, char(kHeader)) + char(code) + '\0');
++}
++
++bool saved(const QString& key)
++{
++    return AppSettings::instance().value(key, QStringLiteral("False")).toString() == QLatin1String("True");
++}
++
++bool matches(const HfAutoReport& report, Command command, int khz)
++{
++    const bool operating = report.mode == Mode::Auto || report.mode == Mode::Manual || report.mode == Mode::Bypass;
++    switch (command) {
++    case Command::Auto: return report.mode == Mode::Auto;
++    case Command::Bypass: return report.mode == Mode::Bypass;
++    case Command::Antenna1: return operating && report.antenna == 1;
++    case Command::Antenna2: return operating && report.antenna == 2;
++    case Command::Antenna3: return operating && report.antenna == 3;
++    case Command::SetFrequency: return operating && report.frequencyKhz == khz;
++    }
++    return false;
++}
++
++QString json(const QJsonObject& object)
++{
++    return QString::fromUtf8(QJsonDocument(object).toJson(QJsonDocument::Compact));
++}
++} // namespace
++
++HfAutoControl::HfAutoControl(HfAutoMonitor* input, RadioModel* radio)
++    : QObject(input), m_input(input), m_radio(radio)
++{
++    m_timer.setInterval(kTickMs);
++    connect(&m_timer, &QTimer::timeout, this, [this] { tick(m_input->now()); });
++}
++
++QByteArray HfAutoControl::bytes(Command command, int khz)
++{
++    if (command != Command::SetFrequency) { return simple(entry(command).code); }
++    const QByteArray digits = QByteArray::number(khz).rightJustified(kFrequencyDigits, '0');
++    const QByteArray body = QByteArray(1, char(kHeader)) + char(kSetFrequency) + QByteArray(2, '\0') + digits;
++    return simple(kButtonOff) + frame(body) + simple(kButtonOff);
++}
++
++bool HfAutoControl::allowsPort(const QString& port)
++{
++    return !port.isEmpty() && AppSettings::instance().value(kPortKey).toString() == port;
++}
++
++bool HfAutoControl::onCore() const
++{
++    return m_input->source() == HfAutoMonitor::Source::Core;
++}
++
++bool HfAutoControl::onAir() const
++{
++    return m_radio && m_radio->isConnected()
++        && (m_radio->isCoreOnAir() || m_radio->stationOnAirRefusal(nullptr));
++}
++
++int HfAutoControl::transmitKhz() const
++{
++    return m_radio && m_radio->isConnected()
++        ? int(m_radio->txFrequencyForSlice(m_radio->txBoundSlice()) / 1000) : 0;
++}
++
++HfAutoControl::View HfAutoControl::view() const
++{
++    View result;
++    switch (m_input->source()) {
++    case HfAutoMonitor::Source::Idle:
++        result.allowRefusal = tr("Choose the tuner's input and click Start first.");
++        break;
++    case HfAutoMonitor::Source::Replay:
++    case HfAutoMonitor::Source::Demo:
++        result.allowRefusal = tr("There is no tuner behind recorded data.");
++        break;
++    case HfAutoMonitor::Source::Core:
++        if (m_coreOffered) { return m_core; }
++        result.allowRefusal = tr("Update the Core to control its tuner.");
++        break;
++    case HfAutoMonitor::Source::Desktop:
++        result.allowed = m_output != nullptr;
++        result.following = saved(kFollowKey);
++        break;
++    }
++    if (!result.allowRefusal.isEmpty()) {
++        result.refusal = result.frequencyRefusal = result.allowRefusal;
++        return result;
++    }
++    result.status = m_status;
++    const auto report = m_input->report();
++    if (!m_output) {
++        result.refusal = tr("Turn on Allow control first.");
++    } else if (onAir()) {
++        result.refusal = tr("Wait until the radio stops transmitting.");
++    } else if (!report) {
++        result.refusal = tr("The tuner is not sending reports.");
++    } else if (report->mode == Mode::Startup || report->mode == Mode::Setup || report->mode == Mode::Unknown) {
++        result.refusal = tr("The tuner is starting up or in its setup menu.");
++    }
++    const int khz = transmitKhz();
++    result.frequencyRefusal = !result.refusal.isEmpty() ? result.refusal
++        : !m_radio || !m_radio->isConnected() ? tr("Connect to the radio first.")
++        : khz < 1 || khz >= kLimitKhz ? tr("The tuner cannot take this transmit frequency.") : QString();
++    return result;
++}
++
++void HfAutoControl::setAllowed(bool allowed)
++{
++    if (onCore()) {
++        if (!m_coreOffered) { return; }
++        m_request = 0;
++        emit requestCore(json({{"action", "allow"}, {"on", allowed}}));
++        return;
++    }
++    if (m_input->source() != HfAutoMonitor::Source::Desktop || allowed == (m_output != nullptr)) { return; }
++    const QString port = m_input->port();
++    const bool serving = m_input->serving();
++    AppSettings::instance().setValue(kPortKey, allowed ? port : QString());
++    if (!m_input->openSerial(port, serving) && allowed) {
++        // Keep the readings when only the sending side is refused.
++        AppSettings::instance().setValue(kPortKey, QString());
++        if (m_input->openSerial(port, serving)) { m_status = tr("The port could not be opened for control."); }
++    }
++}
++
++void HfAutoControl::setFollowing(bool following)
++{
++    if (onCore()) {
++        if (!m_coreOffered) { return; }
++        m_request = 0;
++        emit requestCore(json({{"action", "follow"}, {"on", following}}));
++        return;
++    }
++    AppSettings::instance().setValue(kFollowKey, following ? QStringLiteral("True") : QStringLiteral("False"));
++    // Turning it on brings the tuner to where the radio already is.
++    m_followedKhz = 0;
++}
++
++bool HfAutoControl::send(Command command)
++{
++    if (onCore()) {
++        if (!m_coreOffered) { return false; }
++        m_request = 0;
++        emit requestCore(json({{"action", "send"}, {"command", QLatin1String(entry(command).name)}}));
++        return true;
++    }
++    const View now = view();
++    const bool frequency = command == Command::SetFrequency;
++    if (!(frequency ? now.frequencyRefusal : now.refusal).isEmpty()) { return false; }
++    const int khz = frequency ? transmitKhz() : 0;
++    if (frequency) { m_followedKhz = khz; }
++    const QByteArray data = bytes(command, khz);
++    if (m_output->write(data) != data.size()) {
++        m_status = tr("The port did not take the command.");
++        return false;
++    }
++    m_asked = Asked{command, khz, m_input->now()};
++    m_status = tr("Waiting for the tuner to confirm.");
++    if (frequency) {
++        m_repeatAt = std::exchange(m_firstFrequency, false) ? m_input->now() + kRepeatMs : -1;
++        m_repeatKhz = khz;
++    }
++    return true;
++}
++
++void HfAutoControl::attach(QIODevice* output)
++{
++    m_output = output;
++    m_status.clear();
++    m_asked.reset();
++    m_firstFrequency = true;
++    m_repeatAt = -1;
++    m_connectedAt = -1;
++    output ? m_timer.start() : m_timer.stop();
++}
++
++void HfAutoControl::tick(qint64 now)
++{
++    if (!m_output) { return; }
++    if (m_asked) {
++        const auto report = m_input->report();
++        if (report && m_input->receivedAt() > m_asked->atMs && matches(*report, m_asked->command, m_asked->khz)) {
++            m_asked.reset();
++            m_status.clear();
++        } else if (now - m_asked->atMs >= kConfirmMs) {
++            m_asked.reset();
++            m_status = tr("The tuner did not confirm.");
++        }
++    }
++    if (m_repeatAt >= 0 && now >= m_repeatAt) {
++        m_repeatAt = -1;
++        // Keyed in between: the next frequency goes twice instead.
++        if (onAir()) {
++            m_firstFrequency = true;
++        } else {
++            m_output->write(bytes(Command::SetFrequency, m_repeatKhz));
++        }
++    }
++    follow(now);
++}
++
++void HfAutoControl::follow(qint64 now)
++{
++    if (!m_radio || !m_radio->isConnected()) {
++        m_connectedAt = -1;
++        return;
++    }
++    if (m_connectedAt < 0) { m_connectedAt = now; }
++    const int khz = transmitKhz();
++    if (khz != m_seenKhz) {
++        m_seenKhz = khz;
++        m_seenAt = now;
++    }
++    if (!saved(kFollowKey) || now - m_connectedAt < kConnectMs) {
++        m_followedKhz = khz;
++        return;
++    }
++    if (khz != m_followedKhz && now - m_seenAt >= kSettledMs) { send(Command::SetFrequency); }
++}
++
++void HfAutoControl::offerCore(bool offered)
++{
++    if (offered == m_coreOffered) { return; }
++    m_coreOffered = offered;
++    m_request = 0;
++    m_sent = -1;
++    m_core = {};
++    m_core.allowRefusal = m_core.refusal = m_core.frequencyRefusal = tr("Waiting for the Core");
++}
++
++void HfAutoControl::pollCore()
++{
++    const qint64 now = m_input->now();
++    if (onCore() && m_coreOffered && (m_sent < 0 || now - m_sent >= kRequestMs)) {
++        emit requestCore(json({{"action", "read"}}));
++    }
++}
++
++bool HfAutoControl::beginRequest(quint32 id)
++{
++    if (!id || !m_coreOffered || !onCore()
++        || (m_request && m_sent >= 0 && m_input->now() - m_sent < kRequestMs)) {
++        return false;
++    }
++    m_request = id;
++    m_sent = m_input->now();
++    return true;
++}
++
++void HfAutoControl::acceptReply(quint32 id, const QString& reply)
++{
++    if (!id || id != m_request || !m_coreOffered) { return; }
++    m_request = 0;
++    const auto object = reply.size() <= kMaxReply
++        ? QJsonDocument::fromJson(reply.toUtf8()).object() : QJsonObject{};
++    if (!object.value("allowed").isBool() || !object.value("following").isBool()) {
++        m_core.status = tr("The Core did not take that.");
++        return;
++    }
++    const auto text = [&](const char* name) {
++        return object.value(QLatin1String(name)).toString().left(kMaxText);
++    };
++    m_core = {object.value("allowed").toBool(), object.value("following").toBool(), {},
++              text("refusal"), text("frequencyRefusal"), text("status")};
++}
++
++QString HfAutoControl::answer(const QString& request)
++{
++    if (!m_input->serving() || m_input->source() != HfAutoMonitor::Source::Desktop
++        || request.size() > kMaxReply) {
++        return {};
++    }
++    const auto object = QJsonDocument::fromJson(request.toUtf8()).object();
++    const QString action = object.value("action").toString();
++    const bool on = object.value("on").toBool();
++    if (action == QLatin1String("allow") && object.size() == 2 && object.value("on").isBool()) {
++        setAllowed(on);
++        // The port may not have come back, for example with the cable out.
++        if (m_input->source() != HfAutoMonitor::Source::Desktop) { return {}; }
++    } else if (action == QLatin1String("follow") && object.size() == 2 && object.value("on").isBool()) {
++        setFollowing(on);
++    } else if (action == QLatin1String("send") && object.size() == 2) {
++        const QString name = object.value("command").toString();
++        const auto item = std::find_if(kCommands.begin(), kCommands.end(),
++                                       [&](const Entry& one) { return name == QLatin1String(one.name); });
++        if (item == kCommands.end()) { return {}; }
++        send(item->command);
++    } else if (action != QLatin1String("read") || object.size() != 1) {
++        return {};
++    }
++    const View now = view();
++    return json({{"allowed", now.allowed}, {"following", now.following}, {"refusal", now.refusal},
++                 {"frequencyRefusal", now.frequencyRefusal}, {"status", now.status}});
++}
++} // namespace NereusSDR
+diff --git a/src/core/accessories/HfAutoControl.h b/src/core/accessories/HfAutoControl.h
+new file mode 100644
+index 000000000..1cc30495f
+--- /dev/null
++++ b/src/core/accessories/HfAutoControl.h
+@@ -0,0 +1,99 @@
++// SPDX-License-Identifier: GPL-3.0-or-later
++// no-port-check: NereusSDR-original. The command bytes are facts from WB0Z
++// ShackControl, cited in the .cpp. None of its code is used.
++// 2026-12-25 J.J. Boyd (KG4VCF), AI-assisted via Anthropic Claude Code.
++#pragma once
++
++#include "core/NereusCoreExport.h"
++
++#include <QByteArray>
++#include <QObject>
++#include <QString>
++#include <QTimer>
++#include <optional>
++
++class QIODevice;
++
++namespace NereusSDR {
++class HfAutoMonitor;
++class RadioModel;
++
++// The HF-Auto's buttons. It sends only through a port the operator allowed,
++// only when the operator clicks or while Follow is on, and never while the
++// radio transmits. What the tuner did is read from its own reports.
++class NEREUS_CORE_EXPORT HfAutoControl final : public QObject {
++    Q_OBJECT
++public:
++    enum class Command { Auto, Bypass, Antenna1, Antenna2, Antenna3, SetFrequency };
++
++    // Everything a panel shows. Each refusal is empty when the control works.
++    struct View {
++        bool allowed = false;
++        bool following = false;
++        QString allowRefusal;
++        QString refusal;
++        QString frequencyRefusal;
++        QString status;
++        bool operator==(const View&) const = default;
++    };
++
++    HfAutoControl(HfAutoMonitor* input, RadioModel* radio);
++
++    // The bytes for a command. The frequency is in kHz.
++    static QByteArray bytes(Command command, int khz = 0);
++
++    // The operator's choice for one tuner, by its port.
++    static bool allowsPort(const QString& port);
++
++    View view() const;
++    void setAllowed(bool allowed);
++    void setFollowing(bool following);
++    bool send(Command command);
++
++    // The monitor's port. Null while it is closed or open for reading only.
++    void attach(QIODevice* output);
++
++    // The Core's tuner, over the station link.
++    void offerCore(bool offered);
++    void pollCore();
++    bool beginRequest(quint32 id);
++    void acceptReply(quint32 id, const QString& reply);
++    QString answer(const QString& request);
++
++signals:
++    void requestCore(const QString& request);
++
++private:
++    friend class HfAutoTest;
++    friend class HfAutoStationTest;
++    struct Asked { Command command; int khz; qint64 atMs; };
++
++    bool onCore() const;
++    bool onAir() const;
++    int transmitKhz() const;
++    void tick(qint64 now);
++    void follow(qint64 now);
++
++    HfAutoMonitor* m_input;
++    RadioModel* m_radio;
++    QIODevice* m_output = nullptr;
++    QTimer m_timer;
++    QString m_status;
++    std::optional<Asked> m_asked;
++
++    bool m_firstFrequency = true;
++    qint64 m_repeatAt = -1;
++    int m_repeatKhz = 0;
++
++    qint64 m_connectedAt = -1;
++    qint64 m_seenAt = 0;
++    int m_seenKhz = 0;
++    int m_followedKhz = 0;
++
++    bool m_coreOffered = false;
++    View m_core;
++    quint32 m_request = 0;
++    qint64 m_sent = -1;
++};
++
++} // namespace NereusSDR
 diff --git a/src/core/accessories/HfAutoMonitor.cpp b/src/core/accessories/HfAutoMonitor.cpp
 new file mode 100644
-index 000000000..c8c40b90e
+index 000000000..45d38be12
 --- /dev/null
 +++ b/src/core/accessories/HfAutoMonitor.cpp
-@@ -0,0 +1,404 @@
+@@ -0,0 +1,357 @@
 +// SPDX-License-Identifier: GPL-3.0-or-later
 +// no-port-check: NereusSDR-original. No controller or upstream code imported.
 +// 2026-12-12 J.J. Boyd (KG4VCF), AI-assisted via OpenAI Codex.
 +#include "HfAutoMonitor.h"
 +
++#include "HfAutoControl.h"
++#include "models/RadioModel.h"
++
 +#include <QFile>
-+#include <QSaveFile>
-+#include <QTimer>
 +#include <utility>
 +#ifdef HAVE_SERIALPORT
 +#include <QSerialPort>
@@ -1417,13 +1938,10 @@ index 000000000..c8c40b90e
 +constexpr int kBaud = 4800;
 +#endif
 +
-+// NereusSDR capture and polling limits. Keep even malformed inputs bounded.
-+constexpr qint64 kMaxFile = 1024 * 1024;
-+constexpr qint64 kMaxDurationMs = 10 * 60 * 1000;
++// NereusSDR polling limits.
 +constexpr qint64 kPollMs = 250;
 +constexpr qint64 kRequestMs = 1000;
-+constexpr char kSignature[] = "Nereus-HF-AUTO-1\n";
-+constexpr qint64 kSignatureSize = sizeof(kSignature) - 1;
++const QByteArray kSignature = QByteArrayLiteral("Nereus-HF-AUTO-1\n");
 +
 +bool validHex(const QByteArray& text)
 +{
@@ -1469,7 +1987,8 @@ index 000000000..c8c40b90e
 +    }
 +    // Device byte positions, not radio settings. See tuner.py:12-43
 +    // [@cdbca19] and tuner.js:10-25,172-196 [@bce6829]. Startup and
-+    // setup reuse operating fields. Palstar cautions about bypass readings.
++    // setup reuse operating fields. Palstar cautions about bypass readings,
++    // so bypass gives only the frequency and antenna.
 +    HfAutoReport result;
 +    using Mode = HfAutoReport::Mode;
 +    const auto byte = [this](int index) { return static_cast<quint8>(m_frame.at(index)); };
@@ -1477,12 +1996,13 @@ index 000000000..c8c40b90e
 +    case 0: result.mode = Mode::Startup; return result;
 +    case 1: result.mode = Mode::Auto; break;
 +    case 2: result.mode = Mode::Manual; break;
-+    case 3: result.mode = Mode::Bypass; return result;
++    case 3: result.mode = Mode::Bypass; break;
 +    case 4: result.mode = Mode::Setup; return result;
 +    default: return result;
 +    }
 +    result.frequencyKhz = 256 * byte(2) + byte(3);
 +    result.antenna = (byte(5) >> 2) & 3;
++    if (result.mode == Mode::Bypass) { return result; }
 +    // hexnoctal reads only byte 8. WB0Z includes the low 5 bits of byte 7
 +    // and masks flags on byte 9. Show only readings for which both agree.
 +    // A zero-power SWR can be the tuner's last held reading (Palstar
@@ -1497,7 +2017,8 @@ index 000000000..c8c40b90e
 +    return result;
 +}
 +
-+HfAutoMonitor::HfAutoMonitor(QObject* parent) : QObject(parent)
++HfAutoMonitor::HfAutoMonitor(QObject* parent)
++    : QObject(parent), m_control(new HfAutoControl(this, qobject_cast<RadioModel*>(parent)))
 +{
 +    m_clock.start();
 +}
@@ -1542,17 +2063,23 @@ index 000000000..c8c40b90e
 +{
 +    auto* serial = new QSerialPort(this);
 +    serial->setPortName(name);
-+    // 4800 8N2, rs232.py:13-20 [@cdbca19]. No commands or output path.
++    // 4800 8N2, rs232.py:13-20 [@cdbca19]. Read only until the operator
++    // turns on Allow control for this port.
++    const bool control = HfAutoControl::allowsPort(name);
 +    if (!serial->setBaudRate(kBaud) || !serial->setDataBits(QSerialPort::Data8)
 +        || !serial->setParity(QSerialPort::NoParity) || !serial->setStopBits(QSerialPort::TwoStop)
-+        || !serial->setFlowControl(QSerialPort::NoFlowControl) || !serial->open(QIODevice::ReadOnly)) {
-+        m_error = tr("Could not open %1. %2").arg(name, serial->errorString());
++        || !serial->setFlowControl(QSerialPort::NoFlowControl) || !serial->open(control ? QIODevice::ReadWrite : QIODevice::ReadOnly)) {
++        m_error = serial->error() == QSerialPort::PermissionError
++            ? tr("Could not open %1. If another tuner program is running, close it. Only one program can use "
++                 "the tuner's cable at a time.").arg(name)
++            : tr("Could not open %1. %2").arg(name, serial->errorString());
 +        serial->deleteLater();
 +        return false;
 +    }
 +    m_serial = serial;
 +    m_port = name;
 +    m_source = Source::Desktop;
++    if (control) { m_control->attach(serial); }
 +    connect(serial, &QSerialPort::readyRead, this, [this, serial] {
 +        if (m_serial == serial) {
 +            receive(serial->readAll());
@@ -1572,6 +2099,7 @@ index 000000000..c8c40b90e
 +void HfAutoMonitor::stop()
 +{
 +    m_error.clear();
++    m_control->attach(nullptr);
 +    finishCapture();
 +#ifdef HAVE_SERIALPORT
 +    if (m_serial) {
@@ -1593,60 +2121,21 @@ index 000000000..c8c40b90e
 +
 +bool HfAutoMonitor::startCapture(const QString& path)
 +{
-+    if (m_source != Source::Desktop || capturing()) {
-+        return false;
-+    }
-+    m_error.clear();
-+    auto file = std::make_unique<QSaveFile>(path);
-+    if (!file->open(QIODevice::WriteOnly) || file->write(kSignature) != kSignatureSize) {
-+        m_error = tr("Could not start capture. %1").arg(file->errorString());
-+        return false;
-+    }
-+    m_capture = std::move(file);
-+    m_captureStart = m_clock.elapsed();
-+    // End a silent recording too. Finishing or cancelling destroys the
-+    // context, so an old timeout cannot affect a later capture.
-+    QTimer::singleShot(kMaxDurationMs, Qt::PreciseTimer, m_capture.get(), [this] { finishAtLimit(); });
-+    return true;
++    return m_source == Source::Desktop && !capturing()
++        && m_capture.start(path, kSignature, m_clock.elapsed(),
++                           [this] { m_capture.finishAtLimit(&m_error); }, &m_error);
 +}
 +
 +bool HfAutoMonitor::finishCapture()
 +{
-+    if (auto file = std::move(m_capture)) {
-+        if (file->pos() <= kSignatureSize) {
-+            m_error = tr("No bytes received. No capture saved.");
-+            return false;
-+        }
-+        if (!file->commit()) {
-+            m_error = tr("Could not save capture. %1").arg(file->errorString());
-+            return false;
-+        }
-+    }
-+    return true;
-+}
-+
-+void HfAutoMonitor::finishAtLimit()
-+{
-+    if (finishCapture()) {
-+        m_error = tr("Capture saved at the time or file size limit.");
-+    }
++    return m_capture.finish(&m_error);
 +}
 +
 +void HfAutoMonitor::receive(const QByteArray& data)
 +{
 +    const qint64 now = m_clock.elapsed();
 +    m_stream.feed(data, now);
-+    if (!capturing() || data.isEmpty()) {
-+        return;
-+    }
-+    const qint64 elapsed = now - m_captureStart;
-+    const QByteArray line = QByteArray::number(elapsed) + ' ' + data.toHex() + '\n';
-+    if (elapsed > kMaxDurationMs || m_capture->pos() + line.size() > kMaxFile) {
-+        finishAtLimit();
-+    } else if (m_capture->write(line) != line.size()) {
-+        m_error = tr("Could not write capture. %1").arg(m_capture->errorString());
-+        m_capture.reset();
-+    }
++    m_capture.append(now, data, &m_error);
 +}
 +
 +bool HfAutoMonitor::replayFile(const QString& path)
@@ -1656,35 +2145,18 @@ index 000000000..c8c40b90e
 +        m_error = tr("Could not open capture. %1").arg(file.errorString());
 +        return false;
 +    }
-+    return replay(file.read(kMaxFile + 1), Source::Replay);
++    return replay(file.read(AccessoryRecorder::kMaxFile + 1), Source::Replay);
 +}
 +
 +bool HfAutoMonitor::replay(const QByteArray& file, Source source)
 +{
-+    m_error = tr("Invalid HF-Auto capture. Check its format, duration and file size.");
-+    if (file.size() > kMaxFile || !file.startsWith(kSignature)) {
-+        return false;
-+    }
-+    QVector<Chunk> chunks;
-+    for (const auto& line : file.mid(kSignatureSize).split('\n')) {
-+        if (line.isEmpty()) {
-+            continue;
-+        }
-+        const qsizetype split = line.indexOf(' ');
-+        bool ok = false;
-+        const qint64 time = line.left(split).toLongLong(&ok);
-+        const QByteArray hex = line.mid(split + 1);
-+        if (split < 1 || !ok || time < 0 || time > kMaxDurationMs
-+            || (!chunks.isEmpty() && time < chunks.last().atMs) || !validHex(hex)) {
-+            return false;
-+        }
-+        chunks.append({time, QByteArray::fromHex(hex)});
-+    }
-+    if (chunks.isEmpty()) {
++    const auto chunks = AccessoryRecorder::read(file, kSignature);
++    if (!chunks) {
++        m_error = tr("Invalid HF-Auto capture. Check its format, duration and file size.");
 +        return false;
 +    }
 +    stop();
-+    m_replay = std::move(chunks);
++    m_replay = *chunks;
 +    m_source = source;
 +    advance(0);
 +    return true;
@@ -1707,7 +2179,7 @@ index 000000000..c8c40b90e
 +void HfAutoMonitor::advance(qint64 now)
 +{
 +    while (m_next < m_replay.size() && m_replay[m_next].atMs <= now) {
-+        const Chunk& chunk = m_replay[m_next++];
++        const AccessoryChunk& chunk = m_replay[m_next++];
 +        m_stream.feed(chunk.data, chunk.atMs);
 +    }
 +    if (!m_replay.isEmpty() && m_next == m_replay.size() && now - m_replay.last().atMs >= HfAutoStream::kFreshMs) {
@@ -1725,6 +2197,7 @@ index 000000000..c8c40b90e
 +               && (m_sent < 0 || now - m_sent >= (m_request ? kRequestMs : kPollMs))) {
 +        emit readCore();
 +    }
++    m_control->pollCore();
 +}
 +
 +QString HfAutoMonitor::snapshot() const
@@ -1798,15 +2271,16 @@ index 000000000..c8c40b90e
 +} // namespace NereusSDR
 diff --git a/src/core/accessories/HfAutoMonitor.h b/src/core/accessories/HfAutoMonitor.h
 new file mode 100644
-index 000000000..5732cea6b
+index 000000000..325022938
 --- /dev/null
 +++ b/src/core/accessories/HfAutoMonitor.h
-@@ -0,0 +1,118 @@
+@@ -0,0 +1,121 @@
 +// SPDX-License-Identifier: GPL-3.0-or-later
 +// no-port-check: Original NereusSDR implementation from serial observations.
 +// 2026-12-12 J.J. Boyd (KG4VCF), AI-assisted via OpenAI Codex.
 +#pragma once
 +
++#include "AccessoryRecorder.h"
 +#include "core/NereusCoreExport.h"
 +
 +#include <QByteArray>
@@ -1814,14 +2288,13 @@ index 000000000..5732cea6b
 +#include <QObject>
 +#include <QStringList>
 +#include <QVector>
-+#include <memory>
 +#include <optional>
 +
-+class QSaveFile;
 +class QSerialPort;
 +
 +namespace NereusSDR {
 +namespace Test { class LinkAccessoryFixture; }
++class HfAutoControl;
 +
 +// An HF-AUTO report can be fresh while a field is unavailable or held.
 +struct HfAutoReport {
@@ -1842,6 +2315,7 @@ index 000000000..5732cea6b
 +    qint64 age(qint64 nowMs) const { return m_frame.isEmpty() ? -1 : nowMs - m_received; }
 +    int rejected() const { return m_rejected; }
 +    QByteArray frame() const { return m_frame; }
++    qint64 received() const { return m_received; }
 +
 +private:
 +    QByteArray m_pending;
@@ -1867,7 +2341,7 @@ index 000000000..5732cea6b
 +    Source source() const { return m_source; }
 +    QString port() const { return m_port; }
 +    QString error() const { return m_error; }
-+    bool capturing() const { return bool(m_capture); }
++    bool capturing() const { return m_capture.active(); }
 +    bool startCapture(const QString& path);
 +    bool finishCapture();
 +    bool replayFile(const QString& path);
@@ -1878,6 +2352,10 @@ index 000000000..5732cea6b
 +    qint64 age() const { return m_stream.age(m_clock.elapsed()); }
 +    int rejected() const { return m_stream.rejected(); }
 +    std::optional<HfAutoReport> report() const { return m_stream.report(m_clock.elapsed()); }
++    qint64 now() const { return m_clock.elapsed(); }
++    qint64 receivedAt() const { return m_stream.received(); }
++    // The tuner's buttons. This class itself only ever reads.
++    HfAutoControl* control() const { return m_control; }
 +
 +    // A peer can only read a validated, fresh status from a real serial input.
 +    QString snapshot() const;
@@ -1894,14 +2372,12 @@ index 000000000..5732cea6b
 +    friend class HfAutoTest;
 +    friend class HfAutoStationTest;
 +    friend class Test::LinkAccessoryFixture;
-+    struct Chunk { qint64 atMs; QByteArray data; };
 +#ifdef HAVE_SERIALPORT
 +    bool attachSerial(const QString& name);
 +#endif
 +    bool replay(const QByteArray& file, Source source);
 +    void advance(qint64 now);
 +    void receive(const QByteArray& data);
-+    void finishAtLimit();
 +
 +    QElapsedTimer m_clock;
 +    Source m_source = Source::Idle;
@@ -1909,9 +2385,9 @@ index 000000000..5732cea6b
 +    QString m_error;
 +    HfAutoStream m_stream;
 +    [[maybe_unused]] QSerialPort* m_serial = nullptr;
-+    std::unique_ptr<QSaveFile> m_capture;
-+    qint64 m_captureStart = 0;
-+    QVector<Chunk> m_replay;
++    HfAutoControl* m_control;
++    AccessoryRecorder m_capture;
++    QVector<AccessoryChunk> m_replay;
 +    qsizetype m_next = 0;
 +    bool m_coreOffered = false;
 +    bool m_serveStation = false;
@@ -2255,14 +2731,15 @@ index 000000000..a033f3a7c
 +} // namespace NereusSDR
 diff --git a/src/gui/applets/HfAutoPanel.cpp b/src/gui/applets/HfAutoPanel.cpp
 new file mode 100644
-index 000000000..f58529472
+index 000000000..40f361a59
 --- /dev/null
 +++ b/src/gui/applets/HfAutoPanel.cpp
-@@ -0,0 +1,291 @@
+@@ -0,0 +1,384 @@
 +// SPDX-License-Identifier: GPL-3.0-or-later
 +// no-port-check: NereusSDR-original. The accessory bars remain in their own files.
 +// 2026-12-12 J.J. Boyd (KG4VCF), AI-assisted via OpenAI Codex.
 +#include "HfAutoPanel.h"
++#include "core/accessories/HfAutoControl.h"
 +#include "core/accessories/HfAutoMonitor.h"
 +#include "gui/applets/AccessoryReadouts.h"
 +#include "gui/containers/ContainerContentRegistry.h"
@@ -2270,13 +2747,16 @@ index 000000000..f58529472
 +#include "gui/instruments/BarInstrument.h"
 +
 +#include <QComboBox>
++#include <QCheckBox>
 +#include <QDialog>
 +#include <QFileDialog>
++#include <QGroupBox>
 +#include <QHBoxLayout>
 +#include <QLabel>
 +#include <QMenu>
 +#include <QPointer>
 +#include <QPushButton>
++#include <QSignalBlocker>
 +#include <QTimer>
 +#include <QVBoxLayout>
 +
@@ -2291,12 +2771,13 @@ index 000000000..f58529472
 +    switch (report.mode) {
 +    case Mode::Startup: return Q::tr("Starting up");
 +    case Mode::Setup: return Q::tr("Setup");
-+    case Mode::Bypass: return Q::tr("Bypass · readings unavailable");
 +    case Mode::Unknown: return Q::tr("Unsupported tuner mode");
 +    case Mode::Auto:
-+    case Mode::Manual: break;
++    case Mode::Manual:
++    case Mode::Bypass: break;
 +    }
-+    const QString mode = report.mode == Mode::Auto ? Q::tr("Auto") : Q::tr("Manual");
++    const QString mode = report.mode == Mode::Auto ? Q::tr("Auto")
++        : report.mode == Mode::Manual ? Q::tr("Manual") : Q::tr("Bypass");
 +    const QString frequency = report.frequencyKhz > 0
 +        ? Q::tr("%1 MHz").arg(report.frequencyKhz / 1000.0, 0, 'f', 3) : QStringLiteral("–");
 +    const QString antenna = report.antenna > 0 ? Q::tr("ANT %1").arg(report.antenna) : QStringLiteral("–");
@@ -2425,13 +2906,92 @@ index 000000000..f58529472
 +        if (guard && !path.isEmpty()) { guard->replayFile(path); }
 +    });
 +}
++
++// The tuner's buttons. What the tuner did shows above, from its own reports.
++QWidget* controlBox(QPointer<HfAutoMonitor> input, QTimer* timer, QWidget* parent)
++{
++    using Command = HfAutoControl::Command;
++    auto* box = new QGroupBox(Q::tr("Tuner control"), parent);
++    auto* layout = new QVBoxLayout(box);
++    auto* allow = new QCheckBox(Q::tr("Allow control"), box);
++    allow->setObjectName(QStringLiteral("hfAutoAllow"));
++    layout->addWidget(allow);
++
++    auto* row = new QHBoxLayout;
++    QList<QPushButton*> buttons;
++    const auto add = [&](QBoxLayout* into, const QString& text, const QString& name, Command command) {
++        auto* button = new QPushButton(text, box);
++        button->setObjectName(name);
++        into->addWidget(button);
++        Q::connect(button, &QPushButton::clicked, box, [input, command] {
++            if (input) { input->control()->send(command); }
++        });
++        return button;
++    };
++    buttons << add(row, Q::tr("Auto"), QStringLiteral("hfAutoAuto"), Command::Auto)
++            << add(row, Q::tr("Bypass"), QStringLiteral("hfAutoBypass"), Command::Bypass)
++            << add(row, Q::tr("ANT 1"), QStringLiteral("hfAutoAnt1"), Command::Antenna1)
++            << add(row, Q::tr("ANT 2"), QStringLiteral("hfAutoAnt2"), Command::Antenna2)
++            << add(row, Q::tr("ANT 3"), QStringLiteral("hfAutoAnt3"), Command::Antenna3);
++    layout->addLayout(row);
++    auto* frequency = add(layout, Q::tr("Set to my transmit frequency"), QStringLiteral("hfAutoSetFrequency"),
++                          Command::SetFrequency);
++    auto* follow = new QCheckBox(Q::tr("Follow my transmit frequency"), box);
++    follow->setObjectName(QStringLiteral("hfAutoFollow"));
++    layout->addWidget(follow);
++    auto* status = new QLabel(box);
++    status->setObjectName(QStringLiteral("hfAutoControlStatus"));
++    status->setTextFormat(Qt::PlainText);
++    status->setWordWrap(true);
++    layout->addWidget(status);
++    auto* untried = new QLabel(Q::tr("These buttons have not been tried on a real tuner. Check the tuner's own "
++                                     "display. Only one program can use the tuner's cable at a time."), box);
++    untried->setObjectName(QStringLiteral("hfAutoUntried"));
++    untried->setWordWrap(true);
++    layout->addWidget(untried);
++
++    const auto draw = [=] {
++        if (!input) { return; }
++        const auto view = input->control()->view();
++        const auto usable = [](QWidget* control, const QString& refusal, const QString& tip) {
++            control->setEnabled(refusal.isEmpty());
++            control->setToolTip(refusal.isEmpty() ? tip : refusal);
++        };
++        const QSignalBlocker allowBlocker(allow);
++        const QSignalBlocker followBlocker(follow);
++        allow->setChecked(view.allowed);
++        usable(allow, view.allowRefusal,
++               Q::tr("Let NereusSDR send commands to this tuner. While off, it only reads."));
++        for (auto* button : buttons) { usable(button, view.refusal, {}); }
++        usable(frequency, view.frequencyRefusal, Q::tr("Send the frequency you transmit on, once."));
++        follow->setChecked(view.following);
++        usable(follow, !view.allowRefusal.isEmpty() ? view.allowRefusal
++                   : view.allowed ? QString() : Q::tr("Turn on Allow control first."),
++               Q::tr("Send your transmit frequency each time you stop tuning. Never sent while transmitting."));
++        // Say why the buttons are gray without a hover.
++        status->setText(!view.status.isEmpty() ? view.status : view.refusal);
++    };
++    Q::connect(allow, &QCheckBox::toggled, box, [=](bool on) {
++        if (input) { input->control()->setAllowed(on); }
++        draw();
++    });
++    Q::connect(follow, &QCheckBox::toggled, box, [=](bool on) {
++        if (input) { input->control()->setFollowing(on); }
++        draw();
++    });
++    Q::connect(timer, &QTimer::timeout, box, [=] {
++        if (box->isVisible()) { draw(); }
++    });
++    draw();
++    return box;
++}
 +} // namespace
 +
 +QWidget* hfAutoPanel(HfAutoMonitor* monitor, bool controls, QWidget* parent)
 +{
 +    auto* panel = new QWidget(parent);
 +    auto* layout = new QVBoxLayout(panel);
-+    auto* heading = new QLabel(Q::tr("HF-Auto · read only"), panel);
++    auto* heading = new QLabel(Q::tr("HF-Auto"), panel);
 +    heading->setWordWrap(true);
 +    layout->addWidget(heading);
 +    auto* state = new QLabel(panel);
@@ -2455,8 +3015,13 @@ index 000000000..f58529472
 +    layout->addWidget(power);
 +    layout->addWidget(swr);
 +    auto* note = new QLabel(panel);
++    note->setObjectName(QStringLiteral("hfAutoNote"));
 +    note->setWordWrap(true);
 +    note->setTextFormat(Qt::PlainText);
++    if (controls) {
++        // Room for a two line message, so it never squeezes the text below.
++        note->setMinimumHeight(2 * note->fontMetrics().lineSpacing() + 4);
++    }
 +    layout->addWidget(note);
 +    if (!monitor) {
 +        state->setText(Q::tr("Preview · no input"));
@@ -2470,10 +3035,12 @@ index 000000000..f58529472
 +                                     "Power above 255 W and uncertain readings stay blank. Stop releases the input."), panel);
 +        help->setWordWrap(true);
 +        layout->addWidget(help);
++        layout->addWidget(controlBox(input, timer, panel));
 +    }
 +    const auto draw = [=] {
 +        if (!input || !panel->isVisible()) { return; }
 +        input->poll();
++        heading->setText(input->control()->view().allowed ? Q::tr("HF-Auto") : Q::tr("HF-Auto · read only"));
 +        const auto report = input->report();
 +        state->setText(statusText(*input));
 +        data->setText(report ? description(*report) : QStringLiteral("–"));
@@ -2501,6 +3068,8 @@ index 000000000..f58529472
 +            } else if (!report->swr) {
 +                detail = Q::tr("SWR field unavailable");
 +            }
++        } else if (detail.isEmpty() && report && report->mode == Mode::Bypass) {
++            detail = Q::tr("Power and SWR are not shown in bypass");
 +        }
 +        note->setText(detail);
 +    };

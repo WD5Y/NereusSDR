@@ -193,7 +193,7 @@ index 2dd81413b..3f40a67e0 100644
      bool m_fadeOnRx{false};
      bool m_fadeOnTx{false};
 diff --git a/src/gui/meters/FilterDisplayItem.cpp b/src/gui/meters/FilterDisplayItem.cpp
-index d4a57b25c..b930c3dc9 100644
+index d4a57b25c..773ff3e64 100644
 --- a/src/gui/meters/FilterDisplayItem.cpp
 +++ b/src/gui/meters/FilterDisplayItem.cpp
 @@ -7,6 +7,8 @@
@@ -213,7 +213,30 @@ index d4a57b25c..b930c3dc9 100644
  #include <limits>
  
  namespace NereusSDR {
-@@ -307,11 +310,9 @@ void FilterDisplayItem::presentFrame(const QVector<float>& traceDbm,
+@@ -182,8 +185,7 @@ void FilterDisplayItem::applyNewItemDefaults()
+ // setHighResolution() — Task 4.4
+ // Toggle high-resolution FIR magnitude rendering on/off.
+ // When on, paintFilterEdges() calls paintHighResolutionFilterCurve() instead
+-// of the simplified box passband.  Calls update() so the host MeterWidget
+-// repaints on the next frame.
++// of the simplified box passband, from the next presented frame.
+ // ---------------------------------------------------------------------------
+ void FilterDisplayItem::setHighResolution(bool h)
+ {
+@@ -191,9 +193,9 @@ void FilterDisplayItem::setHighResolution(bool h)
+         return;
+     }
+     m_highResolution = h;
+-    // MeterItem is not a QWidget — the host MeterWidget repaints on its own
+-    // timer, so no explicit update() call is needed here.  The new mode takes
+-    // effect on the next paint frame automatically.
++    // MeterItem is not a QWidget and asks for no repaint itself. The new
++    // mode shows with the next frame: MainWindow::presentMiniFrame asks the
++    // host MeterWidget to repaint after each one.
+ }
+ 
+ // ---------------------------------------------------------------------------
+@@ -307,11 +309,9 @@ void FilterDisplayItem::presentFrame(const QVector<float>& traceDbm,
      }
      // From Thetis MeterManager.cs:34289-34305,35690-35730 [v2.10.3.15]:
      // each new analyzer waterfall row is coloured from its own dB plane.
@@ -228,7 +251,7 @@ index d4a57b25c..b930c3dc9 100644
      QRgb* top = reinterpret_cast<QRgb*>(m_waterfallImage.scanLine(0));
      if (m_waterfallPalette == WaterfallPalette::LinAuto) {
          const auto [low, high] = std::minmax_element(waterfallDbm.cbegin(),
-@@ -602,7 +603,7 @@ void FilterDisplayItem::paintHighResolutionFilterCurve(QPainter& p, const QRect&
+@@ -602,7 +602,7 @@ void FilterDisplayItem::paintHighResolutionFilterCurve(QPainter& p, const QRect&
          for (int x = 0; x < nPoints; ++x) {
              const double rfHz = m_frameCentreHz - m_frameSpanHz / 2.0
                  + (double(x) + 0.5) / double(nPoints) * m_frameSpanHz;
@@ -237,7 +260,7 @@ index d4a57b25c..b930c3dc9 100644
              const double index = (offsetHz - m_rfFilterStartHz) / m_rfFilterStepHz;
              if (index < 0.0 || index >= m_rfFilterResponseDb.size() - 1) {
                  mag.append(-120.0f);
-@@ -1519,28 +1520,39 @@ void FilterDisplayItem::paintThetisSpectrum(QPainter& p, const ThetisLayout& l)
+@@ -1519,28 +1519,39 @@ void FilterDisplayItem::paintThetisSpectrum(QPainter& p, const ThetisLayout& l)
      p.fillRect(clipRect, ItemColourLook::effective("FilterDisplay.meterBackColour", m_meterBackColour, this));
  
      const QVector<float> grey = greyscale(l);
@@ -296,7 +319,7 @@ index d4a57b25c..b930c3dc9 100644
      }
      p.restore();
  }
-@@ -1593,7 +1605,7 @@ void FilterDisplayItem::paintThetisCharacteristic(QPainter& p, const ThetisLayou
+@@ -1593,7 +1604,7 @@ void FilterDisplayItem::paintThetisCharacteristic(QPainter& p, const ThetisLayou
          const double offsetFromCentre = pixelsToHz(std::abs(float(px) - l.centre), l.pixelSpan, l.hzSpan)
              * (float(px) < l.centre ? -1.0 : 1.0);
          const double rfHz = m_state.vfoHz + offsetFromCentre;
@@ -318,6 +341,30 @@ index 02828f3b9..a7c7dde81 100644
          double  vfoHz{0.0};
          int     rxLowHz{0};
          int     rxHighHz{0};
+diff --git a/src/gui/meters/ItemColourLook.cpp b/src/gui/meters/ItemColourLook.cpp
+index cb9577938..ae71a4da7 100644
+--- a/src/gui/meters/ItemColourLook.cpp
++++ b/src/gui/meters/ItemColourLook.cpp
+@@ -8,6 +8,9 @@
+ //
+ // =================================================================
+ // Modification history (NereusSDR):
++//   2026-12-25 - The fill of a new "Text box". Idea by Joe
++//                 Torrey (WD5Y). J.J. Boyd (KG4VCF), AI-assisted via Anthropic
++//                 Claude Code.
+ //   2026-10-26 - Written by J.J. Boyd (KG4VCF), AI-assisted via Anthropic
+ //                 Claude Code.
+ //   2026-10-26 - Contrast round: the dial's pad, ring and off zones, the
+@@ -226,6 +229,9 @@ constexpr Row kRows[] = {
+     {"TextOverlay.textBackColour2", kTextOverlayThetisDefaults.textBackColour2, "raised-top", false, nullptr},
+     {"TextOverlay.panelBackColour1", kTextOverlayThetisDefaults.panelBackColour1, "panel", true, nullptr},
+     {"TextOverlay.panelBackColour2", kTextOverlayThetisDefaults.panelBackColour2, "panel", true, nullptr},
++    // A new "Text box" stands out from the panel it is on.
++    {"TextOverlay.panelBackColour1", kTextBoxFill, "raised-top", false, nullptr},
++    {"TextOverlay.panelBackColour2", kTextBoxFill, "raised-top", false, nullptr},
+ 
+     // ── WEBIMAGE (WebImageItem) ────────────────────────────────────────
+     // WebImageItem.h m_fallbackColor, Thetis's (32, 32, 32) back colour
 diff --git a/src/gui/meters/MeterItem.cpp b/src/gui/meters/MeterItem.cpp
 index 8f2cc6513..faea47a98 100644
 --- a/src/gui/meters/MeterItem.cpp
@@ -350,7 +397,7 @@ index c8d7ec0ec..326b59e19 100644
      virtual void resetRxSource();
      virtual void setPowerScale(int watts);
 diff --git a/src/gui/meters/MeterPoller.cpp b/src/gui/meters/MeterPoller.cpp
-index 381afeee2..b7b8a204c 100644
+index 381afeee2..e954b2f78 100644
 --- a/src/gui/meters/MeterPoller.cpp
 +++ b/src/gui/meters/MeterPoller.cpp
 @@ -7,6 +7,10 @@
@@ -415,7 +462,7 @@ index 381afeee2..b7b8a204c 100644
  void MeterPoller::setRxSourceIdentitySource(std::function<QByteArray(const QJsonObject&)> source)
  {
      m_rxSourceIdentitySource = std::move(source);
-@@ -841,12 +862,32 @@ void MeterPoller::rescalePowerMeters(int watts)
+@@ -841,36 +862,107 @@ void MeterPoller::rescalePowerMeters(int watts)
      m_powerScale = watts;
      applyMainPowerScale();
  }
@@ -452,9 +499,17 @@ index 381afeee2..b7b8a204c 100644
      MmioEndpoint* endpoint = nullptr;
  #ifdef NEREUS_BUILD_TESTS
      if (m_mmioEndpointLookup) { endpoint = m_mmioEndpointLookup(guid); }
-@@ -854,23 +895,66 @@ MeterPoller::MmioReading MeterPoller::mmioReading(const QUuid& guid, const QStri
+     else
  #endif
      { endpoint = ExternalVariableEngine::instance().endpoint(guid); }
++    if (!endpoint && sensor) {
++        // A WaveNode read over USB has no MMIO endpoint of its own.
++        auto* tools = m_paReadingsModel ? m_paReadingsModel->findChild<AudioTools*>() : nullptr;
++        const auto source = tools ? tools->waveNode(sensor, false).value(guid.toString()).toObject() : QJsonObject{};
++        if (!source.isEmpty()) {
++            return bridgeReading(source.value("name").toString(), source.value(variable.chopped(1)).toDouble(-1));
++        }
++    }
      if (!endpoint) { return {kNoMeterReadingDbm, tr("External meter source is unavailable."),MeterItem::BindingSupport::Unknown}; }
 +    if (sensor) {
 +        return bridgeReading(endpoint->name(), AudioTools::waveNodeValue(*endpoint, variable));
@@ -526,7 +581,7 @@ index 381afeee2..b7b8a204c 100644
          widget->updateMmioValue(item, index, reading.value, reading.reason, reading.support);
      }
  }
-@@ -883,6 +967,29 @@ void MeterPoller::replayReadings(MeterWidget* widget, const QJsonObject& context
+@@ -883,6 +975,29 @@ void MeterPoller::replayReadings(MeterWidget* widget, const QJsonObject& context
      applyMainPowerScale(widget);
      copyCachedReadings(widget, context);
  }
@@ -556,7 +611,7 @@ index 381afeee2..b7b8a204c 100644
  void MeterPoller::copyCachedReadings(MeterWidget* widget, const QJsonObject& context) const
  {
      if (!widget) { return; }
-@@ -903,7 +1010,11 @@ void MeterPoller::copyCachedReadings(MeterWidget* widget, const QJsonObject& con
+@@ -903,7 +1018,11 @@ void MeterPoller::copyCachedReadings(MeterWidget* widget, const QJsonObject& con
          widget->updateMeterValue(b, std::isfinite(value) ? value : kNoMeterReadingDbm);
      }
      const bool sameCachedSession = m_cachedSessionId == (m_sessionIdSource ? m_sessionIdSource() : QString());
@@ -569,7 +624,7 @@ index 381afeee2..b7b8a204c 100644
      for (int b = MeterBinding::TxPower; b <= MeterBinding::TxCfcPeak; ++b) {
          widget->setBindingUnavailable(b,globalAvailability(context,b));
          if (!m_globalReadings.contains(b)) { widget->updateMeterValue(b, kNoMeterReadingDbm); }
-@@ -912,7 +1023,15 @@ void MeterPoller::copyCachedReadings(MeterWidget* widget, const QJsonObject& con
+@@ -912,7 +1031,15 @@ void MeterPoller::copyCachedReadings(MeterWidget* widget, const QJsonObject& con
          widget->setBindingUnavailable(b,globalAvailability(context,b));
          if (!m_globalReadings.contains(b)) { widget->updateMeterValue(b, kNoMeterReadingDbm); }
      }
@@ -586,7 +641,7 @@ index 381afeee2..b7b8a204c 100644
  }
  void MeterPoller::publishContextReading(const QJsonObject& context, int binding, double value)
  {
-@@ -926,17 +1045,19 @@ void MeterPoller::publishContextReading(const QJsonObject& context, int binding,
+@@ -926,17 +1053,19 @@ void MeterPoller::publishContextReading(const QJsonObject& context, int binding,
      }
      emit readingUpdated(context, binding, value);
  }
@@ -609,7 +664,7 @@ index 381afeee2..b7b8a204c 100644
          if (!contexts.contains(contextKey(context))) { contexts.insert(contextKey(context)); emit readingUpdated(context, binding, delivered); }
      }
      for (auto it = m_knownContexts.cbegin(); it != m_knownContexts.cend(); ++it) {
-@@ -978,8 +1099,15 @@ void MeterPoller::refreshBindingSupport()
+@@ -978,8 +1107,15 @@ void MeterPoller::refreshBindingSupport()
          for(int binding:{MeterBinding::HwVolts,MeterBinding::HwAmps,MeterBinding::TxAlcGain,MeterBinding::TxAlcGroup}) { publishSupport(binding,Support::Unknown); }
          invalidateReadings(true,true,true);
      }
@@ -627,7 +682,7 @@ index 381afeee2..b7b8a204c 100644
      if(m_remoteRole) {
          const bool ready=known && model->isConnected() && m_remoteSnapshotReady && m_remoteSnapshotReady();
          if(ready) {
-@@ -1018,7 +1146,13 @@ void MeterPoller::invalidateReadings(bool rx, bool tx, bool hardware)
+@@ -1018,7 +1154,13 @@ void MeterPoller::invalidateReadings(bool rx, bool tx, bool hardware)
              for (int b = MeterBinding::SignalPeak; b <= MeterBinding::PbSnr; ++b) { emit readingUpdated(context, b, kNoMeterReadingDbm); }
          }
      }
@@ -642,7 +697,7 @@ index 381afeee2..b7b8a204c 100644
      if (hardware) { for (int b = MeterBinding::HwVolts; b <= MeterBinding::HwTemperature; ++b) { publishGlobalReading(b, kNoMeterReadingDbm); } }
  }
  void MeterPoller::invalidateTxAudioReadings()
-@@ -1156,16 +1290,55 @@ void MeterPoller::poll()
+@@ -1156,16 +1298,55 @@ void MeterPoller::poll()
      // walk its items and push the latest value from the bound
      // endpoint's variable cache into each item with an MMIO
      // binding.
@@ -698,7 +753,7 @@ index 381afeee2..b7b8a204c 100644
                  const QString key = item->mmioSourceKey(index);
                  if (!sampled.contains(key)) {
                      sampled.insert(key);
-@@ -1309,18 +1482,20 @@ void MeterPoller::pollHardwareTelemetry()
+@@ -1309,18 +1490,20 @@ void MeterPoller::pollHardwareTelemetry()
      //   if (bNeedVolts) _RX1MeterValues[Reading.VOLTS] = _MKIIPAVolts;
      //   if (bNeedAmps) _RX1MeterValues[Reading.AMPS] = _MKIIPAAmps;
      // NereusSDR takes them from RadioModel::paReadings(), which the System
@@ -723,7 +778,7 @@ index 381afeee2..b7b8a204c 100644
      publishGlobalReading(MeterBinding::HwAmps, amps);
      publishGlobalReading(MeterBinding::HwTemperature, temperature);
  }
-@@ -1349,6 +1524,8 @@ void MeterPoller::pollRemoteRxMeters()
+@@ -1349,6 +1532,8 @@ void MeterPoller::pollRemoteRxMeters()
      const double average = slice ? finiteOr(slice->signalAverageDbm(), -140.0) : kNoReadingDbm;
      const double maxBin = slice && m_remoteMaxBinSource
          ? finiteOr(m_remoteMaxBinSource(slice), -400.0) : -400.0;
@@ -732,7 +787,7 @@ index 381afeee2..b7b8a204c 100644
      // R-R3-13 / R-R3-49 (parity Task 15): the ADC and AGC bindings read the
      // Core's readings for the active slice. A Core below
      // meterReadingsVersion 1 sends none, so they show no reading, as they
-@@ -1384,6 +1561,9 @@ void MeterPoller::pollRemoteRxMeters()
+@@ -1384,6 +1569,9 @@ void MeterPoller::pollRemoteRxMeters()
          case SMeterWidget::RxMode::MaxBin:
              level = maxBin;
              break;
@@ -742,7 +797,7 @@ index 381afeee2..b7b8a204c 100644
          }
          if (m_rxReadingSource) { pollAdaptedSMeter(); }
          else { m_sMeter->setLevel(static_cast<float>(level)); }
-@@ -1412,6 +1592,10 @@ void MeterPoller::pollRemoteRxMeters()
+@@ -1412,6 +1600,10 @@ void MeterPoller::pollRemoteRxMeters()
              case SMeterWidget::RxMode::MaxBin:
                  flagLevel = m_remoteMaxBinSource ? m_remoteMaxBinSource(flagSlice) : -400.0;
                  break;
@@ -753,7 +808,7 @@ index 381afeee2..b7b8a204c 100644
              }
          }
          emit remoteSliceLevelUpdated(flagSlice->sliceIndex(),
-@@ -1433,7 +1617,18 @@ void MeterPoller::pollAdaptedSMeter()
+@@ -1433,7 +1625,18 @@ void MeterPoller::pollAdaptedSMeter()
      int binding = MeterBinding::SignalPeak;
      if (m_sMeter->rxMode()==SMeterWidget::RxMode::SignalAverage) { binding=MeterBinding::SignalAvg; }
      else if (m_sMeter->rxMode()==SMeterWidget::RxMode::MaxBin) { binding=MeterBinding::SignalMaxBin; }
@@ -773,7 +828,7 @@ index 381afeee2..b7b8a204c 100644
      m_sMeter->setLevel(static_cast<float>(std::isfinite(value)?value:kNoMeterReadingDbm));
  }
  
-@@ -1501,6 +1696,22 @@ void MeterPoller::pollSMeter()
+@@ -1501,6 +1704,22 @@ void MeterPoller::pollSMeter()
              }
          }
          break;
@@ -796,7 +851,7 @@ index 381afeee2..b7b8a204c 100644
      }
      sm->setLevel(dbm);
  }
-@@ -1634,6 +1845,21 @@ std::function<double(const SliceModel*)> MeterPoller::panMaxBinSourceForSlice(
+@@ -1634,6 +1853,21 @@ std::function<double(const SliceModel*)> MeterPoller::panMaxBinSourceForSlice(
      };
  }
  
@@ -818,7 +873,7 @@ index 381afeee2..b7b8a204c 100644
  // From Thetis console.cs:46979 [v2.10.3.15]:
  //   updateMetersReading(Reading.COMP, (float)Math.Max(-30.0f, -WDSP.CalculateTXMeter(1, WDSP.MeterType.COMP)), 0);
  // with dsp.cs:1013-1014 + :1056 [v2.10.3.15]: CalculateTXMeter reads
-@@ -1651,8 +1877,21 @@ double MeterPoller::compressionReading(double rawTxaCompAv)
+@@ -1651,8 +1885,21 @@ double MeterPoller::compressionReading(double rawTxaCompAv)
  void MeterPoller::setMainPowerMeter(MainPowerMeter* meter)
  {
      if (m_mainPowerMeter) { disconnect(m_mainPowerMeter, nullptr, this, nullptr); }
@@ -840,7 +895,7 @@ index 381afeee2..b7b8a204c 100644
          const auto publish = [this, meter] {
              publishGlobalReading(MeterBinding::TxPower, meter->forwardW());
              publishGlobalReading(MeterBinding::TxSwr, meter->swr());
-@@ -1699,6 +1938,7 @@ void MeterPoller::setRadioStatus(RadioStatus* status)
+@@ -1699,6 +1946,7 @@ void MeterPoller::setRadioStatus(RadioStatus* status)
      disconnect(m_statusDestroyed);
      for (int binding = MeterBinding::TxPower; binding <= MeterBinding::TxSwr; ++binding) { if (!m_mainPowerMeter || binding == MeterBinding::TxReversePower) { publishGlobalReading(binding, kNoMeterReadingDbm); } }
      m_radioStatus = status;
@@ -848,7 +903,7 @@ index 381afeee2..b7b8a204c 100644
      refreshBindingSupport();
      if (m_radioStatus) {
          m_statusDestroyed = connect(status, &QObject::destroyed, this, [this] { for (int binding = MeterBinding::TxPower; binding <= MeterBinding::TxSwr; ++binding) { if (!m_mainPowerMeter || binding == MeterBinding::TxReversePower) { publishGlobalReading(binding, kNoMeterReadingDbm); } } });
-@@ -1738,6 +1978,26 @@ QByteArray MeterPoller::waveformKey(const QJsonObject& context, WaveformKind kin
+@@ -1738,6 +1986,26 @@ QByteArray MeterPoller::waveformKey(const QJsonObject& context, WaveformKind kin
  }
  bool MeterPoller::eventFilter(QObject* watched, QEvent* event)
  {
@@ -2955,10 +3010,20 @@ index 2d4057f8a..797231d6b 100644
  // The text as drawn in `box` with `font`: whole when it fits, otherwise cut
  // at the end with an ellipsis so it never spills past the box on either side.
 diff --git a/src/gui/meters/TextOverlayItem.cpp b/src/gui/meters/TextOverlayItem.cpp
-index 4f4d90bb7..c819bdf2b 100644
+index 4f4d90bb7..64ade289a 100644
 --- a/src/gui/meters/TextOverlayItem.cpp
 +++ b/src/gui/meters/TextOverlayItem.cpp
-@@ -205,12 +205,70 @@ QColor withAlpha(QColor c, int alpha)
+@@ -51,6 +51,9 @@
+ //                 meter data source tokens, %group%, and %precis=N% for the
+ //                 whole line. Unknown text such as %1 stays as written.
+ //                 J.J. Boyd (KG4VCF), AI-assisted via Anthropic Claude Code.
++//   2026-12-25 - The RxTxSwap panel fills the item's whole box. Found and
++//                 first fixed by Joe Torrey (WD5Y). J.J. Boyd (KG4VCF),
++//                 AI-assisted via Anthropic Claude Code.
+ // =================================================================
+ 
+ // --- From MeterManager.cs ---
+@@ -205,12 +208,70 @@ QColor withAlpha(QColor c, int alpha)
  // From Thetis parseText() (MeterManager.cs:20587-20716 [v2.10.3.15]), by
  // way of the token table in OverlayTokens.
  // ---------------------------------------------------------------------------
@@ -3030,7 +3095,7 @@ index 4f4d90bb7..c819bdf2b 100644
  }
  
  OverlayContext TextOverlayItem::overlayContext(const QString& templateText) const
-@@ -294,6 +352,7 @@ void TextOverlayItem::paintBoth(QPainter& p, const QRect& rect)
+@@ -294,6 +355,7 @@ void TextOverlayItem::paintBoth(QPainter& p, const QRect& rect)
      // Step 2: resolve substituted text for both lines
      const QString resolved1 = resolveText(m_text1);
      const QString resolved2 = resolveText(m_text2);
@@ -3038,7 +3103,7 @@ index 4f4d90bb7..c819bdf2b 100644
  
      // Step 3: layout rects
      const int pad = static_cast<int>(m_padding * static_cast<float>(rect.height()));
-@@ -320,7 +379,7 @@ void TextOverlayItem::paintBoth(QPainter& p, const QRect& rect)
+@@ -320,7 +382,7 @@ void TextOverlayItem::paintBoth(QPainter& p, const QRect& rect)
          if (m_showTextBack1 && lineRect1.isValid()) {
              const QFontMetrics fm1(font1,p.device());
              const QRect textBound = fm1.boundingRect(lineRect1,
@@ -3047,7 +3112,7 @@ index 4f4d90bb7..c819bdf2b 100644
                                                        resolved1);
              p.fillRect(textBound, ItemColourLook::effective("TextOverlay.textBackColour1", m_textBackColour1, this));
          }
-@@ -347,7 +406,7 @@ void TextOverlayItem::paintBoth(QPainter& p, const QRect& rect)
+@@ -347,7 +409,7 @@ void TextOverlayItem::paintBoth(QPainter& p, const QRect& rect)
                  m_scrollOffset1 = static_cast<float>(lineRect1.width());
              }
          } else {
@@ -3056,7 +3121,7 @@ index 4f4d90bb7..c819bdf2b 100644
          }
      }
  
-@@ -365,7 +424,7 @@ void TextOverlayItem::paintBoth(QPainter& p, const QRect& rect)
+@@ -365,7 +427,7 @@ void TextOverlayItem::paintBoth(QPainter& p, const QRect& rect)
          if (m_showTextBack2 && lineRect2.isValid()) {
              const QFontMetrics fm2(font2,p.device());
              const QRect textBound = fm2.boundingRect(lineRect2,
@@ -3065,7 +3130,7 @@ index 4f4d90bb7..c819bdf2b 100644
                                                        resolved2);
              p.fillRect(textBound, ItemColourLook::effective("TextOverlay.textBackColour2", m_textBackColour2, this));
          }
-@@ -390,7 +449,7 @@ void TextOverlayItem::paintBoth(QPainter& p, const QRect& rect)
+@@ -390,7 +452,7 @@ void TextOverlayItem::paintBoth(QPainter& p, const QRect& rect)
                  m_scrollOffset2 = static_cast<float>(lineRect2.width());
              }
          } else {
@@ -3074,7 +3139,7 @@ index 4f4d90bb7..c819bdf2b 100644
          }
      }
  }
-@@ -439,15 +498,12 @@ QColor TextOverlayItem::panelColour() const
+@@ -439,15 +501,12 @@ QColor TextOverlayItem::panelColour() const
      return withAlpha(c, flipFade ? m_panelFadeValue : ContentFade::kUndimmedLevel);
  }
  
@@ -3094,7 +3159,7 @@ index 4f4d90bb7..c819bdf2b 100644
  }
  
  QFont TextOverlayItem::swapFont(bool tx, const QPaintDevice* device, int widgetW) const
-@@ -465,6 +521,31 @@ QFont TextOverlayItem::swapFont(bool tx, const QPaintDevice* device, int widgetW
+@@ -465,6 +524,31 @@ QFont TextOverlayItem::swapFont(bool tx, const QPaintDevice* device, int widgetW
      return device ? WorkspacePreview::readableFont(font, device) : WorkspacePreview::readableFont(font);
  }
  
@@ -3126,7 +3191,7 @@ index 4f4d90bb7..c819bdf2b 100644
  TextOverlayItem::SwapLine TextOverlayItem::swapLine(int widgetW, int widgetH) const
  {
      SwapLine line;
-@@ -515,6 +596,31 @@ void TextOverlayItem::paintSwap(QPainter& p, int widgetW, int widgetH)
+@@ -515,6 +599,31 @@ void TextOverlayItem::paintSwap(QPainter& p, int widgetW, int widgetH)
          measured = 0.0;
          return;
      }
@@ -3158,7 +3223,7 @@ index 4f4d90bb7..c819bdf2b 100644
      line.font = swapFont(tx, p.device(), widgetW);
  
      // plotText: left and top aligned at the point, measured size
-@@ -523,7 +629,12 @@ void TextOverlayItem::paintSwap(QPainter& p, int widgetW, int widgetH)
+@@ -523,7 +632,12 @@ void TextOverlayItem::paintSwap(QPainter& p, int widgetW, int widgetH)
      const QSizeF size = fm.boundingRect(QRectF(0, 0, 1.0e9, 1.0e9),
                                          Qt::AlignLeft | Qt::AlignTop, line.text).size();
      measured = size.width();
@@ -3172,7 +3237,7 @@ index 4f4d90bb7..c819bdf2b 100644
  
      // NereusSDR: Thetis's overlay spans the container, so text scrolled
      // past its left edge leaves the container; here it stops at the item's
-@@ -854,7 +965,8 @@ QString TextOverlayItem::serialize() const
+@@ -854,7 +968,8 @@ QString TextOverlayItem::serialize() const
          // The IDs are joined, not substituted (user text); setRxFourChar
          // and setTxFourChar keep them to letters and digits, so no '|'.
          + QLatin1Char('|') + m_rxFourChar
@@ -3182,7 +3247,7 @@ index 4f4d90bb7..c819bdf2b 100644
  }
  
  // ---------------------------------------------------------------------------
-@@ -997,6 +1109,7 @@ bool TextOverlayItem::deserialize(const QString& data)
+@@ -997,6 +1112,7 @@ bool TextOverlayItem::deserialize(const QString& data)
      m_txFourChar = parts.size() > 40 ? cleanFourChar(parts[40]) : QString();
      setRxLedLogic(flagAt(37));
      setTxLedLogic(flagAt(38));
@@ -3191,10 +3256,20 @@ index 4f4d90bb7..c819bdf2b 100644
      // Runtime state starts again.
      m_scrollXOffset1 = 0.0f;
 diff --git a/src/gui/meters/TextOverlayItem.h b/src/gui/meters/TextOverlayItem.h
-index d3b784fd1..8df9d3a48 100644
+index d3b784fd1..f06bad56e 100644
 --- a/src/gui/meters/TextOverlayItem.h
 +++ b/src/gui/meters/TextOverlayItem.h
-@@ -263,11 +263,23 @@ public:
+@@ -9,6 +9,9 @@
+ //
+ // =================================================================
+ // Modification history (NereusSDR):
++//   2026-12-25 - The fill of a new "Text box" (kTextBoxFill).
++//                 Idea by Joe Torrey (WD5Y). J.J. Boyd (KG4VCF), AI-assisted
++//                 via Anthropic Claude Code.
+ //   2026-04-17 — Reimplemented in C++20/Qt6 for NereusSDR by J.J. Boyd
+ //                 (KG4VCF), with AI-assisted transformation via Anthropic
+ //                 Claude Code.
+@@ -263,11 +266,23 @@ public:
      // Both lines as resolved now, for a refresh that compares them.
      QString presentationKey() const { return resolvedText1() + QLatin1Char('\n') + resolvedText2(); }
  
@@ -3218,7 +3293,7 @@ index d3b784fd1..8df9d3a48 100644
      Layer renderLayer() const override { return Layer::OverlayDynamic; }
      void paint(QPainter& p, int widgetW, int widgetH) override;
      QString serialize() const override;
-@@ -291,9 +303,16 @@ private:
+@@ -291,9 +306,16 @@ private:
      // (time and slice tokens change with nothing else).
      bool refreshResolvedText();
      bool effectiveTransmitting() const { return transmitting() && !foreignSession(); }
@@ -3235,7 +3310,7 @@ index d3b784fd1..8df9d3a48 100644
      // One frame of the Thetis scroll for the current line, `deltaMs` since
      // the last; true when the offset or count changed.
      bool stepScroll(double deltaMs);
-@@ -341,6 +360,13 @@ private:
+@@ -341,6 +363,13 @@ private:
      // LED gates (saved). From Thetis MeterManager.cs:27554-27558
      // [v2.10.3.15]: both logic flags default false, both IDs "".
      bool    m_rxLedLogic{false};
@@ -3249,6 +3324,16 @@ index d3b784fd1..8df9d3a48 100644
      bool    m_txLedLogic{false};
      QString m_rxFourChar;
      QString m_txFourChar;
+@@ -429,4 +458,9 @@ inline constexpr TextOverlayItemThetisDefaults kTextOverlayThetisDefaults{
+     TextOverlayItem::LineMode::RxTxSwap,  // renderTextOverlay (:34135-34290)
+ };
+ 
++// NereusSDR's own: the fill of a new "Text box" (ContainerContentRegistry).
++// Its own value, so the workspace look can give it a colour that stands out
++// from the panel (ItemColourLook).
++inline constexpr QRgb kTextBoxFill = qRgb(36, 56, 76);
++
+ } // namespace NereusSDR
 diff --git a/src/gui/meters/presets/AnanDialOptions.h b/src/gui/meters/presets/AnanDialOptions.h
 new file mode 100644
 index 000000000..d8dab45dc

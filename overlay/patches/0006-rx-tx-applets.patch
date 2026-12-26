@@ -96,7 +96,7 @@ index 1784fddfb..29a07c052 100644
      QLabel*      m_amCarLabel{nullptr};
  
 diff --git a/src/gui/applets/RxApplet.cpp b/src/gui/applets/RxApplet.cpp
-index 218011bc3..a95dce737 100644
+index 218011bc3..b7cd28021 100644
 --- a/src/gui/applets/RxApplet.cpp
 +++ b/src/gui/applets/RxApplet.cpp
 @@ -9,6 +9,9 @@
@@ -245,7 +245,95 @@ index 218011bc3..a95dce737 100644
      syncFromModel();
  
      // R-R3-49 (parity Task 1): a remote-station model starts with the
-@@ -765,6 +808,13 @@ void RxApplet::ensureRx1PreampToggle()
+@@ -560,7 +603,8 @@ void RxApplet::showRemoteStepAttValues()
+     showPreampModeForSlice();
+     if (m_rx1PreampToggle) {
+         QSignalBlocker blk(m_rx1PreampToggle);
+-        m_rx1PreampToggle->setChecked(stepAtt->rx1Preamp());
++        // A Core from before the check box was disabled may still hold it on.
++        m_rx1PreampToggle->setChecked(rx1PreampAvailable(nullptr) && stepAtt->rx1Preamp());
+     }
+     refreshAttForSlice();
+ }
+@@ -722,8 +766,7 @@ void RxApplet::applyRemoteStepAttAvailability()
+     const bool available = stepAtt->windowAvailable();
+     const QString tip = available ? QString() : stepAtt->windowUnavailableReason();
+     for (QWidget* w : {static_cast<QWidget*>(m_attStack),
+-                       static_cast<QWidget*>(m_attLabel),
+-                       static_cast<QWidget*>(m_rx1PreampToggle)}) {
++                       static_cast<QWidget*>(m_attLabel)}) {
+         if (w) {
+             setAttControlState(w, available, tip);
+         }
+@@ -732,15 +775,48 @@ void RxApplet::applyRemoteStepAttAvailability()
+         if (!section) { continue; }
+         for (QWidget* w : {static_cast<QWidget*>(section->stack()),
+                            static_cast<QWidget*>(section->label()),
+-                           static_cast<QWidget*>(section->rx1Preamp()),
+                            static_cast<QWidget*>(section->preampCombo()),
+                            static_cast<QWidget*>(section->stepSpin())}) {
+             if (w) { setAttControlState(w, available, tip); }
+         }
+     }
++    applyRx1PreampAvailability();
+     showRemoteStepAttValues();
+ }
+ 
++bool RxApplet::rx1PreampAvailable(QString* reason) const
++{
++    const BoardCapabilities caps = m_model ? m_model->boardCapabilities() : BoardCapabilities{};
++    QString why = caps.rx1PreampUnavailableReason();
++    bool available = caps.rx1PreampSwitchable;
++    if (available && m_model && !m_model->ownsLocalDsp()) {
++        if (const StepAttenuatorFacade* stepAtt = m_model->stepAttFacade()) {
++            available = stepAtt->windowAvailable();
++            why = available ? QString() : stepAtt->windowUnavailableReason();
++        }
++    }
++    if (reason) { *reason = why; }
++    return available;
++}
++
++void RxApplet::applyRx1PreampAvailability()
++{
++    QString reason;
++    const bool available = rx1PreampAvailable(&reason);
++    const auto apply = [&](QCheckBox* box) {
++        if (!box) { return; }
++        setAttControlState(box, available, reason);
++        if (!available) {
++            QSignalBlocker block(box);
++            box->setChecked(false);
++        }
++    };
++    apply(m_rx1PreampToggle);
++    for (const auto& section : m_attCopies) {
++        if (section) { apply(section->rx1Preamp()); }
++    }
++}
++
+ // Phase 3P-B Task 10: the RX1 preamp toggle for dual-ADC boards, in the OVL
+ // row. R-R3-46: built once, from buildUi() for a board known then, or from
+ // setBoardCapabilities() when a remote window learns the Core's board.
+@@ -753,18 +829,28 @@ void RxApplet::ensureRx1PreampToggle()
+     m_rx1PreampToggle->setObjectName(QStringLiteral("RxRx1PreampToggle"));
+     m_rx1PreampToggle->setStyleSheet(QStringLiteral(
+         "QCheckBox { color: %1; font-size: 10px; }"
+-        "QCheckBox::indicator { width: 12px; height: 12px; }").arg(Style::kTitleText));
+-    // Phase 3P-B Task 10: RX1 preamp wires to P2RadioConnection::setRx1Preamp
+-    // which routes to CodecContext.p2Rx1Preamp → byte 1403 bit 1.
++        "QCheckBox:disabled { color: %2; }"
++        "QCheckBox::indicator { width: 12px; height: 12px; }")
++            .arg(Style::kTitleText, Style::kDisabledText));
++    // Phase 3P-B Task 10: RX1 preamp wires to P2RadioConnection::setPreamp,
++    // byte 1403 bit 0, where the radio acts on it.
+     connect(m_rx1PreampToggle, &QCheckBox::toggled, this, [this](bool on) {
+         onRx1PreampToggled(on);
+         pushStateToCopies();
+     });
+     m_ovlRow->addWidget(m_rx1PreampToggle);
++    applyRx1PreampAvailability();
+     // TX rulings (item 3): built while listening, it is held at once.
      holdForListening(m_rx1PreampToggle);
  }
  
@@ -259,7 +347,7 @@ index 218011bc3..a95dce737 100644
  void RxApplet::buildUi()
  {
      // Outer layout: zero margins, zero spacing (title bar flush).
-@@ -805,6 +855,9 @@ void RxApplet::buildUi()
+@@ -805,6 +891,9 @@ void RxApplet::buildUi()
          });
      }
  
@@ -269,7 +357,7 @@ index 218011bc3..a95dce737 100644
      // ── Row 1: badge | lock | RX ant | TX ant | stretch | filter label ────
      // From AetherSDR RxApplet.cpp lines 243-336
      {
-@@ -856,6 +909,91 @@ void RxApplet::buildUi()
+@@ -856,6 +945,91 @@ void RxApplet::buildUi()
          row->addWidget(m_lockBtn);
          // Lock is live in S2.9 — no NYI badge.
  
@@ -361,7 +449,7 @@ index 218011bc3..a95dce737 100644
          // Control 3: RX antenna button (flat, color #4488ff, transparent bg)
          // From AetherSDR RxApplet.cpp lines 270-289
          // §A2 one-off: #4488ff/"#66aaff" are NereusSDR-original "live blue" accent.
-@@ -909,7 +1047,77 @@ void RxApplet::buildUi()
+@@ -909,7 +1083,77 @@ void RxApplet::buildUi()
  
          row->addStretch(1);
  
@@ -440,7 +528,7 @@ index 218011bc3..a95dce737 100644
      }
  
      // ── Control 6: Mode combo ─────────────────────────────────────────────
-@@ -918,35 +1126,23 @@ void RxApplet::buildUi()
+@@ -918,35 +1162,23 @@ void RxApplet::buildUi()
      {
          m_modeCombo = new QComboBox(this);
          m_modeCombo->setFixedHeight(20);
@@ -480,7 +568,7 @@ index 218011bc3..a95dce737 100644
      }
  
      // ── Two-column area ───────────────────────────────────────────────────
-@@ -1262,7 +1458,7 @@ void RxApplet::buildUi()
+@@ -1262,7 +1494,7 @@ void RxApplet::buildUi()
  
          headerRow->addStretch(1);
  
@@ -489,7 +577,7 @@ index 218011bc3..a95dce737 100644
          m_agcTLabel->setStyleSheet(QStringLiteral("color: %1; font-size: 11px;").arg(Style::kTextPrimary));
          m_agcTLabel->setFixedWidth(32);
          m_agcTLabel->setAlignment(Qt::AlignRight);
-@@ -1306,6 +1502,20 @@ void RxApplet::buildUi()
+@@ -1306,6 +1538,20 @@ void RxApplet::buildUi()
          headerRow->addWidget(m_agcAutoLabel);
  
          containerLayout->addLayout(headerRow);
@@ -510,7 +598,7 @@ index 218011bc3..a95dce737 100644
  
          // Slider row: full container width — no sibling widgets.
          // From Thetis Project Files/Source/Console/console.cs:46048-46049 [v2.10.3.15] — agc_thresh_point, -160..+2
-@@ -1314,27 +1524,93 @@ void RxApplet::buildUi()
+@@ -1314,27 +1560,93 @@ void RxApplet::buildUi()
          m_agcTSlider->setRange(ControlRanges::kAgcThresholdMinDb,
                                 ControlRanges::kAgcThresholdMaxDb);
          m_agcTSlider->setSingleStep(ControlRanges::kAgcThresholdStepDb);
@@ -614,7 +702,7 @@ index 218011bc3..a95dce737 100644
              m_slice->setAgcThreshold(v);
          });
  
-@@ -1703,6 +1979,21 @@ QString RxApplet::formatFilterWidth(int low, int high)
+@@ -1703,6 +2015,21 @@ QString RxApplet::formatFilterWidth(int low, int high)
  void RxApplet::setSlice(SliceModel* slice)
  {
      if (m_slice == slice) { return; }
@@ -636,7 +724,7 @@ index 218011bc3..a95dce737 100644
      disconnectSlice(m_slice);
      m_slice = slice;
      connectSlice(m_slice);
-@@ -1714,7 +2005,7 @@ void RxApplet::setSlice(SliceModel* slice)
+@@ -1714,7 +2041,7 @@ void RxApplet::setSlice(SliceModel* slice)
      // AUTO and its noise floor line follow the slice shown. The floor comes
      // from the window (MainWindow::refreshAutoAgcVisuals), which listens for
      // sliceChanged; with no slice there is nothing to light.
@@ -645,7 +733,15 @@ index 218011bc3..a95dce737 100644
      emit sliceChanged();
  }
  
-@@ -2148,12 +2439,7 @@ void RxApplet::syncFromModel()
+@@ -2101,6 +2428,7 @@ void RxApplet::setBoardCapabilities(const BoardCapabilities& caps)
+             section->parts().setDynamicVisible(section->rx1Preamp(), caps.p2PreampPerAdc);
+         }
+     }
++    applyRx1PreampAvailability();
+ 
+     // R-R3-46: a remote window has no radio connection of its own, so
+     // connectSlice()'s per-board rebuild below never runs there; the Core's
+@@ -2148,12 +2476,7 @@ void RxApplet::syncFromModel()
      m_updatingFromModel = true;
  
      // Mode combo
@@ -659,7 +755,7 @@ index 218011bc3..a95dce737 100644
  
      // AGC combo
      {
-@@ -2244,13 +2530,15 @@ void RxApplet::connectSlice(SliceModel* s)
+@@ -2244,13 +2567,15 @@ void RxApplet::connectSlice(SliceModel* s)
  {
      if (!s) { return; }
  
@@ -678,7 +774,7 @@ index 218011bc3..a95dce737 100644
          m_updatingFromModel = false;
          // Rebuild filter buttons for the new mode (canonical preset list from SliceModel)
          rebuildFilterButtons(mode);
-@@ -2310,6 +2598,32 @@ void RxApplet::connectSlice(SliceModel* s)
+@@ -2310,6 +2635,32 @@ void RxApplet::connectSlice(SliceModel* s)
          pushStateToCopies();
      });
  
@@ -711,7 +807,7 @@ index 218011bc3..a95dce737 100644
      // Filter change → update label + buttons + passband widget
      connect(s, &SliceModel::filterChanged, this, [this](int lo, int hi) {
          updateFilterLabel();
-@@ -2542,8 +2856,8 @@ void RxApplet::disconnectSlice(SliceModel* s)
+@@ -2542,8 +2893,8 @@ void RxApplet::disconnectSlice(SliceModel* s)
  }
  
  // --- Auto AGC-T visual update (Task 7 — exact match of VfoWidget) ---
@@ -722,7 +818,7 @@ index 218011bc3..a95dce737 100644
  {
      m_autoAgcActive = autoOn;
      m_noiseFloorDbm = noiseFloorDbm;
-@@ -2563,14 +2877,23 @@ void RxApplet::updateAgcAutoVisuals(bool autoOn, float noiseFloorDbm, double off
+@@ -2563,14 +2914,23 @@ void RxApplet::updateAgcAutoVisuals(bool autoOn, float noiseFloorDbm, double off
                                  "QPushButton:hover { background: #2a3a2a; }");
              setStyleSheetIfChanged(m_agcAutoLabel, style);
          }
@@ -748,7 +844,7 @@ index 218011bc3..a95dce737 100644
                      : QStringLiteral("NF awaiting measurement"));
              m_agcInfoLabel->show();
          }
-@@ -2587,6 +2910,8 @@ void RxApplet::updateAgcAutoVisuals(bool autoOn, float noiseFloorDbm, double off
+@@ -2587,6 +2947,8 @@ void RxApplet::updateAgcAutoVisuals(bool autoOn, float noiseFloorDbm, double off
          if (m_agcInfoLabel) {
              m_agcInfoLabel->hide();
          }
@@ -757,7 +853,28 @@ index 218011bc3..a95dce737 100644
      }
      pushStateToCopies();
  }
-@@ -2766,12 +3091,36 @@ void RxApplet::wireAntennasSection(RxAntennasSection* section)
+@@ -2738,6 +3100,7 @@ void RxApplet::onRx1PreampToggled(bool on)
+ {
+     if (m_updatingFromModel || !m_model) { return; }
+     if (isListening()) { return; }  // TX rulings (item 3)
++    if (!rx1PreampAvailable(nullptr)) { return; }
+     // R-R3-46: a remote window has no connection of its own;
+     // the toggle writes the Core's `stepAtt` object instead.
+     if (!m_model->ownsLocalDsp()) {
+@@ -2749,10 +3112,10 @@ void RxApplet::onRx1PreampToggled(bool on)
+     auto* conn = qobject_cast<P2RadioConnection*>(m_model->connection());
+     if (!conn) { return; }
+     // P2RadioConnection lives on m_connThread.  Dispatch onto its
+-    // event loop so the m_rx[1].preamp mutation and the resulting
++    // event loop so the m_rx[0].preamp mutation and the resulting
+     // sendCmdHighPriority() run on the connection thread, not the
+     // GUI thread.  (Codex PR #94 review.)
+-    QMetaObject::invokeMethod(conn, [conn, on] { conn->setRx1Preamp(on); },
++    QMetaObject::invokeMethod(conn, [conn, on] { conn->setPreamp(on); },
+                               Qt::QueuedConnection);
+ }
+ 
+@@ -2766,12 +3129,36 @@ void RxApplet::wireAntennasSection(RxAntennasSection* section)
      });
  }
  
@@ -796,7 +913,7 @@ index 218011bc3..a95dce737 100644
      });
  }
  
-@@ -3172,8 +3521,10 @@ void RxApplet::syncCopy(RxAntennasSection* section)
+@@ -3172,8 +3559,10 @@ void RxApplet::syncCopy(RxAntennasSection* section)
      section->rxButton()->setText(m_rxAntBtn->text());
      section->txButton()->setText(m_txAntBtn->text());
      // Through the parts: a copy that hides a button keeps it hidden.
@@ -809,7 +926,7 @@ index 218011bc3..a95dce737 100644
  }
  
  void RxApplet::syncCopy(RxModeSection* section)
-@@ -3231,7 +3582,7 @@ void RxApplet::syncCopy(RxAttenuatorSection* section)
+@@ -3231,12 +3620,15 @@ void RxApplet::syncCopy(RxAttenuatorSection* section)
          section->stepSpin()->setValue(m_stepAttSpin->value());
      }
      if (section->rx1Preamp()) {
@@ -818,7 +935,15 @@ index 218011bc3..a95dce737 100644
          section->parts().setDynamicVisible(section->rx1Preamp(), show);
          if (m_rx1PreampToggle) {
              QSignalBlocker block(section->rx1Preamp());
-@@ -3256,7 +3607,7 @@ void RxApplet::syncCopy(RxAgcSection* section)
+             section->rx1Preamp()->setChecked(m_rx1PreampToggle->isChecked());
+         }
++        QString reason;
++        const bool available = rx1PreampAvailable(&reason);
++        setAttControlState(section->rx1Preamp(), available, reason);
+     }
+ }
+ 
+@@ -3256,7 +3648,7 @@ void RxApplet::syncCopy(RxAgcSection* section)
      }
      if (m_agcInfoLabel && section->infoLabel()) {
          section->infoLabel()->setText(m_agcInfoLabel->text());
@@ -827,7 +952,7 @@ index 218011bc3..a95dce737 100644
      }
  }
  
-@@ -3377,4 +3728,409 @@ QString RxApplet::attLabelTextForTest() const
+@@ -3377,4 +3769,409 @@ QString RxApplet::attLabelTextForTest() const
  }
  #endif
  
@@ -1238,7 +1363,7 @@ index 218011bc3..a95dce737 100644
 +
  } // namespace NereusSDR
 diff --git a/src/gui/applets/RxApplet.h b/src/gui/applets/RxApplet.h
-index 0efddc14a..87c0f8430 100644
+index 0efddc14a..6449b87fb 100644
 --- a/src/gui/applets/RxApplet.h
 +++ b/src/gui/applets/RxApplet.h
 @@ -11,6 +11,7 @@
@@ -1313,7 +1438,20 @@ index 0efddc14a..87c0f8430 100644
      void rebuildFilterButtons(DSPMode mode);
      // A copy's preset buttons from the applet's current presets; `wire`
      // false (a preview) leaves them inert.
-@@ -424,6 +438,8 @@ private:
+@@ -398,6 +412,12 @@ private:
+     // Enables the row while the Core takes its edits; otherwise disables it
+     // with the plain reason the object carries.
+     void applyRemoteStepAttAvailability();
++    // The RX1 preamp check box and its copies: disabled and unchecked with
++    // the reason where the radio does not act on it
++    // (BoardCapabilities::rx1PreampSwitchable), else as the row allows.
++    void applyRx1PreampAvailability();
++    // Whether the check box takes edits now; `reason` is why not.
++    bool rx1PreampAvailable(QString* reason) const;
+     // Shows the object's values in the row (signals blocked).
+     void showRemoteStepAttValues();
+     // R-R3-46 / R-R3-11: the S-ATT value of this slice's own ADC (the other
+@@ -424,6 +444,8 @@ private:
      void showTxAntennaMenu(QPushButton* anchor);
      void wireAntennasSection(RxAntennasSection* section);
      void wireModeSection(RxModeSection* section);
@@ -1322,7 +1460,7 @@ index 0efddc14a..87c0f8430 100644
      void wireStepSection(RxStepSection* section);
      void wireFilterSection(RxFilterSection* section);
      void wirePanSection(RxPanSection* section);
-@@ -508,6 +524,7 @@ private:
+@@ -508,6 +530,7 @@ private:
      // One checkable QToolButton per live slice (A/B/C...). Hidden when the
      // slice count is <= 1. Exclusive group; the active slice is checked.
      QWidget*               m_sliceTabRow   = nullptr;
@@ -1330,7 +1468,7 @@ index 0efddc14a..87c0f8430 100644
      QHBoxLayout*           m_sliceTabLayout= nullptr;
      QButtonGroup*          m_sliceGroup    = nullptr;
      QVector<QToolButton*>  m_sliceBtns;
-@@ -515,6 +532,30 @@ private:
+@@ -515,6 +538,30 @@ private:
      // ── Row 1: badge | lock | rx ant | tx ant | filter label ──────────────
      QLabel*      m_sliceBadge     = nullptr;   // Control 1
      QPushButton* m_lockBtn        = nullptr;   // Control 2
@@ -1361,7 +1499,7 @@ index 0efddc14a..87c0f8430 100644
      QPushButton* m_rxAntBtn       = nullptr;   // Control 3
      QPushButton* m_txAntBtn       = nullptr;   // Control 4
      QLabel*      m_filterWidthLbl = nullptr;   // Control 5
-@@ -562,10 +603,13 @@ private:
+@@ -562,10 +609,13 @@ private:
      // Controls 9 + 10: AGC
      QComboBox*   m_agcCombo    = nullptr;   // Control 9
      QSlider*     m_agcTSlider  = nullptr;   // Control 10
@@ -1375,19 +1513,35 @@ index 0efddc14a..87c0f8430 100644
      QLabel*      m_agcInfoLabel{nullptr};
      bool         m_autoAgcActive{false};
      float        m_noiseFloorDbm{-200.0f};
+@@ -595,7 +645,8 @@ private:
+     QHBoxLayout* m_ovlRow{nullptr};
+ 
+     // Phase 3P-B Task 10: RX1 preamp toggle for dual-ADC boards only.
+-    // Visible only when BoardCapabilities::p2PreampPerAdc=true.
++    // Visible only when BoardCapabilities::p2PreampPerAdc=true; enabled only
++    // when the radio acts on it (rx1PreampSwitchable).
+     QCheckBox*   m_rx1PreampToggle{nullptr};
+ };
+ 
 diff --git a/src/gui/applets/TxApplet.cpp b/src/gui/applets/TxApplet.cpp
-index 70079b8f5..43db01c33 100644
+index 70079b8f5..8124a6f9d 100644
 --- a/src/gui/applets/TxApplet.cpp
 +++ b/src/gui/applets/TxApplet.cpp
-@@ -12,6 +12,7 @@
+@@ -12,6 +12,13 @@
  //
  // =================================================================
  // Modification history (NereusSDR):
++//   2026-12-25 - The audio stage lights row and its panel menu switch, off by
++//                default. Idea by Joe Torrey (WD5Y). J.J. Boyd (KG4VCF),
++//                AI-assisted via Anthropic Claude Code.
++//   2026-12-25 - Power limits for each band: a Limit menu on the RF Power and
++//                 Tune sliders, their red marks and their numbers.
++//                 J.J. Boyd (KG4VCF), AI-assisted via Anthropic Claude Code.
 +//   2026-12-13 - Reversible compact dock layout by J.J. Boyd (KG4VCF), assisted by OpenAI Codex.
  //   2026-11-16 - VOICE in each keying row (recording plan Task 12): a
  //                 VoiceButton per row on the model's recordings access,
  //                 gated with TUNE and MOX, with Take transmit in its box.
-@@ -396,13 +397,14 @@
+@@ -396,14 +403,16 @@
  // 11.  2-Tone test       — HIDDEN until Phase 3M-3
  // 12.  PS-A toggle       — HIDDEN until Phase 3M-4
  // 13.  DUP               — checkable (NYI — 3M-3)
@@ -1401,9 +1555,24 @@ index 70079b8f5..43db01c33 100644
  #include "TxCfcDialog.h"
 +#include "AudioChainDialog.h"
  #include "TxChainSection.h"
++#include "TxStageLights.h"
  #include "TxProcessingSection.h"
  #include "TxFilterSection.h"
-@@ -435,17 +437,28 @@
+ #include "TxKeyingSection.h"
+@@ -413,8 +422,12 @@
+ #include "TxPowerSection.h"
+ #include "TxVoxSection.h"
+ #include "gui/HGauge.h"
++#include "gui/containers/ContainerContentRegistry.h"
++#include "core/AppSettings.h"
+ #include "gui/StyleConstants.h"
+ #include "gui/ComboStyle.h"
++#include "gui/containers/OwnedMenu.h"
++#include "gui/styles/PopupMenuStyle.h"
+ #include "gui/styles/WorkspacePreview.h"
+ #include "gui/widgets/DexpPeakMeter.h"
+ #include "gui/widgets/InsetValueLabelFit.h"
+@@ -435,17 +448,30 @@
  #include "core/session/PureSignalSessionFacade.h"
  #include "core/TwoToneController.h"
  #include "core/TxChannel.h"
@@ -1417,6 +1586,7 @@ index 70079b8f5..43db01c33 100644
 +#include "models/SliceModel.h"
  #include "models/TransmitModel.h"
  
++#include <QAction>
  #include <QComboBox>
  #include <QContextMenuEvent>
 +#include "core/AppSettings.h"
@@ -1429,18 +1599,21 @@ index 70079b8f5..43db01c33 100644
  #include <QHBoxLayout>
  #include <QLabel>
 +#include <QMessageBox>
++#include <QMenu>
  #include <QPushButton>
  #include <QSignalBlocker>
  #include <QSlider>
-@@ -457,10 +470,52 @@
+@@ -456,11 +482,54 @@
+ 
  #include <algorithm>
  #include <cmath>
- 
++#include <functional>
++
 +#include <QDir>
 +#include <QFile>
 +#include <QFileInfo>
 +#include <QTextStream>
-+
+ 
  namespace NereusSDR {
  
  namespace {
@@ -1485,7 +1658,7 @@ index 70079b8f5..43db01c33 100644
  constexpr int kWorkspaceTxRowSpacing = 6;
  // The margins the applet's own column gives its rows: 4 px at the sides,
  // 2 px above and below.  A copy of a row in a container has no column of
-@@ -570,6 +625,21 @@ TxApplet::TxApplet(RadioModel* model, QWidget* parent)
+@@ -570,6 +639,58 @@ TxApplet::TxApplet(RadioModel* model, QWidget* parent)
      }
  }
  
@@ -1504,10 +1677,47 @@ index 70079b8f5..43db01c33 100644
 +    }
 +}
 +
++void TxApplet::addStageLights()
++{
++    m_stageLights = new TxStageLights(m_model, m_chainSection);
++    m_chainSection->insertUnderButtons(m_stageLights);
++    connect(m_stageLights, &TxStageLights::clicked, this, &TxApplet::audioChainRequested);
++
++    m_stageLightsAction = new QAction(tr("Show audio stage lights"), this);
++    m_stageLightsAction->setObjectName(QStringLiteral("actTxStageLights"));
++    m_stageLightsAction->setCheckable(true);
++    m_stageLightsAction->setProperty(ContainerContentRegistry::kPanelMenuActionProperty, true);
++    const bool shown = AppSettings::instance()
++        .value(QLatin1String(kStageLightsKey), QStringLiteral("False")).toString() == QLatin1String("True");
++    m_stageLightsAction->setChecked(shown);
++    m_stageLights->setVisible(shown);
++    connect(m_stageLightsAction, &QAction::toggled, this, [this](bool on) {
++        AppSettings::instance().setValue(QLatin1String(kStageLightsKey),
++                                         on ? QStringLiteral("True") : QStringLiteral("False"));
++        m_stageLights->setVisible(on);
++    });
++    addAction(m_stageLightsAction);
++    setStageLightsAvailable(true);
++}
++
++void TxApplet::setStageLightsAvailable(bool available, const QString& reason)
++{
++    const QString why = available ? QString() : reason.isEmpty() ? stageLightsNeedNewerCoreText() : reason;
++    m_stageLightsAction->setEnabled(available);
++    m_stageLightsAction->setToolTip(available
++        ? tr("Shows five small lights for the leveler, EQ, CFC, compressor and ALC while you transmit.") : why);
++    m_stageLights->setUnavailableReason(why);
++}
++
++QString TxApplet::stageLightsNeedNewerCoreText()
++{
++    return tr("This Core does not send audio stage levels. Update the Core to use this.");
++}
++
  void TxApplet::buildUI()
  {
      // Outer layout: zero margins (title bar flush to edges)
-@@ -602,6 +672,29 @@ void TxApplet::buildUI()
+@@ -602,6 +723,29 @@ void TxApplet::buildUI()
          vbox->addWidget(m_micSourceBadge);
      }
  
@@ -1537,7 +1747,15 @@ index 70079b8f5..43db01c33 100644
      // ── 1-4. The forward-power and SWR gauges and the RF Power and Tune Power
      // slider rows — all moved to TxPowerSection. The section is given this
      // column's own row spacing so the rows inside it keep the same gap they
-@@ -707,6 +800,47 @@ void TxApplet::wireControls()
+@@ -671,6 +815,7 @@ void TxApplet::buildUI()
+     // spacing so the rows inside it keep the same gap they had here.
+     m_chainSection = new TxChainSection(body, vbox->spacing(), txRowMargins());
+     vbox->addWidget(m_chainSection);
++    addStageLights();
+ 
+     // ── 4f. The TX bandpass filter cutoff spinboxes and the filter status
+     // label — all moved to TxFilterSection. The section is given this
+@@ -707,6 +852,47 @@ void TxApplet::wireControls()
  
      TransmitModel& tx = m_model->transmitModel();
  
@@ -1585,7 +1803,7 @@ index 70079b8f5..43db01c33 100644
      wirePowerSection(m_powerSection);
      wireKeyingSection(m_keyingSection);
  
-@@ -714,7 +848,27 @@ void TxApplet::wireControls()
+@@ -714,7 +900,27 @@ void TxApplet::wireControls()
      // reruns setupTuneDriveSlider on each source change and on TUN and 2TONE
      // (console.cs:46651, 46673, 30206, 44832 [v2.10.3.15]).
      connect(&tx, &TransmitModel::tuneDrivePowerSourceChanged,
@@ -1614,7 +1832,20 @@ index 70079b8f5..43db01c33 100644
      connect(&tx, &TransmitModel::twoToneDrivePowerSourceChanged,
              this, [this](DrivePowerSource) { applyDriveSourceGate(); });
      connect(&tx, &TransmitModel::tuneChanged,
-@@ -809,6 +963,8 @@ void TxApplet::wireControls()
+@@ -722,6 +928,12 @@ void TxApplet::wireControls()
+     connect(&tx, &TransmitModel::twoToneActiveChanged,
+             this, [this](bool) { applyDriveSourceGate(); });
+ 
++    // The transmit band's power limits, wherever they were set.
++    connect(&tx, &TransmitModel::limitPowerByBandJsonChanged,
++            this, &TxApplet::refreshPowerLimits);
++    connect(&tx, &TransmitModel::limitTunePowerByBandJsonChanged,
++            this, &TxApplet::refreshPowerLimits);
++
+     // ── K.2: MOX button tooltip override ← SliceModel::dspModeChanged ─────────
+     // Phase 3M-1b K.2: update MOX button tooltip when DSP mode changes.
+     // For modes that are deferred to a later phase (CW → 3M-2, AM/FM → 3M-3)
+@@ -809,6 +1021,8 @@ void TxApplet::wireControls()
      m_voxMeterTimer->setInterval(100);
      connect(m_voxMeterTimer, &QTimer::timeout,
              this, &TxApplet::pollVoxMeter);
@@ -1623,7 +1854,7 @@ index 70079b8f5..43db01c33 100644
      m_voxMeterTimer->start();
  
      // ── MON row (TxMonitorSection) ───────────────────────────────────────────
-@@ -1009,11 +1165,28 @@ void TxApplet::syncRemoteIndicators()
+@@ -1009,11 +1223,28 @@ void TxApplet::syncRemoteIndicators()
              s->twoToneButton()->setChecked(twoTone);
          }
      }
@@ -1652,7 +1883,7 @@ index 70079b8f5..43db01c33 100644
      if (!m_model) { return; }
  
      TransmitModel& tx = m_model->transmitModel();
-@@ -1028,15 +1201,14 @@ void TxApplet::syncFromModel()
+@@ -1028,15 +1259,14 @@ void TxApplet::syncFromModel()
      // RF Power
      for (TxPowerSection* s : allPowerSections()) {
          QSignalBlocker b(s->rfPowerSlider());
@@ -1670,7 +1901,141 @@ index 70079b8f5..43db01c33 100644
          }
      }
  
-@@ -1425,13 +1597,16 @@ void TxApplet::setCurrentBand(Band band)
+@@ -1314,8 +1544,8 @@ void TxApplet::applyDriveSourceGate()
+ {
+     const QList<TxPowerSection*> sections = allPowerSections();
+     if (sections.isEmpty()) { return; }
+-    const QString rfTooltip = QString::fromLatin1(kRfPowerTooltip);
+-    const QString tuneTooltip = QString::fromLatin1(kTunePowerTooltip);
++    const QString rfTooltip = QString::fromLatin1(kRfPowerTooltip) + powerLimitTooltip(false);
++    const QString tuneTooltip = QString::fromLatin1(kTunePowerTooltip) + powerLimitTooltip(true);
+     if (!m_model) {
+         for (TxPowerSection* s : sections) {
+             setDriveSourceEnabled(s->rfPowerSlider(), true, rfTooltip, QString());
+@@ -1371,11 +1601,122 @@ void TxApplet::applyDriveSourceGate()
+ 
+ void TxApplet::updatePowerSliderLabels()
+ {
++    // The transmit band's limits first: the numbers stop at them.
++    int rfLimit = TransmitModel::kPowerLimitOff;
++    int tuneLimit = TransmitModel::kPowerLimitOff;
++    if (m_model) {
++        const TransmitModel& tx = m_model->transmitModel();
++        // Off while TUNE or the two-tone test drives a fixed power.
++        if (tx.powerSliderLimitEnabled()) { rfLimit = tx.limitPowerForBand(txBand()); }
++        tuneLimit = tx.limitTunePowerForBand(txBand());
++    }
+     for (TxPowerSection* s : allPowerSections()) {
++        s->setPowerLimits(rfLimit, tuneLimit);
+         s->updatePowerSliderLabels();
+     }
+ }
+ 
++// ── Power limits ─────────────────────────────────────────────────────────────
++
++void TxApplet::refreshPowerLimits()
++{
++    updatePowerSliderLabels();
++    applyDriveSourceGate();   // the tooltips name the limits
++}
++
++QString TxApplet::powerLimitText(bool tune, int limit) const
++{
++    const HPSDRModel model = m_model ? m_model->hardwareProfile().model : HPSDRModel::FIRST;
++    const double shown = tune ? tuneSliderShownFor(model, limit) : rfPowerShownFor(model, limit);
++    const QString number = QString::number(shown, 'f', powerSliderShownDecimalsFor(model));
++    const QString unit = QString::fromLatin1(powerSliderShownUnitFor(model));
++    return unit.isEmpty() ? number : number + QLatin1Char(' ') + unit;
++}
++
++QString TxApplet::powerLimitTooltip(bool tune) const
++{
++    if (!m_model) { return {}; }
++    const TransmitModel& tx = m_model->transmitModel();
++    const Band band = txBand();
++    const int limit = tune ? tx.limitTunePowerForBand(band) : tx.limitPowerForBand(band);
++    const HPSDRModel model = m_model->hardwareProfile().model;
++    const int top = tune ? tuneSliderMaxFor(model) : rfPowerSliderMaxFor(model);
++    if (limit >= top) {
++        return QStringLiteral("\n\n") + tr("Right-click to set a limit for this band.");
++    }
++    return QStringLiteral("\n\n")
++        + tr("Limited to %1 on %2. Right-click to change it.")
++              .arg(powerLimitText(tune, limit), bandLabel(band));
++}
++
++void TxApplet::fillPowerLimitMenu(QMenu& menu, bool tune)
++{
++    menu.setStyleSheet(WorkspacePreview::lookQss(QString::fromLatin1(kPopupMenu), &menu));
++    menu.setToolTipsVisible(true);
++    const Band band = txBand();
++    QMenu* limits = menu.addMenu(tr("Limit on %1").arg(bandLabel(band)));
++    limits->setToolTipsVisible(true);
++    if (!m_model || m_powerSection == nullptr) {
++        limits->setEnabled(false);
++        return;
++    }
++    QString reason = m_transmitChainSettingsPermitted ? m_model->powerLimitUnavailableReason(tune)
++                                                      : m_transmitChainSettingsReason;
++    if (reason.isEmpty() && !hasPerBandState(band)) {
++        reason = tr("There is no limit for %1. Tune the transmit slice to a ham band.")
++                     .arg(bandLabel(band));
++    }
++    if (!reason.isEmpty()) {
++        limits->menuAction()->setEnabled(false);
++        limits->menuAction()->setToolTip(reason);
++        return;
++    }
++    const TransmitModel& tx = m_model->transmitModel();
++    const HPSDRModel model = m_model->hardwareProfile().model;
++    const int top = tune ? tuneSliderMaxFor(model) : rfPowerSliderMaxFor(model);
++    const int step = tune ? tuneSliderStepFor(model) : rfPowerSliderStepFor(model);
++    const int current = tune ? tx.limitTunePowerForBand(band) : tx.limitPowerForBand(band);
++    const auto add = [this, limits, tune, band](const QString& text, int limit) {
++        return limits->addAction(text, this, [this, tune, band, limit] {
++            // Refused meanwhile: the mark still shows the limit in force.
++            m_model->requestPowerLimit(tune, band, limit);
++        });
++    };
++    QAction* off = add(tr("Off"), TransmitModel::kPowerLimitOff);
++    off->setCheckable(true);
++    off->setChecked(current >= top);
++    const QSlider* slider = tune ? m_powerSection->tunePowerSlider()
++                                 : m_powerSection->rfPowerSlider();
++    const int here = slider->value();
++    if (here < top) {
++        add(tr("At the slider's place (%1)").arg(powerLimitText(tune, here)), here);
++    }
++    limits->addSeparator();
++    // Tenths of the slider, on its own steps, and the limit in force.
++    QList<int> values;
++    constexpr int kTenths = 10;
++    for (int tenth = kTenths - 1; tenth >= 1; --tenth) {
++        values.append(qRound(double(top) * tenth / kTenths / step) * step);
++    }
++    if (current < top && !values.contains(current)) {
++        values.append(current);
++        std::sort(values.begin(), values.end(), std::greater<>());
++    }
++    for (const int value : std::as_const(values)) {
++        QAction* action = add(powerLimitText(tune, value), value);
++        action->setCheckable(true);
++        action->setChecked(value == current);
++    }
++}
++
++void TxApplet::showPowerLimitMenu(bool tune, const QPoint& globalPos)
++{
++    OwnedMenu owned(this);
++    QMenu& menu = owned.menu();
++    fillPowerLimitMenu(menu, tune);
++    menu.exec(globalPos);
++}
++
+ // Canonical TX band — derived from the active slice's frequency (which
+ // is what RadioModel.cpp:903-905 uses to compose the TX wire byte).
+ // Falls back to m_currentBand when:
+@@ -1425,19 +1766,22 @@ void TxApplet::setCurrentBand(Band band)
  
      if (!m_model) { return; }
  
@@ -1689,7 +2054,28 @@ index 70079b8f5..43db01c33 100644
          }
          // Issue #175 Task 7: HL2 dB / non-HL2 integer — replaces the
          // bare m_powerSection->tunePowerLabel()->setText(QString::number(tunePwr)) so HL2
-@@ -1943,6 +2118,406 @@ void TxApplet::pollVoxMeter()
+         // operators see the dB-attenuator label rather than a raw 0..99
+-        // slider integer.
+-        updatePowerSliderLabels();
++        // slider integer. The band's limits come with it.
++        refreshPowerLimits();
+         m_updatingFromModel = false;
+     }
+ 
+@@ -1559,7 +1903,11 @@ void TxApplet::followTransmitSlice()
+         const Band band = bandFromFrequency(hz);
+         m_txBand = band;
+         m_txBandKnown = true;
+-        if (band != m_currentBand) { setCurrentBand(band); }
++        if (band != m_currentBand) {
++            setCurrentBand(band);
++        } else {
++            refreshPowerLimits();
++        }
+     });
+     onMoxModeChanged(slice->dspMode());
+     if (moved) {
+@@ -1943,6 +2291,406 @@ void TxApplet::pollVoxMeter()
      }
  }
  
@@ -2096,7 +2482,7 @@ index 70079b8f5..43db01c33 100644
  // ---------------------------------------------------------------------------
  // Phase 3M-1c J.1 — setMicProfileManager
  //
-@@ -2028,6 +2603,14 @@ void TxApplet::setTwoToneController(TwoToneController* controller)
+@@ -2028,6 +2776,14 @@ void TxApplet::setTwoToneController(TwoToneController* controller)
                  m_updatingFromModel = true;
                  s->twoToneButton()->setChecked(active);
                  m_updatingFromModel = false;
@@ -2111,7 +2497,7 @@ index 70079b8f5..43db01c33 100644
              }
          });
  
-@@ -2426,6 +3009,20 @@ int TxApplet::shownTunePower(Band band) const
+@@ -2426,6 +3182,20 @@ int TxApplet::shownTunePower(Band band) const
                                                         : tx.tunePowerForBand(band);
  }
  
@@ -2132,7 +2518,7 @@ index 70079b8f5..43db01c33 100644
  void TxApplet::requestRemoteTunePower(int watts)
  {
      if (!m_model) { return; }
-@@ -2671,6 +3268,58 @@ void TxApplet::wireMonitorSection(TxMonitorSection* s)
+@@ -2671,6 +3441,58 @@ void TxApplet::wireMonitorSection(TxMonitorSection* s)
          monitorVolumeValue->setText(QString::number(uiVal));
          m_updatingFromModel = false;
      });
@@ -2191,7 +2577,7 @@ index 70079b8f5..43db01c33 100644
  }
  
  // The gap the applet's own column puts between its rows, so an independent
-@@ -2750,13 +3399,77 @@ QList<QWidget*> TxApplet::monitorOutputControls() const
+@@ -2750,13 +3572,77 @@ QList<QWidget*> TxApplet::monitorOutputControls() const
  // it (createPowerSection). Both are wired here, so both show and set the same
  // model state, and both follow the same permission gates.
  // ---------------------------------------------------------------------------
@@ -2271,7 +2657,17 @@ index 70079b8f5..43db01c33 100644
      // ── Forward-power gauge ← RadioStatus::powerChanged ─────────────────────
      // 3M-1a (2026-04-27): wire the previously-NYI fwd-power gauge to the
      // radio's reported forward power.  Pipeline:
-@@ -2863,10 +3576,10 @@ void TxApplet::wirePowerSection(TxPowerSection* s)
+@@ -2855,6 +3741,9 @@ void TxApplet::wirePowerSection(TxPowerSection* s)
+     }
+ 
+ 
++    connectRow(s, s, &TxPowerSection::powerLimitMenuRequested,
++            [this](bool tune, const QPoint& globalPos) { showPowerLimitMenu(tune, globalPos); });
++
+     // ── RF Power slider → TransmitModel::setPower(int) ──────────────────────
+     // From Thetis chkMOX_CheckedChanged2 power flow [v2.10.3.13]:
+     //   the RF Power slider maps 0–100 to TX drive level.
+@@ -2863,10 +3752,10 @@ void TxApplet::wirePowerSection(TxPowerSection* s)
      // which formats the value in -X.X dB on HL2 and bare integer on every
      // other SKU.  The old direct setText(QString::number(val)) would have
      // bypassed the dB conversion on HL2.
@@ -2284,7 +2680,7 @@ index 70079b8f5..43db01c33 100644
          // The per-band slot (Thetis ptbPWR_Scroll, console.cs:28682-28693
          // [v2.10.3.15]: `power_by_band[(int)_tx_band] = ptbPWR.Value;`) has
          // one writer: RadioModel on the radio's side, which saves PWR into
-@@ -2886,7 +3599,7 @@ void TxApplet::wirePowerSection(TxPowerSection* s)
+@@ -2886,7 +3775,7 @@ void TxApplet::wirePowerSection(TxPowerSection* s)
      connectRow(s, &tx, &TransmitModel::powerChanged, [this, s](int power) {
          QSignalBlocker b(s->rfPowerSlider());
          m_updatingFromModel = true;
@@ -2293,7 +2689,7 @@ index 70079b8f5..43db01c33 100644
          updatePowerSliderLabels();   // Issue #175 Task 7: HL2 dB / non-HL2 int
          m_updatingFromModel = false;
      });
-@@ -2907,25 +3620,26 @@ void TxApplet::wirePowerSection(TxPowerSection* s)
+@@ -2907,25 +3796,26 @@ void TxApplet::wirePowerSection(TxPowerSection* s)
      connectRow(s, s->tunePowerSlider(), &QSlider::valueChanged, [this, s, &tx](int val) {
          updatePowerSliderLabels();
          if (m_updatingFromModel) { return; }
@@ -2324,7 +2720,7 @@ index 70079b8f5..43db01c33 100644
      });
  
      // Fix round 1 (minor 2): the change answered, the slider shows the
-@@ -2933,10 +3647,11 @@ void TxApplet::wirePowerSection(TxPowerSection* s)
+@@ -2933,10 +3823,11 @@ void TxApplet::wirePowerSection(TxPowerSection* s)
      // (or a value it clamped). Not while the operator holds the slider.
      connectRow(s, &tx, &TransmitModel::tunePowerForTxBandWriteInFlightChanged,
              [this, s, &tx](bool inFlight) {
@@ -2337,7 +2733,7 @@ index 70079b8f5..43db01c33 100644
          updatePowerSliderLabels();
          m_updatingFromModel = false;
      });
-@@ -2946,6 +3661,7 @@ void TxApplet::wirePowerSection(TxPowerSection* s)
+@@ -2946,6 +3837,7 @@ void TxApplet::wirePowerSection(TxPowerSection* s)
      // transmit band's (PA on-air gate review).
      connectRow(s, &tx, &TransmitModel::tunePowerForTxBandChanged,
              [this, s, &tx](int watts) {
@@ -2345,7 +2741,7 @@ index 70079b8f5..43db01c33 100644
          if (!remoteTunePower() && !tx.tuneTxBandKnown()) { return; }
          // Fix wave GUI-I6: the Core's value does not move the slider out
          // from under the operator's hand, nor back to an older value while
-@@ -2957,7 +3673,7 @@ void TxApplet::wirePowerSection(TxPowerSection* s)
+@@ -2957,7 +3849,7 @@ void TxApplet::wirePowerSection(TxPowerSection* s)
          }
          QSignalBlocker b(s->tunePowerSlider());
          m_updatingFromModel = true;
@@ -2354,7 +2750,7 @@ index 70079b8f5..43db01c33 100644
          updatePowerSliderLabels();
          m_updatingFromModel = false;
      });
-@@ -2967,14 +3683,19 @@ void TxApplet::wirePowerSection(TxPowerSection* s)
+@@ -2967,14 +3859,19 @@ void TxApplet::wirePowerSection(TxPowerSection* s)
      // tunePowerForTxBandChanged above repaints it).
      connectRow(s, &tx, &TransmitModel::tunePowerByBandChanged,
              [this, s, &tx](Band band, int watts) {
@@ -2375,7 +2771,7 @@ index 70079b8f5..43db01c33 100644
  }
  
  // ---------------------------------------------------------------------------
-@@ -3120,6 +3841,42 @@ void TxApplet::wireChainSection(TxChainSection* s)
+@@ -3120,6 +4017,42 @@ void TxApplet::wireChainSection(TxChainSection* s)
              requestOpenCfcDialog();
          });
      }
@@ -2418,7 +2814,7 @@ index 70079b8f5..43db01c33 100644
      // ── Phase 3M-1c J.1 ─ TX Profile combo wiring ────────────────────────────
      // User-driven currentTextChanged → MicProfileManager::setActiveProfile.
      // Guarded with m_updatingFromModel so the rebuildProfileCombo() echo
-@@ -3141,6 +3898,38 @@ void TxApplet::wireChainSection(TxChainSection* s)
+@@ -3141,6 +4074,38 @@ void TxApplet::wireChainSection(TxChainSection* s)
          emit txProfileMenuRequested();
      });
  
@@ -2457,7 +2853,7 @@ index 70079b8f5..43db01c33 100644
  }
  
  // ---------------------------------------------------------------------------
-@@ -3421,7 +4210,9 @@ QList<QWidget*> TxApplet::rxOnlyLockedControls() const
+@@ -3421,7 +4386,9 @@ QList<QWidget*> TxApplet::rxOnlyLockedControls() const
      QList<QWidget*> controls;
      for (const TxKeyingSection* s : allKeyingSections()) {
          controls << s->moxButton()
@@ -2468,7 +2864,7 @@ index 70079b8f5..43db01c33 100644
      }
      for (const TxProcessingSection* s : allProcessingSections()) {
          controls << s->twoToneButton();
-@@ -3638,6 +4429,12 @@ void TxApplet::wireProcessingSection(TxProcessingSection* s)
+@@ -3638,6 +4605,12 @@ void TxApplet::wireProcessingSection(TxProcessingSection* s)
      // toggled → TwoToneController::setActive.  Echo-guarded.
      connectRow(s, s->twoToneButton(), &QPushButton::toggled, [this, s](bool on) {
          if (m_updatingFromModel) { return; }
@@ -2481,7 +2877,7 @@ index 70079b8f5..43db01c33 100644
          // Desktop remote transmit: a remote window asks the Core.
          if (m_model && m_model->remoteTransmitRouted()) {
              m_model->setTwoTone(on);
-@@ -3658,6 +4455,47 @@ void TxApplet::wireProcessingSection(TxProcessingSection* s)
+@@ -3658,6 +4631,47 @@ void TxApplet::wireProcessingSection(TxProcessingSection* s)
          m_twoToneCtrl->setActive(on);
      });
  
@@ -2529,7 +2925,7 @@ index 70079b8f5..43db01c33 100644
  
      // ── Phase 3M-4 / WDSP 2.10: PS-A button wiring ──────────────────────────
      // Source-first port of Thetis chkFWCATUBypass:
-@@ -3753,6 +4591,58 @@ void TxApplet::wireKeyingSection(TxKeyingSection* s)
+@@ -3753,6 +4767,58 @@ void TxApplet::wireKeyingSection(TxKeyingSection* s)
          m_updatingFromModel = false;
      });
  
@@ -2588,19 +2984,51 @@ index 70079b8f5..43db01c33 100644
      // ── MOX button → RadioModel::setMoxFromButton(bool) ─────────────────────
      // B.5 setter: drives state machine through RX→TX or TX→RX transitions.
      // From Thetis console.cs:29311-29678 [v2.10.3.13] chkMOX_CheckedChanged2.
+@@ -3929,8 +4995,9 @@ void TxApplet::reapplyGates()
+     setTxProfilePermitted(m_txProfilePermitted, m_txProfileReason);
+     setPureSignalArmingPermitted(m_psArmingPermitted, m_psArmingReason);
+     // The power slider TUNE or the two-tone test is not using is grayed in a
+-    // new copy too: the copy joins the list after it is wired.
+-    applyDriveSourceGate();
++    // new copy too: the copy joins the list after it is wired. So do the
++    // power limits.
++    refreshPowerLimits();
+ }
+ 
+ } // namespace NereusSDR
 diff --git a/src/gui/applets/TxApplet.h b/src/gui/applets/TxApplet.h
-index 2be97f2dc..b0863f89d 100644
+index 2be97f2dc..3cc9e9356 100644
 --- a/src/gui/applets/TxApplet.h
 +++ b/src/gui/applets/TxApplet.h
-@@ -14,6 +14,7 @@
+@@ -14,6 +14,11 @@
  //
  // =================================================================
  // Modification history (NereusSDR):
++//   2026-12-25 - The audio stage lights row and its panel menu switch
++//                (setStageLightsAvailable, audioChainRequested), off by
++//                default. Idea by Joe Torrey (WD5Y). J.J. Boyd (KG4VCF),
++//                AI-assisted via Anthropic Claude Code.
 +//   2026-12-13 - Reversible compact dock layout by J.J. Boyd (KG4VCF), assisted by OpenAI Codex.
  //   2026-11-16 - VOICE in each keying row (recording plan Task 12): a
  //                VoiceButton per row, gated as TUNE and MOX are, and
  //                voiceButton(), voiceKeyerPanelRequested and voiceRefused.
-@@ -315,7 +316,7 @@ class TxVoxSection;
+@@ -260,6 +265,7 @@
+ #include "core/WdspTypes.h"
+ 
+ class QHBoxLayout;
++class QMenu;
+ class QPushButton;
+ class QSlider;
+ class QComboBox;
+@@ -279,6 +285,7 @@ class TxCfcDialog;
+ class DexpPeakMeter;
+ class SliceModel;
+ class TxChainSection;
++class TxStageLights;
+ class TxFilterSection;
+ class TxKeyingSection;
+ class VoiceButton;
+@@ -315,7 +322,7 @@ class TxVoxSection;
  // 11.  2-Tone test button   — hidden until Phase 3M-3 (out-of-phase)
  // 12.  PS-A toggle          — hidden until Phase 3M-4 (out-of-phase)
  // 13.  DUP (full duplex)    — checkable
@@ -2609,15 +3037,42 @@ index 2be97f2dc..b0863f89d 100644
  // 15.  SWR protection LED   — QLabel indicator
  //
  // NOTE: Mic Gain slider was here (Row 3b, J.1) but was relocated to
-@@ -335,6 +336,7 @@ public:
+@@ -335,6 +342,16 @@ public:
  
      QString appletId() const override { return QStringLiteral("TX"); }
      QString appletTitle() const override { return QStringLiteral("TX"); }
 +    void setCompactDock(bool compact);
++
++    // "Show audio stage lights" in this panel's menu (2026-12-25): five small
++    // lights under LEV, EQ and CFC. This window's setting, off by default. An
++    // older Core sends no readings: the switch is disabled with the reason.
++    static constexpr const char* kStageLightsKey = "StageLightsShown";
++    void setStageLightsAvailable(bool available, const QString& reason = QString());
++    static QString stageLightsNeedNewerCoreText();
++    QAction* stageLightsAction() const { return m_stageLightsAction; }
++    TxStageLights* stageLights() const { return m_stageLights; }
      void syncFromModel() override;
  
      // Called by MainWindow when band changes so the Tune Power slider
-@@ -621,8 +623,20 @@ private slots:
+@@ -511,6 +528,8 @@ public:
+     SliceModel* transmitSlice() const;
+     /// The band the TX applet's per-band controls read and write now.
+     Band currentBand() const { return m_currentBand; }
++    /// Fills a power slider's right-click menu: the transmit band's limit.
++    void fillPowerLimitMenu(QMenu& menu, bool tune);
+     /// Slice control plan Task 11 (U8): one letter button per slice this
+     /// window controls (`controlled`); the checked one transmits. A press
+     /// calls `choose` with the slice id (a move while keyed unkeys first,
+@@ -575,6 +594,8 @@ public:
+ signals:
+     /// Task 78: the Take transmit button was clicked.
+     void takeTransmitRequested();
++    /// A stage light was clicked: open the Audio Chain window.
++    void audioChainRequested();
+     /// Recording plan Task 12: VOICE asked for the voice keyer panel, with
+     /// the message to record (0 for none).
+     void voiceKeyerPanelRequested(int n);
+@@ -621,8 +642,20 @@ private slots:
      /// Task.Delay(100) at console.cs:25347 [v2.10.3.13].
      void pollVoxMeter();
  
@@ -2638,7 +3093,7 @@ index 2be97f2dc..b0863f89d 100644
      void refreshMicSourceBadge();
      static QString micSourceBadgeStyle(bool amber);
      void wireControls();  // called after buildUI() — attaches signals/slots
-@@ -698,6 +712,7 @@ private:
+@@ -698,6 +731,7 @@ private:
  
      // 0. Mic-source badge (J.3 Phase 3M-1b) — read-only label above the gauges.
      QLabel*  m_micSourceBadge = nullptr;
@@ -2646,7 +3101,17 @@ index 2be97f2dc..b0863f89d 100644
      bool     m_micSourceBadgeAmber = false;   // native audio plan Task 20
      // 1. Forward Power gauge
      // 2. SWR gauge
-@@ -789,6 +804,9 @@ private:
+@@ -734,6 +768,9 @@ private:
+     //      TxChainSection. The applet keeps the model wiring and the dialogs
+     //      the right-click opens; the section owns the widgets.
+     TxChainSection* m_chainSection = nullptr;
++    void addStageLights();
++    TxStageLights* m_stageLights = nullptr;
++    QAction* m_stageLightsAction = nullptr;
+     // 4g. The 2-Tone, PS-A and DUP buttons and the SWR protection LED —
+     //      now in TxProcessingSection. The applet keeps the model wiring and
+     //      the signals the buttons raise; the section owns the widgets.
+@@ -789,6 +826,9 @@ private:
      QList<QWidget*> profileGatedControls() const;
      void wireMonitorSection(TxMonitorSection* section);
      void wirePowerSection(TxPowerSection* section);
@@ -2656,13 +3121,18 @@ index 2be97f2dc..b0863f89d 100644
      void wireFilterSection(TxFilterSection* section);
      void wireChainSection(TxChainSection* section);
      void wireVoxSection(TxVoxSection* section);
-@@ -923,12 +941,29 @@ private:
+@@ -923,12 +963,34 @@ private:
      // Core (setTunePowerForTxBand) and shows the Core's tunePowerForTxBand.
      bool remoteTunePower() const;
      int  shownTunePower(Band band) const;
 +    // Slider value for the tune row: the fixed tune power in Fixed mode,
 +    // otherwise the per-band percent mapped through the Use Max ceiling.
 +    int  tunePowerSliderValue(TxPowerSection* section, Band band) const;
++    // Power limits: the marks, numbers and tooltips of every power row.
++    void refreshPowerLimits();
++    QString powerLimitText(bool tune, int limit) const;
++    QString powerLimitTooltip(bool tune) const;
++    void showPowerLimitMenu(bool tune, const QPoint& globalPos);
      void requestRemoteTunePower(int watts);
      // The words the transmit-permission gate shows while it holds; the
      // receive-only lock names them beside its own (Task 16 fix wave, M6).
@@ -2687,7 +3157,7 @@ index 2be97f2dc..b0863f89d 100644
  
  } // namespace NereusSDR
 diff --git a/src/gui/applets/TxChainSection.cpp b/src/gui/applets/TxChainSection.cpp
-index fc1f925f9..042fce7b8 100644
+index fc1f925f9..c2f3b01fb 100644
 --- a/src/gui/applets/TxChainSection.cpp
 +++ b/src/gui/applets/TxChainSection.cpp
 @@ -5,11 +5,17 @@
@@ -2708,7 +3178,16 @@ index fc1f925f9..042fce7b8 100644
  // =================================================================
  // src/gui/applets/TxChainSection.cpp  (NereusSDR)
  // =================================================================
-@@ -100,6 +106,34 @@
+@@ -23,6 +29,8 @@
+ //
+ // =================================================================
+ // Modification history (NereusSDR):
++//   2026-12-25 - insertUnderButtons, for the audio stage lights. J.J. Boyd
++//                 (KG4VCF), AI-assisted via Anthropic Claude Code.
+ //   2026-10-25 - The row's parts (SectionParts), which a container copy
+ //                 hides and orders from its entry config. J.J. Boyd
+ //                 (KG4VCF), AI-assisted via Anthropic Claude Code.
+@@ -100,6 +108,34 @@
  
  namespace NereusSDR {
  
@@ -2743,7 +3222,7 @@ index fc1f925f9..042fce7b8 100644
  TxChainSection::TxChainSection(QWidget* parent, int rowSpacing,
                                 const QMargins& outerMargins)
      : QWidget(parent)
-@@ -181,6 +215,115 @@ void TxChainSection::buildUI(int rowSpacing)
+@@ -181,6 +217,115 @@ void TxChainSection::buildUI(int rowSpacing)
          m_cfcBtn->setContextMenuPolicy(Qt::CustomContextMenu);
          row->addWidget(m_cfcBtn, 1);
  
@@ -2859,7 +3338,7 @@ index fc1f925f9..042fce7b8 100644
          vbox->addLayout(row);
      }
  
-@@ -209,6 +352,24 @@ void TxChainSection::buildUI(int rowSpacing)
+@@ -209,6 +354,24 @@ void TxChainSection::buildUI(int rowSpacing)
          m_profileCombo->setContextMenuPolicy(Qt::CustomContextMenu);
          row->addWidget(m_profileCombo, 1);
  
@@ -2884,7 +3363,7 @@ index fc1f925f9..042fce7b8 100644
          vbox->addLayout(row);
      }
  
-@@ -216,7 +377,257 @@ void TxChainSection::buildUI(int rowSpacing)
+@@ -216,7 +379,262 @@ void TxChainSection::buildUI(int rowSpacing)
      m_parts.add(QStringLiteral("lev"), QStringLiteral("LEV button"), 0, {m_levBtn});
      m_parts.add(QStringLiteral("eq"), QStringLiteral("EQ button"), 0, {m_eqBtn});
      m_parts.add(QStringLiteral("cfc"), QStringLiteral("CFC button"), 0, {m_cfcBtn});
@@ -3141,9 +3620,14 @@ index fc1f925f9..042fce7b8 100644
 +    }
 +}
 +
++void TxChainSection::insertUnderButtons(QWidget* row)
++{
++    static_cast<QVBoxLayout*>(layout())->insertWidget(1, row);
++}
++
  } // namespace NereusSDR
 diff --git a/src/gui/applets/TxChainSection.h b/src/gui/applets/TxChainSection.h
-index fe2d1276b..1f2872578 100644
+index fe2d1276b..55c44fcb4 100644
 --- a/src/gui/applets/TxChainSection.h
 +++ b/src/gui/applets/TxChainSection.h
 @@ -95,6 +95,7 @@
@@ -3197,7 +3681,7 @@ index fe2d1276b..1f2872578 100644
      // rowSpacing is the gap the applet's own column puts between rows, so the
      // rows inside this section keep the same gap they had there.
      explicit TxChainSection(QWidget* parent, int rowSpacing, const QMargins& outerMargins);
-@@ -120,13 +157,29 @@ public:
+@@ -120,13 +157,33 @@ public:
      QPushButton* levButton() const { return m_levBtn; }
      QPushButton* eqButton() const { return m_eqBtn; }
      QPushButton* cfcButton() const { return m_cfcBtn; }
@@ -3215,6 +3699,10 @@ index fe2d1276b..1f2872578 100644
 +    QLabel* compBadge() const { return m_compBadge; }
 +    QLabel* alcBadge() const { return m_alcBadge; }
 +
++    // Puts `row` under the LEV, EQ and CFC buttons, above the TX profile:
++    // the transmit panel's audio stage lights (TxStageLights).
++    void insertUnderButtons(QWidget* row);
++
      // The row's parts, which a container copy hides and orders
      // (SectionParts::apply).  The applet's own row never applies a config.
      SectionParts& parts() { return m_parts; }
@@ -3227,7 +3715,7 @@ index fe2d1276b..1f2872578 100644
  private:
      void buildUI(int rowSpacing);
      // The margins this section gives itself.  The applet's own rows
-@@ -139,7 +192,16 @@ private:
+@@ -139,7 +196,16 @@ private:
      QPushButton* m_levBtn = nullptr;
      QPushButton* m_eqBtn = nullptr;
      QPushButton* m_cfcBtn = nullptr;
@@ -3366,18 +3854,26 @@ index 1b481d003..3142347a8 100644
      QPushButton* m_takeTransmitBtn = nullptr;
  
 diff --git a/src/gui/applets/TxPowerSection.cpp b/src/gui/applets/TxPowerSection.cpp
-index 07f1fe85e..812cf0946 100644
+index 07f1fe85e..5baae28c1 100644
 --- a/src/gui/applets/TxPowerSection.cpp
 +++ b/src/gui/applets/TxPowerSection.cpp
-@@ -3,6 +3,7 @@
+@@ -3,16 +3,24 @@
  #include "gui/StyleConstants.h"
  #include "gui/applets/AccessoryReadouts.h"
  #include "gui/instruments/BarInstrument.h"
 +#include "gui/widgets/LimitSlider.h"
++#include "gui/styles/WorkspacePreview.h"
  #include "core/ControlRanges.h"
  #include "core/HpsdrModel.h"
  #include "models/MainPowerMeter.h"
-@@ -13,6 +14,8 @@
+ 
++#include <QContextMenuEvent>
+ #include <QHBoxLayout>
+ #include <QLabel>
++#include <QPainter>
+ #include <QSlider>
++#include <QStyle>
++#include <QStyleOptionSlider>
  #include <QVBoxLayout>
  #include <QWidget>
  
@@ -3386,21 +3882,23 @@ index 07f1fe85e..812cf0946 100644
  // =================================================================
  // src/gui/applets/TxPowerSection.cpp  (NereusSDR)
  // =================================================================
-@@ -26,6 +29,8 @@
+@@ -26,6 +34,10 @@
  //
  // =================================================================
  // Modification history (NereusSDR):
++//   2026-12-25 - Power limits: a red mark on each slider and a right-click menu.
++//                 J.J. Boyd (KG4VCF), AI-assisted via Anthropic Claude Code.
 +//   2026-12-14 - Avoid repainting blank power and SWR bars on receive.
 +//                 J.J. Boyd (KG4VCF), AI-assisted via OpenAI Codex.
  //   2026-10-25 - The row's parts (SectionParts), which a container copy
  //                 hides and orders from its entry config. J.J. Boyd
  //                 (KG4VCF), AI-assisted via Anthropic Claude Code.
-@@ -149,11 +154,13 @@ QLabel* tuneLabel = nullptr;
+@@ -149,11 +161,13 @@ QLabel* tuneLabel = nullptr;
  // ── 3. RF Power slider row ───────────────────────────────────────────────
  // Label fixedWidth 62, value fixedWidth 22  (AetherSDR TxApplet.cpp:87–104)
  {
 -    auto* rfSlider = new QSlider(Qt::Horizontal, this);
-+    auto* rfSlider = new NereusSDR::LimitSlider(Qt::Horizontal, this);
++    auto* rfSlider = new PowerLimitSlider(Qt::Horizontal, this);
      rfSlider->setRange(0, 100);
      rfSlider->setValue(100);
      rfSlider->setAccessibleName(QStringLiteral("RF power"));
@@ -3410,7 +3908,7 @@ index 07f1fe85e..812cf0946 100644
  
      auto* rfValue = new QLabel(QStringLiteral("100"), this);
      rfValue->setFixedWidth(22);
-@@ -163,6 +170,12 @@ QLabel* tuneLabel = nullptr;
+@@ -163,6 +177,12 @@ QLabel* tuneLabel = nullptr;
  
      m_rfPowerSlider = rfSlider;
      m_rfPowerValue  = rfValue;
@@ -3423,7 +3921,7 @@ index 07f1fe85e..812cf0946 100644
  
      auto* row = new QHBoxLayout;
      row->setSpacing(4);
-@@ -181,6 +194,25 @@ QLabel* tuneLabel = nullptr;
+@@ -181,6 +201,25 @@ QLabel* tuneLabel = nullptr;
      // every time the active SKU changes.  No initial setToolTip here.
      row->addWidget(rfSlider, 1);
      row->addWidget(rfValue);
@@ -3449,12 +3947,12 @@ index 07f1fe85e..812cf0946 100644
  
      vbox->addLayout(row);
  }
-@@ -188,10 +220,12 @@ QLabel* tuneLabel = nullptr;
+@@ -188,10 +227,12 @@ QLabel* tuneLabel = nullptr;
  // ── 4. Tune Power slider row ─────────────────────────────────────────────
  // Label fixedWidth 62, value fixedWidth 22  (AetherSDR TxApplet.cpp:107–128)
  {
 -    auto* tunSlider = new QSlider(Qt::Horizontal, this);
-+    auto* tunSlider = new NereusSDR::LimitSlider(Qt::Horizontal, this);
++    auto* tunSlider = new PowerLimitSlider(Qt::Horizontal, this);
      tunSlider->setRange(0, 100);
      tunSlider->setValue(10);
      tunSlider->setAccessibleName(QStringLiteral("Tune power"));
@@ -3463,7 +3961,7 @@ index 07f1fe85e..812cf0946 100644
  
      auto* tunValue = new QLabel(QStringLiteral("10"), this);
      tunValue->setFixedWidth(22);
-@@ -201,6 +235,11 @@ QLabel* tuneLabel = nullptr;
+@@ -201,6 +242,11 @@ QLabel* tuneLabel = nullptr;
  
      m_tunePwrSlider = tunSlider;
      m_tunePwrValue  = tunValue;
@@ -3475,7 +3973,7 @@ index 07f1fe85e..812cf0946 100644
  
      auto* row = new QHBoxLayout;
      row->setSpacing(4);
-@@ -220,6 +259,22 @@ QLabel* tuneLabel = nullptr;
+@@ -220,6 +266,22 @@ QLabel* tuneLabel = nullptr;
      // here.
      row->addWidget(tunSlider, 1);
      row->addWidget(tunValue);
@@ -3498,7 +3996,7 @@ index 07f1fe85e..812cf0946 100644
  
      vbox->addLayout(row);
  }
-@@ -258,10 +313,35 @@ void TxPowerSection::refreshPowerReadouts(const MainPowerMeter* meter,
+@@ -258,10 +320,35 @@ void TxPowerSection::refreshPowerReadouts(const MainPowerMeter* meter,
                                              HPSDRModel hardwareModel)
  {
      if (!meter || !m_fwdPowerGauge || !m_swrGauge) { return; }
@@ -3536,7 +4034,7 @@ index 07f1fe85e..812cf0946 100644
          m_fwdPowerGauge->setCompactNote({}, {});
          return;
      }
-@@ -311,6 +391,18 @@ void TxPowerSection::rescalePowerSlidersForModel(HPSDRModel model)
+@@ -311,6 +398,18 @@ void TxPowerSection::rescalePowerSlidersForModel(HPSDRModel model)
      const QSignalBlocker rfBlock(m_rfPowerSlider);
      const QSignalBlocker tunBlock(m_tunePwrSlider);
  
@@ -3555,7 +4053,7 @@ index 07f1fe85e..812cf0946 100644
      m_rfPowerSlider->setRange(0, rfPowerSliderMaxFor(model));
      m_rfPowerSlider->setSingleStep(rfPowerSliderStepFor(model));
      m_rfPowerSlider->setPageStep(rfPowerSliderStepFor(model));
-@@ -349,6 +441,135 @@ void TxPowerSection::rescalePowerSlidersForModel(HPSDRModel model)
+@@ -349,6 +448,183 @@ void TxPowerSection::rescalePowerSlidersForModel(HPSDRModel model)
  //
  // MI0BOT: HL2 has only 15 output power levels
  // [original inline comment from mi0bot console.cs:29245]
@@ -3573,10 +4071,10 @@ index 07f1fe85e..812cf0946 100644
 +
 +void TxPowerSection::setPowerLimitsPercent(int rfPercent, int tunePercent)
 +{
-+    if (auto* rf = qobject_cast<NereusSDR::LimitSlider*>(m_rfPowerSlider)) {
++    if (auto* rf = qobject_cast<PowerLimitSlider*>(m_rfPowerSlider)) {
 +        rf->setLimitValue(percentToSlider(rfPercent));
 +    }
-+    if (auto* tune = qobject_cast<NereusSDR::LimitSlider*>(m_tunePwrSlider)) {
++    if (auto* tune = qobject_cast<PowerLimitSlider*>(m_tunePwrSlider)) {
 +        tune->setLimitValue(percentToSlider(tunePercent));
 +    }
 +    updatePowerSliderLabels();
@@ -3584,7 +4082,7 @@ index 07f1fe85e..812cf0946 100644
 +
 +void TxPowerSection::setRfLimitPercent(int percent)
 +{
-+    if (auto* rf = qobject_cast<NereusSDR::LimitSlider*>(m_rfPowerSlider)) {
++    if (auto* rf = qobject_cast<PowerLimitSlider*>(m_rfPowerSlider)) {
 +        rf->setLimitValue(percentToSlider(percent));
 +    }
 +    updatePowerSliderLabels();
@@ -3592,7 +4090,7 @@ index 07f1fe85e..812cf0946 100644
 +
 +void TxPowerSection::setTuneLimitPercent(int percent)
 +{
-+    if (auto* tune = qobject_cast<NereusSDR::LimitSlider*>(m_tunePwrSlider)) {
++    if (auto* tune = qobject_cast<PowerLimitSlider*>(m_tunePwrSlider)) {
 +        tune->setLimitValue(percentToSlider(percent));
 +    }
 +    updatePowerSliderLabels();
@@ -3600,17 +4098,65 @@ index 07f1fe85e..812cf0946 100644
 +
 +void TxPowerSection::setPowerLimitEnabled(bool enabled)
 +{
-+    if (auto* rf = qobject_cast<NereusSDR::LimitSlider*>(m_rfPowerSlider)) {
++    if (auto* rf = qobject_cast<PowerLimitSlider*>(m_rfPowerSlider)) {
 +        rf->setLimitEnabled(enabled);
 +    }
 +    updatePowerSliderLabels();
++}
++
++void TxPowerSection::setPowerLimits(int rfPower, int tune)
++{
++    if (m_rfPowerSlider) {
++        // Use Max rescales the slider to watts; the stored 0..100 limit
++        // survives as a percentage of that range, as the right-drag did.
++        m_rfPowerSlider->setLimitValue(percentToSlider(rfPower));
++    }
++    if (m_tunePwrSlider) {
++        m_tunePwrSlider->setLimitValue(percentToSlider(tune));
++    }
++}
++
++void TxPowerSection::contextMenuEvent(QContextMenuEvent* event)
++{
++    // A slider leaves the event to this row, so a grayed one answers too.
++    for (PowerLimitSlider* slider : {m_rfPowerSlider, m_tunePwrSlider}) {
++        if (slider && slider->isVisible()
++            && slider->rect().contains(slider->mapFromGlobal(event->globalPos()))) {
++            event->accept();
++            emit powerLimitMenuRequested(slider == m_tunePwrSlider, event->globalPos());
++            return;
++        }
++    }
++    QWidget::contextMenuEvent(event);
++}
++
++// ?? PowerLimitSlider ?????????????????????????????????????????????????????????
++
++QRect PowerLimitSlider::limitMarkRect() const
++{
++    if (!limitShown()) { return {}; }
++    QStyleOptionSlider option;
++    initStyleOption(&option);
++    const QRect groove = style()->subControlRect(QStyle::CC_Slider, &option,
++                                                 QStyle::SC_SliderGroove, this);
++    const QRect handle = style()->subControlRect(QStyle::CC_Slider, &option,
++                                                 QStyle::SC_SliderHandle, this);
++    // The mark is where the handle's middle stands at the limit.
++    const int along = QStyle::sliderPositionFromValue(minimum(), maximum(), limit(),
++                                                      qMax(0, groove.width() - handle.width()),
++                                                      option.upsideDown);
++    constexpr int kMarkWidthPx = 2;
++    return QRect(groove.left() + along + handle.width() / 2 - kMarkWidthPx / 2, 0,
++                 kMarkWidthPx, height());
 +}
 +
 +int TxPowerSection::sliderToPercent(int sliderValue) const
 +{
 +    if (m_paMaxWatts <= 0) { return sliderValue; }
 +    return qBound(0, qRound(sliderValue * 100.0 / m_paMaxWatts), 100);
-+}int TxPowerSection::percentToSlider(int percent) const
++}
++
++int TxPowerSection::percentToSlider(int percent) const
 +{
 +    if (m_paMaxWatts <= 0) { return percent; }
 +    return qBound(0, qRound(percent * m_paMaxWatts / 100.0), m_paMaxWatts);
@@ -3625,7 +4171,7 @@ index 07f1fe85e..812cf0946 100644
 +    // The row shows the limited reading while the thumb is past the limit,
 +    // and that limited drive is what actually reaches the PA.
 +    if (const auto* limit =
-+            qobject_cast<const NereusSDR::LimitSlider*>(m_rfPowerSlider)) {
++            qobject_cast<const PowerLimitSlider*>(m_rfPowerSlider)) {
 +        if (limit->limitEnabled()) {
 +            value = qMin(value, limit->limitValue());
 +        }
@@ -3640,7 +4186,7 @@ index 07f1fe85e..812cf0946 100644
 +    }
 +    int value = m_rfPowerSlider->value();
 +    if (const auto* limit =
-+            qobject_cast<const NereusSDR::LimitSlider*>(m_rfPowerSlider)) {
++            qobject_cast<const PowerLimitSlider*>(m_rfPowerSlider)) {
 +        if (limit->limitEnabled()) {
 +            value = qMin(value, limit->limitValue());
 +        }
@@ -3656,7 +4202,7 @@ index 07f1fe85e..812cf0946 100644
 +    }
 +    int value = m_rfPowerSlider->value();
 +    if (const auto* limit =
-+            qobject_cast<const NereusSDR::LimitSlider*>(m_rfPowerSlider)) {
++            qobject_cast<const PowerLimitSlider*>(m_rfPowerSlider)) {
 +        if (limit->limitEnabled()) {
 +            value = qMin(value, limit->limitValue());
 +        }
@@ -3691,21 +4237,21 @@ index 07f1fe85e..812cf0946 100644
  void TxPowerSection::updatePowerSliderLabels()
  {
      if (!m_rfPowerSlider || !m_tunePwrSlider
-@@ -361,12 +582,63 @@ void TxPowerSection::updatePowerSliderLabels()
+@@ -361,12 +637,51 @@ void TxPowerSection::updatePowerSliderLabels()
      const int        rfVal  = m_rfPowerSlider->value();
      const int        tunVal = m_tunePwrSlider->value();
  
-+    // Thetis UpdateDriveLabel/UpdateTuneLabel: once the thumb is past the
-+    // limit the label shows the LIMITED value in parentheses, not the
-+    // requested one. The thumb itself stays where it is.
-+    const auto* rfLimit =
-+        qobject_cast<const NereusSDR::LimitSlider*>(m_rfPowerSlider);
-+    const auto* tuneLimit =
-+        qobject_cast<const NereusSDR::LimitSlider*>(m_tunePwrSlider);
-+    const bool rfCapped = rfLimit && rfLimit->limitEnabled()
-+                          && rfVal > rfLimit->limitValue();
-+    const bool tuneCapped = tuneLimit && tuneLimit->limitEnabled()
-+                            && tunVal > tuneLimit->limitValue();
++    // Past its limit a slider sends the limit, and the number says so
++    // (Thetis UpdateDriveLabel/UpdateTuneLabel show ConstrainedValue). The
++    // thumb itself stays where it is.
++    const auto sentValue = [](const PowerLimitSlider* slider, int value) {
++        if (slider && slider->limitEnabled() && value > slider->limitValue()) {
++            return slider->limitValue();
++        }
++        return value;
++    };
++    const int rfSent = sentValue(m_rfPowerSlider, rfVal);
++    const int tuneSent = sentValue(m_tunePwrSlider, tunVal);
 +
 +    // While a limit drag is showing "Lim 40W", leave that cell alone: the
 +    // drag owns it until the release restores this reading.
@@ -3719,13 +4265,9 @@ index 07f1fe85e..812cf0946 100644
 +    if (m_paMaxWatts > 0) {
 +        // The sliders are already in watts for this band.
 +        apply(m_rfPowerValue, m_rfLimitLabelActive,
-+              rfCapped ? QStringLiteral("(%1W)").arg(rfLimit->limitValue())
-+                       : QString::number(rfVal) + QStringLiteral("W"),
-+              rfCapped ? 42 : 40);
++              QString::number(rfSent) + QStringLiteral("W"), 40);
 +        apply(m_tunePwrValue, m_tuneLimitLabelActive,
-+              tuneCapped ? QStringLiteral("(%1W)").arg(tuneLimit->limitValue())
-+                         : QString::number(tunVal) + QStringLiteral("W"),
-+              tuneCapped ? 42 : 40);
++              QString::number(tuneSent) + QStringLiteral("W"), 40);
 +        if (m_rfPowerMax) { m_rfPowerMax->setText(QString::number(m_paMaxWatts) + QStringLiteral("W")); }
 +        if (m_tunePwrMax) { m_tunePwrMax->setText(QString::number(m_paMaxWatts) + QStringLiteral("W")); }
 +        return;
@@ -3743,25 +4285,71 @@ index 07f1fe85e..812cf0946 100644
 +        return QString::number(value, 'f', decimals);
 +    };
 +    apply(m_rfPowerValue, m_rfLimitLabelActive,
-+          rfCapped
-+              ? QStringLiteral("(%1)").arg(
-+                    text(rfPowerShownFor(model, rfLimit->limitValue())))
-+              : text(rfPowerShownFor(model, rfVal)),
-+          rfCapped ? 42 : 22);
++          text(rfPowerShownFor(model, rfSent)), 22);
 +    apply(m_tunePwrValue, m_tuneLimitLabelActive,
-+          tuneCapped
-+              ? QStringLiteral("(%1)").arg(
-+                    text(tuneSliderShownFor(model, tuneLimit->limitValue())))
-+              : text(tuneSliderShownFor(model, tunVal)),
-+          tuneCapped ? 42 : 22);
++          text(tuneSliderShownFor(model, tuneSent)), 22);
  }
  
  } // namespace NereusSDR
 diff --git a/src/gui/applets/TxPowerSection.h b/src/gui/applets/TxPowerSection.h
-index 9964c047a..662f4741a 100644
+index 9964c047a..592be01d4 100644
 --- a/src/gui/applets/TxPowerSection.h
 +++ b/src/gui/applets/TxPowerSection.h
-@@ -146,6 +146,46 @@ public:
+@@ -89,15 +89,18 @@
+ //   NereusSDR is also GPLv3. Attribution follows GPLv3 §5 requirements.
+ 
+ #include <QMargins>
++#include <QSlider>
+ #include <QString>
+ #include <QWidget>
+ 
++#include "gui/widgets/LimitSlider.h"
++
+ #include "SectionParts.h"
+ 
+ #include "core/HpsdrModel.h"
+ 
+ class QLabel;
+-class QSlider;
++class QContextMenuEvent;
+ 
+ namespace NereusSDR {
+ 
+@@ -115,6 +118,21 @@ class MainPowerMeter;
+ // The section owns its widgets, the smoothed forward-power reading and the
+ // SKU the sliders were last rescaled for. The applet keeps the wiring to
+ // the model and to the radio.
++// A power slider with the limit mark the power rows and tests ask for.
++// It keeps the WD5Y LimitSlider interaction (right-drag sets the limit,
++// the red bar follows it), and adds the power-limit API (setLimit/limit/
++// limitMarkRect) used by the Core's per-band limits.
++class PowerLimitSlider : public LimitSlider
++{
++    Q_OBJECT
++public:
++    using LimitSlider::LimitSlider;
++    void setLimit(int limit) { setLimitValue(limit); }
++    int limit() const { return limitValue(); }
++    bool limitShown() const { return limitEnabled() && limit() < maximum(); }
++    QRect limitMarkRect() const;
++};
++
+ class TxPowerSection : public QWidget
+ {
+     Q_OBJECT
+@@ -128,9 +146,9 @@ public:
+ 
+     BarInstrument* fwdPowerGauge() const { return m_fwdPowerGauge; }
+     BarInstrument* swrGauge() const { return m_swrGauge; }
+-    QSlider* rfPowerSlider() const { return m_rfPowerSlider; }
++    PowerLimitSlider* rfPowerSlider() const { return m_rfPowerSlider; }
+     QLabel*  rfPowerLabel() const { return m_rfPowerValue; }
+-    QSlider* tunePowerSlider() const { return m_tunePwrSlider; }
++    PowerLimitSlider* tunePowerSlider() const { return m_tunePwrSlider; }
+     QLabel*  tunePowerLabel() const { return m_tunePwrValue; }
+ 
+     // Per-SKU scale for the forward-power gauge. The meter is the model's
+@@ -146,6 +164,56 @@ public:
      void rescalePowerSlidersForModel(HPSDRModel model);
      void updatePowerSliderLabels();
  
@@ -3786,6 +4374,10 @@ index 9964c047a..662f4741a 100644
 +    QLabel* rfPowerMaxLabel() const { return m_rfPowerMax; }
 +    QLabel* tunePowerMaxLabel() const { return m_tunePwrMax; }
 +
++    // The transmit band's limits, in 0..100 units (as stored per band):
++    // the red marks, and the most the numbers beside the sliders show.
++    void setPowerLimits(int rfPower, int tune);
++
 +    // Thetis PrettyTrackBar limits (Setup parity): right-drag inside each
 +    // trackbar sets its red limit bar. The values are percentages of the
 +    // slider's range, so they survive the Use Max watt rescale. RF and Tune
@@ -3802,13 +4394,19 @@ index 9964c047a..662f4741a 100644
 +    /// percentage of the slider's range).
 +    void rfPowerLimitChanged(int percent);
 +    void tunePowerLimitChanged(int percent);
++    // Right-click on the RF Power slider, or on the Tune slider (`tune`),
++    // grayed or not.
++    void powerLimitMenuRequested(bool tune, const QPoint& globalPos);
++
++protected:
++    void contextMenuEvent(QContextMenuEvent* event) override;
 +
 +public:
 +
      // The smoothed forward-power reading, so the applet can carry it across
      // a model swap without a jump.
      double smoothedForwardPowerW() const { return m_fwdPowerSmoothedW; }
-@@ -158,6 +198,9 @@ public:
+@@ -158,6 +226,9 @@ public:
  
  private:
      void buildUI(int rowSpacing, const MainPowerMeter* meter);
@@ -3818,12 +4416,16 @@ index 9964c047a..662f4741a 100644
      // The margins this section gives itself.  The applet's own rows
      // give none, because the applet's column already has them; a copy
      // in a container has no column of its own, so it gives itself the
-@@ -169,8 +212,18 @@ private:
+@@ -167,10 +238,20 @@ private:
+ 
+     BarInstrument* m_fwdPowerGauge = nullptr;
      BarInstrument* m_swrGauge = nullptr;
-     QSlider* m_rfPowerSlider = nullptr;
+-    QSlider* m_rfPowerSlider = nullptr;
++    PowerLimitSlider* m_rfPowerSlider = nullptr;
      QLabel*  m_rfPowerValue = nullptr;
+-    QSlider* m_tunePwrSlider = nullptr;
 +    QLabel*  m_rfPowerMax = nullptr;
-     QSlider* m_tunePwrSlider = nullptr;
++    PowerLimitSlider* m_tunePwrSlider = nullptr;
      QLabel*  m_tunePwrValue = nullptr;
 +    QLabel*  m_tunePwrMax = nullptr;
 +
@@ -4034,3 +4636,87 @@ index f66b8d48b..1e26d6332 100644
      StatusBadge* m_nbBadge{nullptr};
      StatusBadge* m_apfBadge{nullptr};
      StatusBadge* m_sqlBadge{nullptr};
+diff --git a/tests/tst_rxapplet_adc_ovl.cpp b/tests/tst_rxapplet_adc_ovl.cpp
+index 2d56d34a5..e9a819fb0 100644
+--- a/tests/tst_rxapplet_adc_ovl.cpp
++++ b/tests/tst_rxapplet_adc_ovl.cpp
+@@ -7,11 +7,10 @@
+ //   Dual-ADC boards (OrionMKII)     → 2 badges labeled "OVL₀" / "OVL₁".
+ //   Gate: BoardCapabilities::p2PreampPerAdc (added Task 6).
+ //
+-// Part B — RX1 preamp byte 1403 bit 1:
+-//   P2RadioConnection::setRx1Preamp(true)  → buf[1403] & 0x02 != 0.
+-//   P2RadioConnection::setRx1Preamp(false) → buf[1403] & 0x02 == 0.
+-//   Default (m_rx[1].preamp=0) must leave bit 1 clear — regression-freeze
+-//   gate from Task 7 must still PASS.
++// Part B — the P2 preamp bits of byte 1403 on a two-ADC board:
++//   setRx2Preamp(true) sends bit 1 and nothing else (RX2's input).
++//   setPreamp(true)    sends bit 0 and nothing else (RX1's input).
++//   Default (both off) leaves the byte clear.
+ 
+ #include <QtTest/QtTest>
+ #include <QApplication>
+@@ -65,45 +64,43 @@ private slots:
+         QCOMPARE(applet.visibleOvlBadgeCountForTest(), 2);
+     }
+ 
+-    // ── Part B: RX1 preamp wires to byte 1403 bit 1 ──────────────────────
++    // ── Part B: byte 1403, bit 1 for RX2 and bit 0 for RX1 ───────────────
+ 
+-    // setRx1Preamp(true) → byte 1403 bit 1 set.
+-    void orionmkii_setRx1Preamp_true_writes_byte_1403_bit1()
++    void orionmkii_setRx2Preamp_writes_byte_1403_bit1_alone()
+     {
+         P2RadioConnection conn(nullptr);
+         conn.setBoardForTest(HPSDRHW::OrionMKII);
+-        conn.setRx1Preamp(true);
++        conn.setRx2Preamp(true);
+ 
+-        quint8 buf[1444] = {};
+-        conn.composeCmdHighPriorityForTest(buf);
+-        QVERIFY2((buf[1403] & 0x02) != 0,
+-                 "byte 1403 bit 1 must be set when RX1 preamp is enabled");
++        quint8 on[1444] = {};
++        conn.composeCmdHighPriorityForTest(on);
++        QCOMPARE(int(on[1403]), 0x02);
++
++        conn.setRx2Preamp(false);
++        quint8 off[1444] = {};
++        conn.composeCmdHighPriorityForTest(off);
++        QCOMPARE(int(off[1403]), 0x00);
+     }
+ 
+-    // setRx1Preamp(false) → byte 1403 bit 1 clear.
+-    void orionmkii_setRx1Preamp_false_clears_byte_1403_bit1()
++    void orionmkii_setPreamp_writes_byte_1403_bit0_alone()
+     {
+         P2RadioConnection conn(nullptr);
+         conn.setBoardForTest(HPSDRHW::OrionMKII);
+-        conn.setRx1Preamp(false);
++        conn.setPreamp(true);
+ 
+-        quint8 buf[1444] = {};
+-        conn.composeCmdHighPriorityForTest(buf);
+-        QCOMPARE(int(buf[1403]) & 0x02, 0);
++        quint8 on[1444] = {};
++        conn.composeCmdHighPriorityForTest(on);
++        QCOMPARE(int(on[1403]), 0x01);
+     }
+ 
+-    // Default state (m_rx[1].preamp=0) must leave bit 1 clear.
+-    // This confirms the regression-freeze baseline is preserved — no drift
+-    // from the Task 7 byte-for-byte freeze.
+-    void default_rx1Preamp_is_false_byte_1403_bit1_clear()
++    void default_preamps_are_off_byte_1403_clear()
+     {
+         P2RadioConnection conn(nullptr);
+         conn.setBoardForTest(HPSDRHW::OrionMKII);
+-        // No setRx1Preamp() call — default state.
+ 
+         quint8 buf[1444] = {};
+         conn.composeCmdHighPriorityForTest(buf);
+-        QCOMPARE(int(buf[1403]) & 0x02, 0);
++        QCOMPARE(int(buf[1403]), 0x00);
+     }
+ };
+ 
