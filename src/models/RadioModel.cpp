@@ -38522,7 +38522,7 @@ QString RadioModel::connectionUptimeText() const
 {
     const std::optional<qint64> ageMs = connectionAgeMs();
     if (!ageMs) {
-        return QStringLiteral("â€“");
+        return QString(QChar(0x2013));
     }
     const qint64 elapsedSec = *ageMs / 1000;
     const qint64 h  = elapsedSec / 3600;

@@ -9354,6 +9354,24 @@
                     "kind": "enum",
                     "name": "anfPosition",
                     "ordinal": 174
+                },
+                {
+                    "direction": "bidirectional",
+                    "kind": "i64",
+                    "name": "apfType",
+                    "ordinal": 175
+                },
+                {
+                    "direction": "bidirectional",
+                    "kind": "i64",
+                    "name": "apfBandwidthHz",
+                    "ordinal": 176
+                },
+                {
+                    "direction": "bidirectional",
+                    "kind": "i64",
+                    "name": "apfGain",
+                    "ordinal": 177
                 }
             ]
         },
@@ -10691,19 +10709,19 @@
                     "direction": "outbound",
                     "kind": "utf8",
                     "name": "cwQskUnavailableReason",
-                    "ordinal": 119
-                },
-                {
-                    "direction": "outbound",
-                    "kind": "utf8",
-                    "name": "limitPowerByBandJson",
                     "ordinal": 120
                 },
                 {
                     "direction": "outbound",
                     "kind": "utf8",
-                    "name": "limitTunePowerByBandJson",
+                    "name": "limitPowerByBandJson",
                     "ordinal": 121
+                },
+                {
+                    "direction": "outbound",
+                    "kind": "utf8",
+                    "name": "limitTunePowerByBandJson",
+                    "ordinal": 122
                 }
             ]
         },

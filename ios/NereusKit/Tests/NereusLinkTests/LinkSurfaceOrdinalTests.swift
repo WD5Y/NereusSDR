@@ -57,7 +57,7 @@ import Testing
 
     @Test func newestCapabilitiesSitWhereTheSurfacePinsThem() throws {
         let capabilities = try #require(try Self.surface()["capabilities"] as? [[String: Any]])
-        #expect(capabilities.count == 132)
+        #expect(capabilities.count == 135)
         #expect(capabilities[69]["value"] == nil, "The loopback capture cannot advertise a live TX watch value")
         // The merged b44d638 surface inserts diversityControlVersion after
         // diversityPatternVersion. Capture b20ad1186 also includes the existing
@@ -162,10 +162,10 @@ import Testing
         #expect((capabilities[124]["value"] as? NSNumber)?.intValue == 1)
         #expect((capabilities[125]["value"] as? NSNumber)?.intValue == 1)
         #expect(capabilities[126]["value"] as? Bool == true)
-        for index in 127...132 {
+        for index in 127...133 {
             #expect((capabilities[index]["value"] as? NSNumber)?.intValue == 1)
         }
-        #expect(Set(capabilities.compactMap { $0["name"] as? String }).count == 133)
+        #expect(Set(capabilities.compactMap { $0["name"] as? String }).count == 135)
         for entry in expected {
             try #require(capabilities.count > entry.index)
             #expect(capabilities[entry.index]["name"] as? String == entry.name, "\(entry.name)")

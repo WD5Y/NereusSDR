@@ -2626,10 +2626,33 @@ bool SetupDescription::validatePaV13Control(const QJsonObject& control)
     return row != paV13Controls().constEnd() && control == *row;
 }
 
+namespace {
+QJsonValue withoutAvailability(const QJsonValue& value)
+{
+    if (value.isObject()) {
+        QJsonObject object = value.toObject();
+        object.remove(QStringLiteral("availability"));
+        for (auto it = object.begin(); it != object.end(); ++it) {
+            it.value() = withoutAvailability(it.value());
+        }
+        return object;
+    }
+    if (value.isArray()) {
+        QJsonArray array;
+        for (const QJsonValue& item : value.toArray()) {
+            array.append(withoutAvailability(item));
+        }
+        return array;
+    }
+    return value;
+}
+} // namespace
+
 bool SetupDescription::validatePaV14Control(const QJsonObject& control)
 {
     const auto row = paV14Controls().constFind(control.value(QStringLiteral("id")).toString());
-    return row != paV14Controls().constEnd() && control == *row;
+    return row != paV14Controls().constEnd()
+        && withoutAvailability(control).toObject() == withoutAvailability(*row).toObject();
 }
 
 bool SetupDescription::validateTransmitV13Control(const QJsonObject& control)
@@ -3594,8 +3617,9 @@ QString SetupDescription::fitCategoryForVersion(const QString& description, int 
             const QString id = control.value(QStringLiteral("id")).toString();
             const auto closed = paV14Controls().constFind(id);
             if (closed == paV14Controls().constEnd()) { return control; }
-            // Before version 20 a peer keeps the closed version 14 rows.
-            if (version < 20) { return *closed; }
+            // Before version 20 a peer keeps the closed version 14 rows
+            // without the availability later versions add to columns.
+            if (version < 20) { return withoutAvailability(*closed).toObject(); }
             if (id != QLatin1String("pa.gain.table")) { return control; }
             QJsonArray rows = control.value(QStringLiteral("rows")).toArray();
             for (int i = 0; i < rows.size(); ++i) {

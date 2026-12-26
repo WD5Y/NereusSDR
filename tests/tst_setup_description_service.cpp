@@ -1522,7 +1522,21 @@ private slots:
         service.setPaOnAirState(false, -1);
         QCOMPARE(paSpy.count(), 2);
         for (const QJsonValue& raw : gainRows(service.pa(), 20, false)) {
-            QVERIFY(!QJsonDocument(raw.toObject()).toJson().contains("availability"));
+            const QJsonObject control = raw.toObject();
+            QVERIFY(!control.contains("availability"));
+            if (control.value("kind") == QJsonValue("table")) {
+                for (const QJsonValue& column : control.value("columns").toArray()) {
+                    const QJsonObject c = column.toObject();
+                    if (c.value("id") == QJsonValue("maxPower") || c.value("id") == QJsonValue("useMax")) {
+                        QCOMPARE(c.value("availability").toObject().value("enabled"), QJsonValue(false));
+                    } else {
+                        QVERIFY(!c.contains("availability"));
+                    }
+                }
+                for (const QJsonValue& band : control.value("rows").toArray()) {
+                    QVERIFY(!band.toObject().contains("availability"));
+                }
+            }
         }
         const quint32 offRevision = service.revision();
         service.noteTransmitHolderChanged();

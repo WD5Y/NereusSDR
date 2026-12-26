@@ -140,7 +140,7 @@ import Testing
         // Diversity v2 adds automatic nulling and keeps the v1 target command.
         // The PA gain calibration adds its start and answers, the WaveNode
         // meter adds waveNode.meter, and the HF-Auto buttons add hfAuto.control.
-        #expect(commands.count == 250)
+        #expect(commands.count == 251)
         #expect(Set(commands.compactMap { $0["verb"] as? String }).count == commands.count)
         let expected: [(verb: String, capability: String, version: Int, names: [String], kinds: [String])] = [
             ("diversity.setAutoNull", "diversityControlVersion", 2,

@@ -2239,7 +2239,13 @@ void ContainerWidget::leaveEvent(QEvent* event)
 bool ContainerWidget::eventFilter(QObject* watched, QEvent* event)
 {
     // Workspace preview: Escape cancels a drag or an edge drag; nothing of
-    // it is kept.
+    // it is kept. While one runs Escape is claimed, so no window-wide key
+    // takes it first (KeyboardRouter asks with ShortcutOverride).
+    if (m_groupHeader && (m_edgePressed || m_dragging) && event->type() == QEvent::ShortcutOverride
+        && static_cast<QKeyEvent*>(event)->key() == Qt::Key_Escape) {
+        event->accept();
+        return true;
+    }
     if (m_groupHeader && (m_edgePressed || m_dragging) && event->type() == QEvent::KeyPress
         && static_cast<QKeyEvent*>(event)->key() == Qt::Key_Escape) {
         if (m_edgePressed) {

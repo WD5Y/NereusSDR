@@ -103,9 +103,9 @@ import Testing
         #expect(store.objects(ofClass: "RadioModel").map(\.key) == ["radio"])
         // This negotiated snapshot includes both CW model availability flags
         // and WD5Y's two extra slice properties (Auto AGC floor calibration
-        // and measured NNR DSP load), and the CW peak filter's type, bandwidth
-        // and gain.
-        #expect(store.propertyNames(ofClass: "SliceModel")?.count == 164)
+        // and measured NNR DSP load). Feature-gated ANF and APF properties are
+        // not sent to a client that does not declare those features.
+        #expect(store.propertyNames(ofClass: "SliceModel")?.count == 161)
 
         // Enum values are numbers, as the Core sent them.
         let slice = try #require(store.object("slice:0"))
