@@ -20,6 +20,29 @@ The Thetis work is older still, starting 2023-01-14.
 
 ---
 
+## 2026.12.26-wd5y (PureSignal Auto-tune reliability update)
+
+- Maintenance release on the stable **2026.12.24-wd5y** baseline; keeps the
+  old WD5Y PA Gain page, all PA profiles/settings and every WD5Y overlay
+  feature intact. The published `wd5y-2026.12.25`, `wd5y-2026.12.24`,
+  `wd5y-2026.12.21` and earlier tags, branches, releases and artifacts remain
+  unchanged. See `RELEASE-2026.12.26-wd5y.md`.
+- **PureSignal Auto-tune IMD3 fix:** requires a fresh calibration count for
+  every candidate and for the winning recalibration, ignores stale
+  corrections-applied state from the previous candidate, and restores the
+  baseline tuning and operator calibration mode on timeout, cancel, gate loss
+  or failure instead of leaving the engine uncorrected. This resolves the
+  post-Auto-tune `state=0 corrApplied=0` / -27 dBc failure seen on the
+  2026.12.24 build.
+- **Adjusted-item highlight and save:** after completion the status names the
+  adjusted tuning item(s), the matching PureSignal controls are highlighted
+  yellow, and a **Save tuning** button writes/flushes the per-radio tuning
+  settings immediately. Restoring defaults clears the highlight.
+- Version, title, MSI (`1.12.26.1`), portable ZIP, docs and overlay patch
+  series move to `2026.12.26-wd5y`. Attribution remains with Warren Pratt
+  (NR0V)/WDSP, Richard Samphire (MW0LGE)/Thetis, Yurij (EU2AV)/Anvelina Pro
+  3, J.J. Boyd (KG4VCF)/NereusSDR and contributors.
+
 ## 2026.12.24-wd5y (PureSignal 3.0 fine-tuning and Auto-tune IMD3)
 
 - Builds on **2026.12.21-wd5y** (official WDSP 2.2.0 + complete WD5Y overlay)

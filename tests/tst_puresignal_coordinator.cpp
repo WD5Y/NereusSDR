@@ -84,6 +84,18 @@ void feedImd3AutoTuneCandidate(PureSignal& ps, int calibrationCount, double wors
         ps.reportImd3Measurement(true, worstImd3Dbc);
     }
 }
+
+// Winner recalibration must land as a fresh successful calibration with
+// corrections applied (info[5] advance + info[14] == 1), exactly like a
+// candidate but no collection follows after it.
+void completeImd3AutoTuneWinnerRecalibration(PureSignal& ps, int calibrationCount)
+{
+    int info[16] = {};
+    info[5] = calibrationCount;
+    info[7] = calibrationCount;
+    info[14] = 1;
+    ps.processNewInfo(info);
+}
 } // namespace
 
 class TstPureSignalCoordinator : public QObject {
@@ -2191,13 +2203,16 @@ private slots:
                 QCOMPARE(ps.imd3AutoTuneCandidateIndex(), index + 1);
             }
         }
-        QVERIFY(!ps.isImd3AutoTuneRunning());
+        QVERIFY(ps.isImd3AutoTuneRunning());
         QCOMPARE(ps.imd3AutoTuneCandidateIndex(), 8);
         QCOMPARE(ps.imd3AutoTuneCandidateName(), QStringLiteral("DCB on"));
         QCOMPARE(ps.imd3AutoTuneBestImd3Dbc(), 72.0);
-        QVERIFY(ps.imd3AutoTuneStatus().contains(QStringLiteral("complete")));
+        // The sweep is applied, but completion waits for the winner's fresh
+        // recalibration (old correction state must not count as completion).
+        QVERIFY(ps.imd3AutoTuneStatus().contains(QStringLiteral("sweep finished")));
         QVERIFY(ps.imd3AutoTuneStatus().contains(QStringLiteral("DCB on")));
         QVERIFY(ps.imd3AutoTuneStatus().contains(QStringLiteral("Recalibrating")));
+        QVERIFY(ps.imd3AutoTuneAdjustedSettings().isEmpty());
 
         // Best candidate is persisted and every other tuning value is baseline.
         const auto winner = settings->values();
@@ -2215,6 +2230,16 @@ private slots:
         // Auto-Cal preference is preserved; the tuner does not turn it off.
         QCOMPARE(winner.autoCalEnabled, true);
         QVERIFY(settings->autoCalEnabled());
+
+        // A fresh successful winner calibration completes the run and returns
+        // to the operator's Auto-Cal mode with the adjusted item recorded.
+        completeImd3AutoTuneWinnerRecalibration(ps, calibrationCount++);
+        QVERIFY(!ps.isImd3AutoTuneRunning());
+        QVERIFY(ps.imd3AutoTuneStatus().contains(QStringLiteral("complete")));
+        QVERIFY(ps.imd3AutoTuneStatus().contains(QStringLiteral("DCB low-level anchor")));
+        QCOMPARE(ps.imd3AutoTuneAdjustedSettings(),
+                 QStringList{QStringLiteral("dcbEnabled")});
+        QCOMPARE(settings->autoCalEnabled(), true);
 
         // The sweep is consumed: later valid frames do not restart it until a
         // new two-tone test or an explicit Manual->Auto toggle re-arms.
@@ -2242,11 +2267,15 @@ private slots:
             const double value = index == 0 ? 60.00 : (index == 9 ? 60.05 : 58.0);
             feedImd3AutoTuneCandidate(ps, calibrationCount++, value);
         }
+        QVERIFY(ps.isImd3AutoTuneRunning());
+        QCOMPARE(ps.imd3AutoTuneCandidateIndex(), 0);
+        completeImd3AutoTuneWinnerRecalibration(ps, calibrationCount++);
         QVERIFY(!ps.isImd3AutoTuneRunning());
         QCOMPARE(ps.imd3AutoTuneCandidateIndex(), 0);
         QCOMPARE(ps.imd3AutoTuneCandidateName(), QStringLiteral("Baseline"));
         QVERIFY(ps.imd3AutoTuneStatus().contains(QStringLiteral("complete")));
         QVERIFY(ps.imd3AutoTuneStatus().contains(QStringLiteral("Baseline")));
+        QVERIFY(ps.imd3AutoTuneAdjustedSettings().isEmpty());
         const auto after = settings->values();
         QCOMPARE(after.stabilize, baseline.stabilize);
         QCOMPARE(after.emaAlpha, baseline.emaAlpha);
@@ -2335,6 +2364,152 @@ private slots:
         QCOMPARE(after.emaAlpha, baseline.emaAlpha);
         QCOMPARE(after.tintIndex, baseline.tintIndex);
         QCOMPARE(after.dcbEnabled, baseline.dcbEnabled);
+        ps.clearImd3AutoTuneTestOverrides();
+    }
+
+    void imd3AutoTune_ignoresStaleCorrectionsAppliedWhileAwaitingFreshCalibration()
+    {
+        TxChannel tx(kTxChannelId);
+        PureSignal ps(nullptr, &tx, nullptr, nullptr, nullptr, nullptr);
+        ps.setTimersEnabled(false);
+        PureSignalSettings* settings = ps.settings();
+        settings->setImd3AutoTuneEnabled(true);
+        ps.setImd3AutoTuneConditionsForTest(true, true);
+        ps.setImd3AutoTuneNowForTest(1000);
+
+        ps.reportImd3Measurement(true, 50.0);
+        QVERIFY(ps.isImd3AutoTuneRunning());
+        QCOMPARE(ps.imd3AutoTuneCandidateIndex(), 0);
+
+        // Two ticks with the previous correction state still applied but no
+        // fresh successful calibration count: the old code treated the first
+        // SingleCalibrate tick as success and aborted the candidate reset.
+        int stale[16] = {};
+        stale[4] = 45;
+        stale[5] = 0;
+        stale[7] = 0;
+        stale[14] = 1;
+        stale[15] = 8;  // LSTAYON
+        ps.processNewInfo(stale);   // TurnOnSingleCalibrate -> SingleCalibrate
+        ps.processNewInfo(stale);   // SingleCalibrate sees stale corrApplied
+        QVERIFY(ps.isImd3AutoTuneRunning());
+        QCOMPARE(ps.imd3AutoTuneCandidateIndex(), 0);
+        QVERIFY(ps.imd3AutoTuneStatus().contains(QStringLiteral("calibrating")));
+
+        // Valid frames while still awaiting fresh calibration are ignored.
+        const int frames = PureSignal::kImd3AutoTuneSettleFrames
+            + PureSignal::kImd3AutoTuneSamples;
+        for (int i = 0; i < frames; ++i) {
+            ps.reportImd3Measurement(true, 99.0);
+        }
+        QVERIFY(ps.isImd3AutoTuneRunning());
+        QCOMPARE(ps.imd3AutoTuneCandidateIndex(), 0);
+
+        // A fresh success lets the baseline candidate collect and advance.
+        int fresh[16] = {};
+        fresh[4] = 45;
+        fresh[5] = 1;
+        fresh[7] = 1;
+        fresh[14] = 1;
+        fresh[15] = 8;
+        ps.processNewInfo(fresh);
+        QVERIFY(ps.isImd3AutoTuneRunning());
+        QCOMPARE(ps.imd3AutoTuneCandidateIndex(), 0);
+        for (int i = 0; i < frames; ++i) {
+            ps.reportImd3Measurement(true, 60.0);
+        }
+        QVERIFY(ps.isImd3AutoTuneRunning());
+        QCOMPARE(ps.imd3AutoTuneCandidateIndex(), 1);
+        ps.clearImd3AutoTuneTestOverrides();
+    }
+
+    void imd3AutoTune_winnerRecalibrationTimeoutRestoresBaselineAndResumesAutoCal()
+    {
+        TxChannel tx(kTxChannelId);
+        PureSignal ps(nullptr, &tx, nullptr, nullptr, nullptr, nullptr);
+        ps.setTimersEnabled(false);
+        PureSignalSettings* settings = ps.settings();
+        settings->setAutoCalEnabled(true);
+        const auto baseline = settings->values();
+        settings->setImd3AutoTuneEnabled(true);
+        ps.setImd3AutoTuneConditionsForTest(true, true);
+        ps.setImd3AutoTuneNowForTest(1000);
+
+        ps.reportImd3Measurement(true, 50.0);
+        int calibrationCount = 1;
+        for (int index = 0; index < PureSignal::kImd3AutoTuneCandidateCount; ++index) {
+            const double value = index == 0 ? 60.0 : (index == 8 ? 72.0 : 62.0);
+            feedImd3AutoTuneCandidate(ps, calibrationCount++, value);
+        }
+        QVERIFY(ps.isImd3AutoTuneRunning());
+        QCOMPARE(ps.imd3AutoTuneCandidateIndex(), 8);
+        QCOMPARE(settings->dcbEnabled(), true);
+        QVERIFY(ps.imd3AutoTuneAdjustedSettings().isEmpty());
+
+        // Stale corrApplied=1 without a fresh successful count must not end
+        // the winner recalibration.
+        int stale[16] = {};
+        stale[4] = 45;
+        stale[14] = 1;
+        stale[15] = 8;
+        ps.processNewInfo(stale);
+        ps.processNewInfo(stale);
+        QVERIFY(ps.isImd3AutoTuneRunning());
+        QVERIFY(ps.imd3AutoTuneStatus().contains(QStringLiteral("Recalibrating")));
+        QVERIFY(ps.imd3AutoTuneAdjustedSettings().isEmpty());
+
+        // No fresh winner calibration before the bounded deadline: fail over
+        // to baseline tuning and resume the operator's Auto-Cal mode.
+        ps.setImd3AutoTuneNowForTest(
+            1000 + PureSignal::kImd3AutoTuneCalibrationTimeoutMs + 1);
+        ps.pollTimerTick();
+        QVERIFY(!ps.isImd3AutoTuneRunning());
+        QCOMPARE(settings->dcbEnabled(), baseline.dcbEnabled);
+        QVERIFY(settings->autoCalEnabled());
+        QVERIFY(ps.imd3AutoTuneAdjustedSettings().isEmpty());
+        QVERIFY(ps.imd3AutoTuneStatus().contains(QStringLiteral("winner recalibration timed out")));
+
+        QSignalSpy psEnabled(&ps, &PureSignal::psEnabledChanged);
+        int info[16] = {};
+        ps.processNewInfo(info);
+        QVERIFY(ps.isPsEnabled());
+        if (!psEnabled.isEmpty()) {
+            QCOMPARE(psEnabled.last().at(0).toBool(), true);
+        }
+        ps.clearImd3AutoTuneTestOverrides();
+    }
+
+    void imd3AutoTune_cancelDuringWinnerRecalibrationRestoresBaseline()
+    {
+        TxChannel tx(kTxChannelId);
+        PureSignal ps(nullptr, &tx, nullptr, nullptr, nullptr, nullptr);
+        ps.setTimersEnabled(false);
+        PureSignalSettings* settings = ps.settings();
+        settings->setAutoCalEnabled(true);
+        const auto baseline = settings->values();
+        settings->setImd3AutoTuneEnabled(true);
+        ps.setImd3AutoTuneConditionsForTest(true, true);
+        ps.setImd3AutoTuneNowForTest(1000);
+
+        ps.reportImd3Measurement(true, 50.0);
+        int calibrationCount = 1;
+        for (int index = 0; index < PureSignal::kImd3AutoTuneCandidateCount; ++index) {
+            const double value = index == 0 ? 60.0 : (index == 8 ? 72.0 : 62.0);
+            feedImd3AutoTuneCandidate(ps, calibrationCount++, value);
+        }
+        QVERIFY(ps.isImd3AutoTuneRunning());
+        QCOMPARE(settings->dcbEnabled(), true);
+
+        settings->setImd3AutoTuneEnabled(false);
+        QVERIFY(!ps.isImd3AutoTuneRunning());
+        QCOMPARE(settings->dcbEnabled(), baseline.dcbEnabled);
+        QVERIFY(settings->autoCalEnabled());
+        QVERIFY(ps.imd3AutoTuneAdjustedSettings().isEmpty());
+        QVERIFY(ps.imd3AutoTuneStatus().contains(QStringLiteral("Manual")));
+
+        int info[16] = {};
+        ps.processNewInfo(info);
+        QVERIFY(ps.isPsEnabled());
         ps.clearImd3AutoTuneTestOverrides();
     }
 

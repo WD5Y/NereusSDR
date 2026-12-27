@@ -1,5 +1,29 @@
 # Changelog
 
+## [2026.12.26] - 2026-12-26
+
+### WD5Y overlay
+
+- **2026.12.26-wd5y: PureSignal Auto-tune IMD3 reliability update.** Maintenance
+  release on the stable `wd5y/2026.12.24` baseline (branch
+  `wd5y/2026.12.26`), retaining the old WD5Y PA Gain page, every PA/radio
+  setting and all WD5Y overlay features; published 2026.12.25/12.24/12.21 and
+  earlier tags, branches, releases and artifacts stay intact. Fixes the
+  post-sweep calibration race that could leave PureSignal at
+  `state=0 corrApplied=0` (about -27 dBc): candidate collection and winner
+  completion now require fresh successful-calibration counts, stale
+  corrections-applied state is ignored, and timeout/cancel/failure restores
+  baseline tuning and resumes the operator's Auto-Cal/Manual calibration
+  state. The PureSignal window now lists adjusted Auto-tune items, highlights
+  their controls yellow, and adds a Save tuning button that flushes per-radio
+  tuning settings immediately; restoring defaults clears the highlight.
+  Regression tests cover stale-state rejection, winner recalibration
+  timeout/cancel recovery, Auto-Cal resume, highlight and save behavior.
+  Attribution retained: Warren Pratt (NR0V)/WDSP, Richard Samphire
+  (MW0LGE)/Thetis, Yurij (EU2AV)/Anvelina Pro 3, J.J. Boyd (KG4VCF)/NereusSDR
+  and contributors. Version/title `2026.12.26-wd5y`, MSI `1.12.26.1`; release
+  note `RELEASE-2026.12.26-wd5y.md`.
+
 ## [2026.12.24] - 2026-12-24
 
 ### WD5Y overlay

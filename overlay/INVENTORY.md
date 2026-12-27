@@ -1,12 +1,13 @@
-# WD5Y Nereus overlay inventory — day one to 2026.12.24
+# WD5Y Nereus overlay — day one to 2026.12.26
 
 This is the human-readable inventory of every WD5Y addition carried by the
-2026.12.24 WD5Y Nereus overlay (the 2026.12.21 tree with official WDSP 2.2.0,
-version 220, compatible improvements from J.J. Boyd's reviewed upstream
-branches, PureSignal 3.0 fine-tuning and manual/auto Auto-tune IMD3). It
-carries every item from the 2026.12.13 overlay plus the 2026.12.14,
-2026.12.17, 2026.12.19, 2026.12.20, 2026.12.21 and 2026.12.24 additions
-listed below.
+2026.12.26 WD5Y Nereus overlay (the stable 2026.12.24-wd5y tree with official
+WDSP 2.2.0, version 220, PureSignal 3.0 fine-tuning, manual/auto Auto-tune
+IMD3, and the 2026.12.26 Auto-tune reliability fix, adjusted-item highlight
+and Save tuning action). It carries every item from the 2026.12.13 overlay
+plus the 2026.12.14, 2026.12.17, 2026.12.19, 2026.12.20, 2026.12.21, 2026.12.24
+and 2026.12.26 additions listed below. The 2026.12.25 upstream/phone-branch
+integration is not part of this maintenance tree.
 
 
 ## Eras and dates
@@ -23,6 +24,18 @@ history. This inventory is the feature map used by the overlay.
 
 ## Release timeline
 
+- **2026.12.26-wd5y - PureSignal Auto-tune reliability update.** Maintenance
+  release on the stable 2026.12.24-wd5y baseline (not 2026.12.25), preserving
+  the old WD5Y PA Gain page, PA profiles/settings and all WD5Y overlay
+  features. Fixes post-sweep `state=0 corrApplied=0` by requiring fresh
+  successful calibration for each candidate and the winning recalibration,
+  ignoring stale corrections-applied state, and restoring baseline tuning and
+  operator calibration mode on timeout/cancel/failure. Adds adjusted-item
+  status/yellow highlight and a Save tuning action; clears highlight on
+  defaults restore. Regression tests cover stale state, winner recalibration
+  timeout/cancel recovery, Auto-Cal resume, highlight and save. Version/title
+  `2026.12.26-wd5y`, MSI `1.12.26.1`; release note
+  `RELEASE-2026.12.26-wd5y.md`; overlay groups `0001`, `0009`, `0012`, `0015`.
 - **2026.12.24-wd5y - PureSignal 3.0 fine-tuning and optional manual/auto
   Auto-tune IMD3.** Builds on 2026.12.21-wd5y and keeps published
   `wd5y-2026.12.21`, `wd5y-2026.12.20` and earlier releases/tags intact.

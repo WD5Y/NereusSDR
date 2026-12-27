@@ -1,12 +1,17 @@
-# WD5Y Nereus overlay — 2026.12.24
+# WD5Y Nereus overlay — 2026.12.26
 
 This folder is the complete **WD5Y Nereus overlay**: the WD5Y delta organised
 as an ordered patch series against a clean upstream NereusSDR checkout. It is
-the WD5Y 2026.12.24 tree (the 2026.12.21 tree with official WDSP 2.2.0,
-release 2026-12-15, version 220, the complete WD5Y overlay, PureSignal 3.0
-fine-tuning and optional manual/auto Auto-tune IMD3), split into feature
-groups so it can be replayed onto a future upstream pull. See `GROUPS.md`, `INVENTORY.md` and
-`UPSTREAM-PR.md`.
+the WD5Y 2026.12.26 tree: the stable 2026.12.24-wd5y baseline (official WDSP
+2.2.0, release 2026-12-15, version 220, the complete WD5Y overlay, PureSignal
+3.0 fine-tuning and optional manual/auto Auto-tune IMD3) plus only the
+2026-12-26 PureSignal updates (Auto-tune reliability fix, adjusted-item yellow
+highlight, Save tuning and Manual / Auto test steps button). The 2026.12.25
+upstream/phone-branch integration is intentionally not included, so the old
+WD5Y PA Gain page and all installed settings remain unchanged. This is the
+new stable WD5Y base for future updates. See `RELEASE-2026.12.26-wd5y.md`.
+Split into feature groups so it can be replayed onto a future upstream pull.
+See `GROUPS.md`, `INVENTORY.md` and `UPSTREAM-PR.md`.
 
 ## Terms
 
@@ -28,7 +33,8 @@ groups so it can be replayed onto a future upstream pull. See `GROUPS.md`, `INVE
 | Upstream merged in 2026.12.19 (upstream 2026.12.2) | `main` `49005f8ae` (RADE Auto/FreeDV RADE 2.5 refresh, Roundtable chat read/clear, dock Fit to dock/tabbed applets, Blank Canvas placement fixes, Andromeda/TCI fixes) |
 | WD5Y source | `wd5y/2026.12.14` (`2d3556d01`) + 2026.12.17 merges + 2026.12.19 upstream merge + 2026-12-18 PA reading smoothing + 2026-12-19 text/box items |
 | Re-versioned tree | `wd5y/2026.12.20` (`2026.12.20-wd5y`) |
-| Current tree (2026.12.24) | `wd5y/2026.12.24` (`2026.12.24-wd5y`): PureSignal 3.0 fine-tuning and manual/auto Auto-tune IMD3 on top of 2026.12.21; keeps `wd5y-2026.12.21`, `wd5y-2026.12.20` and earlier tags/releases intact |
+| Current tree (2026.12.26) | `wd5y/2026.12.26` (`2026.12.26-wd5y`): maintenance update on the stable 2026.12.24-wd5y baseline (PureSignal Auto-tune fresh-calibration/recovery fix, yellow adjusted-item highlight, Save tuning action); keeps old WD5Y PA Gain page, `wd5y-2026.12.25`, `wd5y-2026.12.24`, `wd5y-2026.12.21`, `wd5y-2026.12.20` and earlier tags/releases intact |
+| Published tree (2026.12.24) | `wd5y/2026.12.24` (`2026.12.24-wd5y`): PureSignal 3.0 fine-tuning and manual/auto Auto-tune IMD3 on top of 2026.12.21; published tag/branch/release kept intact |
 | WDSP upgraded in 2026.12.20 | Official WDSP 2.2.0 (release 2026-12-15, version 220) with the retained Nereus/WD5Y extensions; 2026.12.21 integrates the remaining PR #916 WDSP 2.2.0 product features and verification |
 | Post-2026.12.20 WD5Y overlay addition | **Signal / Max Bin** fifth S-meter mode (linear, peak-responding in-filter channel-power + Max Bin hybrid, true -73 dBm S9 reference, S9 = -73 dBm), carried by overlay groups `0001`, `0008`, `0009`, `0010`, `0012`, `0015` |
 | Post-2026.12.21 WD5Y overlay addition | **PureSignal 3.0 fine-tuning (WDSP 2.2.0 optional calcc controls)** plus the Anvelina Pro 3 feedback-target offset, carried by overlay groups `0007`, `0009`, `0012`, `0013`, `0014`, `0015` |

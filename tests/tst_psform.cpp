@@ -214,6 +214,8 @@ private slots:
         QVERIFY(form.findChild<QComboBox*>(QStringLiteral("comboPSTint")));
         QVERIFY(form.findChild<QSpinBox*>(QStringLiteral("udPSFBTargetOffset")));
         QVERIFY(form.findChild<QPushButton*>(QStringLiteral("btnPSResetTuning")));
+        QVERIFY(form.findChild<QPushButton*>(QStringLiteral("btnPSSaveTuning")));
+        QVERIFY(form.findChild<QPushButton*>(QStringLiteral("btnPSAutoTuneSteps")));
         QVERIFY(form.findChild<QCheckBox*>(QStringLiteral("chkPSImd3AutoTune")));
         QVERIFY(form.findChild<QLabel*>(QStringLiteral("lblPSImd3AutoTuneStatus")));
         QVERIFY(!form.findChild<QObject*>(QStringLiteral("chkPSMap")));
@@ -759,6 +761,75 @@ private slots:
         QCOMPARE(settings->dcbEnabled(), false);
         QVERIFY(stbl->isEnabled());
         QVERIFY(status->text().contains(QStringLiteral("Manual")));
+        ps.clearImd3AutoTuneTestOverrides();
+    }
+
+    void imd3AutoTuneHighlightsAdjustedTuningAndSaveButtonPersists()
+    {
+        TxChannel tx(kTxChannelId);
+        PureSignal ps(nullptr, &tx, nullptr, nullptr, nullptr, nullptr);
+        ps.setTimersEnabled(false);
+        ps.settings()->setRadioIdentity(QStringLiteral("00:11:22:33:44:55"));
+        PsForm form(nullptr, &ps);
+        PureSignalSettings* settings = ps.settings();
+        QVERIFY(settings);
+
+        auto* autoTune = form.findChild<QCheckBox*>(QStringLiteral("chkPSImd3AutoTune"));
+        auto* status = form.findChild<QLabel*>(QStringLiteral("lblPSImd3AutoTuneStatus"));
+        auto* dcb = form.findChild<QCheckBox*>(QStringLiteral("chkPSDCB"));
+        auto* stbl = form.findChild<QCheckBox*>(QStringLiteral("chkPSStbl"));
+        auto* save = form.findChild<QPushButton*>(QStringLiteral("btnPSSaveTuning"));
+        auto* action = form.findChild<QLabel*>(QStringLiteral("lblPSActionStatus"));
+        QVERIFY(autoTune && status && dcb && stbl && save && action);
+
+        autoTune->setChecked(true);
+        ps.setImd3AutoTuneConditionsForTest(true, true);
+        ps.setImd3AutoTuneNowForTest(1000);
+        ps.reportImd3Measurement(true, 50.0);
+        QVERIFY(ps.isImd3AutoTuneRunning());
+
+        int calibrationCount = 1;
+        const int frames = PureSignal::kImd3AutoTuneSettleFrames
+            + PureSignal::kImd3AutoTuneSamples;
+        for (int index = 0; index < PureSignal::kImd3AutoTuneCandidateCount; ++index) {
+            int info[16] = {};
+            info[5] = calibrationCount;
+            info[7] = calibrationCount;
+            ps.processNewInfo(info);
+            const double value = index == 0 ? 60.0 : (index == 8 ? 72.0 : 62.0);
+            for (int frame = 0; frame < frames; ++frame) {
+                ps.reportImd3Measurement(true, value);
+            }
+            ++calibrationCount;
+        }
+        QVERIFY(ps.isImd3AutoTuneRunning());
+        QCOMPARE(settings->dcbEnabled(), true);
+        QVERIFY(!dcb->property("imd3AutoTuneAdjusted").toBool());
+
+        // Fresh winner recalibration completes the run and highlights the
+        // adjusted control (DCB low-level anchor) in yellow.
+        int finalInfo[16] = {};
+        finalInfo[5] = calibrationCount;
+        finalInfo[7] = calibrationCount;
+        finalInfo[14] = 1;
+        ps.processNewInfo(finalInfo);
+        QVERIFY(!ps.isImd3AutoTuneRunning());
+        QVERIFY(status->text().contains(QStringLiteral("complete")));
+        QVERIFY(status->text().contains(QStringLiteral("DCB low-level anchor")));
+        QVERIFY(dcb->property("imd3AutoTuneAdjusted").toBool());
+        QVERIFY(!dcb->styleSheet().isEmpty());
+        QVERIFY(!stbl->property("imd3AutoTuneAdjusted").toBool());
+        QVERIFY(stbl->styleSheet().isEmpty());
+
+        // Explicit save action reports success and forces the per-radio save.
+        save->click();
+        QVERIFY(action->text().contains(QStringLiteral("saved")));
+
+        // Restoring defaults clears the Auto-tune highlight as well.
+        form.findChild<QPushButton*>(QStringLiteral("btnPSResetTuning"))->click();
+        QCOMPARE(settings->dcbEnabled(), false);
+        QVERIFY(!dcb->property("imd3AutoTuneAdjusted").toBool());
+        QVERIFY(dcb->styleSheet().isEmpty());
         ps.clearImd3AutoTuneTestOverrides();
     }
 

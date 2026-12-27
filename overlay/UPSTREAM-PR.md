@@ -1,15 +1,18 @@
 ﻿# WD5Y overlay â€” upstream PR notes (2026.12.24)
 
 This branch is the **WD5Y Nereus overlay**: the complete WD5Y tree
-(`2026.12.24-wd5y`) organised as 15 ordered feature groups so J.J. Boyd can
+(`2026.12.26-wd5y`) organised as 15 ordered feature groups so J.J. Boyd can
 review the overlay, or take only the groups that are useful, without sorting
-through one large change.
+through one large change. The 2026.12.26 tree is the stable 2026.12.24-wd5y
+baseline plus the PureSignal Auto-tune reliability fix, adjusted-item yellow
+highlight and Save tuning action.
 
-- Current release: `2026.12.24-wd5y`
-- Previous releases kept intact: `2026.12.21-wd5y` and `2026.12.20-wd5y`
-  (`wd5y-2026.12.21` and `wd5y-2026.12.20` tags)
-- Windows release assets: `NereusSDR-2026.12.24-wd5y-Windows-x64.msi` and
-  `NereusSDR-2026.12.24-wd5y-portable.zip`
+- Current release: `2026.12.26-wd5y`
+- Previous releases kept intact: `2026.12.25-wd5y`, `2026.12.24-wd5y`
+  (`wd5y-2026.12.25`, `wd5y-2026.12.24` tags), `2026.12.21-wd5y` and
+  `2026.12.20-wd5y`
+- Windows release assets: `NereusSDR-2026.12.26-wd5y-Windows-x64.msi` and
+  `NereusSDR-2026.12.26-wd5y-portable.zip`
 - Complete feature inventory: `overlay/INVENTORY.md`
 - Group map: `overlay/GROUPS.md`
 - Patch series: `overlay/patches/0001-version-and-packaging.patch` â€¦
@@ -24,7 +27,7 @@ through one large change.
 | Upstream merged in 2026.12.19 (upstream 2026.12.2) | `main` `49005f8ae` |
 | WD5Y source | 2026.12.14 WD5Y tree (`2d3556d01`) + 2026.12.17 merges + 2026.12.19 upstream merge + 2026-12-18 PA reading smoothing + 2026-12-19 text/text-box items |
 | WDSP upgraded in 2026.12.20 | Official WDSP 2.2.0 (release 2026-12-15, version 220), full WD5Y/Nereus extension set retained |
-| Release commit | `wd5y/2026.12.24` (`2026.12.24-wd5y`); previous `wd5y/2026.12.21` and `wd5y/2026.12.20` tags/releases intact |
+| Release commit | `wd5y/2026.12.26` (`2026.12.26-wd5y`) on the stable 2026.12.24 baseline; previous `wd5y/2026.12.25`, `wd5y/2026.12.24`, `wd5y/2026.12.21` and `wd5y/2026.12.20` tags/releases intact |
 | Reviewed upstream branches (2026-12-21) | PR #917 `codex/wd5y-display-build`, PR #918 `codex/wd5y-pa-tile`, PR #916 `codex/wdsp-2.2.0-integration`, `codex/wdsp-2.2.0` |
 
 The patch series applies cleanly to `9cf603d51` and reconstructs the

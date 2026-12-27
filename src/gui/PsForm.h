@@ -251,7 +251,9 @@ private slots:
     void onFBTargetOverrideToggled(bool on);
     void onFBTargetOffsetChanged(int v);
     void onResetTuningDefaults();
+    void onSaveTuningSettings();
     void onImd3AutoTuneToggled(bool on);
+    void showAutoTuneTestSteps();
 
     // PureSignal -> UI sync
     void onFeedbackLevelChanged(int level);
@@ -268,6 +270,7 @@ private slots:
     void refreshSaveRestoreButtons();
     void refreshFacadeStatus();
     void refreshImd3AutoTuneStatus();
+    void refreshImd3AutoTuneHighlights();
     void onActionResult(quint32 operationId, NereusSDR::Ps3ActionPhase phase,
                         const QString& reason, const QVariantMap& values);
     void onSessionInvalidated();
@@ -347,8 +350,10 @@ private:
     QCheckBox*      m_chkFBTargetOverride{nullptr};
     QSpinBox*       m_spinFBTargetOffset{nullptr};
     QPushButton*    m_btnResetTuning{nullptr};
+    QPushButton*    m_btnSaveTuning{nullptr};
     // WD5Y overlay: manual/auto IMD3 auto-tune (bench two-tone only)
     QCheckBox*      m_chkImd3AutoTune{nullptr};
+    QPushButton*    m_btnAutoTuneSteps{nullptr};
     QLabel*         m_lblImd3AutoTuneStatus{nullptr};
 
     // Bottom row

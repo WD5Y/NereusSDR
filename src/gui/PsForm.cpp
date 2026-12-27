@@ -94,6 +94,7 @@ mw0lge@grange-lane.co.uk
 #include <QHBoxLayout>
 #include <QInputDialog>
 #include <QLabel>
+#include <QMessageBox>
 #include <QLineEdit>
 #include <QPushButton>
 #include <QSignalBlocker>
@@ -613,6 +614,12 @@ void PsForm::buildUi()
         tuningHeader->setContentsMargins(0, 0, 0, 0);
         tuningHeader->addWidget(section(tr("Advanced tuning (WDSP 2.2.0)")));
         tuningHeader->addStretch();
+        m_btnSaveTuning = new QPushButton(tr("Save tuning"), this);
+        m_btnSaveTuning->setObjectName(QStringLiteral("btnPSSaveTuning"));
+        m_btnSaveTuning->setToolTip(tr(
+            "Write the current PureSignal tuning values for this radio to the "
+            "settings file now. An Auto-tune winner is also saved automatically."));
+        tuningHeader->addWidget(m_btnSaveTuning);
         m_btnResetTuning = new QPushButton(tr("WDSP 2.2.0 defaults"), this);
         m_btnResetTuning->setObjectName(QStringLiteral("btnPSResetTuning"));
         m_btnResetTuning->setToolTip(tr(
@@ -760,6 +767,9 @@ void PsForm::buildUi()
         // safe default; Auto only runs during a local two-tone bench test with
         // MOX and valid IMD3 frames, sweeps bounded single-variable tuning
         // candidates, and restores baseline tuning on cancel or failure.
+        auto* autoTuneBench = new QHBoxLayout();
+        autoTuneBench->setContentsMargins(0, 0, 0, 0);
+        autoTuneBench->setSpacing(6);
         m_chkImd3AutoTune = new QCheckBox(tr("Auto-tune IMD3 (two-tone bench)"), this);
         m_chkImd3AutoTune->setObjectName(QStringLiteral("chkPSImd3AutoTune"));
         m_chkImd3AutoTune->setChecked(false);
@@ -768,7 +778,15 @@ void PsForm::buildUi()
             "the next local two-tone bench test: each candidate is calibrated "
             "and scored, the best result is applied and recalibrated, and the "
             "baseline tuning is restored on cancel or failure. Uncheck to cancel."));
-        calibrationLayout->addWidget(m_chkImd3AutoTune);
+        autoTuneBench->addWidget(m_chkImd3AutoTune);
+        autoTuneBench->addStretch();
+        m_btnAutoTuneSteps = new QPushButton(tr("Manual / Auto test steps..."), this);
+        m_btnAutoTuneSteps->setObjectName(QStringLiteral("btnPSAutoTuneSteps"));
+        m_btnAutoTuneSteps->setToolTip(tr(
+            "Show the low-power dummy-load setup, operator steps and pass "
+            "criteria for Manual baseline and Auto-tune IMD3 testing."));
+        autoTuneBench->addWidget(m_btnAutoTuneSteps);
+        calibrationLayout->addLayout(autoTuneBench);
 
         m_lblImd3AutoTuneStatus = new QLabel(
             tr("IMD3 auto-tune: Manual (safe default)."), this);
@@ -897,8 +915,12 @@ void PsForm::buildUi()
     // WD5Y overlay: WDSP 2.2.0 PureSignal fine-tuning signals
     connect(m_btnResetTuning, &QPushButton::clicked,
             this, &PsForm::onResetTuningDefaults);
+    connect(m_btnSaveTuning, &QPushButton::clicked,
+            this, &PsForm::onSaveTuningSettings);
     connect(m_chkImd3AutoTune, &QCheckBox::toggled,
             this, &PsForm::onImd3AutoTuneToggled);
+    connect(m_btnAutoTuneSteps, &QPushButton::clicked,
+            this, &PsForm::showAutoTuneTestSteps);
     connect(m_chkStabilize, &QCheckBox::toggled,
             this, &PsForm::onStabilizeToggled);
     connect(m_spinEmaAlpha,
@@ -1403,6 +1425,7 @@ void PsForm::refreshFacadeStatus()
                              static_cast<QWidget*>(m_spinDcbCap),
                              static_cast<QWidget*>(m_chkFBTargetOverride),
                              static_cast<QWidget*>(m_spinFBTargetOffset),
+                             static_cast<QWidget*>(m_btnSaveTuning),
                              static_cast<QWidget*>(m_btnResetTuning)}) {
         if (control && (!tuningRefusal.isEmpty()
                         || control->property("PsFormSavedTooltip").isValid())) {
@@ -1854,6 +1877,42 @@ void PsForm::onImd3AutoTuneToggled(bool on)
     syncAcceptedSettings();
 }
 
+void PsForm::showAutoTuneTestSteps()
+{
+    const QString text = tr(
+        "SAFETY: 50 ohm dummy load rated at least 50 W directly on the TX "
+        "output; amplifier bypassed or off; local desktop only; no antenna in "
+        "the RF path. Use 80 m with RF Power about 5 W. Do not press TUNE "
+        "unless Fixed Tune Power is lowered to 5 W first.\n\n"
+        "MANUAL BASELINE (Auto-tune IMD3 unchecked)\n"
+        "1. Keep PS-A ON. Do NOT press Single Cal for this baseline: Single Cal "
+        "turns PS-A off by design, and with 'Force ATT when PS-A off' enabled "
+        "the first key can be at 31 dB and show feedback near 1 raw.\n"
+        "2. If TX attenuation is already stuck at 31 dB, restart NereusSDR so "
+        "the 80 m TX attenuation reloads, then keep PS-A ON.\n"
+        "3. Turn on Two-tone and key MOX for 10-20 seconds.\n"
+        "4. Confirm the CO badge stays yellow or green, Successful "
+        "calibrations advances, raw feedback settles near 45, and IMD3 is "
+        "about -58 to -60 dBc.\n\n"
+        "AUTO-TUNE IMD3\n"
+        "1. From that working manual baseline, unkey and tick Auto-tune IMD3 "
+        "(two-tone bench).\n"
+        "2. Turn on Two-tone and key MOX. Keep MOX keyed through the whole "
+        "sweep: Baseline, each candidate, then 'Recalibrating winner, keep MOX "
+        "keyed...'.\n"
+        "3. Wait for 'IMD3 auto-tune complete: ... Adjusted: ...'.\n"
+        "4. Confirm CO is yellow/green, Successful calibrations is advancing, "
+        "and the adjusted tuning control is highlighted yellow.\n"
+        "5. Click Save tuning, uncheck Auto-tune to return to Manual, unkey "
+        "and turn Two-tone off. Reopen NereusSDR and confirm the tuning values "
+        "persisted.\n\n"
+        "RECOVERY: On timeout or failure the baseline tuning is restored "
+        "automatically. If CO is black or feedback stays near 1 raw, unkey, "
+        "keep PS-A ON, toggle PS-A off/on (or restart), check TX attenuation "
+        "is not stuck at 31 dB, and repeat Two-tone/MOX.");
+    QMessageBox::information(this, tr("PureSignal Manual / Auto Test Steps"), text);
+}
+
 void PsForm::refreshImd3AutoTuneStatus()
 {
     if (!m_lblImd3AutoTuneStatus) { return; }
@@ -1867,6 +1926,77 @@ void PsForm::refreshImd3AutoTuneStatus()
     }
     if (m_lblImd3AutoTuneStatus->text() != text) {
         m_lblImd3AutoTuneStatus->setText(text);
+    }
+    refreshImd3AutoTuneHighlights();
+}
+
+void PsForm::refreshImd3AutoTuneHighlights()
+{
+    const QStringList adjusted =
+        (m_pureSignal && m_settings)
+            ? m_pureSignal->imd3AutoTuneAdjustedSettings()
+            : QStringList{};
+    const struct {
+        const char* field;
+        QWidget* widget;
+    } targets[] = {
+        {"stabilize", m_chkStabilize},
+        {"emaAlpha", m_spinEmaAlpha},
+        {"pinEnabled", m_chkPinEnabled},
+        {"pinAlpha", m_spinPinAlpha},
+        {"tintIndex", m_comboTint},
+        {"outlierEnabled", m_chkOutlierEnabled},
+        {"outlierSigma", m_spinOutlierSigma},
+        {"eqEnabled", m_chkEqEnabled},
+        {"dcbEnabled", m_chkDcbEnabled},
+        {"dcbCap", m_spinDcbCap},
+    };
+    static const QString kAdjustedStyle = QStringLiteral(
+        "background-color: #ffe66d; color: #000000; "
+        "border: 1px solid #f9a825; border-radius: 3px;");
+    for (const auto& target : targets) {
+        QWidget* widget = target.widget;
+        if (!widget) {
+            continue;
+        }
+        const QString field = QString::fromLatin1(target.field);
+        const bool on = adjusted.contains(field);
+        const bool wasOn = widget->property("imd3AutoTuneAdjusted").toBool();
+        if (on == wasOn && (!on || widget->styleSheet() == kAdjustedStyle)) {
+            continue;
+        }
+        if (on) {
+            if (!widget->property("PsFormBaseStyle").isValid()) {
+                widget->setProperty("PsFormBaseStyle", widget->styleSheet());
+            }
+            widget->setProperty("imd3AutoTuneAdjusted", true);
+            widget->setStyleSheet(kAdjustedStyle);
+        } else {
+            widget->setProperty("imd3AutoTuneAdjusted", false);
+            if (widget->property("PsFormBaseStyle").isValid()) {
+                widget->setStyleSheet(widget->property("PsFormBaseStyle").toString());
+                widget->setProperty("PsFormBaseStyle", QVariant());
+            } else if (widget->styleSheet() == kAdjustedStyle) {
+                widget->setStyleSheet(QString());
+            }
+        }
+    }
+}
+
+void PsForm::onSaveTuningSettings()
+{
+    if (!m_settings) {
+        return;
+    }
+    const bool saved = m_settings->save();
+    if (saved && m_radioModel && m_radioModel->role() == RadioModel::Role::Local) {
+        m_radioModel->requestSettingsSave();
+        m_radioModel->flushPendingSettingsSave();
+    }
+    if (m_lblActionStatus) {
+        m_lblActionStatus->setText(saved
+            ? tr("PureSignal tuning settings saved for this radio.")
+            : tr("PureSignal tuning settings could not be saved."));
     }
 }
 
@@ -1887,6 +2017,9 @@ void PsForm::onResetTuningDefaults()
     values.feedbackTargetOffsetOverrideEnabled = false;
     values.feedbackTargetOffsetDb = 0;
     m_settings->apply(values);
+    if (m_pureSignal) {
+        m_pureSignal->clearImd3AutoTuneAdjustedSettings();
+    }
     syncAcceptedSettings();
 }
 

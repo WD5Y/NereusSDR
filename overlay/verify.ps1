@@ -270,18 +270,28 @@ Check-Contains "src/models/RadioModel.cpp" "m_txAudioCheckMuteSaved" "TX/N RX mu
 Check-Contains "src/gui/MainWindow.cpp" "scheduleAutoConnectRetry" "auto-connect retry"
 Check-Contains "src/models/RadioModel.cpp" "withDiscoveredWireFacts" "Anvelina wire facts"
 
-# --- 2026.12.24 release version and packaging ------------------------------
-Check-Contains "CMakeLists.txt" "VERSION 2026.12.24" "CMake project version 2026.12.24"
-Check-Contains "CMakeLists.txt" "2026.12.24-wd5y" "Display version 2026.12.24-wd5y"
-Check-Contains "packaging/windows/build-msi.ps1" '"2026.12.24"' "MSI release version 2026.12.24"
-Check-Contains "packaging/windows/build-msi.ps1" '"1.12.24.0"' "MSI product version 1.12.24.0"
-Check-Contains "packaging/windows/build-msi.ps1" "RELEASE-2026.12.24-wd5y.md" "MSI docs stage 2026.12.24 release note"
-Check-Contains "packaging/windows/build-portable.ps1" '"2026.12.24"' "Portable release version 2026.12.24"
-Check-Contains "RELEASE-2026.12.24-wd5y.md" "Upstream features retained" "2026.12.24 release note upstream features retained"
-Check-Contains "RELEASE-2026.12.24-wd5y.md" "wd5y-2026.12.21" "2026.12.24 release note keeps 12.21 intact"
-Check-Contains "RELEASE-2026.12.24-wd5y.md" "Warren Pratt, NR0V" "2026.12.24 release note WDSP credit"
-Check-Contains "RELEASE-2026.12.24-wd5y.md" "Yurij (EU2AV)" "2026.12.24 release note Anvelina credit"
-Check-Contains "RELEASE-2026.12.24-wd5y.md" "1.12.24.0" "2026.12.24 release note MSI version"
+# --- 2026.12.26 release version and packaging ------------------------------
+Check-Contains "CMakeLists.txt" "VERSION 2026.12.26" "CMake project version 2026.12.26"
+Check-Contains "CMakeLists.txt" "2026.12.26-wd5y" "Display version 2026.12.26-wd5y"
+Check-Contains "packaging/windows/build-msi.ps1" '"2026.12.26"' "MSI release version 2026.12.26"
+Check-Contains "packaging/windows/build-msi.ps1" '"1.12.26.1"' "MSI product version 1.12.26.1"
+Check-Contains "packaging/windows/build-msi.ps1" "RELEASE-2026.12.26-wd5y.md" "MSI docs stage 2026.12.26 release note"
+Check-Contains "packaging/windows/build-portable.ps1" '"2026.12.26"' "Portable release version 2026.12.26"
+Check-Contains "RELEASE-2026.12.26-wd5y.md" "Upstream features retained" "2026.12.26 release note upstream features retained"
+Check-Contains "RELEASE-2026.12.26-wd5y.md" "wd5y-2026.12.24" "2026.12.26 release note keeps 12.24 baseline intact"
+Check-Contains "RELEASE-2026.12.26-wd5y.md" "Warren Pratt, NR0V" "2026.12.26 release note WDSP credit"
+Check-Contains "RELEASE-2026.12.26-wd5y.md" "Yurij (EU2AV)" "2026.12.26 release note Anvelina credit"
+Check-Contains "RELEASE-2026.12.26-wd5y.md" "1.12.26.1" "2026.12.26 release note MSI version"
+Check-Contains "RELEASE-2026.12.26-wd5y.md" "old WD5Y PA Gain page" "2026.12.26 release note keeps old WD5Y PA Gain page"
+Check-Contains "src/core/PureSignal.cpp" "RecalibratingWinner" "PS auto-tune winner recalibration state"
+Check-Contains "src/core/PureSignal.cpp" "completeImd3AutoTuneRecalibration" "PS auto-tune fresh winner completion"
+Check-Contains "src/core/PureSignal.cpp" "imd3AutoTuneAdjustedSettings" "PS auto-tune adjusted-item list"
+Check-Contains "src/gui/PsForm.cpp" "refreshImd3AutoTuneHighlights" "PS auto-tune yellow highlight"
+Check-Contains "src/gui/PsForm.cpp" "btnPSSaveTuning" "PS save tuning action"
+Check-Contains "src/gui/PsForm.cpp" "showAutoTuneTestSteps" "PS Manual/Auto test steps button"
+Check-Contains "src/gui/PsForm.cpp" "btnPSAutoTuneSteps" "PS Manual/Auto test steps button object"
+Check-Contains "tests/tst_puresignal_coordinator.cpp" "imd3AutoTune_ignoresStaleCorrectionsAppliedWhileAwaitingFreshCalibration" "PS auto-tune stale-state regression test"
+Check-Contains "tests/tst_psform.cpp" "imd3AutoTuneHighlightsAdjustedTuningAndSaveButtonPersists" "PS auto-tune highlight/save form test"
 Check-Contains "src/gui/SpectrumWidget.cpp" "const WfRowColorMap rowColorMap = wfRowColorMap();" "recalled waterfall rows resolve palette once per row"
 Check-Contains "tests/tst_smeter_widget_face.cpp" "roundingAtS9" "S9 rounding regression test"
 Check-Contains "third_party/wdsp/src/main.c" "SetEvent (ch[channel].iob.p->Evt_MainExited);" "WDSP exit publication order fix"
@@ -407,7 +417,8 @@ if (-not $patches) {
                           "tst_pa_reading_smoother", "Text box",
                           "waveNodeItemsEdit", "editFaceEntryText",
                           "styleOverlay", "Edit text / box",
-                          "VERSION 2026.12.24", "RELEASE-2026.12.24-wd5y.md", "WDSP 2.2.0",
+                          "VERSION 2026.12.26", "RELEASE-2026.12.26-wd5y.md",
+                          "RELEASE-2026.12.24-wd5y.md", "WDSP 2.2.0",
                           "Signal / Max Bin", "hybridDbmInPassband",
                           "tst_smeter_signal_maxbin", "measureHybridSignal",
                           "kHybridPeakDecayDbPerSec", "outside-passband",
@@ -461,8 +472,9 @@ if (-not $patches) {
     Check-Contains "overlay\patches\0003-wavenode.patch" "Text box" "WaveNode Text box catalog in group 0003"
     Check-Contains "overlay\patches\0002-containers-and-workspace.patch" "styleOverlay" "Container Text/Text box preset in group 0002"
     Check-Contains "overlay\patches\0002-containers-and-workspace.patch" "Edit text / box" "Container quick text/box edit in group 0002"
-    Check-Contains "overlay\patches\0001-version-and-packaging.patch" "VERSION 2026.12.24" "2026.12.24 version in group 0001"
-    Check-Contains "overlay\patches\0001-version-and-packaging.patch" "RELEASE-2026.12.24-wd5y.md" "2026.12.24 release note in group 0001"
+    Check-Contains "overlay\patches\0001-version-and-packaging.patch" "VERSION 2026.12.26" "2026.12.26 version in group 0001"
+    Check-Contains "overlay\patches\0001-version-and-packaging.patch" "RELEASE-2026.12.26-wd5y.md" "2026.12.26 release note in group 0001"
+    Check-Contains "overlay\patches\0001-version-and-packaging.patch" "RELEASE-2026.12.24-wd5y.md" "2026.12.24 release note kept in group 0001"
     Check-Contains "overlay\patches\0001-version-and-packaging.patch" "RELEASE-2026.12.21-wd5y.md" "2026.12.21 release note kept in group 0001"
     Check-Contains "overlay\patches\0001-version-and-packaging.patch" "RELEASE-2026.12.20-wd5y.md" "2026.12.20 release note kept in group 0001"
     Check-Contains "overlay\patches\0001-version-and-packaging.patch" "49005f8ae" "2026.12.2 merge recorded in group 0001"
@@ -495,6 +507,12 @@ if (-not $patches) {
     Check-Contains "overlay\patches\0012-tests.patch" "imd3AutoTune_sweepsCandidatesAppliesBestAndKeepsAutoCalPreference" "WD5Y PS auto-tune test in group 0012"
     Check-Contains "overlay\patches\0009-models-and-core.patch" "reportImd3Measurement" "WD5Y PS auto-tune coordinator in group 0009"
     Check-Contains "overlay\patches\0015-misc-gui-and-root.patch" "chkPSImd3AutoTune" "WD5Y PS auto-tune GUI in group 0015"
+    Check-Contains "overlay\patches\0009-models-and-core.patch" "completeImd3AutoTuneRecalibration" "WD5Y PS auto-tune winner recalibration fix in group 0009"
+    Check-Contains "overlay\patches\0009-models-and-core.patch" "imd3AutoTuneAdjustedSettings" "WD5Y PS auto-tune adjusted-item tracking in group 0009"
+    Check-Contains "overlay\patches\0015-misc-gui-and-root.patch" "refreshImd3AutoTuneHighlights" "WD5Y PS auto-tune yellow highlight in group 0015"
+    Check-Contains "overlay\patches\0015-misc-gui-and-root.patch" "btnPSSaveTuning" "WD5Y PS save tuning button in group 0015"
+    Check-Contains "overlay\patches\0012-tests.patch" "imd3AutoTune_ignoresStaleCorrectionsAppliedWhileAwaitingFreshCalibration" "WD5Y PS auto-tune stale-state regression test in group 0012"
+    Check-Contains "overlay\patches\0012-tests.patch" "imd3AutoTuneHighlightsAdjustedTuningAndSaveButtonPersists" "WD5Y PS auto-tune highlight/save test in group 0012"
 }
 
 if ($failures.Count -eq 0) {

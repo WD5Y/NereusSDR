@@ -409,8 +409,21 @@ public:
     QString imd3AutoTuneCandidateName() const;
     double imd3AutoTuneBestImd3Dbc() const noexcept { return m_autoTuneBestAvg; }
     QStringList imd3AutoTuneCandidateNames() const { return m_autoTuneCandidateNames; }
+    // Tuning settings changed by the last completed Auto-tune (property
+    // names such as "dcbEnabled").  Empty after baseline-retained, cancel,
+    // failure, or before the first completed sweep.  The UI highlights the
+    // matching controls in yellow.
+    QStringList imd3AutoTuneAdjustedSettings() const {
+        return m_autoTuneAdjustedSettings;
+    }
+    // Operator manually reset/replaced the tuning: retire the stale
+    // Auto-tune highlight and completion note.
+    void clearImd3AutoTuneAdjustedSettings();
     // Operator cancel (e.g. unchecking Auto-tune or resetting PureSignal).
-    void cancelImd3AutoTune(const QString& reason = QString());
+    // resumeCalibration re-enters the operator's Auto/Manual calibration
+    // mode after restoring baseline tuning; teardown/off callers pass false.
+    void cancelImd3AutoTune(const QString& reason = QString(),
+                            bool resumeCalibration = true);
 
 #ifdef NEREUS_BUILD_TESTS
     // Bench-test seams: override the two-tone/MOX gates and the clock so
@@ -640,19 +653,28 @@ private:
     void bindSettingsSignals();
     void applyTuningSettingsToEngine();
     // WD5Y overlay: manual/auto IMD3 auto-tune state machine.
-    enum class AutoTunePhase { Idle, AwaitingCalibration, Collecting };
+    enum class AutoTunePhase {
+        Idle,
+        AwaitingCalibration,
+        Collecting,
+        RecalibratingWinner
+    };
     void buildImd3AutoTuneCandidates();
     void startImd3AutoTune();
     bool applyImd3AutoTuneCandidate(int index, QString* reason = nullptr);
     bool triggerImd3AutoTuneCalibration(QString* reason = nullptr);
     void onImd3AutoTuneCalibrationObserved();
     void onImd3AutoTuneCandidateComplete(double averageImd3Dbc);
+    void completeImd3AutoTuneRecalibration();
     void onImd3AutoTunePreferenceChanged(bool enabled);
     void onTwoToneActiveChangedForAutoTune(bool active);
     void pollImd3AutoTune();
     void failImd3AutoTune(const QString& reason);
     void restoreImd3AutoTuneBaseline();
+    void resumeCalibrationAfterImd3AutoTune();
+    void updateImd3AutoTuneAdjustedSettings();
     void setImd3AutoTuneStatus(const QString& status);
+    static QString imd3AutoTuneSettingLabel(const QString& propertyName);
     bool imd3AutoTuneGatesOk(QString* reason = nullptr) const;
     qint64 imd3AutoTuneNowMs() const;
     void startAutomaticCalibration();
@@ -855,9 +877,11 @@ private:
     int m_autoTuneSampleCount{0};
     int m_autoTuneSettleRemaining{0};
     int m_autoTuneCalibrationBase{0};
+    bool m_autoTuneWinnerFreshCalibration{false};
     qint64 m_autoTuneCandidateStartedMs{0};
     qint64 m_autoTuneCollectStartedMs{0};
     QString m_autoTuneStatus;
+    QStringList m_autoTuneAdjustedSettings;
 #ifdef NEREUS_BUILD_TESTS
     std::optional<bool> m_autoTuneTestTwoToneActive;
     std::optional<bool> m_autoTuneTestMox;
