@@ -3148,7 +3148,7 @@ index 41874b764..3b2281338 100644
  
  PaTempUnit PaTempUnitNotifier::currentUnit()
 diff --git a/src/core/PureSignal.cpp b/src/core/PureSignal.cpp
-index 5f140279e..9fbd71bf6 100644
+index 5f140279e..fb82512b9 100644
 --- a/src/core/PureSignal.cpp
 +++ b/src/core/PureSignal.cpp
 @@ -70,6 +70,46 @@ namespace NereusSDR {
@@ -3211,7 +3211,7 @@ index 5f140279e..9fbd71bf6 100644
  
      // Phase 3M-4 bench-fix: auto-start the poll + auto-attention timers
      // on construction.  Earlier comment said "don't start them in the ctor
-@@ -136,10 +182,17 @@ PureSignal::PureSignal(WdspEngine* engine,
+@@ -136,10 +182,18 @@ PureSignal::PureSignal(WdspEngine* engine,
          m_tx->invalidatePsCorrectionSummary();
      }
      connectTxChannelSignals();
@@ -3224,22 +3224,24 @@ index 5f140279e..9fbd71bf6 100644
  PureSignal::~PureSignal()
  {
 +    if (m_autoTunePhase != AutoTunePhase::Idle) {
-+        cancelImd3AutoTune(QStringLiteral("PureSignal stopped; baseline tuning restored."));
++        cancelImd3AutoTune(QStringLiteral("PureSignal stopped; baseline tuning restored."),
++                           /*resumeCalibration=*/false);
 +    }
      m_pollTimer.stop();
      m_autoAttTimer.stop();
      retirePendingFileOperation();
-@@ -214,6 +267,9 @@ void PureSignal::setSettings(PureSignalSettings* settings)
+@@ -214,6 +268,10 @@ void PureSignal::setSettings(PureSignalSettings* settings)
  {
      PureSignalSettings* replacement = settings ? settings : m_fallbackSettings;
      if (replacement == m_settings) return;
 +    if (m_autoTunePhase != AutoTunePhase::Idle) {
-+        cancelImd3AutoTune(QStringLiteral("PureSignal settings changed; baseline tuning restored."));
++        cancelImd3AutoTune(QStringLiteral("PureSignal settings changed; baseline tuning restored."),
++                           /*resumeCalibration=*/false);
 +    }
      invalidateCorrectionSummary();
      if (m_settings) disconnect(m_settings, nullptr, this, nullptr);
      m_settings = replacement;
-@@ -365,6 +421,50 @@ void PureSignal::bindSettingsSignals()
+@@ -365,6 +423,50 @@ void PureSignal::bindSettingsSignals()
              this, [applyPeak](bool) { applyPeak(); });
      connect(m_settings, &PureSignalSettings::hardwarePeakOverrideChanged,
              this, [applyPeak](double) { applyPeak(); });
@@ -3290,7 +3292,7 @@ index 5f140279e..9fbd71bf6 100644
  }
  
  void PureSignal::initializeAutoCalPreference(bool enabled)
-@@ -517,16 +617,43 @@ bool PureSignal::applyAcceptedSettingsToEngine()
+@@ -517,16 +619,44 @@ bool PureSignal::applyAcceptedSettingsToEngine()
      m_tx->setPSLoopDelay(m_settings->loopDelaySeconds());
      applyTxDelaySeconds(m_settings->requestedTxDelayNs() * 1.0e-9);
      m_tx->setPSHWPeak(peak);
@@ -3329,42 +3331,46 @@ index 5f140279e..9fbd71bf6 100644
          return false;
      }
 +    if (m_autoTunePhase != AutoTunePhase::Idle) {
-+        cancelImd3AutoTune(QStringLiteral("Applying current correction stopped auto-tune; baseline tuning restored."));
++        cancelImd3AutoTune(QStringLiteral("Applying current correction stopped auto-tune; baseline tuning restored."),
++                           /*resumeCalibration=*/false);
 +    }
      retirePendingRestoreOperation();
      const auto available = m_tx->psCorrectionAvailable();
      if (!available || !*available || !m_tx->applyPsCorrection()) {
-@@ -548,6 +675,9 @@ bool PureSignal::applyCurrentCorrection()
+@@ -548,6 +678,10 @@ bool PureSignal::applyCurrentCorrection()
  
  void PureSignal::retireSessionOperations()
  {
 +    if (m_autoTunePhase != AutoTunePhase::Idle) {
-+        cancelImd3AutoTune(QStringLiteral("Session retired; baseline tuning restored."));
++        cancelImd3AutoTune(QStringLiteral("Session retired; baseline tuning restored."),
++                           /*resumeCalibration=*/false);
 +    }
      invalidateCorrectionSummary();
      retirePendingFileOperation();
      clearTransientOperationsForOff();
-@@ -638,6 +768,9 @@ void PureSignal::setEnabled(bool enabled)
+@@ -638,6 +772,10 @@ void PureSignal::setEnabled(bool enabled)
          return;
      }
      if (!enabled) {
 +        if (m_autoTunePhase != AutoTunePhase::Idle) {
-+            cancelImd3AutoTune(QStringLiteral("PureSignal disabled; baseline tuning restored."));
++            cancelImd3AutoTune(QStringLiteral("PureSignal disabled; baseline tuning restored."),
++                               /*resumeCalibration=*/false);
 +        }
          invalidateCorrectionSummary();
          retirePendingFileOperation();
          beginSettingsHydration();
-@@ -712,6 +845,9 @@ void PureSignal::forcePS()
+@@ -712,6 +850,10 @@ void PureSignal::forcePS()
  
  void PureSignal::reset()
  {
 +    if (m_autoTunePhase != AutoTunePhase::Idle) {
-+        cancelImd3AutoTune(QStringLiteral("PureSignal reset stopped auto-tune; baseline tuning restored."));
++        cancelImd3AutoTune(QStringLiteral("PureSignal reset stopped auto-tune; baseline tuning restored."),
++                           /*resumeCalibration=*/false);
 +    }
      invalidateCorrectionSummary();
      // From Thetis PSForm.cs:486-491 btnPSReset_Click [v2.10.3.13]:
      //   console.ForcePureSignalAutoCalDisable();
-@@ -914,6 +1050,41 @@ void PureSignal::setTwoToneOn(bool on)
+@@ -914,6 +1056,41 @@ void PureSignal::setTwoToneOn(bool on)
  
  // ── Status reads ──────────────────────────────────────────────────────────
  
@@ -3406,7 +3412,7 @@ index 5f140279e..9fbd71bf6 100644
  QColor PureSignal::feedbackColour() const
  {
      return computeFeedbackColour(m_feedbackLevel.load());
-@@ -937,16 +1108,20 @@ QColor PureSignal::computeFeedbackColour(int level) const
+@@ -937,16 +1114,20 @@ QColor PureSignal::computeFeedbackColour(int level) const
      //   Lime       = #00FF00
      //   Yellow     = #FFFF00
      //   Red        = #FF0000
@@ -3430,7 +3436,7 @@ index 5f140279e..9fbd71bf6 100644
          return QColor(0xFF, 0xFF, 0x00); // Yellow
      }
      if (m_invertRedBlue) {
-@@ -1051,6 +1226,15 @@ void PureSignal::applyBoardCapabilities(const BoardCapabilities& caps)
+@@ -1051,6 +1232,15 @@ void PureSignal::applyBoardCapabilities(const BoardCapabilities& caps)
      applyBoardCapabilities(caps, caps.protocol);
  }
  
@@ -3446,7 +3452,7 @@ index 5f140279e..9fbd71bf6 100644
  void PureSignal::applyBoardCapabilities(const BoardCapabilities& caps, ProtocolVersion protocol)
  {
      m_caps = caps;
-@@ -1174,6 +1358,9 @@ void PureSignal::setTimersEnabled(bool on)
+@@ -1174,6 +1364,9 @@ void PureSignal::setTimersEnabled(bool on)
  void PureSignal::onMoxChanged(bool mox)
  {
      m_lastMox = mox;
@@ -3456,7 +3462,7 @@ index 5f140279e..9fbd71bf6 100644
      // From Thetis design — calcc enters its TX-aware state on MOX up and
      // transitions to LSTAYON / LWAIT on MOX down.  SetPSMox is the only
      // MOX-event signal needed.  PSEnabled fan-out (cmaster routing-bit
-@@ -1224,6 +1411,11 @@ bool PureSignal::hasInfoChanged(const int* current16) const
+@@ -1224,6 +1417,11 @@ bool PureSignal::hasInfoChanged(const int* current16) const
  
  void PureSignal::pollTimerTick()
  {
@@ -3468,34 +3474,68 @@ index 5f140279e..9fbd71bf6 100644
      // Phase 3M-4 bench-fix Round 2: thin wrapper.  Reads the info[]
      // vector from WDSP via TxChannel::getPSInfo, then dispatches to
      // processNewInfo() which holds change detection, signal emission,
-@@ -1373,6 +1565,13 @@ void PureSignal::processNewInfo(const int newInfo[16], std::uint64_t controlSeri
+@@ -1373,6 +1571,23 @@ void PureSignal::processNewInfo(const int newInfo[16], std::uint64_t controlSeri
  
      const bool changed = hasInfoChanged(newInfo);
  
 +    // WD5Y overlay: a successful calibration increments info[5].  Advance
-+    // the bench auto-tuner from calibration wait to valid-sample collection.
++    // the bench auto-tuner from calibration wait to valid-sample collection
++    // only on a fresh success, never on a stale info[14] left over from the
++    // previous candidate.  The winner recalibration waits for its own fresh
++    // success plus corrections applied (info[14] == 1) before completing.
 +    if (m_autoTunePhase == AutoTunePhase::AwaitingCalibration
 +        && newInfo[5] > m_autoTuneCalibrationBase) {
 +        onImd3AutoTuneCalibrationObserved();
++    } else if (m_autoTunePhase == AutoTunePhase::RecalibratingWinner) {
++        if (newInfo[5] > m_autoTuneCalibrationBase) {
++            m_autoTuneWinnerFreshCalibration = true;
++        }
++        if (m_autoTuneWinnerFreshCalibration && newInfo[14] == 1) {
++            completeImd3AutoTuneRecalibration();
++        }
 +    }
 +
      // BENCH DIAGNOSTIC (Phase 3M-4 Task 17): sample info[] every ~10 ticks
      // (~1 sec) so the bench can see whether calcc is progressing. The line
      // is written only when a value it reports differs from the last line
-@@ -1720,6 +1919,12 @@ void PureSignal::processNewInfo(const int newInfo[16], std::uint64_t controlSeri
-         } else if (newCorrApplied) {
-             m_cmdState = CommandState::StayOn;
-             emit calibrationComplete(true);
-+            // WD5Y overlay: some benches converge and apply correction
-+            // before the retained successful-calibration count advances;
-+            // begin collection on this authoritative transition too.
-+            if (m_autoTunePhase == AutoTunePhase::AwaitingCalibration) {
-+                onImd3AutoTuneCalibrationObserved();
+@@ -1689,7 +1904,11 @@ void PureSignal::processNewInfo(const int newInfo[16], std::uint64_t controlSeri
+         //   _performing_single_cal = true;
+         // Marks the entry into the retry-tracked window.  The flag is read
+         // by the StayOn branch below to decide whether to re-arm m_singleCalON.
+-        m_performingSingleCal = true;
++        // Auto-tune borrows this Single Cal path; it must not arm the
++        // bad-feedback retry loop behind the sweep's back.
++        m_performingSingleCal =
++            m_autoTunePhase != AutoTunePhase::AwaitingCalibration
++            && m_autoTunePhase != AutoTunePhase::RecalibratingWinner;
+         m_tx->setPSControl(/*reset=*/1, /*mancal=*/1,
+                            /*automode=*/0, /*turnon=*/0);
+         m_tx->setPSRunCal(1);
+@@ -1717,9 +1936,20 @@ void PureSignal::processNewInfo(const int newInfo[16], std::uint64_t controlSeri
+             m_cmdState = CommandState::InitiateRestoredCorrection;
+         } else if (m_autoON) {
+             m_cmdState = CommandState::TurnOnAutoCalibrate;
+-        } else if (newCorrApplied) {
+-            m_cmdState = CommandState::StayOn;
+-            emit calibrationComplete(true);
++        } else {
++            // WD5Y overlay: info[14] can still be 1 for a poll or two after
++            // a new candidate reset was sent; treating that stale value as
++            // success aborts the calibration and leaves the engine at state
++            // 0/corrApplied 0.  While auto-tune is waiting for a fresh
++            // calibration count, hold in SingleCalibrate instead.
++            const bool autoTuneNeedsFreshCalibration =
++                (m_autoTunePhase == AutoTunePhase::AwaitingCalibration
++                 && newInfo[5] <= m_autoTuneCalibrationBase)
++                || m_autoTunePhase == AutoTunePhase::RecalibratingWinner;
++            if (newCorrApplied && !autoTuneNeedsFreshCalibration) {
++                m_cmdState = CommandState::StayOn;
++                emit calibrationComplete(true);
 +            }
          }
          break;
  
-@@ -1984,8 +2189,11 @@ void PureSignal::autoAttentionTick()
+@@ -1984,8 +2214,11 @@ void PureSignal::autoAttentionTick()
          // `currentAttOnTx > minAttenuation()` is the byte-for-byte port of
          // both Thetis branches without an explicit board check.
          const int minAtt = m_stepAtt->minAttenuation();
@@ -3509,7 +3549,7 @@ index 5f140279e..9fbd71bf6 100644
          if (!needRecal) {
              return;
          }
-@@ -2063,6 +2271,7 @@ void PureSignal::autoAttentionTick()
+@@ -2063,6 +2296,7 @@ void PureSignal::autoAttentionTick()
          //   //MI0BOT             [originals from mi0bot PSForm.cs:758-760, 766]
          const bool isHl2 = (m_caps.board == HPSDRHW::HermesLite
                              || m_caps.board == HPSDRHW::HermesLiteRxOnly);
@@ -3517,7 +3557,7 @@ index 5f140279e..9fbd71bf6 100644
          double ddB;
          if (fbLevel <= 256) {
              // Thetis casts the int through double directly:
-@@ -2075,7 +2284,7 @@ void PureSignal::autoAttentionTick()
+@@ -2075,7 +2309,7 @@ void PureSignal::autoAttentionTick()
              // mask the -inf path and prevent the HL2 -10 clamp from ever
              // firing on real fbLevel=0 readings (a documented HL2 mode
              // when calcc is mid-dropout).
@@ -3526,7 +3566,7 @@ index 5f140279e..9fbd71bf6 100644
              if (!isHl2) {
                  if (std::isnan(ddB)) {
                      ddB = 31.1;
-@@ -2208,4 +2417,538 @@ void PureSignal::autoAttentionTick()
+@@ -2208,4 +2442,714 @@ void PureSignal::autoAttentionTick()
      }
  }
  
@@ -3674,6 +3714,8 @@ index 5f140279e..9fbd71bf6 100644
 +    m_autoTuneSettleRemaining = kImd3AutoTuneSettleFrames;
 +    m_autoTuneCollectStartedMs = 0;
 +    m_autoTuneArmed = false;  // one sweep per explicit arming / two-tone test
++    m_autoTuneWinnerFreshCalibration = false;
++    m_autoTuneAdjustedSettings.clear();
 +    m_autoTunePhase = AutoTunePhase::AwaitingCalibration;
 +    QString reason;
 +    if (!applyImd3AutoTuneCandidate(0, &reason)) {
@@ -3821,26 +3863,176 @@ index 5f140279e..9fbd71bf6 100644
 +        return;
 +    }
 +    m_autoTuneIndex = winner;
++    m_autoTuneBestAvg = reportedBest;
++    m_autoTunePhase = AutoTunePhase::RecalibratingWinner;
++    m_autoTuneArmed = false;
++    m_autoTuneWinnerFreshCalibration = false;
++    m_autoTuneCalibrationBase = m_calCount.load();
++    m_autoTuneCandidateStartedMs = imd3AutoTuneNowMs();
++    m_autoTuneAdjustedSettings.clear();
++    QString reason;
++    if (!triggerImd3AutoTuneCalibration(&reason)) {
++        failImd3AutoTune(
++            QStringLiteral("IMD3 auto-tune could not start the winner recalibration (%1); baseline tuning restored.")
++                .arg(reason));
++        return;
++    }
++    // The sweep is not complete until this fresh winner recalibration lands:
++    // the old candidate's correction must not be mistaken for completion.
++    setImd3AutoTuneStatus(
++        QStringLiteral("IMD3 auto-tune: sweep finished; winner %1, best IMD3 %2 dBc (baseline %3 dBc). Recalibrating winner, keep MOX keyed...")
++            .arg(winnerName)
++            .arg(reportedBest, 0, 'f', 2)
++            .arg(m_autoTuneBaselineAvg, 0, 'f', 2));
++    emit imd3AutoTuneStateChanged();
++}
++
++void PureSignal::completeImd3AutoTuneRecalibration()
++{
++    if (!m_settings || m_autoTunePhase != AutoTunePhase::RecalibratingWinner) {
++        return;
++    }
 +    m_autoTunePhase = AutoTunePhase::Idle;
 +    m_autoTuneArmed = false;
-+    m_autoTuneBestAvg = reportedBest;
-+    QString reason;
-+    const bool recalibrating = triggerImd3AutoTuneCalibration(&reason);
-+    if (recalibrating) {
-+        setImd3AutoTuneStatus(
-+            QStringLiteral("IMD3 auto-tune complete: %1, best IMD3 %2 dBc (baseline %3 dBc). Recalibrating.")
-+                .arg(winnerName)
-+                .arg(reportedBest, 0, 'f', 2)
-+                .arg(m_autoTuneBaselineAvg, 0, 'f', 2));
-+    } else {
-+        setImd3AutoTuneStatus(
-+            QStringLiteral("IMD3 auto-tune complete: %1 applied (best IMD3 %2 dBc, baseline %3 dBc); recalibration could not start: %4.")
-+                .arg(winnerName)
-+                .arg(reportedBest, 0, 'f', 2)
-+                .arg(m_autoTuneBaselineAvg, 0, 'f', 2)
-+                .arg(reason));
++    m_autoTuneWinnerFreshCalibration = false;
++    updateImd3AutoTuneAdjustedSettings();
++
++    const QString winnerName =
++        (m_autoTuneIndex >= 0 && m_autoTuneIndex < m_autoTuneCandidateNames.size())
++            ? m_autoTuneCandidateNames.at(m_autoTuneIndex)
++            : QStringLiteral("Baseline");
++    const double reportedBest =
++        m_autoTuneIndex == 0 ? m_autoTuneBaselineAvg : m_autoTuneBestAvg;
++    QStringList labels;
++    for (const QString& field : std::as_const(m_autoTuneAdjustedSettings)) {
++        labels.append(imd3AutoTuneSettingLabel(field));
++    }
++    const QString summary = labels.isEmpty()
++        ? QStringLiteral("Baseline retained; no tuning items changed.")
++        : QStringLiteral("Adjusted: %1.").arg(labels.join(QStringLiteral(", ")));
++    setImd3AutoTuneStatus(
++        QStringLiteral("IMD3 auto-tune complete: %1, best IMD3 %2 dBc (baseline %3 dBc). %4 Tuning applied and saved automatically for this radio; uncheck Auto-tune to stay Manual.")
++            .arg(winnerName)
++            .arg(reportedBest, 0, 'f', 2)
++            .arg(m_autoTuneBaselineAvg, 0, 'f', 2)
++            .arg(summary));
++    qCInfo(lcDsp).nospace()
++        << "PureSignal: IMD3 auto-tune complete: winner=" << winnerName
++        << " best=" << reportedBest
++        << " baseline=" << m_autoTuneBaselineAvg
++        << " adjusted=" << m_autoTuneAdjustedSettings.join(QLatin1Char(','));
++
++    // Hand the engine back to the operator's calibration mode instead of
++    // leaving it parked in the borrowed Single Cal command state.
++    if (isAutoCalEnabled() && runCalibrationProcessing()) {
++        startAutomaticCalibration();
++    } else if (!isAutoCalEnabled()) {
++        m_autoON = false;
++        m_singleCalON = false;
++        m_OFF = false;
++        m_performingSingleCal = false;
++        m_performingSingleCalRetries = 0;
++        m_cmdState = CommandState::StayOn;
 +    }
 +    emit imd3AutoTuneStateChanged();
++}
++
++void PureSignal::updateImd3AutoTuneAdjustedSettings()
++{
++    m_autoTuneAdjustedSettings.clear();
++    if (!m_settings) {
++        return;
++    }
++    const PureSignalSettingsValues current = m_settings->values();
++    const PureSignalSettingsValues& base = m_autoTuneBaseline;
++    if (current.stabilize != base.stabilize)
++        m_autoTuneAdjustedSettings.append(QStringLiteral("stabilize"));
++    if (current.emaAlpha != base.emaAlpha)
++        m_autoTuneAdjustedSettings.append(QStringLiteral("emaAlpha"));
++    if (current.pinEnabled != base.pinEnabled)
++        m_autoTuneAdjustedSettings.append(QStringLiteral("pinEnabled"));
++    if (current.pinAlpha != base.pinAlpha)
++        m_autoTuneAdjustedSettings.append(QStringLiteral("pinAlpha"));
++    if (current.tintIndex != base.tintIndex)
++        m_autoTuneAdjustedSettings.append(QStringLiteral("tintIndex"));
++    if (current.outlierEnabled != base.outlierEnabled)
++        m_autoTuneAdjustedSettings.append(QStringLiteral("outlierEnabled"));
++    if (current.outlierSigma != base.outlierSigma)
++        m_autoTuneAdjustedSettings.append(QStringLiteral("outlierSigma"));
++    if (current.eqEnabled != base.eqEnabled)
++        m_autoTuneAdjustedSettings.append(QStringLiteral("eqEnabled"));
++    if (current.dcbEnabled != base.dcbEnabled)
++        m_autoTuneAdjustedSettings.append(QStringLiteral("dcbEnabled"));
++    if (current.dcbCap != base.dcbCap)
++        m_autoTuneAdjustedSettings.append(QStringLiteral("dcbCap"));
++}
++
++QString PureSignal::imd3AutoTuneSettingLabel(const QString& propertyName)
++{
++    if (propertyName == QStringLiteral("stabilize"))
++        return QStringLiteral("STBL (curve smoothing)");
++    if (propertyName == QStringLiteral("emaAlpha"))
++        return QStringLiteral("EMA alpha");
++    if (propertyName == QStringLiteral("pinEnabled"))
++        return QStringLiteral("Pin zero-drive start");
++    if (propertyName == QStringLiteral("pinAlpha"))
++        return QStringLiteral("Pin alpha");
++    if (propertyName == QStringLiteral("tintIndex"))
++        return QStringLiteral("TINT fit resolution");
++    if (propertyName == QStringLiteral("outlierEnabled"))
++        return QStringLiteral("Outlier rejection");
++    if (propertyName == QStringLiteral("outlierSigma"))
++        return QStringLiteral("Outlier sigma");
++    if (propertyName == QStringLiteral("eqEnabled"))
++        return QStringLiteral("EQ density");
++    if (propertyName == QStringLiteral("dcbEnabled"))
++        return QStringLiteral("DCB low-level anchor");
++    if (propertyName == QStringLiteral("dcbCap"))
++        return QStringLiteral("DCB cap");
++    return propertyName;
++}
++
++void PureSignal::clearImd3AutoTuneAdjustedSettings()
++{
++    if (m_autoTuneAdjustedSettings.isEmpty()) {
++        return;
++    }
++    m_autoTuneAdjustedSettings.clear();
++    if (m_autoTunePhase == AutoTunePhase::Idle) {
++        setImd3AutoTuneStatus(
++            m_settings && m_settings->imd3AutoTuneEnabled()
++                ? QStringLiteral("IMD3 auto-tune: tuning reset; Auto armed for the next local two-tone bench test.")
++                : QStringLiteral("IMD3 auto-tune: tuning reset; Manual (safe default)."));
++    }
++    emit imd3AutoTuneStateChanged();
++}
++
++void PureSignal::resumeCalibrationAfterImd3AutoTune()
++{
++    m_autoTuneWinnerFreshCalibration = false;
++    m_performingSingleCal = false;
++    m_performingSingleCalRetries = 0;
++    if (!m_tx || !runCalibrationProcessing() || !canActuate()) {
++        m_autoON = false;
++        m_singleCalON = false;
++        return;
++    }
++    if (isAutoCalEnabled()) {
++        // Normal PS-A on setup: return to the automatic calibration loop.
++        startAutomaticCalibration();
++        return;
++    }
++    // Manual PS-A off: arm a fresh Single Cal of the restored baseline so
++    // the engine cannot be left uncorrected in a borrowed command state.
++    m_autoON = false;
++    m_OFF = false;
++    m_singleCalON = true;
++    m_performingSingleCal = false;
++    m_performingSingleCalRetries = 0;
++    m_cmdState = CommandState::TurnOnSingleCalibrate;
++    m_tx->setPSControl(/*reset=*/1, /*mancal=*/0,
++                       /*automode=*/0, /*turnon=*/0);
++    emit calibrationStarted();
 +}
 +
 +void PureSignal::restoreImd3AutoTuneBaseline()
@@ -3871,29 +4063,38 @@ index 5f140279e..9fbd71bf6 100644
 +        return;
 +    }
 +    restoreImd3AutoTuneBaseline();
++    m_autoTuneAdjustedSettings.clear();
 +    m_autoTunePhase = AutoTunePhase::Idle;
 +    m_autoTuneArmed = false;
++    m_autoTuneWinnerFreshCalibration = false;
 +    m_autoTuneSampleSum = 0.0;
 +    m_autoTuneSampleCount = 0;
 +    m_autoTuneSettleRemaining = 0;
 +    setImd3AutoTuneStatus(reason);
++    qCInfo(lcDsp).nospace() << "PureSignal: IMD3 auto-tune failed: " << reason;
++    resumeCalibrationAfterImd3AutoTune();
 +    emit imd3AutoTuneStateChanged();
 +}
 +
-+void PureSignal::cancelImd3AutoTune(const QString& reason)
++void PureSignal::cancelImd3AutoTune(const QString& reason, bool resumeCalibration)
 +{
 +    if (m_autoTunePhase == AutoTunePhase::Idle) {
 +        return;
 +    }
 +    restoreImd3AutoTuneBaseline();
++    m_autoTuneAdjustedSettings.clear();
 +    m_autoTunePhase = AutoTunePhase::Idle;
 +    m_autoTuneArmed = false;
++    m_autoTuneWinnerFreshCalibration = false;
 +    m_autoTuneSampleSum = 0.0;
 +    m_autoTuneSampleCount = 0;
 +    m_autoTuneSettleRemaining = 0;
 +    setImd3AutoTuneStatus(reason.isEmpty()
 +        ? QStringLiteral("IMD3 auto-tune canceled; baseline tuning restored.")
 +        : reason);
++    if (resumeCalibration && m_enabled) {
++        resumeCalibrationAfterImd3AutoTune();
++    }
 +    emit imd3AutoTuneStateChanged();
 +}
 +
@@ -3925,11 +4126,17 @@ index 5f140279e..9fbd71bf6 100644
 +        }
 +        if (m_settings && m_settings->imd3AutoTuneEnabled()) {
 +            m_autoTuneArmed = true;
-+            setImd3AutoTuneStatus(QStringLiteral(
-+                "IMD3 auto-tune: Auto armed; starts with a local two-tone test, MOX and a valid IMD3 reading."));
++            // Keep the completion note (and its adjusted-item summary) visible
++            // unless a new sweep has a different status to show.
++            if (m_autoTuneAdjustedSettings.isEmpty()) {
++                setImd3AutoTuneStatus(QStringLiteral(
++                    "IMD3 auto-tune: Auto armed; starts with a local two-tone test, MOX and a valid IMD3 reading."));
++            }
 +        } else {
 +            m_autoTuneArmed = false;
-+            setImd3AutoTuneStatus(QStringLiteral("IMD3 auto-tune: Manual (safe default)."));
++            if (m_autoTuneAdjustedSettings.isEmpty()) {
++                setImd3AutoTuneStatus(QStringLiteral("IMD3 auto-tune: Manual (safe default)."));
++            }
 +        }
 +        return;
 +    }
@@ -3971,9 +4178,11 @@ index 5f140279e..9fbd71bf6 100644
 +                .arg(gateReason));
 +        return;
 +    }
-+    // Valid frames while calibration is still running belong to the previous
-+    // candidate; ignore them until the fresh successful calibration lands.
-+    if (m_autoTunePhase == AutoTunePhase::AwaitingCalibration) {
++    // Valid frames while calibration or the winner recalibration is still
++    // running belong to the previous candidate; ignore them until the fresh
++    // successful calibration lands.
++    if (m_autoTunePhase == AutoTunePhase::AwaitingCalibration
++        || m_autoTunePhase == AutoTunePhase::RecalibratingWinner) {
 +        return;
 +    }
 +    if (!valid || !std::isfinite(worstImd3Dbc)) {
@@ -4013,6 +4222,13 @@ index 5f140279e..9fbd71bf6 100644
 +    }
 +    const qint64 now = imd3AutoTuneNowMs();
 +    const qint64 candidateElapsed = now - m_autoTuneCandidateStartedMs;
++    if (m_autoTunePhase == AutoTunePhase::RecalibratingWinner) {
++        if (candidateElapsed > kImd3AutoTuneCalibrationTimeoutMs) {
++            failImd3AutoTune(QStringLiteral(
++                "IMD3 auto-tune winner recalibration timed out; baseline tuning restored."));
++        }
++        return;
++    }
 +    if (candidateElapsed > kImd3AutoTuneCandidateTimeoutMs) {
 +        failImd3AutoTune(QStringLiteral(
 +            "IMD3 auto-tune timed out on %1 (%2/%3); baseline tuning restored.")
@@ -4066,7 +4282,7 @@ index 5f140279e..9fbd71bf6 100644
 +
  } // namespace NereusSDR
 diff --git a/src/core/PureSignal.h b/src/core/PureSignal.h
-index 621c3cf84..4e71d0e48 100644
+index 621c3cf84..dddeb8b9e 100644
 --- a/src/core/PureSignal.h
 +++ b/src/core/PureSignal.h
 @@ -72,6 +72,7 @@
@@ -4128,7 +4344,7 @@ index 621c3cf84..4e71d0e48 100644
  #ifdef NEREUS_BUILD_TESTS
      // Test seam (PR #212 follow-up bench fix, J.J. KG4VCF, 2026-05-07):
      // simulate calcc completing a calibration cycle so unit tests can drive
-@@ -371,6 +385,41 @@ public:
+@@ -371,6 +385,54 @@ public:
      //   ampDelay        default 150    (PSForm.designer.cs:409-413)
      //   loopback        default false  (PSForm.designer.cs:466-479)
      //   show2Tone       default false  (PSForm.designer.cs:846-857)
@@ -4156,8 +4372,21 @@ index 621c3cf84..4e71d0e48 100644
 +    QString imd3AutoTuneCandidateName() const;
 +    double imd3AutoTuneBestImd3Dbc() const noexcept { return m_autoTuneBestAvg; }
 +    QStringList imd3AutoTuneCandidateNames() const { return m_autoTuneCandidateNames; }
++    // Tuning settings changed by the last completed Auto-tune (property
++    // names such as "dcbEnabled").  Empty after baseline-retained, cancel,
++    // failure, or before the first completed sweep.  The UI highlights the
++    // matching controls in yellow.
++    QStringList imd3AutoTuneAdjustedSettings() const {
++        return m_autoTuneAdjustedSettings;
++    }
++    // Operator manually reset/replaced the tuning: retire the stale
++    // Auto-tune highlight and completion note.
++    void clearImd3AutoTuneAdjustedSettings();
 +    // Operator cancel (e.g. unchecking Auto-tune or resetting PureSignal).
-+    void cancelImd3AutoTune(const QString& reason = QString());
++    // resumeCalibration re-enters the operator's Auto/Manual calibration
++    // mode after restoring baseline tuning; teardown/off callers pass false.
++    void cancelImd3AutoTune(const QString& reason = QString(),
++                            bool resumeCalibration = true);
 +
 +#ifdef NEREUS_BUILD_TESTS
 +    // Bench-test seams: override the two-tone/MOX gates and the clock so
@@ -4170,7 +4399,7 @@ index 621c3cf84..4e71d0e48 100644
      bool autoAttenuate() const noexcept;
      bool quickAttenuate() const noexcept;
      double moxDelay() const noexcept;
-@@ -423,6 +472,10 @@ public:
+@@ -423,6 +485,10 @@ public:
      // config.
      void applyBoardCapabilities(const BoardCapabilities& caps);
      void applyBoardCapabilities(const BoardCapabilities& caps, ProtocolVersion protocol);
@@ -4181,7 +4410,7 @@ index 621c3cf84..4e71d0e48 100644
  
      std::optional<Ps3Snapshot> ps3DisplaySnapshot(
          std::uint64_t sessionGeneration,
-@@ -531,6 +584,9 @@ signals:
+@@ -531,6 +597,9 @@ signals:
      // ── Calibration option change signals (Task 8) ─────────────────────────
      void autoAttenuateChanged(bool);
      void quickAttenuateChanged(bool);
@@ -4191,31 +4420,40 @@ index 621c3cf84..4e71d0e48 100644
      void moxDelayChanged(double);
      void calDelayChanged(double);
      void ampDelayChanged(int);
-@@ -582,6 +638,23 @@ private:
+@@ -582,6 +651,32 @@ private:
  
      QColor computeFeedbackColour(int level) const;
      void bindSettingsSignals();
 +    void applyTuningSettingsToEngine();
 +    // WD5Y overlay: manual/auto IMD3 auto-tune state machine.
-+    enum class AutoTunePhase { Idle, AwaitingCalibration, Collecting };
++    enum class AutoTunePhase {
++        Idle,
++        AwaitingCalibration,
++        Collecting,
++        RecalibratingWinner
++    };
 +    void buildImd3AutoTuneCandidates();
 +    void startImd3AutoTune();
 +    bool applyImd3AutoTuneCandidate(int index, QString* reason = nullptr);
 +    bool triggerImd3AutoTuneCalibration(QString* reason = nullptr);
 +    void onImd3AutoTuneCalibrationObserved();
 +    void onImd3AutoTuneCandidateComplete(double averageImd3Dbc);
++    void completeImd3AutoTuneRecalibration();
 +    void onImd3AutoTunePreferenceChanged(bool enabled);
 +    void onTwoToneActiveChangedForAutoTune(bool active);
 +    void pollImd3AutoTune();
 +    void failImd3AutoTune(const QString& reason);
 +    void restoreImd3AutoTuneBaseline();
++    void resumeCalibrationAfterImd3AutoTune();
++    void updateImd3AutoTuneAdjustedSettings();
 +    void setImd3AutoTuneStatus(const QString& status);
++    static QString imd3AutoTuneSettingLabel(const QString& propertyName);
 +    bool imd3AutoTuneGatesOk(QString* reason = nullptr) const;
 +    qint64 imd3AutoTuneNowMs() const;
      void startAutomaticCalibration();
      void requestOperationalStop();
      void requestNativeCorrectionStop();
-@@ -767,6 +840,29 @@ private:
+@@ -767,6 +862,31 @@ private:
      std::optional<Ps3Snapshot> m_cachedDisplaySnapshot;
  
      BoardCapabilities m_caps{};
@@ -4234,9 +4472,11 @@ index 621c3cf84..4e71d0e48 100644
 +    int m_autoTuneSampleCount{0};
 +    int m_autoTuneSettleRemaining{0};
 +    int m_autoTuneCalibrationBase{0};
++    bool m_autoTuneWinnerFreshCalibration{false};
 +    qint64 m_autoTuneCandidateStartedMs{0};
 +    qint64 m_autoTuneCollectStartedMs{0};
 +    QString m_autoTuneStatus;
++    QStringList m_autoTuneAdjustedSettings;
 +#ifdef NEREUS_BUILD_TESTS
 +    std::optional<bool> m_autoTuneTestTwoToneActive;
 +    std::optional<bool> m_autoTuneTestMox;
