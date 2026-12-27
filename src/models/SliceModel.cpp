@@ -2179,6 +2179,7 @@ void SliceModel::setRitEnabled(bool v)
 
 void SliceModel::setRitHz(int hz)
 {
+    hz = std::clamp(hz, -kRitXitLimitHz, kRitXitLimitHz);
     if (holdsListenerWrite(ritHz(), hz)) { return; }
     if (m_ritHz != hz) {
         m_ritHz = hz;
@@ -2197,6 +2198,7 @@ void SliceModel::setXitEnabled(bool v)
 
 void SliceModel::setXitHz(int hz)
 {
+    hz = std::clamp(hz, -kRitXitLimitHz, kRitXitLimitHz);
     if (holdsListenerWrite(xitHz(), hz)) { return; }
     if (m_xitHz != hz) {
         m_xitHz = hz;

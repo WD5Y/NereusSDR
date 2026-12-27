@@ -28128,6 +28128,12 @@ double RadioModel::composedShiftHz(const SliceModel* slice,
 
 void RadioModel::pushTxFrequencyFromTxSlice()
 {
+    // The radio's own keyer keys without asking, so one that may not send on
+    // the new frequency goes off ahead of it. One that is off stays off
+    // here; it goes on after the frequency (CwKeyerController::wireSlice).
+    if (m_cwKeyerController && m_cwKeyerController->keyerAllowed()) {
+        m_cwKeyerController->reevaluate();
+    }
     if (!m_connection) {
         // Same consequence as the no-bound-slice case below: the transmit
         // frequency is never published and the radio keeps 0 Hz. Logged
