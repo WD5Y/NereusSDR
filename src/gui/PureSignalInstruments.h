@@ -7,6 +7,10 @@
 //
 // =================================================================
 // Modification history (NereusSDR):
+//   2026-12-27 - Show severe-overdrive activity state from Thetis v2.10.4
+//                 dev19 solution-status bit 1 (Richard Samphire MW0LGE /
+//                 Thetis contributors); integrated by J.J. Boyd (KG4VCF)
+//                 and contributors for the WD5Y overlay.
 //   2026-12-13 - Reflow the applet feedback row. J.J. Boyd (KG4VCF), assisted by OpenAI Codex.
 //   2026-11-03 - Extract unchanged track/fill/marker painting operations for
 //                 the optional bar Instrument face. J.J. Boyd (KG4VCF),
@@ -260,13 +264,16 @@ public:
         // flag remains in PsForm's raw/native diagnostics (PureSignal.cpp:1260;
         // vendored WDSP iqc.c:551-560 [@b02d5bac]).
         const bool waiting = available && status.insufficientPeakDrive();
+        const bool overdrive = available && status.overdriveOrBucketFillFailure;
         m_activity->setToolTip(waiting
             ? tr("The current correction stays applied. PureSignal recalibrates automatically when the peaks reach its calibration range.")
+            : overdrive ? tr("Severe overdrive: check drive level. PureSignal calibration stops.")
             : QString());
-        m_activity->setText(waiting ? tr("Low TX peaks, calibration waiting")
+        m_activity->setText(overdrive ? tr("Severe overdrive; check drive level")
+            : waiting ? tr("Low TX peaks, calibration waiting")
             : available ? QStringLiteral("Calibration stage: %1 (%2)")
             .arg(psEngineCaption(status.engineState)).arg(status.engineState)
-            : QStringLiteral("Calibration stage: –"));
+            : QStringLiteral("Calibration stage: —"));
         m_successes->setText(QStringLiteral("Successful calibrations  %1").arg(available ? QString::number(status.successfulCalibrations) : QStringLiteral("–")));
         m_attempts->setText(QStringLiteral("Calibration attempts  %1").arg(available ? QString::number(status.attemptedCalibrations) : QStringLiteral("–")));
         if (m_legacyInfo13) { m_legacyInfo13->setText(QStringLiteral("Legacy info[13]  %1").arg(available ? QString::number(status.dogCount) : QStringLiteral("–"))); }

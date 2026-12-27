@@ -12,6 +12,16 @@
 //
 // =================================================================
 // Modification history (NereusSDR):
+//   2026-12-27 - Ported verified Thetis v2.10.4 dev19 PureSignal host fixes
+//                 by Richard Samphire (MW0LGE) and Thetis contributors:
+//                 100 ms Auto-Attenuate settle, Monitor feedback/solution/
+//                 retry gates, strict single-cal attempt/LSTAYON/LRESET
+//                 handling, severe-overdrive/top-bucket warnings and safe
+//                 abort, signed delay support, 10 s correction file timeout,
+//                 and auto-tune save/restore/overdrive guards. Integrated
+//                 into the WD5Y overlay by J.J. Boyd (KG4VCF) and
+//                 contributors. WDSP behavior remains Warren Pratt (NR0V)
+//                 and WDSP contributors.
 //   2026-11-02 - Issue #734: consume the active-protocol hardware peak and
 //                 reject invalid normalization before applying settings.
 //                 J.J. Boyd (KG4VCF), with OpenAI Codex assistance.
@@ -538,6 +548,11 @@ void PureSignal::requestOperationalStop()
 
 void PureSignal::cancelAutoAttenuation()
 {
+    m_aaSettleTimer.invalidate();
+    m_singleAttempted = false;
+#ifdef NEREUS_BUILD_TESTS
+    m_aaSettleExpiredForTest = false;
+#endif
     if (m_aaState == AutoAttenuateState::Monitor || m_aaCancelPending) {
         return;
     }
@@ -587,9 +602,15 @@ void PureSignal::clearTransientOperationsForOff()
     m_restoreON = false;
     m_performingSingleCal = false;
     m_performingSingleCalRetries = 0;
+    m_singleAttempted = false;
     m_saveAutoOn = 0;
     m_saveSingleCalOn = 0;
     m_deltaDb = 0;
+    m_aaSettleTimer.invalidate();
+    m_lastSolutionStatus = 0;
+#ifdef NEREUS_BUILD_TESTS
+    m_aaSettleExpiredForTest = false;
+#endif
     m_aaState = AutoAttenuateState::Monitor;
     m_aaCancelPending = false;
     m_OFF = true;
@@ -701,6 +722,13 @@ void PureSignal::retireSessionOperations()
 
 void PureSignal::singleCalibrate()
 {
+    // From Thetis PSForm.cs:451-463 btnPSCalibrate_Click [v2.10.4 dev19]
+    // (Richard Samphire MW0LGE / Thetis contributors):
+    // a second click cancels the pending request before any other side effect.
+    if (m_singleCalON) {
+        m_singleCalON = false;
+        return;
+    }
     cancelAutoAttenuation();
     if (!canActuate() || !runCalibrationProcessing()) {
         return;
@@ -717,10 +745,6 @@ void PureSignal::singleCalibrate()
     //   public void SingleCalrun() { btnPSCalibrate_Click(...); }
     // — same body, exposed for CAT clients.  We collapse both into this
     // entry point since NereusSDR's CAT layer reaches PureSignal directly.
-    if (m_singleCalON) {
-        m_singleCalON = false;
-        return;
-    }
     beginSettingsHydration();
     forceAutoCalDisable();
     endSettingsHydration();
@@ -937,6 +961,11 @@ std::optional<Ps3FileOperationToken> PureSignal::beginSaveCorrections(
     if (!m_tx || m_pendingFileOperation) {
         return std::nullopt;
     }
+    if (m_autoTunePhase != AutoTunePhase::Idle) {
+        emit feedbackError(QStringLiteral(
+            "PureSignal: IMD3 auto-tune is running; uncheck Auto-tune to cancel before saving corrections."));
+        return std::nullopt;
+    }
     const auto completion = m_tx->psSaveCorr(filename);
     if (!completion) {
         return std::nullopt;
@@ -944,6 +973,7 @@ std::optional<Ps3FileOperationToken> PureSignal::beginSaveCorrections(
     Ps3FileOperationToken token{Ps3FileOperationKind::Save,
                                 m_sessionGeneration, *completion};
     m_pendingFileOperation = token;
+    m_fileOperationTimer.restart();
     emit fileOperationAccepted(static_cast<int>(token.kind),
                                token.sessionGeneration,
                                token.nativeCompletionGeneration);
@@ -960,6 +990,26 @@ std::optional<Ps3FileOperationToken> PureSignal::beginRestoreCorrections(
         || m_aaState != AutoAttenuateState::Monitor || m_aaCancelPending) {
         return std::nullopt;
     }
+    if (m_autoTunePhase != AutoTunePhase::Idle) {
+        emit feedbackError(QStringLiteral(
+            "PureSignal: IMD3 auto-tune is running; uncheck Auto-tune to cancel before restoring corrections."));
+        return std::nullopt;
+    }
+    // Refuse native restore while a calibration is mid-collection/calculation
+    // or corrections are still applied.  A quiet LRESET with no applied
+    // correction (for example after Auto-Attenuate canceled its reset
+    // sequence) is safe to restore: pollFileOperation disables Auto-Cal and
+    // takes over with restoreON when the file op succeeds.
+    const bool midCalibration =
+        (m_cmdState == CommandState::AutoCalibrate
+         || m_cmdState == CommandState::SingleCalibrate)
+        && (m_info[15] != static_cast<int>(EngineState::LRESET)
+            || m_info[14] != 0);
+    if (midCalibration) {
+        emit feedbackError(QStringLiteral(
+            "PureSignal: finish or turn off calibration before restoring a correction."));
+        return std::nullopt;
+    }
     const auto completion = m_tx->psRestoreCorr(filename);
     if (!completion) {
         return std::nullopt;
@@ -968,6 +1018,7 @@ std::optional<Ps3FileOperationToken> PureSignal::beginRestoreCorrections(
     Ps3FileOperationToken token{Ps3FileOperationKind::Restore,
                                 m_sessionGeneration, *completion};
     m_pendingFileOperation = token;
+    m_fileOperationTimer.restart();
     emit fileOperationAccepted(static_cast<int>(token.kind),
                                token.sessionGeneration,
                                token.nativeCompletionGeneration);
@@ -984,6 +1035,7 @@ void PureSignal::retirePendingFileOperation()
         m_tx->cancelPsFileOperation(token.kind);
     }
     m_pendingFileOperation.reset();
+    m_fileOperationTimer.invalidate();
     emit fileOperationRetired(static_cast<int>(token.kind),
                               token.sessionGeneration,
                               token.nativeCompletionGeneration);
@@ -1008,6 +1060,22 @@ void PureSignal::pollFileOperation()
         return;
     }
     const auto status = m_tx->psFileOperationStatus(token.kind);
+    if ((!status || status->pending)
+        && m_fileOperationTimer.isValid()
+        && m_fileOperationTimer.elapsed() > 10000) {
+        // Thetis v2.10.4 dev19 (Richard Samphire MW0LGE / Thetis contributors)
+        // CheckCorrection timeout: cancel the native operation and publish a
+        // Failure rather than leaving the action pending forever.
+        m_tx->cancelPsFileOperation(token.kind);
+        m_pendingFileOperation.reset();
+        m_fileOperationTimer.invalidate();
+        emit fileOperationCompleted(
+            static_cast<int>(token.kind),
+            static_cast<int>(Ps3FileOperationResult::Failure),
+            token.sessionGeneration,
+            token.nativeCompletionGeneration);
+        return;
+    }
     if (!status || status->pending) {
         return;
     }
@@ -1022,6 +1090,7 @@ void PureSignal::pollFileOperation()
         invalidateCorrectionSummary();
     }
     m_pendingFileOperation.reset();
+    m_fileOperationTimer.invalidate();
     emit fileOperationCompleted(static_cast<int>(token.kind),
                                 static_cast<int>(status->result),
                                 token.sessionGeneration,
@@ -1773,6 +1842,57 @@ void PureSignal::processNewInfo(const int newInfo[16], std::uint64_t controlSeri
         return;
     }
 
+    // Thetis PSForm.cs v2.10.4 dev19 (Richard Samphire MW0LGE / Thetis
+    // contributors) timer1code: solution-status warnings.  Bit 1 = probable
+    // severe overdrive; stops Single/Auto calibration and disables Auto-Cal.
+    // Bit 2 = top bucket out of reach; warning only, the operator can raise
+    // drive.  Rising edges are deduplicated, except severe overdrive repeats
+    // on each new calibration attempt.
+    {
+        const int solution = newInfo[6];
+        const bool overdriveNow = (solution & 0x02) != 0;
+        const bool overdriveWas = (m_lastSolutionStatus & 0x02) != 0;
+        const bool topBucketNow = (solution & 0x04) != 0;
+        const bool topBucketWas = (m_lastSolutionStatus & 0x04) != 0;
+        if (overdriveNow && (!overdriveWas || calAttemptsChanged)) {
+            emit feedbackError(QStringLiteral(
+                "PureSignal: probable severe overdrive. Check drive level."));
+            if (m_autoTunePhase != AutoTunePhase::Idle) {
+                cancelImd3AutoTune(QStringLiteral(
+                    "IMD3 auto-tune stopped: probable severe overdrive; baseline tuning restored."),
+                    /*resumeCalibration=*/false);
+                beginSettingsHydration();
+                forceAutoCalDisable();
+                endSettingsHydration();
+                requestOperationalStop();
+                m_cmdState = CommandState::TurnOff;
+            } else if (m_cmdState == CommandState::SingleCalibrate
+                       || m_cmdState == CommandState::AutoCalibrate) {
+                m_singleCalON = false;
+                m_autoON = false;
+                beginSettingsHydration();
+                forceAutoCalDisable();
+                endSettingsHydration();
+                requestOperationalStop();
+                m_cmdState = CommandState::TurnOff;
+            }
+        } else if (topBucketNow && !topBucketWas) {
+            emit feedbackError(QStringLiteral(
+                "PureSignal cannot recalibrate. Raise the TX signal level to reach the top bucket."));
+        }
+        m_lastSolutionStatus = solution;
+    }
+
+    // Thetis PSForm.cs v2.10.4 dev19 (Richard Samphire MW0LGE / Thetis
+    // contributors): a single calibration attempt is only accepted once WDSP
+    // has actually started calculating (attempt changed or state LCALC).
+    // This prevents a stale info[14] from completing it.
+    if (m_cmdState == CommandState::SingleCalibrate
+        && (calAttemptsChanged
+            || engineStateRaw == static_cast<int>(EngineState::LCALC))) {
+        m_singleAttempted = true;
+    }
+
     if (!canActuate()
         && m_cmdState != CommandState::Off
         && m_cmdState != CommandState::TurnOff) {
@@ -1909,6 +2029,7 @@ void PureSignal::processNewInfo(const int newInfo[16], std::uint64_t controlSeri
         m_performingSingleCal =
             m_autoTunePhase != AutoTunePhase::AwaitingCalibration
             && m_autoTunePhase != AutoTunePhase::RecalibratingWinner;
+        m_singleAttempted = false;
         m_tx->setPSControl(/*reset=*/1, /*mancal=*/1,
                            /*automode=*/0, /*turnon=*/0);
         m_tx->setPSRunCal(1);
@@ -1937,18 +2058,38 @@ void PureSignal::processNewInfo(const int newInfo[16], std::uint64_t controlSeri
         } else if (m_autoON) {
             m_cmdState = CommandState::TurnOnAutoCalibrate;
         } else {
-            // WD5Y overlay: info[14] can still be 1 for a poll or two after
-            // a new candidate reset was sent; treating that stale value as
-            // success aborts the calibration and leaves the engine at state
-            // 0/corrApplied 0.  While auto-tune is waiting for a fresh
-            // calibration count, hold in SingleCalibrate instead.
-            const bool autoTuneNeedsFreshCalibration =
-                (m_autoTunePhase == AutoTunePhase::AwaitingCalibration
-                 && newInfo[5] <= m_autoTuneCalibrationBase)
-                || m_autoTunePhase == AutoTunePhase::RecalibratingWinner;
-            if (newCorrApplied && !autoTuneNeedsFreshCalibration) {
-                m_cmdState = CommandState::StayOn;
-                emit calibrationComplete(true);
+            if (m_autoTunePhase != AutoTunePhase::Idle) {
+                // WD5Y overlay: info[14] can still be 1 for a poll or two after
+                // a new candidate reset was sent; treating that stale value as
+                // success aborts the calibration and leaves the engine at state
+                // 0/corrApplied 0.  While auto-tune is waiting for a fresh
+                // calibration count, hold in SingleCalibrate instead.
+                const bool autoTuneNeedsFreshCalibration =
+                    (m_autoTunePhase == AutoTunePhase::AwaitingCalibration
+                     && newInfo[5] <= m_autoTuneCalibrationBase)
+                    || m_autoTunePhase == AutoTunePhase::RecalibratingWinner;
+                if (newCorrApplied && !autoTuneNeedsFreshCalibration) {
+                    m_cmdState = CommandState::StayOn;
+                    emit calibrationComplete(true);
+                }
+            } else if (m_aaState == AutoAttenuateState::Monitor
+                       && m_singleAttempted) {
+                // From Thetis PSForm.cs v2.10.4 dev19 (Richard Samphire MW0LGE / Thetis contributors): wait for real attempt +
+                // LSTAYON with correction applied; surface LRESET failure.
+                if (newCorrApplied
+                    && engineStateRaw == static_cast<int>(EngineState::LSTAYON)) {
+                    m_cmdState = CommandState::StayOn;
+                    emit calibrationComplete(true);
+                } else if (engineStateRaw == static_cast<int>(EngineState::LRESET)) {
+                    m_singleAttempted = false;
+                    emit feedbackError(QStringLiteral("PureSignal: calibration failed."));
+                    emit calibrationComplete(false);
+                    beginSettingsHydration();
+                    forceAutoCalDisable();
+                    endSettingsHydration();
+                    requestOperationalStop();
+                    m_cmdState = CommandState::TurnOff;
+                }
             }
         }
         break;
@@ -2194,6 +2335,19 @@ void PureSignal::autoAttentionTick()
         if (m_info[0] != 0) {
             return;
         }
+        // Thetis PSForm.cs v2.10.4 dev19 (Richard Samphire MW0LGE / Thetis contributors) Monitor gates: never auto-step while
+        // a solution-status failure is present, when no feedback is available,
+        // or after five single-calibration retries.
+        if (m_info[6] != 0) {
+            return;
+        }
+        if (m_feedbackLevel.load() <= 0) {
+            return;
+        }
+        if (m_cmdState == CommandState::SingleCalibrate
+            && m_performingSingleCalRetries >= 5) {
+            return;
+        }
 
         const int currentAttOnTx = m_stepAtt->attOnTxValue();
         const int fbLevel = m_feedbackLevel.load();
@@ -2418,19 +2572,42 @@ void PureSignal::autoAttentionTick()
                 << "PureSignal: AutoAtt setAttOnTx " << oldAtten
                 << " → " << newAtten << " dB (deltaDb=" << m_deltaDb << ")";
             m_stepAtt->setAttOnTxValue(newAtten);
-            // The Thetis Thread.Sleep(100) for QuickAttenuate is omitted
-            // — NereusSDR doesn't block the main thread.  The next
-            // RestoreOperation tick fires 100 ms later anyway.
+            // From Thetis PSForm.cs v2.10.4 dev19 (Richard Samphire MW0LGE / Thetis contributors): give the new attenuation
+            // command 100 ms to reach the radio before restarting calibration.
+            m_aaSettleTimer.restart();
+#ifdef NEREUS_BUILD_TESTS
+            m_aaSettleExpiredForTest = false;
+#endif
         }
         break;
     }
 
     case AutoAttenuateState::RestoreOperation: {
+        // From Thetis PSForm.cs v2.10.4 dev19 (Richard Samphire MW0LGE / Thetis contributors): wait 100 ms after changing
+        // ATTOnTX before restarting the calibration state machine.
+#ifdef NEREUS_BUILD_TESTS
+        const bool settleExpired = m_aaSettleExpiredForTest
+            || !m_aaSettleTimer.isValid() || m_aaSettleTimer.elapsed() >= 100;
+#else
+        const bool settleExpired = !m_aaSettleTimer.isValid()
+            || m_aaSettleTimer.elapsed() >= 100;
+#endif
+        if (!settleExpired) {
+            break;
+        }
+        m_aaSettleTimer.invalidate();
+#ifdef NEREUS_BUILD_TESTS
+        m_aaSettleExpiredForTest = false;
+#endif
         // From Thetis PSForm.cs:779-790 [v2.10.3.13]:
         //   _autoAttenuateState = eAAState.Monitor;
         //   puresignal.SetPSControl(_txachannel, 0, _save_singlecalON, _save_autoON, 0);
         m_aaState = AutoAttenuateState::Monitor;
         m_aaLastSeenAttemptCount = m_calAttempts.load();
+        m_singleAttempted = false;
+        if (m_saveSingleCalOn != 0) {
+            m_performingSingleCalRetries++;
+        }
         if (m_tx) {
             m_tx->setPSControl(/*reset=*/0,
                                /*mancal=*/m_saveSingleCalOn,

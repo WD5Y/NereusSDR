@@ -769,12 +769,15 @@ void TxEqDialog::buildUi()
         m_ctfmodeCombo = new QComboBox(this);
         m_ctfmodeCombo->setObjectName(QStringLiteral("TxEqCtfmodeCombo"));
         // Items match WDSP eq.c create_eqp() ctfmode parameter.
-        m_ctfmodeCombo->addItem(tr("0: Peaking"));
-        m_ctfmodeCombo->addItem(tr("1: Notch"));
+        // WDSP eq.c ctfmode: 0 = roll off beyond the bands, 1 = hold the
+        // end-band gains.  Thetis v2.10.4 dev19 labels mode 1 "Hold end
+        // gains" (Richard Samphire MW0LGE / Thetis contributors).
+        m_ctfmodeCombo->addItem(tr("0: Roll off ends"));
+        m_ctfmodeCombo->addItem(tr("1: Hold end gains"));
         m_ctfmodeCombo->setToolTip(
-            tr("Filter cutoff mode for band shapes.  Peaking = "
-               "bell-shaped boost/cut.  Notch = sharp band-stop.  "
-               "Default Peaking."));
+            tr("Behavior outside the first and last band.  Roll off ends "
+               "applies a 4th-order rolloff; Hold end gains keeps the end "
+               "band levels.  Default Roll off ends."));
         topRow->addWidget(m_ctfmodeCombo);
     }
 

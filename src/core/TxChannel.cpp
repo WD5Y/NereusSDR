@@ -5224,6 +5224,12 @@ void TxChannel::applyTxEqProfileWithTrim()
         // From Thetis eqform.cs:3067-3071 [v2.10.3.15]:
         //   WDSP.SetTXAEQProfile(WDSP.id(1, 0), nfreqs, Fptr, Gptr,
         //                        _state.TX_ParametricEQ ? Qptr : null);
+        // From Thetis eqform.cs:2968 [v2.10.4 dev19]: set a safe curve
+        // degree before the profile; WDSP degree 0 divides 0/0 for a 0 Hz
+        // first band, poisoning the impulse response (NaN/audio loss).  The
+        // Q branch ignores this curve setting and keeps Q shaping.
+        // Attribution: Richard Samphire (MW0LGE)/Thetis contributors.
+        SetTXAEQCurve(m_channelId, 1, 0, 0);
         // SetTXAEQProfile copies the arrays; it takes non-const pointers.
         const int nfreqs = static_cast<int>(f.size()) - 1;
         SetTXAEQProfile(m_channelId, nfreqs, f.data(), g.data(),

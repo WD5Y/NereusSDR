@@ -10,6 +10,12 @@
 
 #include <cmath>
 
+// Modification history (NereusSDR):
+//   2026-12-27 - Accept signed requested TX/feedback delays per Thetis
+//                v2.10.4 dev19 PSForm.cs (Richard Samphire MW0LGE / Thetis
+//                contributors); integrated by J.J. Boyd (KG4VCF) and
+//                contributors for the WD5Y overlay.
+
 namespace NereusSDR {
 
 namespace {
@@ -60,8 +66,9 @@ bool PureSignalSettingsValues::isValid(QString* reason) const
         return reject(QStringLiteral("Loop delay must be finite and within 0 to 100 seconds."));
     }
     if (!std::isfinite(requestedTxDelayNs)
-        || requestedTxDelayNs < 0.0 || requestedTxDelayNs > 25000000.0) {
-        return reject(QStringLiteral("Requested TX delay must be finite and within 0 to 25000000 ns."));
+        || requestedTxDelayNs < -25000000.0 || requestedTxDelayNs > 25000000.0) {
+        return reject(QStringLiteral(
+            "Requested TX delay must be finite and within -25000000 to 25000000 ns."));
     }
     const bool peakValid = std::isfinite(hardwarePeakOverride)
         && hardwarePeakOverride > 0.0;

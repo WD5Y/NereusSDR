@@ -12,6 +12,11 @@
 //
 // =================================================================
 // Modification history (NereusSDR):
+//   2026-12-27 - Port Thetis v2.10.4 dev19 (Richard Samphire MW0LGE /
+//                 Thetis contributors) PureSignal warnings, signed/rate-aware
+//                 TX-feedback delay controls with applied-delay readout, and
+//                 solution-status indication into the WD5Y overlay.
+//                 Integrated by J.J. Boyd (KG4VCF) and contributors.
 //   2026-10-13 — Bench instruments, Calibration/IMD workarea and diagnostics;
 //                 J.J. Boyd (KG4VCF), assisted by OpenAI Codex.
 //   2026-05-06 — Phase 3M-4 Task 8: created by J.J. Boyd (KG4VCF),
@@ -118,6 +123,7 @@ mw0lge@grange-lane.co.uk
 #include "models/RadioModel.h"
 
 #include <algorithm>
+#include <cmath>
 
 namespace NereusSDR {
 
@@ -575,14 +581,22 @@ void PsForm::buildUi()
 
     m_spinAmpDelay = new QSpinBox(this);
     m_spinAmpDelay->setObjectName(QStringLiteral("udPSPhnum"));
-    // From PSForm.designer.cs:388-413 [v2.10.3.13]:
-    //   Increment=20, Minimum=0, Maximum=25_000_000, Value=150.
+    // From Thetis PSForm.cs v2.10.4 dev19 (Richard Samphire MW0LGE / Thetis contributors): signed TX/feedback delay, with
+    // range recalculated from the active calcc rate (1024 samples + phase).
     m_spinAmpDelay->setSingleStep(20);
     m_spinAmpDelay->setMinimum(0);
     m_spinAmpDelay->setMaximum(25000000);
     m_spinAmpDelay->setValue(150);
-    m_spinAmpDelay->setToolTip(tr("Compensation delay for the analog PA chain"));
+    m_spinAmpDelay->setToolTip(tr(
+        "Positive delays TX. Negative delays feedback. WDSP rounds to the "
+        "nearest supported delay."));
     body->addWidget(m_spinAmpDelay, 2, 1);
+
+    m_lblAppliedDelay = new QLabel(tr("Applied 0.00 ns"), this);
+    m_lblAppliedDelay->setObjectName(QStringLiteral("lblPSAppliedDelay"));
+    m_lblAppliedDelay->setToolTip(tr(
+        "Actual delay applied by WDSP after rounding/clamping to its delay line."));
+    body->addWidget(m_lblAppliedDelay, 2, 2);
 
     m_chkQuickAttenuate = new QCheckBox(tr("Quick Attenuate Response"), this);
     m_chkQuickAttenuate->setObjectName(QStringLiteral("chkQuickAttenuate"));
@@ -1225,6 +1239,12 @@ void PsForm::wireToPureSignal()
     if (m_pureSignal) {
         connect(m_pureSignal, &PureSignal::imd3AutoTuneStateChanged,
                 this, &PsForm::refreshFacadeStatus);
+        connect(m_pureSignal, &PureSignal::feedbackError,
+                this, [this](const QString& message) {
+            if (m_lblActionStatus && !message.isEmpty()) {
+                m_lblActionStatus->setText(message);
+            }
+        });
     }
 }
 
@@ -1259,7 +1279,20 @@ void PsForm::syncAcceptedSettings()
     m_chkQuickAttenuate->setChecked(m_settings->quickAttenuate());
     m_spinMoxDelay->setValue(m_settings->moxDelaySeconds());
     m_spinCalDelay->setValue(m_settings->loopDelaySeconds());
-    m_spinAmpDelay->setValue(static_cast<int>(m_settings->requestedTxDelayNs()));
+    // Thetis PSForm.cs v2.10.4 dev19 (Richard Samphire MW0LGE / Thetis contributors):
+    // signed rate-aware delay limits.
+    {
+        const int rate = m_pureSignal ? m_pureSignal->calccSampleRateHz() : 192000;
+        const double phasesD = rate > 0 ? 1.0 / (20.0e-9 * double(rate)) : 0.0;
+        const int phases = qRound(phasesD);
+        const int limit = (rate > 0 && phases > 0)
+            ? static_cast<int>(std::floor((1025.0 - 1.0 / double(phases))
+                                          * 1.0e9 / double(rate)))
+            : 0;
+        const QSignalBlocker delayBlocker(m_spinAmpDelay);
+        m_spinAmpDelay->setRange(-limit, limit);
+        m_spinAmpDelay->setValue(static_cast<int>(m_settings->requestedTxDelayNs()));
+    }
     m_chkHardwarePeakOverride->setChecked(m_settings->hardwarePeakOverrideEnabled());
     m_txtPSpeak->setText(QString::number(m_settings->hardwarePeakOverride(), 'f', 4));
     m_txtPSpeak->setEnabled(true);
@@ -1356,6 +1389,25 @@ void PsForm::refreshFacadeStatus()
     }
     if (m_lblGetPSpeak) {
         m_lblGetPSpeak->setText(QString::number(status.hardwarePeak, 'f', 4));
+    }
+    if (m_lblAppliedDelay) {
+        m_lblAppliedDelay->setText(tr("Applied %1 ns")
+            .arg(status.appliedTxDelayNs, 0, 'f', 2));
+    }
+    if (auto* info6 = m_rawInfoLabels[6]) {
+        const bool overdrive = status.overdriveOrBucketFillFailure;
+        const bool topBucket = status.insufficientPeakDrive();
+        const QString text = overdrive ? tr("Severe overdrive")
+            : topBucket ? tr("Top bucket out of reach. Raise the TX signal level to recalibrate.")
+            : tr("Calibration status");
+        const QString bg = overdrive ? QStringLiteral("#ef6a6a")
+            : topBucket ? QStringLiteral("#f0a040")
+            : PureSignalViewStyle::background(info6).name();
+        const QString style = QStringLiteral(
+            "QLabel { background: %1; color: %2; padding: 3px 4px; border-radius: 3px; }")
+            .arg(bg, PureSignalViewStyle::text().name());
+        if (info6->styleSheet() != style) info6->setStyleSheet(style);
+        if (info6->toolTip() != text) info6->setToolTip(text);
     }
     if (m_lblNativeStatus) {
         m_lblNativeStatus->setText(tr(

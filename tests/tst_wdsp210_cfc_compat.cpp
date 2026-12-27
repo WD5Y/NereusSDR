@@ -170,6 +170,37 @@ private slots:
         TXASetNC(1, 2048);
     }
 
+    void zeroHzEqProfileProducesFiniteAudio()
+    {
+        // Thetis v2.10.4 dev19 (Richard Samphire MW0LGE / Thetis contributors):
+        // a 0 Hz first EQ band must not divide 0/0 in WDSP's degree-0
+        // interpolation.  TxChannel now selects degree 1 before the profile.
+        m_tx->setTxEqProfile(std::vector<double>{0.0, 0.0, 1000.0, 3000.0},
+                             std::vector<double>{0.0, 0.0, 6.0, 0.0}, {});
+        m_tx->setTxEqRunning(true);
+        m_tx->setRunning(true);
+        std::array<double, 512> input{};
+        std::array<double, 512> output{};
+        for (int i = 0; i < 256; ++i) {
+            input[2 * i] = 0.25 * std::sin(2.0 * std::numbers::pi * 6 * i / 256);
+        }
+        bool sawNonZero = false;
+        for (int block = 0; block < 40; ++block) {
+            int error = -1;
+            fexchange0(1, input.data(), output.data(), &error);
+            QCOMPARE(error, 0);
+            for (const double sample : output) {
+                QVERIFY(std::isfinite(sample));
+                if (std::abs(sample) > 1e-12) {
+                    sawNonZero = true;
+                }
+            }
+        }
+        QVERIFY(sawNonZero);
+        m_tx->setRunning(false);
+        m_tx->setTxEqRunning(false);
+    }
+
     void cleanupTestCase()
     {
         m_rx = nullptr;

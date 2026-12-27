@@ -3779,6 +3779,10 @@ void RxChannel::pushEqProfile()
     std::vector<double> g = m_eqProfileG;
     g[0] += m_eqPreampTrimDb;
     runOrdered([this, f = std::move(f), g = std::move(g)]() mutable {
+        // From Thetis radio.cs:766,792 [v2.10.4 dev19]: keep the degree-0
+        // interpolation divide out of a 0 Hz first band.  Attribution:
+        // Richard Samphire (MW0LGE)/Thetis contributors.
+        SetRXAEQCurve(m_channelId, 1, 0, 0);
         SetRXAEQProfile(m_channelId, static_cast<int>(f.size()) - 1,
                         f.data(), g.data());
     });

@@ -477,7 +477,7 @@ void TstRemoteTxEqCfc::scalarsOutOfRangeAreRefusedWithTheRange()
     } scalars[] = {
         {"txEqPreamp", -12, 15, QStringLiteral("Choose a TX EQ preamp from -12 to 15 dB.")},
         {"txEqNc", 32, 8192, QStringLiteral("Choose a TX EQ Nc from 32 to 8192.")},
-        {"txEqCtfmode", 0, 1, QStringLiteral("Choose a TX EQ cutoff of 0 (peaking) or 1 (notch).")},
+        {"txEqCtfmode", 0, 1, QStringLiteral("Choose a TX EQ cutoff of 0 (roll off ends) or 1 (hold end gains).")},
         {"txEqWintype", 0, 1, QStringLiteral("Choose a TX EQ window of 0 (Blackman-Harris) or 1 (Hann).")},
         {"cfcPrecompDb", 0, 16, QStringLiteral("Choose a CFC pre-compression from 0 to 16 dB.")},
         {"cfcPostEqGainDb", -24, 24, QStringLiteral("Choose a CFC post-EQ gain from -24 to 24 dB.")},

@@ -11,6 +11,11 @@
 //
 // =================================================================
 // Modification history (NereusSDR):
+//   2026-12-27 - Surface PureSignal feedbackError toasts (severe overdrive,
+//                 top-bucket warning, calibration failure) from the Thetis
+//                 v2.10.4 dev19 host behavior by Richard Samphire (MW0LGE)
+//                 and Thetis contributors; integrated by J.J. Boyd (KG4VCF)
+//                 and contributors for the WD5Y overlay.
 //   2026-12-17 - Blank Canvas: the applet controller pops an applet out of
 //                 the hidden Main Panel onto the canvas, Place Free
 //                 (setCanvasPopOut). Brian Sutton (W4KZO), AI-assisted via
@@ -18420,6 +18425,23 @@ void MainWindow::buildStatusBar()
     // pureSignalCoordinatorReady (late-bind seam, Task 13).
     m_psaIndicator = new PsaIndicatorWidget(m_radioModel, barWidget);
     m_psaIndicator->setVisible(false);
+    // PureSignal feedbackError warnings (Thetis DspWarning equivalent):
+    // calibration failure, severe overdrive, top bucket out of reach.
+    const auto wirePsFeedbackError = [this](PureSignal* ps) {
+        if (!ps || ps->property("nereusPsFeedbackErrorWired").toBool()) {
+            return;
+        }
+        ps->setProperty("nereusPsFeedbackErrorWired", true);
+        connect(ps, &PureSignal::feedbackError, this,
+                [this](const QString& message) {
+            if (!message.isEmpty()) {
+                showToast(message, ToastSeverity::Warning, 10000);
+            }
+        });
+    };
+    wirePsFeedbackError(m_radioModel->pureSignal());
+    connect(m_radioModel, &RadioModel::pureSignalCoordinatorReady,
+            this, wirePsFeedbackError);
     // Passive telemetry: footer clicks do not change feedback preferences.
     connect(m_radioModel->pureSignalSettings(), &PureSignalSettings::autoCalEnabledChanged,
             this, &MainWindow::updatePsaIndicatorVisibility);

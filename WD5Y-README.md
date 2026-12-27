@@ -20,6 +20,38 @@ The Thetis work is older still, starting 2023-01-14.
 
 ---
 
+## 2026.12.27-wd5y (verified Thetis 2.10.4 dev19 PureSignal and audio updates)
+
+- Maintenance release on the immutable **2026.12.26-wd5y** base (itself the
+  2026.12.24 stable codebase plus the 2026-12-26 PureSignal updates). Keeps
+  all WD5Y overlay features and published `wd5y-2026.12.26` and earlier
+  branches/tags/releases/artifacts intact. See `RELEASE-2026.12.27-wd5y.md`.
+- **PureSignal host updates from Thetis v2.10.4 dev19** (Richard Samphire
+  MW0LGE / Thetis contributors): 100 ms Auto-Attenuate settle; Monitor
+  gates for nonzero solution status, zero feedback and single-cal retry cap;
+  strict Single Cal fresh-attempt/LSTAYON/LRESET handling with calibration
+  failure warning; severe-overdrive (bit 1) warning and safe stop plus
+  top-bucket (bit 2) rising-edge warning with PureSignal UI colour/tooltip
+  and MainWindow toast wiring; signed rate-aware TX/feedback delay controls
+  and applied-delay readout; 10 s file operation timeout; save/restore and
+  overdrive safety guards that keep the WD5Y Auto-tune sweep protected.
+- **Audio updates from Thetis v2.10.4 dev19**: TX and RX EQ select curve
+  degree 1 before profile installation to avoid the 0 Hz 0/0 interpolation
+  and audio loss; EQ cutoff labels corrected to `Roll off ends` / `Hold end
+  gains`; PC mic Left/Right/Both level tooltip added (Nereus own-level
+  behavior documented).
+- Attribution and provenance: Thetis host logic/UI - Richard Samphire
+  (MW0LGE) and Thetis contributors; WDSP 2.2.0 PureSignal/EQ/TX DSP - Warren
+  Pratt (NR0V) and WDSP contributors (vendored WDSP already matches Thetis
+  dev); NereusSDR integration and regression tests - J.J. Boyd (KG4VCF) and
+  Nereus contributors; WD5Y overlay integration preserved. Not merged in this
+  maintenance pass: the large VAC 16-cable matrix/optimiser, full weighted
+  NURBS profile migration, True Peak ALC/auto phase-rotator application
+  properties and WFM/band-stack features, because they need profile/session
+  schema migrations or larger architecture work.
+- Version, title, MSI (`1.12.27.1`), portable ZIP, docs and overlay patch
+  series move to `2026.12.27-wd5y`.
+
 ## 2026.12.26-wd5y (PureSignal Auto-tune reliability update)
 
 - Maintenance release on the stable **2026.12.24-wd5y** baseline; keeps the

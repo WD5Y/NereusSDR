@@ -125,6 +125,8 @@
 
 #pragma once
 
+#include "gui/NereusGuiExport.h"
+
 #include <QDialog>
 #include <QPointer>
 class QTimer;
@@ -160,7 +162,7 @@ class RxEqModel;
 // values and bounded session histories across hide/reopen. Selected-band values
 // and width are below the parametric graph; filter/range/live controls collapse
 // into Advanced. Profile-bank ownership remains in TxApplet / Setup.
-class RxEqDialog : public QDialog {
+class NEREUS_GUI_EXPORT RxEqDialog : public QDialog {
     Q_OBJECT
 
 public:

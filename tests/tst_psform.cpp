@@ -139,6 +139,13 @@ private slots:
         QVERIFY(form.findChild<QLabel*>(QStringLiteral("lblPSActionStatus")));
         QVERIFY(form.findChild<QLabel*>(QStringLiteral("lblPSNativeStatus")));
         QVERIFY(form.findChild<QLabel*>(QStringLiteral("lblPSRoutingStatus")));
+        // Thetis v2.10.4 dev19 applied TX/feedback delay readout.
+        auto* appliedDelay = form.findChild<QLabel*>(QStringLiteral("lblPSAppliedDelay"));
+        QVERIFY(appliedDelay);
+        QVERIFY(appliedDelay->text().contains(QStringLiteral("Applied")));
+        auto* delaySpin = form.findChild<QSpinBox*>(QStringLiteral("udPSPhnum"));
+        QVERIFY(delaySpin);
+        QVERIFY(delaySpin->toolTip().contains(QStringLiteral("Negative delays feedback")));
         for (int i = 0; i < 16; ++i) {
             QVERIFY2(form.findChild<QLabel*>(QStringLiteral("lblPSInfo%1").arg(i)),
                      qPrintable(QStringLiteral("missing raw PS3 info[%1]").arg(i)));

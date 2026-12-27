@@ -1206,7 +1206,7 @@ QString TransmitModel::settingRangeRefusal(const QByteArray& propertyName,
     }
     if (propertyName == "txEqCtfmode") {
         return scalar(0, kTxEqCtfmodeMax,
-            QStringLiteral("Choose a TX EQ cutoff of 0 (peaking) or 1 (notch)."));
+            QStringLiteral("Choose a TX EQ cutoff of 0 (roll off ends) or 1 (hold end gains)."));
     }
     if (propertyName == "txEqWintype") {
         return scalar(0, kTxEqWintypeMax,

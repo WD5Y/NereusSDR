@@ -69,6 +69,7 @@
 
 #include "core/NereusCoreExport.h"
 #include <QColor>
+#include <QElapsedTimer>
 #include <QObject>
 #include <QPointer>
 #include <QString>
@@ -431,6 +432,8 @@ public:
     void setImd3AutoTuneConditionsForTest(bool twoToneActive, bool mox);
     void setImd3AutoTuneNowForTest(qint64 nowMs);
     void clearImd3AutoTuneTestOverrides();
+    // Let a deterministic Auto-Attenuate settling test cross the 100 ms wait.
+    void finishAutoAttenuationSettleForTest() { m_aaSettleExpiredForTest = true; }
 #endif
 
     bool autoAttenuate() const noexcept;
@@ -734,6 +737,21 @@ private:
     std::uint64_t m_infoControlSerial{0};
     std::uint64_t m_aaResetControlSerial{0};
     bool m_aaCancelPending{false};
+    // Thetis PSForm.cs v2.10.4 dev19 (Richard Samphire MW0LGE / Thetis contributors): after Auto-Attenuate changes ATTOnTX,
+    // wait 100 ms for the radio command to reach the hardware before
+    // restarting calibration.
+    QElapsedTimer m_aaSettleTimer;
+    // Thetis PSForm.cs v2.10.4 dev19 (Richard Samphire MW0LGE / Thetis contributors): single calibration must observe its own
+    // attempt before accepting LSTAYON success or LRESET failure.
+    bool m_singleAttempted{false};
+    // Rising-edge tracking for info[6] severe-overdrive / top-bucket warnings.
+    int m_lastSolutionStatus{0};
+    // Thetis v2.10.4 dev19 (Richard Samphire MW0LGE / Thetis contributors):
+// wait up to 10 s for a correction file operation.
+    QElapsedTimer m_fileOperationTimer;
+#ifdef NEREUS_BUILD_TESTS
+    bool m_aaSettleExpiredForTest{false};
+#endif
 
     // Phase 3M-4 Task 17 fix: track calCount across autoAttentionTick
     // invocations so we only act ONCE per calcc cycle (mirrors Thetis

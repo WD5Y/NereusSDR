@@ -270,19 +270,33 @@ Check-Contains "src/models/RadioModel.cpp" "m_txAudioCheckMuteSaved" "TX/N RX mu
 Check-Contains "src/gui/MainWindow.cpp" "scheduleAutoConnectRetry" "auto-connect retry"
 Check-Contains "src/models/RadioModel.cpp" "withDiscoveredWireFacts" "Anvelina wire facts"
 
-# --- 2026.12.26 release version and packaging ------------------------------
-Check-Contains "CMakeLists.txt" "VERSION 2026.12.26" "CMake project version 2026.12.26"
-Check-Contains "CMakeLists.txt" "2026.12.26-wd5y" "Display version 2026.12.26-wd5y"
-Check-Contains "packaging/windows/build-msi.ps1" '"2026.12.26"' "MSI release version 2026.12.26"
-Check-Contains "packaging/windows/build-msi.ps1" '"1.12.26.1"' "MSI product version 1.12.26.1"
-Check-Contains "packaging/windows/build-msi.ps1" "RELEASE-2026.12.26-wd5y.md" "MSI docs stage 2026.12.26 release note"
-Check-Contains "packaging/windows/build-portable.ps1" '"2026.12.26"' "Portable release version 2026.12.26"
-Check-Contains "RELEASE-2026.12.26-wd5y.md" "Upstream features retained" "2026.12.26 release note upstream features retained"
-Check-Contains "RELEASE-2026.12.26-wd5y.md" "wd5y-2026.12.24" "2026.12.26 release note keeps 12.24 baseline intact"
-Check-Contains "RELEASE-2026.12.26-wd5y.md" "Warren Pratt, NR0V" "2026.12.26 release note WDSP credit"
-Check-Contains "RELEASE-2026.12.26-wd5y.md" "Yurij (EU2AV)" "2026.12.26 release note Anvelina credit"
-Check-Contains "RELEASE-2026.12.26-wd5y.md" "1.12.26.1" "2026.12.26 release note MSI version"
-Check-Contains "RELEASE-2026.12.26-wd5y.md" "old WD5Y PA Gain page" "2026.12.26 release note keeps old WD5Y PA Gain page"
+# --- 2026.12.27 release version and packaging ------------------------------
+Check-Contains "CMakeLists.txt" "VERSION 2026.12.27" "CMake project version 2026.12.27"
+Check-Contains "CMakeLists.txt" "2026.12.27-wd5y" "Display version 2026.12.27-wd5y"
+Check-Contains "packaging/windows/build-msi.ps1" '"2026.12.27"' "MSI release version 2026.12.27"
+Check-Contains "packaging/windows/build-msi.ps1" '"1.12.27.1"' "MSI product version 1.12.27.1"
+Check-Contains "packaging/windows/build-msi.ps1" "RELEASE-2026.12.27-wd5y.md" "MSI docs stage 2026.12.27 release note"
+Check-Contains "packaging/windows/build-portable.ps1" '"2026.12.27"' "Portable release version 2026.12.27"
+Check-Contains "RELEASE-2026.12.27-wd5y.md" "Thetis v2.10.4 dev19" "2026.12.27 release note Thetis source version"
+Check-Contains "RELEASE-2026.12.27-wd5y.md" "Richard Samphire" "2026.12.27 release note Thetis author credit"
+Check-Contains "RELEASE-2026.12.27-wd5y.md" "Warren Pratt" "2026.12.27 release note WDSP credit"
+Check-Contains "RELEASE-2026.12.27-wd5y.md" "J.J. Boyd" "2026.12.27 release note Nereus integration credit"
+Check-Contains "RELEASE-2026.12.27-wd5y.md" "old WD5Y PA Gain page" "2026.12.27 release note keeps old WD5Y PA Gain page"
+Check-Contains "RELEASE-2026.12.27-wd5y.md" "1.12.27.1" "2026.12.27 release note MSI version"
+Check-Contains "RELEASE-2026.12.27-wd5y.md" "100 ms Auto-Attenuate" "2026.12.27 release note Auto-Att settle"
+Check-Contains "RELEASE-2026.12.27-wd5y.md" "0 Hz EQ" "2026.12.27 release note EQ 0 Hz guard"
+Check-Contains "RELEASE-2026.12.26-wd5y.md" "Upstream features retained" "2026.12.26 release note preserved"
+Check-Contains "RELEASE-2026.12.24-wd5y.md" "PureSignal 3.0 fine-tuning" "2026.12.24 release note preserved"
+Check-Contains "src/core/PureSignal.cpp" "m_aaSettleTimer" "PS 100 ms Auto-Att settle"
+Check-Contains "src/core/PureSignal.cpp" "m_singleAttempted" "PS single-cal attempt tracking"
+Check-Contains "src/core/PureSignal.cpp" "probable severe overdrive" "PS severe overdrive warning"
+Check-Contains "src/core/PureSignal.cpp" "top bucket" "PS top-bucket warning"
+Check-Contains "src/core/PureSignal.cpp" "m_fileOperationTimer" "PS file-op timeout"
+Check-Contains "src/gui/PsForm.cpp" "lblPSAppliedDelay" "PS applied-delay UI"
+Check-Contains "src/core/wdsp_api.h" "SetTXAEQCurve" "EQ safe TX curve declaration"
+Check-Contains "src/core/wdsp_api.h" "SetRXAEQCurve" "EQ safe RX curve declaration"
+Check-Contains "tests/tst_puresignal_coordinator.cpp" "singleCal_staleAppliedDoesNotCompleteAndLresetFails" "PS strict single-cal regression test"
+Check-Contains "tests/tst_wdsp210_cfc_compat.cpp" "zeroHzEqProfileProducesFiniteAudio" "EQ 0 Hz finite audio test"
 Check-Contains "src/core/PureSignal.cpp" "RecalibratingWinner" "PS auto-tune winner recalibration state"
 Check-Contains "src/core/PureSignal.cpp" "completeImd3AutoTuneRecalibration" "PS auto-tune fresh winner completion"
 Check-Contains "src/core/PureSignal.cpp" "imd3AutoTuneAdjustedSettings" "PS auto-tune adjusted-item list"
@@ -417,7 +431,8 @@ if (-not $patches) {
                           "tst_pa_reading_smoother", "Text box",
                           "waveNodeItemsEdit", "editFaceEntryText",
                           "styleOverlay", "Edit text / box",
-                          "VERSION 2026.12.26", "RELEASE-2026.12.26-wd5y.md",
+                          "VERSION 2026.12.27", "RELEASE-2026.12.27-wd5y.md",
+                          "RELEASE-2026.12.26-wd5y.md",
                           "RELEASE-2026.12.24-wd5y.md", "WDSP 2.2.0",
                           "Signal / Max Bin", "hybridDbmInPassband",
                           "tst_smeter_signal_maxbin", "measureHybridSignal",
@@ -472,8 +487,9 @@ if (-not $patches) {
     Check-Contains "overlay\patches\0003-wavenode.patch" "Text box" "WaveNode Text box catalog in group 0003"
     Check-Contains "overlay\patches\0002-containers-and-workspace.patch" "styleOverlay" "Container Text/Text box preset in group 0002"
     Check-Contains "overlay\patches\0002-containers-and-workspace.patch" "Edit text / box" "Container quick text/box edit in group 0002"
-    Check-Contains "overlay\patches\0001-version-and-packaging.patch" "VERSION 2026.12.26" "2026.12.26 version in group 0001"
-    Check-Contains "overlay\patches\0001-version-and-packaging.patch" "RELEASE-2026.12.26-wd5y.md" "2026.12.26 release note in group 0001"
+    Check-Contains "overlay\patches\0001-version-and-packaging.patch" "VERSION 2026.12.27" "2026.12.27 version in group 0001"
+    Check-Contains "overlay\patches\0001-version-and-packaging.patch" "RELEASE-2026.12.27-wd5y.md" "2026.12.27 release note in group 0001"
+    Check-Contains "overlay\patches\0001-version-and-packaging.patch" "RELEASE-2026.12.26-wd5y.md" "2026.12.26 release note kept in group 0001"
     Check-Contains "overlay\patches\0001-version-and-packaging.patch" "RELEASE-2026.12.24-wd5y.md" "2026.12.24 release note kept in group 0001"
     Check-Contains "overlay\patches\0001-version-and-packaging.patch" "RELEASE-2026.12.21-wd5y.md" "2026.12.21 release note kept in group 0001"
     Check-Contains "overlay\patches\0001-version-and-packaging.patch" "RELEASE-2026.12.20-wd5y.md" "2026.12.20 release note kept in group 0001"
@@ -513,6 +529,12 @@ if (-not $patches) {
     Check-Contains "overlay\patches\0015-misc-gui-and-root.patch" "btnPSSaveTuning" "WD5Y PS save tuning button in group 0015"
     Check-Contains "overlay\patches\0012-tests.patch" "imd3AutoTune_ignoresStaleCorrectionsAppliedWhileAwaitingFreshCalibration" "WD5Y PS auto-tune stale-state regression test in group 0012"
     Check-Contains "overlay\patches\0012-tests.patch" "imd3AutoTuneHighlightsAdjustedTuningAndSaveButtonPersists" "WD5Y PS auto-tune highlight/save test in group 0012"
+    Check-Contains "overlay\patches\0009-models-and-core.patch" "m_aaSettleTimer" "Thetis 2.10.4 PS Auto-Att settle in group 0009"
+    Check-Contains "overlay\patches\0009-models-and-core.patch" "probable severe overdrive" "Thetis 2.10.4 PS overdrive warning in group 0009"
+    Check-Contains "overlay\patches\0015-misc-gui-and-root.patch" "lblPSAppliedDelay" "Thetis 2.10.4 PS applied delay in group 0015"
+    Check-Contains "overlay\patches\0007-audio-and-dsp.patch" "SetTXAEQCurve" "Thetis 2.10.4 EQ 0 Hz guard in group 0007"
+    Check-Contains "overlay\patches\0012-tests.patch" "zeroHzEqProfileProducesFiniteAudio" "Thetis 2.10.4 EQ 0 Hz regression in group 0012"
+    Check-Contains "overlay\patches\0001-version-and-packaging.patch" "Richard Samphire" "Thetis 2.10.4 attribution in group 0001"
 }
 
 if ($failures.Count -eq 0) {

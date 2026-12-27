@@ -1333,6 +1333,12 @@ double GetRXAProbe(int channel, int index);
 void SetRXAEQNC(int channel, int nc);
 void SetRXAEQMP(int channel, int mp);
 void SetRXAEQProfile(int channel, int nfreqs, double* F, double* G);
+// Thetis v2.10.4 dev19 (Richard Samphire MW0LGE / Thetis contributors):
+// select the EQ curve builder before installing a profile.  Degree 1 avoids
+// the degree-0 0/0 interpolation for a 0 Hz first band in WDSP 2.2.0.
+// From Thetis wdsp/eq.c:751 / wdsp.h:557; source: radio.cs:766,792 and
+// eqform.cs:2968.
+void SetRXAEQCurve(int channel, int deg, int r, int umethod);
 void SetRXAEQCtfmode(int channel, int mode);
 void SetRXAEQWintype(int channel, int wintype);
 void SetRXAGrphEQ10(int channel, int* rxeq);
@@ -1368,6 +1374,11 @@ void SetTXAEQMP(int channel, int mp);
 //   parametric panel with Q factors off pass nullptr (eqform.cs:3041-3072).
 // R-R3-49 (group A fix wave): the vendored eq.c takes Q as Thetis's does.
 void SetTXAEQProfile(int channel, int nfreqs, double* F, double* G, double* Q);
+// Thetis v2.10.4 dev19 (Richard Samphire MW0LGE / Thetis contributors):
+// select the EQ curve builder before installing a profile.  Degree 1 avoids
+// the degree-0 0/0 interpolation for a 0 Hz first band in WDSP 2.2.0.
+// From Thetis wdsp/eq.c:945 / wdsp.h:567; source: eqform.cs:2968,3216-3273.
+void SetTXAEQCurve(int channel, int deg, int r, int umethod);
 // From Thetis wdsp/eq.c:807-816 [v2.10.3.13] — SetTXAEQCtfmode.
 void SetTXAEQCtfmode(int channel, int mode);
 // From Thetis wdsp/eq.c:819-828 [v2.10.3.13] — SetTXAEQWintype.

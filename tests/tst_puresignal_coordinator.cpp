@@ -504,8 +504,10 @@ private slots:
         // needRecal predicate (PSForm.cs:743-754 IsFeedbackLevelOK + the
         // PSForm.cs:1109-1112 NeedToRecalibrate range check):
         //   (fbLevel > 181) || (fbLevel <= 128 && currentAttOnTx > 0)
-        // Default fbLevel is 0 (atomic init); push currentAttOnTx > 0 to
-        // make the second clause trigger.
+        // Thetis 2.10.4 dev19 gates Auto-Attenuate on FeedbackLevel > 0.
+        int init[16] = {};
+        init[4] = 100;
+        ps.processNewInfo(init);
         stepAtt.setAttOnTxValue(15);
 
         // Precondition: master toggle OFF — mirrors Thetis "console.ATTOnTX
@@ -587,14 +589,12 @@ private slots:
         ps.setAutoAttenuate(true);
         ps.setTimersEnabled(false);
         mox.setMox(true);
+        int init[16] = {};
+        init[4] = 100;
+        ps.processNewInfo(init);
 
-        // fbLevel=0 (default, after-MOX-but-before-pscc-runs).  The
-        // needRecal predicate `(fbLevel > 181) || (fbLevel <= 128 &&
-        // currentAttOnTx > minAtt)` evaluates as
-        // `(false) || (true && (-15 > -28))` = true.  Tick MUST advance
-        // to SetNewValues.
-        // PR #212 follow-up: bump calCount via test seam since
-        // m_aaLastSeenCalCount initial value changed from -1 to 0.
+        // Thetis 2.10.4 dev19: fbLevel must be > 0 to trigger Auto-Attenuate.
+        // setAttemptCountForTest bumps the attempt count afterwards.
         ps.setAttemptCountForTest(1);
         ps.autoAttentionTick();
 
@@ -663,16 +663,15 @@ private slots:
         QVERIFY(stepAtt.attOnTxValue() <= 31);   // never above ceiling
     }
 
-    void autoAttentionTick_legacyClampToZero_unchanged()
+    void autoAttentionTick_zeroFeedbackDoesNotStep()
     {
-        // Sanity: legacy boards (minAttenuation()=0) still clamp at 0,
-        // matching Thetis else-branch at PSForm.cs:786-790.
+        // Thetis 2.10.4 dev19: Auto-Attenuate Monitor requires FeedbackLevel
+        // > 0, so an empty/retained zero feedback reading never steps ATT.
         TxChannel tx(kTxChannelId);
         StepAttenuatorController stepAtt;
         MoxController mox;
         PureSignal ps(nullptr, &tx, nullptr, &mox, &stepAtt, nullptr);
 
-        // Legacy floor: 0 (default; no setMinAttenuation needed).
         QCOMPARE(stepAtt.minAttenuation(), 0);
 
         stepAtt.setAttOnTxValue(5);
@@ -681,14 +680,11 @@ private slots:
         ps.setTimersEnabled(false);
         mox.setMox(true);
 
-        // fbLevel=0, currentAtt=5 → needRecal = (false) || (true && (5 > 0))
-        // = true.  Tick advances to SetNewValues.
-        // PR #212 follow-up: bump calCount via test seam since
-        // m_aaLastSeenCalCount initial value changed from -1 to 0.
         ps.setAttemptCountForTest(1);
         ps.autoAttentionTick();
         QCOMPARE(static_cast<int>(ps.autoAttenuateState()),
-                 static_cast<int>(PureSignal::AutoAttenuateState::SetNewValues));
+                 static_cast<int>(PureSignal::AutoAttenuateState::Monitor));
+        QCOMPARE(stepAtt.attOnTxValue(), 5);
     }
 
     // ── Single Cal from a forced key: auto-attenuate starts from 31 ────────
@@ -792,6 +788,10 @@ private slots:
         ps.processNewInfo(info, std::numeric_limits<std::uint64_t>::max());
         ps.autoAttentionTick();
         QCOMPARE(stepAtt.attOnTxValue(), 17);
+        QCOMPARE(ps.autoAttenuateState(), PureSignal::AutoAttenuateState::RestoreOperation);
+        ps.autoAttentionTick(); // Still settling inside the 100 ms delay.
+        QCOMPARE(ps.autoAttenuateState(), PureSignal::AutoAttenuateState::RestoreOperation);
+        ps.finishAutoAttenuationSettleForTest();
         ps.autoAttentionTick(); // Restore calibration at the new attenuation.
         for (int tick = 0; tick < 20; ++tick) {
             ps.autoAttentionTick();
@@ -1287,7 +1287,7 @@ private slots:
     // (clamped to minAtt=-28 in HL2 case via the existing minAttenuation
     // unification).  oldAtten=0 + deltaDb=-10 → newAtten=-10 (HL2 fix).
 
-    void autoAttentionTick_hl2ClampsMinusInfinityToMinusTen()
+    void autoAttentionTick_hl2ZeroFeedbackDoesNotStep()
     {
         // HL2 board with fbLevel=0 (transient mid-dropout reading):
         // Thetis (and our port) computes
@@ -1335,17 +1335,12 @@ private slots:
         info[15] = 6;       // state
         ps.processNewInfo(info);
 
-        ps.autoAttentionTick();   // Monitor → SetNewValues
+        // Thetis v2.10.4 dev19 Monitor gate requires FeedbackLevel > 0, so a
+        // zero-feedback dropout cannot enter SetNewValues or move ATT.
+        ps.autoAttentionTick();
         QCOMPARE(static_cast<int>(ps.autoAttenuateState()),
-                 static_cast<int>(PureSignal::AutoAttenuateState::SetNewValues));
-
-        info[15] = 0; // Native reset acknowledgement precedes the ATT write.
-        ps.processNewInfo(info, std::numeric_limits<std::uint64_t>::max());
-        ps.autoAttentionTick();   // SetNewValues → applies newAtten
-
-        // HL2 post-fix: -Infinity clamped to -10 → newAtten = 0 + (-10) = -10.
-        // Pre-fix would have produced -28 (legacy -100 clamp hits the -28 floor).
-        QCOMPARE(stepAtt.attOnTxValue(), -10);
+                 static_cast<int>(PureSignal::AutoAttenuateState::Monitor));
+        QCOMPARE(stepAtt.attOnTxValue(), 0);
     }
 
     void autoAttentionTick_hl2ClampsNanFallbackToTen()
@@ -1409,7 +1404,7 @@ private slots:
         QCOMPARE(stepAtt.attOnTxValue(), 10);
     }
 
-    void autoAttentionTick_legacyClampsMinusInfinityToMinus100()
+    void autoAttentionTick_legacyZeroFeedbackDoesNotStep()
     {
         // Sanity: non-HL2 boards keep the legacy ±100 clamp + 31.1 NaN/
         // fallback.  fbLevel=0 → log10(0) = -Infinity → legacy clamp
@@ -1447,16 +1442,12 @@ private slots:
         info[15] = 6;
         ps.processNewInfo(info);
 
-        ps.autoAttentionTick();   // Monitor → SetNewValues
+        // Thetis v2.10.4 dev19 Monitor gate requires FeedbackLevel > 0, so a
+        // zero-feedback dropout cannot enter SetNewValues or approach the floor.
+        ps.autoAttentionTick();
         QCOMPARE(static_cast<int>(ps.autoAttenuateState()),
-                 static_cast<int>(PureSignal::AutoAttenuateState::SetNewValues));
-
-        info[15] = 0; // Native reset acknowledgement precedes the ATT write.
-        ps.processNewInfo(info, std::numeric_limits<std::uint64_t>::max());
-        ps.autoAttentionTick();   // SetNewValues — clamps to floor=0
-
-        // 5 + (-100) = -95, clamped to legacy floor 0.
-        QCOMPARE(stepAtt.attOnTxValue(), 0);
+                 static_cast<int>(PureSignal::AutoAttenuateState::Monitor));
+        QCOMPARE(stepAtt.attOnTxValue(), 5);
     }
 
     // ── Fix D: split correctionsBeingAppliedChanged from correctingChanged ──
@@ -1918,17 +1909,25 @@ private slots:
         int info[16] = {};
         ++counter;
         info[5] = counter;
+        info[7] = counter;
+        info[15] = 6; // LCALC
         ps.processNewInfo(info);   // Off → TurnOnSingleCalibrate
         ++counter;
         info[5] = counter;
+        info[7] = counter;
+        info[15] = 6; // LCALC
         ps.processNewInfo(info);   // TurnOnSingleCalibrate → SingleCalibrate
         info[14] = 1;
         ++counter;
         info[5] = counter;
+        info[7] = counter;
+        info[15] = 8; // LSTAYON: fresh attempt + correction applied
         ps.processNewInfo(info);   // SingleCalibrate → StayOn (corrApplied)
         info[4] = feedbackLevel;
         ++counter;
         info[5] = counter;
+        info[7] = counter;
+        info[15] = 8;
         ps.processNewInfo(info);   // StayOn evaluates _performing_single_cal
     }
 
@@ -2080,16 +2079,23 @@ private slots:
             //                 TurnOnSingleCalibrate
             ++counter;
             info[5] = counter;
+            info[7] = counter;
             info[14] = 1;
             info[4] = feedbackLevel;
+            info[15] = 8;
             ps.processNewInfo(info);
             // Tick: TurnOnSingleCalibrate → SingleCalibrate
             ++counter;
             info[5] = counter;
+            info[7] = counter;
+            info[15] = 6;
             ps.processNewInfo(info);
-            // Tick: SingleCalibrate sees corrApplied=1 → StayOn (fires complete)
+            // Tick: SingleCalibrate sees fresh LSTAYON attempt → StayOn
             ++counter;
             info[5] = counter;
+            info[7] = counter;
+            info[14] = 1;
+            info[15] = 8;
             ps.processNewInfo(info);
 
             return completeSpy.count() >= 2;
@@ -2309,6 +2315,139 @@ private slots:
         QCOMPARE(settings->stabilize(), baseline.stabilize);
         QCOMPARE(settings->emaAlpha(), baseline.emaAlpha);
         QVERIFY(ps.imd3AutoTuneStatus().contains(QStringLiteral("Manual")));
+        ps.clearImd3AutoTuneTestOverrides();
+    }
+
+    void singleCal_staleAppliedDoesNotCompleteAndLresetFails()
+    {
+        // Thetis v2.10.4 dev19 PSForm.cs singleAttempted / LSTAYON / LRESET:
+        // a stale info[14] must not complete Single Cal, and a real attempt
+        // ending in LRESET must warn and stop instead of hanging.
+        TxChannel tx(kTxChannelId);
+        PureSignal ps(nullptr, &tx, nullptr, nullptr, nullptr, nullptr);
+        ps.setEnabled(true);
+        ps.setTimersEnabled(false);
+
+        QSignalSpy errors(&ps, &PureSignal::feedbackError);
+        QSignalSpy completed(&ps, &PureSignal::calibrationComplete);
+        ps.singleCalibrate();
+
+        int info[16] = {};
+        info[5] = 1;
+        info[7] = 1;
+        info[15] = 6; // LCALC
+        ps.processNewInfo(info); // Off -> TurnOnSingleCalibrate
+        info[5] = 2;
+        info[7] = 2;
+        info[15] = 6;
+        ps.processNewInfo(info); // TurnOnSingleCalibrate -> SingleCalibrate
+
+        // Stale applied flag with no fresh attempt cannot finish the cycle.
+        info[14] = 1;
+        info[15] = 8; // LSTAYON
+        ps.processNewInfo(info);
+        ps.processNewInfo(info);
+        QCOMPARE(completed.count(), 0);
+        QVERIFY(errors.isEmpty());
+
+        // A fresh attempt that ends in LRESET reports failure and stops.
+        info[5] = 3;
+        info[7] = 3;
+        info[14] = 0;
+        info[15] = 0; // LRESET
+        ps.processNewInfo(info);
+        QCOMPARE(errors.count(), 1);
+        QVERIFY(errors.first().at(0).toString().contains(QStringLiteral("calibration failed")));
+        QCOMPARE(completed.count(), 1);
+        QCOMPARE(completed.first().at(0).toBool(), false);
+    }
+
+    void solutionStatus_overdriveWarnsAndStopsAutoCal()
+    {
+        TxChannel tx(kTxChannelId);
+        PureSignal ps(nullptr, &tx, nullptr, nullptr, nullptr, nullptr);
+        ps.setEnabled(true);
+        ps.setTimersEnabled(false);
+        ps.setAutoCalEnabled(true);
+
+        int info[16] = {};
+        info[5] = 1;
+        info[7] = 1;
+        info[15] = 0;
+        ps.processNewInfo(info); // Off -> TurnOnAutoCalibrate
+        ps.processNewInfo(info); // TurnOnAutoCalibrate -> AutoCalibrate
+
+        QSignalSpy errors(&ps, &PureSignal::feedbackError);
+        info[6] = 2; // severe overdrive
+        info[7] = 2;
+        ps.processNewInfo(info);
+        QCOMPARE(errors.count(), 1);
+        QVERIFY(errors.first().at(0).toString().contains(QStringLiteral("severe overdrive")));
+        QVERIFY(!ps.isAutoCalEnabled());
+
+        // Still overdriven on a new calibration attempt warns again.
+        info[7] = 3;
+        info[15] = 0;
+        ps.processNewInfo(info);
+        QCOMPARE(errors.count(), 2);
+
+        // Same attempt / same status is deduplicated.
+        ps.processNewInfo(info);
+        QCOMPARE(errors.count(), 2);
+    }
+
+    void solutionStatus_topBucketWarnsOnRisingEdgeOnly()
+    {
+        TxChannel tx(kTxChannelId);
+        PureSignal ps(nullptr, &tx, nullptr, nullptr, nullptr, nullptr);
+        ps.setEnabled(true);
+        ps.setTimersEnabled(false);
+        QSignalSpy errors(&ps, &PureSignal::feedbackError);
+
+        int info[16] = {};
+        info[6] = 4; // top bucket out of reach
+        ps.processNewInfo(info);
+        QCOMPARE(errors.count(), 1);
+        QVERIFY(errors.first().at(0).toString().contains(QStringLiteral("top bucket")));
+        ps.processNewInfo(info);
+        QCOMPARE(errors.count(), 1);
+
+        info[6] = 0;
+        ps.processNewInfo(info);
+        info[6] = 4;
+        ps.processNewInfo(info);
+        QCOMPARE(errors.count(), 2);
+    }
+
+    void imd3AutoTune_saveRestoreBlockedAndOverdriveCancels()
+    {
+        TxChannel tx(kTxChannelId);
+        PureSignal ps(nullptr, &tx, nullptr, nullptr, nullptr, nullptr);
+        ps.setTimersEnabled(false);
+        PureSignalSettings* settings = ps.settings();
+        const auto baseline = settings->values();
+        settings->setImd3AutoTuneEnabled(true);
+        ps.setImd3AutoTuneConditionsForTest(true, true);
+        ps.setImd3AutoTuneNowForTest(1000);
+        ps.reportImd3Measurement(true, 50.0);
+        QVERIFY(ps.isImd3AutoTuneRunning());
+
+        QSignalSpy errors(&ps, &PureSignal::feedbackError);
+        QVERIFY(!ps.beginSaveCorrections(QStringLiteral("unused.ps3")).has_value());
+        QCOMPARE(errors.count(), 1);
+        QVERIFY(errors.last().at(0).toString().contains(QStringLiteral("auto-tune")));
+        QVERIFY(!ps.beginRestoreCorrections(QStringLiteral("unused.ps3")).has_value());
+        QCOMPARE(errors.count(), 2);
+        QVERIFY(ps.isImd3AutoTuneRunning());
+
+        int info[16] = {};
+        info[6] = 2; // severe overdrive
+        info[7] = 1;
+        info[15] = 0;
+        ps.processNewInfo(info);
+        QVERIFY(!ps.isImd3AutoTuneRunning());
+        QCOMPARE(settings->tintIndex(), baseline.tintIndex);
+        QVERIFY(ps.imd3AutoTuneStatus().contains(QStringLiteral("overdrive")));
         ps.clearImd3AutoTuneTestOverrides();
     }
 

@@ -1,5 +1,28 @@
 # Changelog
 
+## [2026.12.27] - 2026-12-27
+
+### WD5Y overlay
+
+- **2026.12.27-wd5y: verified Thetis 2.10.4 dev19 PureSignal and audio
+  updates.** Built on the immutable `wd5y/2026.12.26` base, retaining every
+  WD5Y overlay feature (old WD5Y PA Gain page, PureSignal fine-tuning,
+  auto-tune IMD3, yellow adjusted-item highlight, Save tuning, Manual / Auto
+  test steps, PA/radio profiles and settings). Ports verified host changes
+  from **Thetis v2.10.4 dev19** by **Richard Samphire (MW0LGE)** and **Thetis
+  contributors**: 100 ms Auto-Attenuate settle, Monitor feedback/status/retry
+  gates, strict Single Cal attempt/LSTAYON/LRESET handling, severe-overdrive
+  and top-bucket warnings with safe abort and UI/toast indication, signed
+  rate-aware TX/feedback delay with applied-delay readout, 10 s correction
+  file timeout and Auto-tune save/restore/overdrive guards. Audio updates:
+  TX/RX EQ 0 Hz safe curve-degree guard and corrected EQ cutoff labels
+  (roll off ends / hold end gains), plus PC mic channel-pick level tooltip.
+  WDSP 2.2.0 was already byte-identical to Thetis-dev and remains credited to
+  **Warren Pratt (NR0V)** and **WDSP contributors**; NereusSDR integration is
+  by **J.J. Boyd (KG4VCF)** and contributors. Version/title
+  `2026.12.27-wd5y`, MSI `1.12.27.1`; release note
+  `RELEASE-2026.12.27-wd5y.md`.
+
 ## [2026.12.26] - 2026-12-26
 
 ### WD5Y overlay

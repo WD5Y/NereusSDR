@@ -1,4 +1,4 @@
-# WD5Y Nereus overlay groups (2026.12.26)
+# WD5Y Nereus overlay groups (2026.12.27)
 
 Base anchor: upstream `9cf603d51`.
 WD5Y source: WD5Y 2026.12.14 (`2d3556d01`) plus the 2026.12.17 upstream merges
@@ -12,7 +12,9 @@ WD5Y PureSignal 3.0 fine-tuning and manual/auto Auto-tune IMD3 additions and
 re-versioned as 2026.12.24, then updated with the PureSignal Auto-tune
 reliability fix (fresh calibration/winner recalibration, safe recovery,
 yellow adjusted-item highlight and Save tuning) and re-versioned as
-2026.12.26 on the stable 2026.12.24 baseline. Every changed file belongs to
+2026.12.26, then given the verified Thetis v2.10.4 dev19 PureSignal and
+audio host updates and re-versioned as 2026.12.27 on that immutable base.
+Every changed file belongs to
 exactly one group; the series applies in order.
 
 | Group | Feature | Patch | Files | Original era / release |

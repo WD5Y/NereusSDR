@@ -22,6 +22,7 @@ private slots:
     void init() { AppSettings::instance().clear(); }
     void defaultsMatchPs3Contract();
     void allAcceptedValuesRoundTripPerRadio();
+    void signedTxDelayRoundTripAndBounds();
     void invalidEditRejectsWholeCandidate();
     void corruptFieldsFallBackIndependentlyAndRemainVisible();
     void loadingDesiredAutomaticIntentEmitsNoConfigurationWrite();
@@ -102,6 +103,30 @@ void TestPs3SettingsPersistence::allAcceptedValuesRoundTripPerRadio()
     QVERIFY(restored.values() == requested);
     QCOMPARE(restored.settingsPrefix(),
              QStringLiteral("hardware/00:1C:2D:03:04:05/pureSignal/"));
+}
+
+void TestPs3SettingsPersistence::signedTxDelayRoundTripAndBounds()
+{
+    // Thetis v2.10.4 dev19 PSForm allows negative feedback delays.  The
+    // settings layer must persist them and still reject the out-of-range
+    // values beyond +/-25 ms.
+    PureSignalSettings settings;
+    settings.setRadioIdentity(radioA);
+    const auto accepted = settings.values();
+    settings.setRequestedTxDelayNs(-2500.0);
+    QCOMPARE(settings.requestedTxDelayNs(), -2500.0);
+    settings.setRequestedTxDelayNs(-25000000.0);
+    QCOMPARE(settings.requestedTxDelayNs(), -25000000.0);
+    settings.setRequestedTxDelayNs(-25000001.0);
+    QCOMPARE(settings.requestedTxDelayNs(), -25000000.0);
+    settings.setRequestedTxDelayNs(25000001.0);
+    QCOMPARE(settings.requestedTxDelayNs(), -25000000.0);
+    QVERIFY(settings.save());
+    QVERIFY(AppSettings::instance().save());
+    PureSignalSettings restored;
+    QVERIFY(restored.load(radioA));
+    QCOMPARE(restored.requestedTxDelayNs(), -25000000.0);
+    QCOMPARE(accepted.requestedTxDelayNs, 150.0);
 }
 
 void TestPs3SettingsPersistence::invalidEditRejectsWholeCandidate()

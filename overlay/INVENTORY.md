@@ -1,13 +1,14 @@
-# WD5Y Nereus overlay — day one to 2026.12.26
+# WD5Y Nereus overlay - day one to 2026.12.27
 
 This is the human-readable inventory of every WD5Y addition carried by the
-2026.12.26 WD5Y Nereus overlay (the stable 2026.12.24-wd5y tree with official
-WDSP 2.2.0, version 220, PureSignal 3.0 fine-tuning, manual/auto Auto-tune
-IMD3, and the 2026.12.26 Auto-tune reliability fix, adjusted-item highlight
-and Save tuning action). It carries every item from the 2026.12.13 overlay
-plus the 2026.12.14, 2026.12.17, 2026.12.19, 2026.12.20, 2026.12.21, 2026.12.24
-and 2026.12.26 additions listed below. The 2026.12.25 upstream/phone-branch
-integration is not part of this maintenance tree.
+2026.12.27 WD5Y Nereus overlay (the immutable 2026.12.26-wd5y base with
+official WDSP 2.2.0, version 220, PureSignal 3.0 fine-tuning, manual/auto
+Auto-tune IMD3, and verified Thetis v2.10.4 dev19 PureSignal/audio host
+updates by Richard Samphire MW0LGE and Thetis contributors). It carries every
+item from the 2026.12.13 overlay plus the 2026.12.14, 2026.12.17, 2026.12.19,
+2026.12.20, 2026.12.21, 2026.12.24, 2026.12.26 and 2026.12.27 additions
+listed below. The 2026.12.25 upstream/phone-branch integration is not part
+of this maintenance tree.
 
 
 ## Eras and dates
@@ -24,6 +25,21 @@ history. This inventory is the feature map used by the overlay.
 
 ## Release timeline
 
+- **2026.12.27-wd5y - verified Thetis v2.10.4 dev19 PureSignal and audio
+  updates.** Maintenance release on the immutable 2026.12.26-wd5y base.
+  PureSignal: 100 ms Auto-Attenuate settle; Monitor solution-status/feedback/
+  retry gates; strict Single Cal fresh-attempt/LSTAYON/LRESET handling;
+  severe-overdrive/top-bucket warnings, UI/toast and safe abort; signed
+  rate-aware TX/feedback delay with applied-delay readout; 10 s correction
+  file timeout; Auto-tune save/restore/overdrive guards. Audio: TX/RX EQ
+  0 Hz safe curve-degree guard, corrected EQ cutoff labels and PC mic
+  channel-pick tooltip. Attribution: Richard Samphire (MW0LGE)/Thetis
+  contributors for host logic/UI; Warren Pratt (NR0V)/WDSP contributors for
+  unchanged WDSP 2.2.0; J.J. Boyd (KG4VCF)/Nereus contributors for
+  integration and tests; WD5Y overlay preserved. Version/title
+  `2026.12.27-wd5y`, MSI `1.12.27.1`; release note
+  `RELEASE-2026.12.27-wd5y.md`; overlay groups `0001`, `0007`, `0008`,
+  `0009`, `0011`, `0012`, `0015`.
 - **2026.12.26-wd5y - PureSignal Auto-tune reliability update.** Maintenance
   release on the stable 2026.12.24-wd5y baseline (not 2026.12.25), preserving
   the old WD5Y PA Gain page, PA profiles/settings and all WD5Y overlay

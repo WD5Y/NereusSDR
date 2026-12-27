@@ -335,6 +335,7 @@ private:
     QDoubleSpinBox* m_spinMoxDelay{nullptr}; // PSForm.designer.cs:344-373 udPSMoxDelay
     QDoubleSpinBox* m_spinCalDelay{nullptr}; // PSForm.designer.cs:776-806 udPSCalWait
     QSpinBox*       m_spinAmpDelay{nullptr}; // PSForm.designer.cs:386-414 udPSPhnum
+    QLabel*         m_lblAppliedDelay{nullptr}; // Thetis v2.10.4 dev19 applied TX delay
 
     // WD5Y overlay: WDSP 2.2.0 PureSignal fine-tuning
     QCheckBox*      m_chkStabilize{nullptr};
