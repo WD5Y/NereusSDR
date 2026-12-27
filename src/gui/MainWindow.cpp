@@ -6729,9 +6729,13 @@ void MainWindow::refreshRemoteConnectionUi()
         }
     }
     if (m_stationBlock) {
-        const CoreSettingsContext context = coreSettingsSnapshot();
-        const QString reported = context.authenticated ? context.coreName.trimmed() : QString();
+        // The name the connected Core sent, whichever way this window signed
+        // in. Only the label: the settings pages keep asking for a key.
+        const RemoteCoreDevicesInfo info = m_stationClient && m_stationClient->isHandshakeComplete()
+            ? m_stationClient->remoteDevices()->coreInfo() : RemoteCoreDevicesInfo{};
+        const QString reported = info.stationLabel.trimmed();
         const QString name = !reported.isEmpty() ? reported
+            : info.received ? tr("No Core name")
             : !m_savedCoreName.isEmpty() ? tr("%1 (last known)").arg(m_savedCoreName)
             : tr("Core name not reported");
         m_stationBlock->setRadioName(name);
@@ -11403,7 +11407,10 @@ void MainWindow::dispatchFftFrameToPans(int streamIndex,
                     && m_radioModel->txBoundSlice() == slice)) {
                 continue;
             }
-            const double centreHz = slice->frequency();
+            // R-CW-24: around filter offset 0, as Thetis's window is around
+            // the shifted rx_freq (console.cs:31826-31838 [v2.10.3.15]); the
+            // dial in every mode but CWU and CWL.
+            const double centreHz = slice->passbandOriginHz();
             const double sourceHz = m_radioModel->streamCentreHz(streamIndex);
             const double rateHz = m_radioModel->streamSampleRateHz(streamIndex);
             if (!m_radioModel->streamActive(streamIndex) || !std::isfinite(sourceHz)
@@ -17313,7 +17320,11 @@ void MainWindow::buildMenuBar()
                 const DockMode mode = m_containerManager->workspaceStore()
                         && !m_containerManager->panAreaShown()
                     ? DockMode::OverlayDocked : DockMode::Floating;
-                c = m_containerManager->createContainer(1, mode);
+                // A remote window may not have slice A: start on its active one.
+                const SliceModel* const active =
+                    m_radioModel && m_radioModel->role() == RadioModel::Role::Remote
+                        ? m_radioModel->activeSlice() : nullptr;
+                c = m_containerManager->createContainer(active ? active->sliceIndex() + 1 : 1, mode);
             }
             if (!c) {
                 // A refused save otherwise shows only as a toast that floating
@@ -18958,8 +18969,14 @@ void MainWindow::buildStatusBar()
     connect(m_txHeld, &TxHeldIndicator::changed, this, &MainWindow::refreshTxStatusBadge);
 
     // Wire TX badge to MoxController. MoxController lives on m_radioModel;
-    // both are created before buildStatusBar() runs.
-    if (MoxController* mox = m_radioModel->moxController()) {
+    // both are created before buildStatusBar() runs. A remote window's own
+    // MoxController never keys: its badge follows the Core's transmit state,
+    // whichever device on that Core transmits.
+    if (m_radioModel->role() == RadioModel::Role::Remote) {
+        m_txHeld->setKeyed(m_radioModel->isTransmitting());
+        connect(m_radioModel, &RadioModel::transmittingChanged,
+                m_txHeld, &TxHeldIndicator::setKeyed);
+    } else if (MoxController* mox = m_radioModel->moxController()) {
         m_txHeld->setKeyed(mox->isMox());
         // Qt::UniqueConnection is not supported for lambda connects Ã¢â‚¬â€ this
         // connect runs once at construction so no deduplication is needed.
@@ -19665,7 +19682,9 @@ void MainWindow::setTxInhibited(bool inhibited)
         m_txInhibitToast->close();
         m_txInhibitToast = nullptr;
     }
-    const bool tx = m_radioModel && m_radioModel->moxController()
+    const bool remote = m_radioModel && m_radioModel->role() == RadioModel::Role::Remote;
+    const bool tx = remote ? m_radioModel->isTransmitting()
+        : m_radioModel && m_radioModel->moxController()
                     && m_radioModel->moxController()->isMox();
     if (m_txHeld) { m_txHeld->setKeyed(tx); }
     refreshTxStatusBadge();
@@ -20101,8 +20120,11 @@ void MainWindow::presentMiniFrame(int sliceId, const QVector<float>& traceDbm,
         }
     }
     if (producer.items.isEmpty() || waterfallDbm.size() != FilterDisplayItem::kSpectrumPixels) { return; }
-    const double rxCentre = slice->frequency();
-    const double txCentre = transmit ? double(m_radioModel->txFrequencyForSlice(slice)) : rxCentre;
+    // R-CW-24: the RX filter's offset 0, which the receive frame is centred
+    // on. The TX side has no receive shift and stays on the dial.
+    const double rxCentre = slice->passbandOriginHz();
+    const double txCentre = transmit ? double(m_radioModel->txFrequencyForSlice(slice))
+                                     : slice->frequency();
     const auto& tx = m_radioModel->transmitModel();
     QVector<double> notches;
     if (NotchModel* model = m_radioModel->notchModel()) {
@@ -20149,7 +20171,7 @@ void MainWindow::presentMiniFrame(int sliceId, const QVector<float>& traceDbm,
     FilterDisplayItem::SliceFilterState state;
     state.sliceIndex = sliceId;
     state.mode = slice->dspMode();
-    state.vfoHz = rxCentre;
+    state.vfoHz = transmit ? slice->frequency() : rxCentre;
     state.rxLowHz = slice->filterLow();
     state.rxHighHz = slice->filterHigh();
     state.txLowHz = tx.filterLow();
@@ -26446,6 +26468,9 @@ void MainWindow::closeEvent(QCloseEvent* event)
     // teardown run below.  primaryFftEngine() safely returns nullptr once
     // this pointer is cleared, and every remaining call site already
     // null-guards it.
+    // RadioModel's own engine pointer names one of the pool's engines, and
+    // Setup > Display reads it until the dialog goes, so it is cleared too.
+    m_radioModel->setFftEngine(nullptr);
     m_radioModel->setFftEnginePool(nullptr);
     delete m_fftEnginePool;
     m_fftEnginePool = nullptr;

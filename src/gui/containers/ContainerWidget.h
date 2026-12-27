@@ -872,6 +872,7 @@ private:
     bool m_shiftChrome{false};
     QWidget* m_titleBar{nullptr};
     QWidget* m_contentHolder{nullptr};
+    // Guarded: content can be deleted while this container lives.
     // See applyStyleSheet(). m_chromeRules are made once, as the widgets
     // they style are built.
     QString m_frameRule;
@@ -880,7 +881,7 @@ private:
     // See beginStyleBatch().
     int m_styleBatchDepth{0};
     bool m_styleBatchPending{false};
-    QWidget* m_content{nullptr};
+    QPointer<QWidget> m_content;
     QWidget* m_resizeGrip{nullptr};
     QLabel* m_titleLabel{nullptr};
     QPushButton* m_btnFloat{nullptr};

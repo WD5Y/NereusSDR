@@ -496,7 +496,7 @@ RxApplet::RxApplet(SliceModel* slice, RadioModel* model, QWidget* parent)
         connect(m_model->filterPresetStore(), &FilterPresetStore::presetsChanged,
                 this, [this](DSPMode mode) {
             // Only rebuild when the changed mode matches the currently-active mode.
-            if (m_slice && mode == m_slice->dspMode()) {
+            if (mode == m_filterPresetsMode) {
                 rebuildFilterButtons(mode);
                 updateFilterButtons();
             }
@@ -1998,6 +1998,9 @@ void RxApplet::setSlice(SliceModel* slice)
     disconnectSlice(m_slice);
     m_slice = slice;
     connectSlice(m_slice);
+    // The presets are the slice's own mode's (a new applet's with no slice).
+    const DSPMode presetsMode = m_slice ? m_slice->dspMode() : DSPMode::USB;
+    if (presetsMode != m_filterPresetsMode) { rebuildFilterButtons(presetsMode); }
     syncFromModel();
     // R-R3-46 / R-R3-11: this slice's own ADC's attenuator, enable and
     // auto-attenuate.

@@ -1688,8 +1688,10 @@ struct RemoteMediaController::Private {
         constexpr int kFps = 30;
         const bool transmit = miniUsesTransmit(slice);
         const double span = transmit ? kTxSpanHz : kRxSpanHz;
+        // R-CW-24: a receive window is centred on filter offset 0, as a local
+        // window's is (MainWindow::dispatchFftFrameToPans).
         const double centre = transmit ? double(model->txFrequencyForSlice(slice))
-                                       : slice->frequency();
+                                       : slice->passbandOriginHz();
         const int base = fftSizeFor(AppSettings::instance().value(
             QLatin1String(ControlRanges::kDisplayFftSizeKey),
             QString::number(ControlRanges::kDisplayFftSizeDefault)).toString().toInt());

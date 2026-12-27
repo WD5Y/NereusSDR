@@ -3186,6 +3186,16 @@ void VfoWidget::rebuildFilterButtons(DSPMode mode)
     }
     QCoreApplication::sendPostedEvents(nullptr, QEvent::LayoutRequest);
     adjustSize();
+    // Qt shows a button added to a visible flag in a queued call, and setMode()
+    // shows or hides the RADE row after this, so the height above can still be
+    // the last mode's. Measure again behind both.
+    QMetaObject::invokeMethod(this, [this] {
+        QCoreApplication::sendPostedEvents(nullptr, QEvent::LayoutRequest);
+        adjustSize();
+        if (parentWidget()) {
+            parentWidget()->update();
+        }
+    }, Qt::QueuedConnection);
 }
 
 // ---- Stage C2: FilterPresetStore coupling ----
