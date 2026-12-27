@@ -3842,6 +3842,8 @@ nereus_add_test(tst_nf_aware_grid)
 # 12 table-driven tests cover US/UK/Japan 60m channelization, extended bypass,
 # different-band guard, and 20m in/out-of-band cases.
 nereus_add_test(tst_band_plan_guard)
+nereus_add_test(tst_p1_no_drive_above_hf)
+target_compile_definitions(tst_p1_no_drive_above_hf PRIVATE NEREUS_BUILD_TESTS)
 
 # ── Phase 3M-1b Task K.1: BandPlanGuard SSB-mode allow-list for TX ─────────
 # isModeAllowedForTx: allowed (LSB/USB/DIGL/DIGU/AM/SAM/DSB/CWL/CWU) and

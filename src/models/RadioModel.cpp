@@ -28398,8 +28398,8 @@ void RadioModel::wireBandTrackingForTest(SliceModel* slice)
     // The frequency handler's band test, for a model with no connection
     // (wireSliceSignals runs only once a radio connects).
     connect(slice, &SliceModel::frequencyChanged, this,
-            [this, slice, sliceBand = bandFromFrequency(slice->frequency())](double freq) mutable {
-        const Band newBand = bandFromFrequency(freq);
+            [this, slice, sliceBand = bandFromFrequency(slice->frequency())]() mutable {
+        const Band newBand = bandFromFrequency(slice->frequency());
         const Band oldSliceBand = std::exchange(sliceBand, newBand);
         if (newBand != m_lastBand) {
             crossBandForSlice(slice, newBand);
@@ -28459,7 +28459,10 @@ void RadioModel::wireSliceSignals(SliceModel* slice)
         // frequency into the oldBand slot â€” corrupting the stored value
         // for that band. Letting the coalesced scheduleSettingsSave() flush
         // keeps the CURRENT band's slot up to date without either bug.
-        Band newBand = bandFromFrequency(freq);
+        // Where the slice is, not `freq`: a tune no receiver was free for has
+        // been put back by the time this runs (addSliceImpl), and the relays
+        // must not follow it to a band the slice never reached.
+        const Band newBand = bandFromFrequency(slice->frequency());
         const Band oldSliceBand = std::exchange(sliceBand, newBand);
         if (newBand != m_lastBand) {
             qCDebug(lcConnection) << "T10: band crossing" << bandLabel(m_lastBand)

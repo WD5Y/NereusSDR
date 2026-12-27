@@ -125,6 +125,7 @@ mw0lge@grange-lane.co.uk
 //  setup.designer.cs:8084-8108 [v2.10.3.13].)
 
 #include "core/safety/BandPlanGuard.h"
+#include "models/SliceModel.h"
 #include <array>
 #include <limits>
 
@@ -924,7 +925,18 @@ BandPlanGuard::checkMoxAllowed(Region region, std::int64_t freqHz,
                                 bool extended, int filterLowHz, int filterHighHz,
                                 bool ignoreFilter) const noexcept
 {
-    // Mode check first — cheaper and more directly user-facing.
+    // No radio transmits above its own 61.44 MHz (Thetis's max_freq), so
+    // extended transmit does not open that either. The carrier decides, not
+    // the slice's band: XIT takes a slice on 2 m past the ends of the band.
+    // NereusSDR differs from Thetis here on purpose: there `extended` skips
+    // IsOKToTX, whose HF rows leave 2 m out, and only the 100 dB PA gain
+    // keeps the drive down. On the HL2 that same 100 is full output
+    // (TransmitModel::computeAudioVolume).
+    if (static_cast<double>(freqHz) > SliceModel::kMaxReceiveFrequencyHz) {
+        return {false, QStringLiteral("This radio does not transmit above 61.44 MHz.")};
+    }
+
+    // Mode check first - cheaper and more directly user-facing.
     if (!isModeAllowedForTx(mode)) {
         QString reason;
         switch (mode) {

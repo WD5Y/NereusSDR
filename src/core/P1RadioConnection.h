@@ -1550,6 +1550,9 @@ private:
 
     // Hardware config from profile
     int     m_txDrive{0};
+    // The drive bank 10 C1 carries: m_txDrive, or 0 while the radio would
+    // transmit above 61.44 MHz.
+    int wireTxDrive() const;
     bool    m_paEnabled{false};
     bool    m_duplex{true};
     bool    m_diversity{false};
