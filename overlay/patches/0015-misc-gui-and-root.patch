@@ -8975,10 +8975,22 @@ index 81ba0d664..8475e2c19 100644
      QString                                    m_activePanId;
  };
 diff --git a/src/gui/PsForm.cpp b/src/gui/PsForm.cpp
-index fa450509a..2c7833223 100644
+index fa450509a..e5007f1a1 100644
 --- a/src/gui/PsForm.cpp
 +++ b/src/gui/PsForm.cpp
-@@ -28,6 +28,9 @@
+@@ -12,6 +12,11 @@
+ //
+ // =================================================================
+ // Modification history (NereusSDR):
++//   2026-12-27 - Port Thetis v2.10.4 dev19 (Richard Samphire MW0LGE /
++//                 Thetis contributors) PureSignal warnings, signed/rate-aware
++//                 TX-feedback delay controls with applied-delay readout, and
++//                 solution-status indication into the WD5Y overlay.
++//                 Integrated by J.J. Boyd (KG4VCF) and contributors.
+ //   2026-10-13 — Bench instruments, Calibration/IMD workarea and diagnostics;
+ //                 J.J. Boyd (KG4VCF), assisted by OpenAI Codex.
+ //   2026-05-06 — Phase 3M-4 Task 8: created by J.J. Boyd (KG4VCF),
+@@ -28,6 +33,9 @@
  //   2026-10-11 - A status update restyles the correction light only when
  //                 its color changes. J.J. Boyd (KG4VCF), AI-assisted via
  //                 Anthropic Claude Code.
@@ -8988,7 +9000,7 @@ index fa450509a..2c7833223 100644
  //   2026-10-15 - The SetPk warning sign asks for text presentation
  //                 (U+FE0E), so Windows draws it in the label's color instead
  //                 of as a color emoji. J.J. Boyd (KG4VCF), AI-assisted via
-@@ -82,6 +85,7 @@ mw0lge@grange-lane.co.uk
+@@ -82,6 +90,7 @@ mw0lge@grange-lane.co.uk
  
  #include <QCheckBox>
  #include <QCloseEvent>
@@ -8996,7 +9008,7 @@ index fa450509a..2c7833223 100644
  #include <QDoubleSpinBox>
  #include <QFrame>
  #include <QGridLayout>
-@@ -90,6 +94,7 @@ mw0lge@grange-lane.co.uk
+@@ -90,6 +99,7 @@ mw0lge@grange-lane.co.uk
  #include <QHBoxLayout>
  #include <QInputDialog>
  #include <QLabel>
@@ -9004,7 +9016,15 @@ index fa450509a..2c7833223 100644
  #include <QLineEdit>
  #include <QPushButton>
  #include <QSignalBlocker>
-@@ -185,8 +190,10 @@ static QString blackBadgeStyle()
+@@ -113,6 +123,7 @@ mw0lge@grange-lane.co.uk
+ #include "models/RadioModel.h"
+ 
+ #include <algorithm>
++#include <cmath>
+ 
+ namespace NereusSDR {
+ 
+@@ -185,8 +196,10 @@ static QString blackBadgeStyle()
  // Construction
  // ─────────────────────────────────────────────────────────────────────────
  
@@ -9016,7 +9036,7 @@ index fa450509a..2c7833223 100644
      , m_radioModel(radioModel)
      , m_pureSignal(pureSignal)
  {
-@@ -199,6 +206,11 @@ PsForm::PsForm(RadioModel* radioModel, PureSignal* pureSignal, QWidget* parent)
+@@ -199,6 +212,11 @@ PsForm::PsForm(RadioModel* radioModel, PureSignal* pureSignal, QWidget* parent)
      setModal(false);
      // Singleton lifecycle (matches TxEqDialog) — survive close/hide cycles.
      setAttribute(Qt::WA_DeleteOnClose, false);
@@ -9028,7 +9048,7 @@ index fa450509a..2c7833223 100644
  
      buildUi();
      if (m_radioModel) {
-@@ -212,6 +224,18 @@ PsForm::PsForm(RadioModel* radioModel, PureSignal* pureSignal, QWidget* parent)
+@@ -212,6 +230,18 @@ PsForm::PsForm(RadioModel* radioModel, PureSignal* pureSignal, QWidget* parent)
                            : m_pureSignal ? m_pureSignal->settings() : nullptr;
      wireToPureSignal();
      syncFromPureSignal();
@@ -9047,7 +9067,34 @@ index fa450509a..2c7833223 100644
      restoreAdvancedMode();
  
      const QByteArray savedGeometry = QByteArray::fromBase64(
-@@ -575,6 +599,203 @@ void PsForm::buildUi()
+@@ -551,15 +581,23 @@ void PsForm::buildUi()
+ 
+     m_spinAmpDelay = new QSpinBox(this);
+     m_spinAmpDelay->setObjectName(QStringLiteral("udPSPhnum"));
+-    // From PSForm.designer.cs:388-413 [v2.10.3.13]:
+-    //   Increment=20, Minimum=0, Maximum=25_000_000, Value=150.
++    // From Thetis PSForm.cs v2.10.4 dev19 (Richard Samphire MW0LGE / Thetis contributors): signed TX/feedback delay, with
++    // range recalculated from the active calcc rate (1024 samples + phase).
+     m_spinAmpDelay->setSingleStep(20);
+     m_spinAmpDelay->setMinimum(0);
+     m_spinAmpDelay->setMaximum(25000000);
+     m_spinAmpDelay->setValue(150);
+-    m_spinAmpDelay->setToolTip(tr("Compensation delay for the analog PA chain"));
++    m_spinAmpDelay->setToolTip(tr(
++        "Positive delays TX. Negative delays feedback. WDSP rounds to the "
++        "nearest supported delay."));
+     body->addWidget(m_spinAmpDelay, 2, 1);
+ 
++    m_lblAppliedDelay = new QLabel(tr("Applied 0.00 ns"), this);
++    m_lblAppliedDelay->setObjectName(QStringLiteral("lblPSAppliedDelay"));
++    m_lblAppliedDelay->setToolTip(tr(
++        "Actual delay applied by WDSP after rounding/clamping to its delay line."));
++    body->addWidget(m_lblAppliedDelay, 2, 2);
++
+     m_chkQuickAttenuate = new QCheckBox(tr("Quick Attenuate Response"), this);
+     m_chkQuickAttenuate->setObjectName(QStringLiteral("chkQuickAttenuate"));
+     m_chkQuickAttenuate->setToolTip(
+@@ -575,6 +613,203 @@ void PsForm::buildUi()
      calibrationLayout->addWidget(section(tr("Calibration processing")));
      calibrationLayout->addLayout(processing);
  
@@ -9251,7 +9298,7 @@ index fa450509a..2c7833223 100644
      // ── Bottom row: Loopback (left) + Always On Top (right) ───────────────
      auto* bottomRow = new QHBoxLayout();
      bottomRow->setContentsMargins(0, 0, 0, 0);
-@@ -690,6 +911,46 @@ void PsForm::buildUi()
+@@ -690,6 +925,46 @@ void PsForm::buildUi()
      connect(m_spinAmpDelay,
              QOverload<int>::of(&QSpinBox::valueChanged),
              this, &PsForm::onAmpDelayChanged);
@@ -9298,7 +9345,7 @@ index fa450509a..2c7833223 100644
  }
  
  // ─────────────────────────────────────────────────────────────────────────
-@@ -938,6 +1199,20 @@ void PsForm::wireToPureSignal()
+@@ -938,6 +1213,20 @@ void PsForm::wireToPureSignal()
          connect(m_settings, &PureSignalSettings::requestedTxDelayNsChanged, this, sync);
          connect(m_settings, &PureSignalSettings::hardwarePeakOverrideEnabledChanged, this, sync);
          connect(m_settings, &PureSignalSettings::hardwarePeakOverrideChanged, this, sync);
@@ -9319,18 +9366,42 @@ index fa450509a..2c7833223 100644
          connect(m_settings, &PureSignalSettings::editRejected, this,
                  [this](const QString& reason) {
              syncAcceptedSettings();
-@@ -947,6 +1222,10 @@ void PsForm::wireToPureSignal()
+@@ -947,6 +1236,16 @@ void PsForm::wireToPureSignal()
              }
          });
      }
 +    if (m_pureSignal) {
 +        connect(m_pureSignal, &PureSignal::imd3AutoTuneStateChanged,
 +                this, &PsForm::refreshFacadeStatus);
++        connect(m_pureSignal, &PureSignal::feedbackError,
++                this, [this](const QString& message) {
++            if (m_lblActionStatus && !message.isEmpty()) {
++                m_lblActionStatus->setText(message);
++            }
++        });
 +    }
  }
  
  void PsForm::syncFromPureSignal()
-@@ -984,7 +1263,25 @@ void PsForm::syncAcceptedSettings()
+@@ -980,11 +1279,42 @@ void PsForm::syncAcceptedSettings()
+     m_chkQuickAttenuate->setChecked(m_settings->quickAttenuate());
+     m_spinMoxDelay->setValue(m_settings->moxDelaySeconds());
+     m_spinCalDelay->setValue(m_settings->loopDelaySeconds());
+-    m_spinAmpDelay->setValue(static_cast<int>(m_settings->requestedTxDelayNs()));
++    // Thetis PSForm.cs v2.10.4 dev19 (Richard Samphire MW0LGE / Thetis contributors):
++    // signed rate-aware delay limits.
++    {
++        const int rate = m_pureSignal ? m_pureSignal->calccSampleRateHz() : 192000;
++        const double phasesD = rate > 0 ? 1.0 / (20.0e-9 * double(rate)) : 0.0;
++        const int phases = qRound(phasesD);
++        const int limit = (rate > 0 && phases > 0)
++            ? static_cast<int>(std::floor((1025.0 - 1.0 / double(phases))
++                                          * 1.0e9 / double(rate)))
++            : 0;
++        const QSignalBlocker delayBlocker(m_spinAmpDelay);
++        m_spinAmpDelay->setRange(-limit, limit);
++        m_spinAmpDelay->setValue(static_cast<int>(m_settings->requestedTxDelayNs()));
++    }
      m_chkHardwarePeakOverride->setChecked(m_settings->hardwarePeakOverrideEnabled());
      m_txtPSpeak->setText(QString::number(m_settings->hardwarePeakOverride(), 'f', 4));
      m_txtPSpeak->setEnabled(true);
@@ -9356,7 +9427,33 @@ index fa450509a..2c7833223 100644
  }
  
  quint32 PsForm::requestAction(Ps3Action action, const QVariantMap& arguments)
-@@ -1102,6 +1399,10 @@ void PsForm::refreshFacadeStatus()
+@@ -1060,6 +1390,25 @@ void PsForm::refreshFacadeStatus()
+     if (m_lblGetPSpeak) {
+         m_lblGetPSpeak->setText(QString::number(status.hardwarePeak, 'f', 4));
+     }
++    if (m_lblAppliedDelay) {
++        m_lblAppliedDelay->setText(tr("Applied %1 ns")
++            .arg(status.appliedTxDelayNs, 0, 'f', 2));
++    }
++    if (auto* info6 = m_rawInfoLabels[6]) {
++        const bool overdrive = status.overdriveOrBucketFillFailure;
++        const bool topBucket = status.insufficientPeakDrive();
++        const QString text = overdrive ? tr("Severe overdrive")
++            : topBucket ? tr("Top bucket out of reach. Raise the TX signal level to recalibrate.")
++            : tr("Calibration status");
++        const QString bg = overdrive ? QStringLiteral("#ef6a6a")
++            : topBucket ? QStringLiteral("#f0a040")
++            : PureSignalViewStyle::background(info6).name();
++        const QString style = QStringLiteral(
++            "QLabel { background: %1; color: %2; padding: 3px 4px; border-radius: 3px; }")
++            .arg(bg, PureSignalViewStyle::text().name());
++        if (info6->styleSheet() != style) info6->setStyleSheet(style);
++        if (info6->toolTip() != text) info6->setToolTip(text);
++    }
+     if (m_lblNativeStatus) {
+         m_lblNativeStatus->setText(tr(
+             "PS %1, MOX %2; RunCal %3; IQ correction run/busy %4/%5; "
+@@ -1102,6 +1451,10 @@ void PsForm::refreshFacadeStatus()
      gateWithReason(m_btnApplyCurrent, canArm, armingRefusal);
      // The settings a Core offering arming takes only off the air.
      const QString settingsRefusal = m_facade ? m_facade->settingsRefusal() : QString();
@@ -9367,7 +9464,7 @@ index fa450509a..2c7833223 100644
      for (QWidget* control : {static_cast<QWidget*>(m_chkAutoAttenuate),
                               static_cast<QWidget*>(m_chkQuickAttenuate),
                               static_cast<QWidget*>(m_chkAutoCalEnabled),
-@@ -1111,12 +1412,31 @@ void PsForm::refreshFacadeStatus()
+@@ -1111,12 +1464,31 @@ void PsForm::refreshFacadeStatus()
                               static_cast<QWidget*>(m_btnDefaultPeaks),
                               static_cast<QWidget*>(m_spinMoxDelay),
                               static_cast<QWidget*>(m_spinCalDelay),
@@ -9402,7 +9499,7 @@ index fa450509a..2c7833223 100644
      if (m_btnTwoTone) {
          const QSignalBlocker blocker(m_btnTwoTone);
          m_btnTwoTone->setChecked(m_facade && m_facade->twoToneOn());
-@@ -1153,6 +1473,7 @@ void PsForm::refreshFacadeStatus()
+@@ -1153,6 +1525,7 @@ void PsForm::refreshFacadeStatus()
          }
      }
      refreshSaveRestoreButtons();
@@ -9410,7 +9507,7 @@ index fa450509a..2c7833223 100644
  }
  
  // ─────────────────────────────────────────────────────────────────────────
-@@ -1250,6 +1571,11 @@ void PsForm::onResetClicked()
+@@ -1250,6 +1623,11 @@ void PsForm::onResetClicked()
      }
  }
  
@@ -9422,7 +9519,7 @@ index fa450509a..2c7833223 100644
  void PsForm::onAmpViewClicked()
  {
      // From Thetis PSForm.cs:454-464 btnPSAmpView_Click [v2.10.3.13]:
-@@ -1264,7 +1590,8 @@ void PsForm::onAmpViewClicked()
+@@ -1264,7 +1642,8 @@ void PsForm::onAmpViewClicked()
      // the dialog alive (hide-on-close) — matches the TxEqDialog +
      // PsForm singleton pattern.
      if (!m_ampView) {
@@ -9432,7 +9529,7 @@ index fa450509a..2c7833223 100644
      }
      m_ampView->show();
      m_ampView->raise();
-@@ -1278,6 +1605,20 @@ void PsForm::onAmpViewClicked()
+@@ -1278,6 +1657,20 @@ void PsForm::onAmpViewClicked()
      }
  }
  
@@ -9453,7 +9550,7 @@ index fa450509a..2c7833223 100644
  void PsForm::onDefaultPeaksClicked()
  {
      // From Thetis PSForm.cs:547-550 SetDefaultPeaks [v2.10.3.13]:
-@@ -1432,6 +1773,256 @@ void PsForm::onAmpDelayChanged(int v)
+@@ -1432,6 +1825,256 @@ void PsForm::onAmpDelayChanged(int v)
      syncAcceptedSettings();
  }
  
@@ -9710,7 +9807,7 @@ index fa450509a..2c7833223 100644
  // ─────────────────────────────────────────────────────────────────────────
  // PureSignal -> UI sync slots
  // ─────────────────────────────────────────────────────────────────────────
-@@ -1546,12 +2137,15 @@ void PsForm::setAdvancedMode(bool collapsed)
+@@ -1546,12 +2189,15 @@ void PsForm::setAdvancedMode(bool collapsed)
      // Adjust the dialog size so the layout reflows.  Thetis hardcodes
      // ClientSize 560x60 (collapsed) / 560x300 (expanded); we let Qt
      // recompute from the visible widgets via adjustSize() so DPI scaling
@@ -9728,7 +9825,7 @@ index fa450509a..2c7833223 100644
      AppSettings::instance().setValue(
          QLatin1String(kAdvancedCollapsedSettingsKey),
          m_advancedCollapsed ? QStringLiteral("True") : QStringLiteral("False"));
-@@ -1605,12 +2199,23 @@ void PsForm::resizeEvent(QResizeEvent* event)
+@@ -1605,12 +2251,23 @@ void PsForm::resizeEvent(QResizeEvent* event)
      }
  }
  
@@ -9753,7 +9850,7 @@ index fa450509a..2c7833223 100644
          QLatin1String(kGeometrySettingsKey),
          QString::fromLatin1(saveGeometry().toBase64()));
 diff --git a/src/gui/PsForm.h b/src/gui/PsForm.h
-index 1fe2ea077..7f710d8eb 100644
+index 1fe2ea077..8fb5a238d 100644
 --- a/src/gui/PsForm.h
 +++ b/src/gui/PsForm.h
 @@ -26,6 +26,11 @@
@@ -9868,10 +9965,12 @@ index 1fe2ea077..7f710d8eb 100644
      ImdMeasurementFrame m_imdMeasurementFrame;
      class PureSignalInstruments* m_instruments{nullptr};
      class ImdMeasurementPanel* m_imdPanel{nullptr};
-@@ -289,6 +336,26 @@ private:
+@@ -288,6 +335,27 @@ private:
+     QDoubleSpinBox* m_spinMoxDelay{nullptr}; // PSForm.designer.cs:344-373 udPSMoxDelay
      QDoubleSpinBox* m_spinCalDelay{nullptr}; // PSForm.designer.cs:776-806 udPSCalWait
      QSpinBox*       m_spinAmpDelay{nullptr}; // PSForm.designer.cs:386-414 udPSPhnum
- 
++    QLabel*         m_lblAppliedDelay{nullptr}; // Thetis v2.10.4 dev19 applied TX delay
++
 +    // WD5Y overlay: WDSP 2.2.0 PureSignal fine-tuning
 +    QCheckBox*      m_chkStabilize{nullptr};
 +    QDoubleSpinBox* m_spinEmaAlpha{nullptr};
@@ -9891,11 +9990,10 @@ index 1fe2ea077..7f710d8eb 100644
 +    QCheckBox*      m_chkImd3AutoTune{nullptr};
 +    QPushButton*    m_btnAutoTuneSteps{nullptr};
 +    QLabel*         m_lblImd3AutoTuneStatus{nullptr};
-+
+ 
      // Bottom row
      QCheckBox* m_chkLoopback{nullptr};   // PSForm.designer.cs:466-479 checkLoopback
-     QCheckBox* m_chkOnTop{nullptr};      // PSForm.designer.cs:95-106 chkPSOnTop
-@@ -327,6 +394,7 @@ private:
+@@ -327,6 +395,7 @@ private:
      // cycles.  Mirrors Thetis PSForm.cs:454-464 btnPSAmpView_Click +
      // PSForm.cs FixAmpViewOnTop pattern [v2.10.3.13].
      AmpViewWindow* m_ampView{nullptr};
@@ -10038,18 +10136,22 @@ index 75eb357d2..9871720b6 100644
  };
  
 diff --git a/src/gui/PureSignalInstruments.h b/src/gui/PureSignalInstruments.h
-index 2f61155b5..11ebba5b8 100644
+index 2f61155b5..d8cea5e5f 100644
 --- a/src/gui/PureSignalInstruments.h
 +++ b/src/gui/PureSignalInstruments.h
-@@ -7,6 +7,7 @@
+@@ -7,6 +7,11 @@
  //
  // =================================================================
  // Modification history (NereusSDR):
++//   2026-12-27 - Show severe-overdrive activity state from Thetis v2.10.4
++//                 dev19 solution-status bit 1 (Richard Samphire MW0LGE /
++//                 Thetis contributors); integrated by J.J. Boyd (KG4VCF)
++//                 and contributors for the WD5Y overlay.
 +//   2026-12-13 - Reflow the applet feedback row. J.J. Boyd (KG4VCF), assisted by OpenAI Codex.
  //   2026-11-03 - Extract unchanged track/fill/marker painting operations for
  //                 the optional bar Instrument face. J.J. Boyd (KG4VCF),
  //                 assisted by OpenAI Codex.
-@@ -14,46 +15,46 @@
+@@ -14,46 +19,46 @@
  //                 J.J. Boyd (KG4VCF), assisted by OpenAI Codex.
  // =================================================================
  
@@ -10135,7 +10237,7 @@ index 2f61155b5..11ebba5b8 100644
  
  #pragma once
  #include "gui/PureSignalViewStyle.h"
-@@ -181,10 +182,12 @@ public:
+@@ -181,10 +186,12 @@ public:
          feedbackRow->addWidget(m_classification, 1, Qt::AlignRight);
          root->addLayout(feedbackRow);
          m_feedback = label("FeedbackLevel", compact ? 26 : 40, true);
@@ -10150,7 +10252,7 @@ index 2f61155b5..11ebba5b8 100644
          if (!compact) {
              root->addSpacing(12);
              root->addLayout(correctionRow);
-@@ -208,6 +211,18 @@ public:
+@@ -208,6 +215,18 @@ public:
              .arg(objectName(), PureSignalViewStyle::background(this).name(), PureSignalViewStyle::border().name(), PureSignalViewStyle::text().name()));
          setStatus({}, false);
      }
@@ -10169,21 +10271,27 @@ index 2f61155b5..11ebba5b8 100644
      void setStatus(const Ps3StatusSnapshot& status, bool available)
      {
          // From Thetis PSForm.cs:1100-1108 [v2.10.3.15] — applied and feedback predicates are distinct.
-@@ -244,7 +259,12 @@ public:
+@@ -244,9 +263,17 @@ public:
          // Engine stage is calcc state; the separate correctionBusy IQC update
          // flag remains in PsForm's raw/native diagnostics (PureSignal.cpp:1260;
          // vendored WDSP iqc.c:551-560 [@b02d5bac]).
 -        m_activity->setText(available ? QStringLiteral("Calibration stage: %1 (%2)")
 +        const bool waiting = available && status.insufficientPeakDrive();
++        const bool overdrive = available && status.overdriveOrBucketFillFailure;
 +        m_activity->setToolTip(waiting
 +            ? tr("The current correction stays applied. PureSignal recalibrates automatically when the peaks reach its calibration range.")
++            : overdrive ? tr("Severe overdrive: check drive level. PureSignal calibration stops.")
 +            : QString());
-+        m_activity->setText(waiting ? tr("Low TX peaks, calibration waiting")
++        m_activity->setText(overdrive ? tr("Severe overdrive; check drive level")
++            : waiting ? tr("Low TX peaks, calibration waiting")
 +            : available ? QStringLiteral("Calibration stage: %1 (%2)")
              .arg(psEngineCaption(status.engineState)).arg(status.engineState)
-             : QStringLiteral("Calibration stage: –"));
+-            : QStringLiteral("Calibration stage: –"));
++            : QStringLiteral("Calibration stage: —"));
          m_successes->setText(QStringLiteral("Successful calibrations  %1").arg(available ? QString::number(status.successfulCalibrations) : QStringLiteral("–")));
-@@ -255,6 +275,7 @@ private:
+         m_attempts->setText(QStringLiteral("Calibration attempts  %1").arg(available ? QString::number(status.attemptedCalibrations) : QStringLiteral("–")));
+         if (m_legacyInfo13) { m_legacyInfo13->setText(QStringLiteral("Legacy info[13]  %1").arg(available ? QString::number(status.dogCount) : QStringLiteral("–"))); }
+@@ -255,6 +282,7 @@ private:
      bool m_compact{false};
      QLabel* m_correction;
      QLabel* m_classification;

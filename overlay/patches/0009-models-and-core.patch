@@ -3148,10 +3148,27 @@ index 41874b764..3b2281338 100644
  
  PaTempUnit PaTempUnitNotifier::currentUnit()
 diff --git a/src/core/PureSignal.cpp b/src/core/PureSignal.cpp
-index 5f140279e..fb82512b9 100644
+index 5f140279e..582b173f7 100644
 --- a/src/core/PureSignal.cpp
 +++ b/src/core/PureSignal.cpp
-@@ -70,6 +70,46 @@ namespace NereusSDR {
+@@ -12,6 +12,16 @@
+ //
+ // =================================================================
+ // Modification history (NereusSDR):
++//   2026-12-27 - Ported verified Thetis v2.10.4 dev19 PureSignal host fixes
++//                 by Richard Samphire (MW0LGE) and Thetis contributors:
++//                 100 ms Auto-Attenuate settle, Monitor feedback/solution/
++//                 retry gates, strict single-cal attempt/LSTAYON/LRESET
++//                 handling, severe-overdrive/top-bucket warnings and safe
++//                 abort, signed delay support, 10 s correction file timeout,
++//                 and auto-tune save/restore/overdrive guards. Integrated
++//                 into the WD5Y overlay by J.J. Boyd (KG4VCF) and
++//                 contributors. WDSP behavior remains Warren Pratt (NR0V)
++//                 and WDSP contributors.
+ //   2026-11-02 - Issue #734: consume the active-protocol hardware peak and
+ //                 reject invalid normalization before applying settings.
+ //                 J.J. Boyd (KG4VCF), with OpenAI Codex assistance.
+@@ -70,6 +80,46 @@ namespace NereusSDR {
  static constexpr int kPollIntervalMs = 100;
  static constexpr int kAutoAttIntervalMs = 100;
  
@@ -3198,7 +3215,7 @@ index 5f140279e..fb82512b9 100644
  PureSignal::PureSignal(WdspEngine* engine,
                         TxChannel* tx,
                         PsFeedbackChannel* fb,
-@@ -119,6 +159,12 @@ PureSignal::PureSignal(WdspEngine* engine,
+@@ -119,6 +169,12 @@ PureSignal::PureSignal(WdspEngine* engine,
          connect(m_mox, &MoxController::hardwareFlipped, this,
                  &PureSignal::onMoxChanged);
      }
@@ -3211,7 +3228,7 @@ index 5f140279e..fb82512b9 100644
  
      // Phase 3M-4 bench-fix: auto-start the poll + auto-attention timers
      // on construction.  Earlier comment said "don't start them in the ctor
-@@ -136,10 +182,18 @@ PureSignal::PureSignal(WdspEngine* engine,
+@@ -136,10 +192,18 @@ PureSignal::PureSignal(WdspEngine* engine,
          m_tx->invalidatePsCorrectionSummary();
      }
      connectTxChannelSignals();
@@ -3230,7 +3247,7 @@ index 5f140279e..fb82512b9 100644
      m_pollTimer.stop();
      m_autoAttTimer.stop();
      retirePendingFileOperation();
-@@ -214,6 +268,10 @@ void PureSignal::setSettings(PureSignalSettings* settings)
+@@ -214,6 +278,10 @@ void PureSignal::setSettings(PureSignalSettings* settings)
  {
      PureSignalSettings* replacement = settings ? settings : m_fallbackSettings;
      if (replacement == m_settings) return;
@@ -3241,7 +3258,7 @@ index 5f140279e..fb82512b9 100644
      invalidateCorrectionSummary();
      if (m_settings) disconnect(m_settings, nullptr, this, nullptr);
      m_settings = replacement;
-@@ -365,6 +423,50 @@ void PureSignal::bindSettingsSignals()
+@@ -365,6 +433,50 @@ void PureSignal::bindSettingsSignals()
              this, [applyPeak](bool) { applyPeak(); });
      connect(m_settings, &PureSignalSettings::hardwarePeakOverrideChanged,
              this, [applyPeak](double) { applyPeak(); });
@@ -3292,7 +3309,35 @@ index 5f140279e..fb82512b9 100644
  }
  
  void PureSignal::initializeAutoCalPreference(bool enabled)
-@@ -517,16 +619,44 @@ bool PureSignal::applyAcceptedSettingsToEngine()
+@@ -436,6 +548,11 @@ void PureSignal::requestOperationalStop()
+ 
+ void PureSignal::cancelAutoAttenuation()
+ {
++    m_aaSettleTimer.invalidate();
++    m_singleAttempted = false;
++#ifdef NEREUS_BUILD_TESTS
++    m_aaSettleExpiredForTest = false;
++#endif
+     if (m_aaState == AutoAttenuateState::Monitor || m_aaCancelPending) {
+         return;
+     }
+@@ -485,9 +602,15 @@ void PureSignal::clearTransientOperationsForOff()
+     m_restoreON = false;
+     m_performingSingleCal = false;
+     m_performingSingleCalRetries = 0;
++    m_singleAttempted = false;
+     m_saveAutoOn = 0;
+     m_saveSingleCalOn = 0;
+     m_deltaDb = 0;
++    m_aaSettleTimer.invalidate();
++    m_lastSolutionStatus = 0;
++#ifdef NEREUS_BUILD_TESTS
++    m_aaSettleExpiredForTest = false;
++#endif
+     m_aaState = AutoAttenuateState::Monitor;
+     m_aaCancelPending = false;
+     m_OFF = true;
+@@ -517,16 +640,44 @@ bool PureSignal::applyAcceptedSettingsToEngine()
      m_tx->setPSLoopDelay(m_settings->loopDelaySeconds());
      applyTxDelaySeconds(m_settings->requestedTxDelayNs() * 1.0e-9);
      m_tx->setPSHWPeak(peak);
@@ -3337,7 +3382,7 @@ index 5f140279e..fb82512b9 100644
      retirePendingRestoreOperation();
      const auto available = m_tx->psCorrectionAvailable();
      if (!available || !*available || !m_tx->applyPsCorrection()) {
-@@ -548,6 +678,10 @@ bool PureSignal::applyCurrentCorrection()
+@@ -548,6 +699,10 @@ bool PureSignal::applyCurrentCorrection()
  
  void PureSignal::retireSessionOperations()
  {
@@ -3348,7 +3393,32 @@ index 5f140279e..fb82512b9 100644
      invalidateCorrectionSummary();
      retirePendingFileOperation();
      clearTransientOperationsForOff();
-@@ -638,6 +772,10 @@ void PureSignal::setEnabled(bool enabled)
+@@ -567,6 +722,13 @@ void PureSignal::retireSessionOperations()
+ 
+ void PureSignal::singleCalibrate()
+ {
++    // From Thetis PSForm.cs:451-463 btnPSCalibrate_Click [v2.10.4 dev19]
++    // (Richard Samphire MW0LGE / Thetis contributors):
++    // a second click cancels the pending request before any other side effect.
++    if (m_singleCalON) {
++        m_singleCalON = false;
++        return;
++    }
+     cancelAutoAttenuation();
+     if (!canActuate() || !runCalibrationProcessing()) {
+         return;
+@@ -583,10 +745,6 @@ void PureSignal::singleCalibrate()
+     //   public void SingleCalrun() { btnPSCalibrate_Click(...); }
+     // — same body, exposed for CAT clients.  We collapse both into this
+     // entry point since NereusSDR's CAT layer reaches PureSignal directly.
+-    if (m_singleCalON) {
+-        m_singleCalON = false;
+-        return;
+-    }
+     beginSettingsHydration();
+     forceAutoCalDisable();
+     endSettingsHydration();
+@@ -638,6 +796,10 @@ void PureSignal::setEnabled(bool enabled)
          return;
      }
      if (!enabled) {
@@ -3359,7 +3429,7 @@ index 5f140279e..fb82512b9 100644
          invalidateCorrectionSummary();
          retirePendingFileOperation();
          beginSettingsHydration();
-@@ -712,6 +850,10 @@ void PureSignal::forcePS()
+@@ -712,6 +874,10 @@ void PureSignal::forcePS()
  
  void PureSignal::reset()
  {
@@ -3370,7 +3440,101 @@ index 5f140279e..fb82512b9 100644
      invalidateCorrectionSummary();
      // From Thetis PSForm.cs:486-491 btnPSReset_Click [v2.10.3.13]:
      //   console.ForcePureSignalAutoCalDisable();
-@@ -914,6 +1056,41 @@ void PureSignal::setTwoToneOn(bool on)
+@@ -795,6 +961,11 @@ std::optional<Ps3FileOperationToken> PureSignal::beginSaveCorrections(
+     if (!m_tx || m_pendingFileOperation) {
+         return std::nullopt;
+     }
++    if (m_autoTunePhase != AutoTunePhase::Idle) {
++        emit feedbackError(QStringLiteral(
++            "PureSignal: IMD3 auto-tune is running; uncheck Auto-tune to cancel before saving corrections."));
++        return std::nullopt;
++    }
+     const auto completion = m_tx->psSaveCorr(filename);
+     if (!completion) {
+         return std::nullopt;
+@@ -802,6 +973,7 @@ std::optional<Ps3FileOperationToken> PureSignal::beginSaveCorrections(
+     Ps3FileOperationToken token{Ps3FileOperationKind::Save,
+                                 m_sessionGeneration, *completion};
+     m_pendingFileOperation = token;
++    m_fileOperationTimer.restart();
+     emit fileOperationAccepted(static_cast<int>(token.kind),
+                                token.sessionGeneration,
+                                token.nativeCompletionGeneration);
+@@ -818,6 +990,26 @@ std::optional<Ps3FileOperationToken> PureSignal::beginRestoreCorrections(
+         || m_aaState != AutoAttenuateState::Monitor || m_aaCancelPending) {
+         return std::nullopt;
+     }
++    if (m_autoTunePhase != AutoTunePhase::Idle) {
++        emit feedbackError(QStringLiteral(
++            "PureSignal: IMD3 auto-tune is running; uncheck Auto-tune to cancel before restoring corrections."));
++        return std::nullopt;
++    }
++    // Refuse native restore while a calibration is mid-collection/calculation
++    // or corrections are still applied.  A quiet LRESET with no applied
++    // correction (for example after Auto-Attenuate canceled its reset
++    // sequence) is safe to restore: pollFileOperation disables Auto-Cal and
++    // takes over with restoreON when the file op succeeds.
++    const bool midCalibration =
++        (m_cmdState == CommandState::AutoCalibrate
++         || m_cmdState == CommandState::SingleCalibrate)
++        && (m_info[15] != static_cast<int>(EngineState::LRESET)
++            || m_info[14] != 0);
++    if (midCalibration) {
++        emit feedbackError(QStringLiteral(
++            "PureSignal: finish or turn off calibration before restoring a correction."));
++        return std::nullopt;
++    }
+     const auto completion = m_tx->psRestoreCorr(filename);
+     if (!completion) {
+         return std::nullopt;
+@@ -826,6 +1018,7 @@ std::optional<Ps3FileOperationToken> PureSignal::beginRestoreCorrections(
+     Ps3FileOperationToken token{Ps3FileOperationKind::Restore,
+                                 m_sessionGeneration, *completion};
+     m_pendingFileOperation = token;
++    m_fileOperationTimer.restart();
+     emit fileOperationAccepted(static_cast<int>(token.kind),
+                                token.sessionGeneration,
+                                token.nativeCompletionGeneration);
+@@ -842,6 +1035,7 @@ void PureSignal::retirePendingFileOperation()
+         m_tx->cancelPsFileOperation(token.kind);
+     }
+     m_pendingFileOperation.reset();
++    m_fileOperationTimer.invalidate();
+     emit fileOperationRetired(static_cast<int>(token.kind),
+                               token.sessionGeneration,
+                               token.nativeCompletionGeneration);
+@@ -866,6 +1060,22 @@ void PureSignal::pollFileOperation()
+         return;
+     }
+     const auto status = m_tx->psFileOperationStatus(token.kind);
++    if ((!status || status->pending)
++        && m_fileOperationTimer.isValid()
++        && m_fileOperationTimer.elapsed() > 10000) {
++        // Thetis v2.10.4 dev19 (Richard Samphire MW0LGE / Thetis contributors)
++        // CheckCorrection timeout: cancel the native operation and publish a
++        // Failure rather than leaving the action pending forever.
++        m_tx->cancelPsFileOperation(token.kind);
++        m_pendingFileOperation.reset();
++        m_fileOperationTimer.invalidate();
++        emit fileOperationCompleted(
++            static_cast<int>(token.kind),
++            static_cast<int>(Ps3FileOperationResult::Failure),
++            token.sessionGeneration,
++            token.nativeCompletionGeneration);
++        return;
++    }
+     if (!status || status->pending) {
+         return;
+     }
+@@ -880,6 +1090,7 @@ void PureSignal::pollFileOperation()
+         invalidateCorrectionSummary();
+     }
+     m_pendingFileOperation.reset();
++    m_fileOperationTimer.invalidate();
+     emit fileOperationCompleted(static_cast<int>(token.kind),
+                                 static_cast<int>(status->result),
+                                 token.sessionGeneration,
+@@ -914,6 +1125,41 @@ void PureSignal::setTwoToneOn(bool on)
  
  // ── Status reads ──────────────────────────────────────────────────────────
  
@@ -3412,7 +3576,7 @@ index 5f140279e..fb82512b9 100644
  QColor PureSignal::feedbackColour() const
  {
      return computeFeedbackColour(m_feedbackLevel.load());
-@@ -937,16 +1114,20 @@ QColor PureSignal::computeFeedbackColour(int level) const
+@@ -937,16 +1183,20 @@ QColor PureSignal::computeFeedbackColour(int level) const
      //   Lime       = #00FF00
      //   Yellow     = #FFFF00
      //   Red        = #FF0000
@@ -3436,7 +3600,7 @@ index 5f140279e..fb82512b9 100644
          return QColor(0xFF, 0xFF, 0x00); // Yellow
      }
      if (m_invertRedBlue) {
-@@ -1051,6 +1232,15 @@ void PureSignal::applyBoardCapabilities(const BoardCapabilities& caps)
+@@ -1051,6 +1301,15 @@ void PureSignal::applyBoardCapabilities(const BoardCapabilities& caps)
      applyBoardCapabilities(caps, caps.protocol);
  }
  
@@ -3452,7 +3616,7 @@ index 5f140279e..fb82512b9 100644
  void PureSignal::applyBoardCapabilities(const BoardCapabilities& caps, ProtocolVersion protocol)
  {
      m_caps = caps;
-@@ -1174,6 +1364,9 @@ void PureSignal::setTimersEnabled(bool on)
+@@ -1174,6 +1433,9 @@ void PureSignal::setTimersEnabled(bool on)
  void PureSignal::onMoxChanged(bool mox)
  {
      m_lastMox = mox;
@@ -3462,7 +3626,7 @@ index 5f140279e..fb82512b9 100644
      // From Thetis design — calcc enters its TX-aware state on MOX up and
      // transitions to LSTAYON / LWAIT on MOX down.  SetPSMox is the only
      // MOX-event signal needed.  PSEnabled fan-out (cmaster routing-bit
-@@ -1224,6 +1417,11 @@ bool PureSignal::hasInfoChanged(const int* current16) const
+@@ -1224,6 +1486,11 @@ bool PureSignal::hasInfoChanged(const int* current16) const
  
  void PureSignal::pollTimerTick()
  {
@@ -3474,7 +3638,7 @@ index 5f140279e..fb82512b9 100644
      // Phase 3M-4 bench-fix Round 2: thin wrapper.  Reads the info[]
      // vector from WDSP via TxChannel::getPSInfo, then dispatches to
      // processNewInfo() which holds change detection, signal emission,
-@@ -1373,6 +1571,23 @@ void PureSignal::processNewInfo(const int newInfo[16], std::uint64_t controlSeri
+@@ -1373,6 +1640,23 @@ void PureSignal::processNewInfo(const int newInfo[16], std::uint64_t controlSeri
  
      const bool changed = hasInfoChanged(newInfo);
  
@@ -3498,7 +3662,65 @@ index 5f140279e..fb82512b9 100644
      // BENCH DIAGNOSTIC (Phase 3M-4 Task 17): sample info[] every ~10 ticks
      // (~1 sec) so the bench can see whether calcc is progressing. The line
      // is written only when a value it reports differs from the last line
-@@ -1689,7 +1904,11 @@ void PureSignal::processNewInfo(const int newInfo[16], std::uint64_t controlSeri
+@@ -1558,6 +1842,57 @@ void PureSignal::processNewInfo(const int newInfo[16], std::uint64_t controlSeri
+         return;
+     }
+ 
++    // Thetis PSForm.cs v2.10.4 dev19 (Richard Samphire MW0LGE / Thetis
++    // contributors) timer1code: solution-status warnings.  Bit 1 = probable
++    // severe overdrive; stops Single/Auto calibration and disables Auto-Cal.
++    // Bit 2 = top bucket out of reach; warning only, the operator can raise
++    // drive.  Rising edges are deduplicated, except severe overdrive repeats
++    // on each new calibration attempt.
++    {
++        const int solution = newInfo[6];
++        const bool overdriveNow = (solution & 0x02) != 0;
++        const bool overdriveWas = (m_lastSolutionStatus & 0x02) != 0;
++        const bool topBucketNow = (solution & 0x04) != 0;
++        const bool topBucketWas = (m_lastSolutionStatus & 0x04) != 0;
++        if (overdriveNow && (!overdriveWas || calAttemptsChanged)) {
++            emit feedbackError(QStringLiteral(
++                "PureSignal: probable severe overdrive. Check drive level."));
++            if (m_autoTunePhase != AutoTunePhase::Idle) {
++                cancelImd3AutoTune(QStringLiteral(
++                    "IMD3 auto-tune stopped: probable severe overdrive; baseline tuning restored."),
++                    /*resumeCalibration=*/false);
++                beginSettingsHydration();
++                forceAutoCalDisable();
++                endSettingsHydration();
++                requestOperationalStop();
++                m_cmdState = CommandState::TurnOff;
++            } else if (m_cmdState == CommandState::SingleCalibrate
++                       || m_cmdState == CommandState::AutoCalibrate) {
++                m_singleCalON = false;
++                m_autoON = false;
++                beginSettingsHydration();
++                forceAutoCalDisable();
++                endSettingsHydration();
++                requestOperationalStop();
++                m_cmdState = CommandState::TurnOff;
++            }
++        } else if (topBucketNow && !topBucketWas) {
++            emit feedbackError(QStringLiteral(
++                "PureSignal cannot recalibrate. Raise the TX signal level to reach the top bucket."));
++        }
++        m_lastSolutionStatus = solution;
++    }
++
++    // Thetis PSForm.cs v2.10.4 dev19 (Richard Samphire MW0LGE / Thetis
++    // contributors): a single calibration attempt is only accepted once WDSP
++    // has actually started calculating (attempt changed or state LCALC).
++    // This prevents a stale info[14] from completing it.
++    if (m_cmdState == CommandState::SingleCalibrate
++        && (calAttemptsChanged
++            || engineStateRaw == static_cast<int>(EngineState::LCALC))) {
++        m_singleAttempted = true;
++    }
++
+     if (!canActuate()
+         && m_cmdState != CommandState::Off
+         && m_cmdState != CommandState::TurnOff) {
+@@ -1689,7 +2024,12 @@ void PureSignal::processNewInfo(const int newInfo[16], std::uint64_t controlSeri
          //   _performing_single_cal = true;
          // Marks the entry into the retry-tracked window.  The flag is read
          // by the StayOn branch below to decide whether to re-arm m_singleCalON.
@@ -3508,10 +3730,11 @@ index 5f140279e..fb82512b9 100644
 +        m_performingSingleCal =
 +            m_autoTunePhase != AutoTunePhase::AwaitingCalibration
 +            && m_autoTunePhase != AutoTunePhase::RecalibratingWinner;
++        m_singleAttempted = false;
          m_tx->setPSControl(/*reset=*/1, /*mancal=*/1,
                             /*automode=*/0, /*turnon=*/0);
          m_tx->setPSRunCal(1);
-@@ -1717,9 +1936,20 @@ void PureSignal::processNewInfo(const int newInfo[16], std::uint64_t controlSeri
+@@ -1717,9 +2057,40 @@ void PureSignal::processNewInfo(const int newInfo[16], std::uint64_t controlSeri
              m_cmdState = CommandState::InitiateRestoredCorrection;
          } else if (m_autoON) {
              m_cmdState = CommandState::TurnOnAutoCalibrate;
@@ -3519,23 +3742,63 @@ index 5f140279e..fb82512b9 100644
 -            m_cmdState = CommandState::StayOn;
 -            emit calibrationComplete(true);
 +        } else {
-+            // WD5Y overlay: info[14] can still be 1 for a poll or two after
-+            // a new candidate reset was sent; treating that stale value as
-+            // success aborts the calibration and leaves the engine at state
-+            // 0/corrApplied 0.  While auto-tune is waiting for a fresh
-+            // calibration count, hold in SingleCalibrate instead.
-+            const bool autoTuneNeedsFreshCalibration =
-+                (m_autoTunePhase == AutoTunePhase::AwaitingCalibration
-+                 && newInfo[5] <= m_autoTuneCalibrationBase)
-+                || m_autoTunePhase == AutoTunePhase::RecalibratingWinner;
-+            if (newCorrApplied && !autoTuneNeedsFreshCalibration) {
-+                m_cmdState = CommandState::StayOn;
-+                emit calibrationComplete(true);
++            if (m_autoTunePhase != AutoTunePhase::Idle) {
++                // WD5Y overlay: info[14] can still be 1 for a poll or two after
++                // a new candidate reset was sent; treating that stale value as
++                // success aborts the calibration and leaves the engine at state
++                // 0/corrApplied 0.  While auto-tune is waiting for a fresh
++                // calibration count, hold in SingleCalibrate instead.
++                const bool autoTuneNeedsFreshCalibration =
++                    (m_autoTunePhase == AutoTunePhase::AwaitingCalibration
++                     && newInfo[5] <= m_autoTuneCalibrationBase)
++                    || m_autoTunePhase == AutoTunePhase::RecalibratingWinner;
++                if (newCorrApplied && !autoTuneNeedsFreshCalibration) {
++                    m_cmdState = CommandState::StayOn;
++                    emit calibrationComplete(true);
++                }
++            } else if (m_aaState == AutoAttenuateState::Monitor
++                       && m_singleAttempted) {
++                // From Thetis PSForm.cs v2.10.4 dev19 (Richard Samphire MW0LGE / Thetis contributors): wait for real attempt +
++                // LSTAYON with correction applied; surface LRESET failure.
++                if (newCorrApplied
++                    && engineStateRaw == static_cast<int>(EngineState::LSTAYON)) {
++                    m_cmdState = CommandState::StayOn;
++                    emit calibrationComplete(true);
++                } else if (engineStateRaw == static_cast<int>(EngineState::LRESET)) {
++                    m_singleAttempted = false;
++                    emit feedbackError(QStringLiteral("PureSignal: calibration failed."));
++                    emit calibrationComplete(false);
++                    beginSettingsHydration();
++                    forceAutoCalDisable();
++                    endSettingsHydration();
++                    requestOperationalStop();
++                    m_cmdState = CommandState::TurnOff;
++                }
 +            }
          }
          break;
  
-@@ -1984,8 +2214,11 @@ void PureSignal::autoAttentionTick()
+@@ -1964,6 +2335,19 @@ void PureSignal::autoAttentionTick()
+         if (m_info[0] != 0) {
+             return;
+         }
++        // Thetis PSForm.cs v2.10.4 dev19 (Richard Samphire MW0LGE / Thetis contributors) Monitor gates: never auto-step while
++        // a solution-status failure is present, when no feedback is available,
++        // or after five single-calibration retries.
++        if (m_info[6] != 0) {
++            return;
++        }
++        if (m_feedbackLevel.load() <= 0) {
++            return;
++        }
++        if (m_cmdState == CommandState::SingleCalibrate
++            && m_performingSingleCalRetries >= 5) {
++            return;
++        }
+ 
+         const int currentAttOnTx = m_stepAtt->attOnTxValue();
+         const int fbLevel = m_feedbackLevel.load();
+@@ -1984,8 +2368,11 @@ void PureSignal::autoAttentionTick()
          // `currentAttOnTx > minAttenuation()` is the byte-for-byte port of
          // both Thetis branches without an explicit board check.
          const int minAtt = m_stepAtt->minAttenuation();
@@ -3549,7 +3812,7 @@ index 5f140279e..fb82512b9 100644
          if (!needRecal) {
              return;
          }
-@@ -2063,6 +2296,7 @@ void PureSignal::autoAttentionTick()
+@@ -2063,6 +2450,7 @@ void PureSignal::autoAttentionTick()
          //   //MI0BOT             [originals from mi0bot PSForm.cs:758-760, 766]
          const bool isHl2 = (m_caps.board == HPSDRHW::HermesLite
                              || m_caps.board == HPSDRHW::HermesLiteRxOnly);
@@ -3557,7 +3820,7 @@ index 5f140279e..fb82512b9 100644
          double ddB;
          if (fbLevel <= 256) {
              // Thetis casts the int through double directly:
-@@ -2075,7 +2309,7 @@ void PureSignal::autoAttentionTick()
+@@ -2075,7 +2463,7 @@ void PureSignal::autoAttentionTick()
              // mask the -inf path and prevent the HL2 -10 clamp from ever
              // firing on real fbLevel=0 readings (a documented HL2 mode
              // when calcc is mid-dropout).
@@ -3566,7 +3829,53 @@ index 5f140279e..fb82512b9 100644
              if (!isHl2) {
                  if (std::isnan(ddB)) {
                      ddB = 31.1;
-@@ -2208,4 +2442,714 @@ void PureSignal::autoAttentionTick()
+@@ -2184,19 +2572,42 @@ void PureSignal::autoAttentionTick()
+                 << "PureSignal: AutoAtt setAttOnTx " << oldAtten
+                 << " → " << newAtten << " dB (deltaDb=" << m_deltaDb << ")";
+             m_stepAtt->setAttOnTxValue(newAtten);
+-            // The Thetis Thread.Sleep(100) for QuickAttenuate is omitted
+-            // — NereusSDR doesn't block the main thread.  The next
+-            // RestoreOperation tick fires 100 ms later anyway.
++            // From Thetis PSForm.cs v2.10.4 dev19 (Richard Samphire MW0LGE / Thetis contributors): give the new attenuation
++            // command 100 ms to reach the radio before restarting calibration.
++            m_aaSettleTimer.restart();
++#ifdef NEREUS_BUILD_TESTS
++            m_aaSettleExpiredForTest = false;
++#endif
+         }
+         break;
+     }
+ 
+     case AutoAttenuateState::RestoreOperation: {
++        // From Thetis PSForm.cs v2.10.4 dev19 (Richard Samphire MW0LGE / Thetis contributors): wait 100 ms after changing
++        // ATTOnTX before restarting the calibration state machine.
++#ifdef NEREUS_BUILD_TESTS
++        const bool settleExpired = m_aaSettleExpiredForTest
++            || !m_aaSettleTimer.isValid() || m_aaSettleTimer.elapsed() >= 100;
++#else
++        const bool settleExpired = !m_aaSettleTimer.isValid()
++            || m_aaSettleTimer.elapsed() >= 100;
++#endif
++        if (!settleExpired) {
++            break;
++        }
++        m_aaSettleTimer.invalidate();
++#ifdef NEREUS_BUILD_TESTS
++        m_aaSettleExpiredForTest = false;
++#endif
+         // From Thetis PSForm.cs:779-790 [v2.10.3.13]:
+         //   _autoAttenuateState = eAAState.Monitor;
+         //   puresignal.SetPSControl(_txachannel, 0, _save_singlecalON, _save_autoON, 0);
+         m_aaState = AutoAttenuateState::Monitor;
+         m_aaLastSeenAttemptCount = m_calAttempts.load();
++        m_singleAttempted = false;
++        if (m_saveSingleCalOn != 0) {
++            m_performingSingleCalRetries++;
++        }
+         if (m_tx) {
+             m_tx->setPSControl(/*reset=*/0,
+                                /*mancal=*/m_saveSingleCalOn,
+@@ -2208,4 +2619,714 @@ void PureSignal::autoAttentionTick()
      }
  }
  
@@ -4282,10 +4591,14 @@ index 5f140279e..fb82512b9 100644
 +
  } // namespace NereusSDR
 diff --git a/src/core/PureSignal.h b/src/core/PureSignal.h
-index 621c3cf84..dddeb8b9e 100644
+index 621c3cf84..ae51d8422 100644
 --- a/src/core/PureSignal.h
 +++ b/src/core/PureSignal.h
-@@ -72,6 +72,7 @@
+@@ -69,9 +69,11 @@
+ 
+ #include "core/NereusCoreExport.h"
+ #include <QColor>
++#include <QElapsedTimer>
  #include <QObject>
  #include <QPointer>
  #include <QString>
@@ -4293,7 +4606,7 @@ index 621c3cf84..dddeb8b9e 100644
  #include <QTimer>
  
  #include <atomic>
-@@ -82,6 +83,7 @@
+@@ -82,6 +84,7 @@
  
  #include "BoardCapabilities.h"
  #include "dsp/Ps3Snapshot.h"
@@ -4301,7 +4614,7 @@ index 621c3cf84..dddeb8b9e 100644
  
  namespace NereusSDR {
  
-@@ -154,6 +156,9 @@ public:
+@@ -154,6 +157,9 @@ public:
  
      void setOperationalPermissionPredicate(OperationalPredicate predicate);
      void setOperationalReadinessPredicate(OperationalPredicate predicate);
@@ -4311,7 +4624,7 @@ index 621c3cf84..dddeb8b9e 100644
      bool canActuate() const;
      void beginSettingsHydration();
      void endSettingsHydration();
-@@ -284,11 +289,10 @@ public:
+@@ -284,11 +290,10 @@ public:
      // Tighter window than IsFeedbackLevelOK (`<= 256`).  Used by Codex Fix
      // E's single-cal retry branch (PSForm.cs:692 [v2.10.3.13]) to decide
      // whether the converged FB landed in the calcc happy-path band; if not,
@@ -4327,7 +4640,7 @@ index 621c3cf84..dddeb8b9e 100644
  
      // From Thetis PSForm.cs:1103-1105 [v2.10.3.13]:
      //   public static int CalibrationCount { get { return _info[5]; } }
-@@ -325,6 +329,16 @@ public:
+@@ -325,6 +330,16 @@ public:
      // m_lblGetPSpeak was created but never updated.
      double getHwPeak() const;
  
@@ -4344,7 +4657,7 @@ index 621c3cf84..dddeb8b9e 100644
  #ifdef NEREUS_BUILD_TESTS
      // Test seam (PR #212 follow-up bench fix, J.J. KG4VCF, 2026-05-07):
      // simulate calcc completing a calibration cycle so unit tests can drive
-@@ -371,6 +385,54 @@ public:
+@@ -371,6 +386,56 @@ public:
      //   ampDelay        default 150    (PSForm.designer.cs:409-413)
      //   loopback        default false  (PSForm.designer.cs:466-479)
      //   show2Tone       default false  (PSForm.designer.cs:846-857)
@@ -4394,12 +4707,14 @@ index 621c3cf84..dddeb8b9e 100644
 +    void setImd3AutoTuneConditionsForTest(bool twoToneActive, bool mox);
 +    void setImd3AutoTuneNowForTest(qint64 nowMs);
 +    void clearImd3AutoTuneTestOverrides();
++    // Let a deterministic Auto-Attenuate settling test cross the 100 ms wait.
++    void finishAutoAttenuationSettleForTest() { m_aaSettleExpiredForTest = true; }
 +#endif
 +
      bool autoAttenuate() const noexcept;
      bool quickAttenuate() const noexcept;
      double moxDelay() const noexcept;
-@@ -423,6 +485,10 @@ public:
+@@ -423,6 +488,10 @@ public:
      // config.
      void applyBoardCapabilities(const BoardCapabilities& caps);
      void applyBoardCapabilities(const BoardCapabilities& caps, ProtocolVersion protocol);
@@ -4410,7 +4725,7 @@ index 621c3cf84..dddeb8b9e 100644
  
      std::optional<Ps3Snapshot> ps3DisplaySnapshot(
          std::uint64_t sessionGeneration,
-@@ -531,6 +597,9 @@ signals:
+@@ -531,6 +600,9 @@ signals:
      // ── Calibration option change signals (Task 8) ─────────────────────────
      void autoAttenuateChanged(bool);
      void quickAttenuateChanged(bool);
@@ -4420,7 +4735,7 @@ index 621c3cf84..dddeb8b9e 100644
      void moxDelayChanged(double);
      void calDelayChanged(double);
      void ampDelayChanged(int);
-@@ -582,6 +651,32 @@ private:
+@@ -582,6 +654,32 @@ private:
  
      QColor computeFeedbackColour(int level) const;
      void bindSettingsSignals();
@@ -4453,7 +4768,29 @@ index 621c3cf84..dddeb8b9e 100644
      void startAutomaticCalibration();
      void requestOperationalStop();
      void requestNativeCorrectionStop();
-@@ -767,6 +862,31 @@ private:
+@@ -639,6 +737,21 @@ private:
+     std::uint64_t m_infoControlSerial{0};
+     std::uint64_t m_aaResetControlSerial{0};
+     bool m_aaCancelPending{false};
++    // Thetis PSForm.cs v2.10.4 dev19 (Richard Samphire MW0LGE / Thetis contributors): after Auto-Attenuate changes ATTOnTX,
++    // wait 100 ms for the radio command to reach the hardware before
++    // restarting calibration.
++    QElapsedTimer m_aaSettleTimer;
++    // Thetis PSForm.cs v2.10.4 dev19 (Richard Samphire MW0LGE / Thetis contributors): single calibration must observe its own
++    // attempt before accepting LSTAYON success or LRESET failure.
++    bool m_singleAttempted{false};
++    // Rising-edge tracking for info[6] severe-overdrive / top-bucket warnings.
++    int m_lastSolutionStatus{0};
++    // Thetis v2.10.4 dev19 (Richard Samphire MW0LGE / Thetis contributors):
++// wait up to 10 s for a correction file operation.
++    QElapsedTimer m_fileOperationTimer;
++#ifdef NEREUS_BUILD_TESTS
++    bool m_aaSettleExpiredForTest{false};
++#endif
+ 
+     // Phase 3M-4 Task 17 fix: track calCount across autoAttentionTick
+     // invocations so we only act ONCE per calcc cycle (mirrors Thetis
+@@ -767,6 +880,31 @@ private:
      std::optional<Ps3Snapshot> m_cachedDisplaySnapshot;
  
      BoardCapabilities m_caps{};
@@ -7106,7 +7443,7 @@ index 2b4b0db95..6dc59e457 100644
      // drops any whose generation has moved on.
      //
 diff --git a/src/core/RxChannel.cpp b/src/core/RxChannel.cpp
-index 90e651c73..3a9ecaf7c 100644
+index 90e651c73..ba03337a6 100644
 --- a/src/core/RxChannel.cpp
 +++ b/src/core/RxChannel.cpp
 @@ -13,6 +13,13 @@
@@ -7486,7 +7823,7 @@ index 90e651c73..3a9ecaf7c 100644
          // 2026-10-22: timed for the slow NR call log (lock-free).
          const auto nrStart = std::chrono::steady_clock::now();
          m_mnr->process(outI, outQ, postCount);
-@@ -3585,18 +3689,153 @@ void RxChannel::setFilterHigh(int highHz)
+@@ -3585,18 +3689,157 @@ void RxChannel::setFilterHigh(int highHz)
  void RxChannel::setEqEnabled(bool enabled)
  {
      m_eqEnabled = enabled;
@@ -7582,6 +7919,10 @@ index 90e651c73..3a9ecaf7c 100644
 +    std::vector<double> g = m_eqProfileG;
 +    g[0] += m_eqPreampTrimDb;
 +    runOrdered([this, f = std::move(f), g = std::move(g)]() mutable {
++        // From Thetis radio.cs:766,792 [v2.10.4 dev19]: keep the degree-0
++        // interpolation divide out of a 0 Hz first band.  Attribution:
++        // Richard Samphire (MW0LGE)/Thetis contributors.
++        SetRXAEQCurve(m_channelId, 1, 0, 0);
 +        SetRXAEQProfile(m_channelId, static_cast<int>(f.size()) - 1,
 +                        f.data(), g.data());
 +    });
@@ -7642,7 +7983,7 @@ index 90e651c73..3a9ecaf7c 100644
  }
  
  // ---------------------------------------------------------------------------
-@@ -3698,6 +3937,7 @@ RxChannelState RxChannel::captureState() const
+@@ -3698,6 +3941,7 @@ RxChannelState RxChannel::captureState() const
      s.nnrTuning           = nnrTuning();
      s.nnrLimit            = nnrLimit();
      s.anfEnabled          = m_anfEnabled.load();
@@ -7650,7 +7991,7 @@ index 90e651c73..3a9ecaf7c 100644
  
      // EQ
      s.eqEnabled           = m_eqEnabled;
-@@ -3752,12 +3992,17 @@ void RxChannel::applyState(const RxChannelState& s)
+@@ -3752,12 +3996,17 @@ void RxChannel::applyState(const RxChannelState& s)
      setNnrTuning(s.nnrTuning);
      setActiveNr(s.activeNr);
      setAnfEnabled(s.anfEnabled);
@@ -7671,7 +8012,7 @@ index 90e651c73..3a9ecaf7c 100644
      }
  
      // Squelch
-@@ -4054,14 +4299,11 @@ qint64 RxChannel::onModeChanged(DSPMode newMode)
+@@ -4054,14 +4303,11 @@ qint64 RxChannel::onModeChanged(DSPMode newMode)
  // Filter frequency response (Task 1.5)
  // ---------------------------------------------------------------------------
  //
@@ -7691,7 +8032,7 @@ index 90e651c73..3a9ecaf7c 100644
  // Fallback:  returns empty QVector when HAVE_WDSP or HAVE_FFTW3 absent.
  
  QVector<float> RxChannel::filterResponseMagnitudes(int nPoints) const
-@@ -4080,57 +4322,56 @@ QVector<double> RxChannel::filterResponseBins(double* stepHz) const
+@@ -4080,57 +4326,56 @@ QVector<double> RxChannel::filterResponseBins(double* stepHz) const
          *stepHz = 0.0;
      }
  #if defined(HAVE_WDSP) && defined(HAVE_FFTW3)
@@ -7789,7 +8130,7 @@ index 90e651c73..3a9ecaf7c 100644
      if (!plan) {
          fftw_free(in);
          fftw_free(out);
-@@ -4140,9 +4381,9 @@ QVector<double> RxChannel::filterResponseBins(double* stepHz) const
+@@ -4140,9 +4385,9 @@ QVector<double> RxChannel::filterResponseBins(double* stepHz) const
      fftw_execute(plan);
      fftw_destroy_plan(plan);
  
@@ -7802,7 +8143,7 @@ index 90e651c73..3a9ecaf7c 100644
      QVector<double> bins(halfSize);
      for (int j = 0; j < halfSize; ++j) {
          const double re = out[j][0];
-@@ -4154,7 +4395,7 @@ QVector<double> RxChannel::filterResponseBins(double* stepHz) const
+@@ -4154,7 +4399,7 @@ QVector<double> RxChannel::filterResponseBins(double* stepHz) const
      fftw_free(out);
  
      if (stepHz) {
@@ -19861,7 +20202,7 @@ index fad2c91a9..5c04e4982 100644
      mutable QMutex m_mutex;
      QHash<int, Entry> m_entries;
 diff --git a/src/core/wdsp_api.h b/src/core/wdsp_api.h
-index ea53c3306..7cbaa0f11 100644
+index ea53c3306..d10380ffb 100644
 --- a/src/core/wdsp_api.h
 +++ b/src/core/wdsp_api.h
 @@ -400,27 +400,33 @@ extern "C" {
@@ -20044,7 +20385,7 @@ index ea53c3306..7cbaa0f11 100644
  void SetTXAPreGenRun(int channel, int run);
  
  // panel (stage 2): audio panel / mic gain.
-@@ -1261,11 +1312,45 @@ void SetTXAPHROTReverse(int channel, int reverse);
+@@ -1261,11 +1312,51 @@ void SetTXAPHROTReverse(int channel, int reverse);
  
  // amsq (stage 5): TX AM squelch / downward expander.
  // From Thetis wdsp/amsq.c:246-252 [v2.10.3.13] and amsq.h:83.
@@ -20069,6 +20410,12 @@ index ea53c3306..7cbaa0f11 100644
 +void SetRXAEQNC(int channel, int nc);
 +void SetRXAEQMP(int channel, int mp);
 +void SetRXAEQProfile(int channel, int nfreqs, double* F, double* G);
++// Thetis v2.10.4 dev19 (Richard Samphire MW0LGE / Thetis contributors):
++// select the EQ curve builder before installing a profile.  Degree 1 avoids
++// the degree-0 0/0 interpolation for a 0 Hz first band in WDSP 2.2.0.
++// From Thetis wdsp/eq.c:751 / wdsp.h:557; source: radio.cs:766,792 and
++// eqform.cs:2968.
++void SetRXAEQCurve(int channel, int deg, int r, int umethod);
 +void SetRXAEQCtfmode(int channel, int mode);
 +void SetRXAEQWintype(int channel, int wintype);
 +void SetRXAGrphEQ10(int channel, int* rxeq);
@@ -20090,7 +20437,19 @@ index ea53c3306..7cbaa0f11 100644
  
  // TX EQ DSP-tier setters — Phase 3M-3a-i Task B-1.
  // These reallocate the EQ impulse response and (eq.c:750-828 [v2.10.3.13])
-@@ -1678,6 +1763,23 @@ void GetPSDisp(int channel, double* x, double* ym, double* yc, double* ys,
+@@ -1283,6 +1374,11 @@ void SetTXAEQMP(int channel, int mp);
+ //   parametric panel with Q factors off pass nullptr (eqform.cs:3041-3072).
+ // R-R3-49 (group A fix wave): the vendored eq.c takes Q as Thetis's does.
+ void SetTXAEQProfile(int channel, int nfreqs, double* F, double* G, double* Q);
++// Thetis v2.10.4 dev19 (Richard Samphire MW0LGE / Thetis contributors):
++// select the EQ curve builder before installing a profile.  Degree 1 avoids
++// the degree-0 0/0 interpolation for a 0 Hz first band in WDSP 2.2.0.
++// From Thetis wdsp/eq.c:945 / wdsp.h:567; source: eqform.cs:2968,3216-3273.
++void SetTXAEQCurve(int channel, int deg, int r, int umethod);
+ // From Thetis wdsp/eq.c:807-816 [v2.10.3.13] — SetTXAEQCtfmode.
+ void SetTXAEQCtfmode(int channel, int mode);
+ // From Thetis wdsp/eq.c:819-828 [v2.10.3.13] — SetTXAEQWintype.
+@@ -1678,6 +1774,23 @@ void GetPSDisp(int channel, double* x, double* ym, double* yc, double* ys,
                 double* phaseReferenceDegrees);
  void SetPSFeedbackRate(int channel, int rate);
  
@@ -20114,7 +20473,7 @@ index ea53c3306..7cbaa0f11 100644
  // WDSP 2.10 supersedes the historical PS2 implementation described below:
  // these entry points queue work on CALCC's owned worker and use the version-2
  // text correction format. Completion is read through ps3_abi.h generations.
-@@ -1726,7 +1828,7 @@ void DestroyAnalyzer(int disp);
+@@ -1726,7 +1839,7 @@ void DestroyAnalyzer(int disp);
  // analyzer.c:1173 — SetAnalyzer (configure analyzer parameters)
  //   typ=1: complex I/Q input; typ=0: real input
  //   win_type=0..7: 0=rectangular, 1=Blackman-Harris 4-term, 4=Kaiser, etc.
@@ -20123,7 +20482,7 @@ index ea53c3306..7cbaa0f11 100644
                   int* flp, int sz, int bf_sz, int win_type, double pi,
                   int ovrlp, int clp, double fscLin, double fscHin,
                   int n_pix, int n_stch, int calset,
-@@ -1818,6 +1920,16 @@ void SetEXTDIVOutput(int id, int output);
+@@ -1818,6 +1931,16 @@ void SetEXTDIVOutput(int id, int output);
  // From Thetis wdsp/div.c:180 [v2.10.3.15].
  void SetEXTDIVRotate(int id, int nr, double* Irotate, double* Qrotate);
  
@@ -21757,10 +22116,35 @@ index 000000000..085daa3ef
 +
 +} // namespace NereusSDR
 diff --git a/src/models/PureSignalSettings.cpp b/src/models/PureSignalSettings.cpp
-index 91922a116..8c04a4c24 100644
+index 91922a116..b81d99579 100644
 --- a/src/models/PureSignalSettings.cpp
 +++ b/src/models/PureSignalSettings.cpp
-@@ -71,6 +71,24 @@ bool PureSignalSettingsValues::isValid(QString* reason) const
+@@ -10,6 +10,12 @@
+ 
+ #include <cmath>
+ 
++// Modification history (NereusSDR):
++//   2026-12-27 - Accept signed requested TX/feedback delays per Thetis
++//                v2.10.4 dev19 PSForm.cs (Richard Samphire MW0LGE / Thetis
++//                contributors); integrated by J.J. Boyd (KG4VCF) and
++//                contributors for the WD5Y overlay.
++
+ namespace NereusSDR {
+ 
+ namespace {
+@@ -60,8 +66,9 @@ bool PureSignalSettingsValues::isValid(QString* reason) const
+         return reject(QStringLiteral("Loop delay must be finite and within 0 to 100 seconds."));
+     }
+     if (!std::isfinite(requestedTxDelayNs)
+-        || requestedTxDelayNs < 0.0 || requestedTxDelayNs > 25000000.0) {
+-        return reject(QStringLiteral("Requested TX delay must be finite and within 0 to 25000000 ns."));
++        || requestedTxDelayNs < -25000000.0 || requestedTxDelayNs > 25000000.0) {
++        return reject(QStringLiteral(
++            "Requested TX delay must be finite and within -25000000 to 25000000 ns."));
+     }
+     const bool peakValid = std::isfinite(hardwarePeakOverride)
+         && hardwarePeakOverride > 0.0;
+@@ -71,6 +78,24 @@ bool PureSignalSettingsValues::isValid(QString* reason) const
      if (hardwarePeakOverride != 0.0 && !peakValid) {
          return reject(QStringLiteral("Hardware peak override must be zero or a positive finite value."));
      }
@@ -21785,7 +22169,7 @@ index 91922a116..8c04a4c24 100644
      if (reason) reason->clear();
      return true;
  }
-@@ -183,6 +201,97 @@ void PureSignalSettings::setHardwarePeakOverride(double value)
+@@ -183,6 +208,97 @@ void PureSignalSettings::setHardwarePeakOverride(double value)
      apply(requested);
  }
  
@@ -21883,7 +22267,7 @@ index 91922a116..8c04a4c24 100644
  void PureSignalSettings::setRadioIdentity(const QString& mac)
  {
      m_radioIdentity = AppSettings::normalizedRadioMac(mac);
-@@ -232,11 +341,28 @@ bool PureSignalSettings::load()
+@@ -232,11 +348,28 @@ bool PureSignalSettings::load()
          if (leaf == QStringLiteral("MoxDelaySeconds")) member = &PureSignalSettingsValues::moxDelaySeconds;
          else if (leaf == QStringLiteral("LoopDelaySeconds")) member = &PureSignalSettingsValues::loopDelaySeconds;
          else if (leaf == QStringLiteral("RequestedTxDelayNs")) member = &PureSignalSettingsValues::requestedTxDelayNs;
@@ -21912,7 +22296,7 @@ index 91922a116..8c04a4c24 100644
  
      if (app.contains(prefix + QStringLiteral("AutoCalEnabled"))) {
          restoreBool(QStringLiteral("AutoCalEnabled"), restored.autoCalEnabled);
-@@ -250,6 +376,20 @@ bool PureSignalSettings::load()
+@@ -250,6 +383,20 @@ bool PureSignalSettings::load()
      restoreDouble(QStringLiteral("MoxDelaySeconds"), restored.moxDelaySeconds);
      restoreDouble(QStringLiteral("LoopDelaySeconds"), restored.loopDelaySeconds);
      restoreDouble(QStringLiteral("RequestedTxDelayNs"), restored.requestedTxDelayNs);
@@ -21933,7 +22317,7 @@ index 91922a116..8c04a4c24 100644
      // Restore the value before the enabled flag so a valid enabled override
      // is assessed with its stored positive value.
      restoreDouble(QStringLiteral("HardwarePeakOverride"),
-@@ -306,6 +446,22 @@ bool PureSignalSettings::save() const
+@@ -306,6 +453,22 @@ bool PureSignalSettings::save() const
                   settingsBool(m_values.hardwarePeakOverrideEnabled));
      app.setValue(prefix + QStringLiteral("HardwarePeakOverride"),
                   m_values.hardwarePeakOverride);
@@ -21956,7 +22340,7 @@ index 91922a116..8c04a4c24 100644
      return true;
  }
  
-@@ -330,6 +486,35 @@ void PureSignalSettings::publishChanges(const PureSignalSettingsValues& before,
+@@ -330,6 +493,35 @@ void PureSignalSettings::publishChanges(const PureSignalSettingsValues& before,
          emit hardwarePeakOverrideEnabledChanged(m_values.hardwarePeakOverrideEnabled);
      if (before.hardwarePeakOverride != m_values.hardwarePeakOverride)
          emit hardwarePeakOverrideChanged(m_values.hardwarePeakOverride);
@@ -34729,9 +35113,18 @@ index 996e07322..84ab6b786 100644
      void spotUpdated(const SpotData& spot);
      void spotRemoved(int index);
 diff --git a/src/models/TransmitModel.cpp b/src/models/TransmitModel.cpp
-index c4e888eb7..e2c217e33 100644
+index c4e888eb7..06db2db68 100644
 --- a/src/models/TransmitModel.cpp
 +++ b/src/models/TransmitModel.cpp
+@@ -1206,7 +1206,7 @@ QString TransmitModel::settingRangeRefusal(const QByteArray& propertyName,
+     }
+     if (propertyName == "txEqCtfmode") {
+         return scalar(0, kTxEqCtfmodeMax,
+-            QStringLiteral("Choose a TX EQ cutoff of 0 (peaking) or 1 (notch)."));
++            QStringLiteral("Choose a TX EQ cutoff of 0 (roll off ends) or 1 (hold end gains)."));
+     }
+     if (propertyName == "txEqWintype") {
+         return scalar(0, kTxEqWintypeMax,
 @@ -1611,12 +1611,25 @@ void TransmitModel::setLimitTunePowerForBand(Band band, int watts)
  // (console.Designer.cs:3686-3689, 3942-3945 [v2.10.3.15]).
  void TransmitModel::setPowerLimit(int watts)

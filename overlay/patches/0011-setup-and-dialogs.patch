@@ -109,6 +109,28 @@ index 4b1ea754e..3b126e0c0 100644
  };
  
  // ---------------------------------------------------------------------------
+diff --git a/src/gui/setup/DeviceCard.cpp b/src/gui/setup/DeviceCard.cpp
+index 537533ee8..ac6e453d3 100644
+--- a/src/gui/setup/DeviceCard.cpp
++++ b/src/gui/setup/DeviceCard.cpp
+@@ -564,6 +564,17 @@ void DeviceCard::buildLayout()
+         m_micBoth = new QRadioButton(QStringLiteral("Both"), m_micChannelRow);
+         m_micBoth->setObjectName(QStringLiteral("micChannelBoth"));
+         m_micLeft->setChecked(true);   // MicChannel's default, before any save is wired
++        // From Thetis v2.10.4 dev19 setup.cs:283-292 (Richard Samphire
++        // MW0LGE / Thetis contributors): explain the channel-pick level
++        // relationship.  NereusSDR deliberately keeps Left/Right at the
++        // selected channel's own level and Both adds the two channels.
++        m_micLeft->setToolTip(tr(
++            "Use the left channel at its own level."));
++        m_micRight->setToolTip(tr(
++            "Use the right channel at its own level."));
++        m_micBoth->setToolTip(tr(
++            "Mix left and right. With one silent channel this reads 6 dB "
++            "lower than selecting the active channel alone."));
+         for (QRadioButton* radio : {m_micLeft, m_micRight, m_micBoth}) {
+             radio->setStyleSheet(QLatin1String(kCheckStyle));
+             micRow->addWidget(radio);
 diff --git a/src/gui/setup/DisplaySetupPages.cpp b/src/gui/setup/DisplaySetupPages.cpp
 index 712ecbdca..95dc261b2 100644
 --- a/src/gui/setup/DisplaySetupPages.cpp
