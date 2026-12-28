@@ -1,5 +1,8 @@
 // no-port-check: NereusSDR-original offscreen regression for the meter poller during MainWindow teardown.
 // Modification history (NereusSDR):
+//   2026-12-28 - Closing cuts the connections from what the window owns to
+//                the window, from upstream fix by J.J. Boyd (KG4VCF),
+//                AI-assisted via Anthropic Claude Code.
 //   2026-10-09 - The meter poller publishes nothing while the window's
 //                RadioModel is being destroyed: its destroyed hook reached
 //                the window's source lambdas, which read the dying model's
@@ -15,6 +18,7 @@
 #include "core/AppSettings.h"
 #include "core/ConnectionState.h"
 #include "core/RadioDiscovery.h"
+#include "core/TxDisplayFeed.h"
 #include "fakes/RemoteWindowHarness.h"
 #include "gui/MainWindow.h"
 #include "gui/meters/MeterPoller.h"
@@ -31,6 +35,25 @@ void settle()
         QCoreApplication::sendPostedEvents(nullptr, QEvent::LayoutRequest);
         QCoreApplication::processEvents(QEventLoop::AllEvents);
     }
+}
+
+// Writes down what is still connected to the window once ~MainWindow has run
+// and before its children go, which is when a QWidget says it is destroyed.
+void noteWhoCanStillReachIt(MainWindow* window, QStringList* who)
+{
+    QList<QObject*> parts{&window->radioModel()->transmitModel(),
+                          &window->radioModel()->bandPlanManagerMutable()};
+    if (TxDisplayFeed* const feed = window->radioModel()->txDisplayFeed()) { parts << feed; }
+    QObject::connect(window, &QObject::destroyed, [window, who, parts] {
+        const QWidget* const left = window;
+        for (QObject* sender : left->findChildren<QObject*>() + parts) {
+            if (QObject::disconnect(sender, nullptr, window, nullptr)) {
+                *who << QString::fromLatin1(sender->metaObject()->className());
+            }
+        }
+        who->removeDuplicates();
+        who->append(QStringLiteral("looked"));
+    });
 }
 
 } // namespace
@@ -99,6 +122,31 @@ private slots:
                  qPrintable(QStringLiteral("%1 binding support change(s) published while the RadioModel was "
                                            "being destroyed (bindings %2)")
                                 .arg(whileDying).arg(seen.join(QLatin1Char(',')))));
+    }
+
+    // Nothing the closing window owns may signal it after its destructor:
+    // children are deleted afterwards and some signal as they stop.
+    void closingCutsChildConnectionsToTheWindow()
+    {
+        auto window = std::make_unique<MainWindow>(RemoteStationOptions{}, nullptr,
+                                                   MainWindow::ConnectionStartup::Deferred);
+        RadioModel* const model = window->radioModel();
+        model->setBoardForTest(HPSDRHW::Saturn);
+        RadioInfo info;
+        info.boardType = HPSDRHW::Saturn;
+        info.macAddress = QStringLiteral("02:00:00:00:00:32");
+        model->setLastRadioInfoForTest(info);
+        model->setConnectionStateForTest(ConnectionState::Connected);
+        window->resize(1280, 800);
+        window->show();
+        settle();
+
+        QStringList who;
+        noteWhoCanStillReachIt(window.get(), &who);
+        QVERIFY(window->close());
+        settle();
+        window.reset();
+        QCOMPARE(who, QStringList{QStringLiteral("looked")});
     }
 };
 

@@ -3041,6 +3041,21 @@ MainWindow::~MainWindow()
     delete std::exchange(m_remoteConnection, nullptr);
     delete std::exchange(m_stationClient, nullptr);
     if (m_panStack) { m_panStack->prepareShutdown(); }
+    // QWidget deletes the children after this destructor, with their
+    // connections to this window still in place, and some of them signal as
+    // they stop: CAT, the dashboard, a listener. A slot of this window would
+    // then run on what is left of it. Upstream fix 2026-12-28 by J.J. Boyd
+    // (KG4VCF), AI-assisted via Anthropic Claude Code.
+    const QList<QObject*> children = findChildren<QObject*>();
+    for (QObject* child : children) { QObject::disconnect(child, nullptr, this, nullptr); }
+    if (m_radioModel) {
+        // Parts of the model that have no parent, so they are not among them.
+        QObject::disconnect(&m_radioModel->transmitModel(), nullptr, this, nullptr);
+        QObject::disconnect(&m_radioModel->bandPlanManagerMutable(), nullptr, this, nullptr);
+        if (TxDisplayFeed* feed = m_radioModel->txDisplayFeed()) {
+            QObject::disconnect(feed, nullptr, this, nullptr);
+        }
+    }
 }
 
 bool MainWindow::desktopHosting() const

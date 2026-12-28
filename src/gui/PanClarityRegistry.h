@@ -10,6 +10,7 @@
 //   Display pill plan Task 12, setHoldLengthProvider() and setClockForTest().
 // =================================================================
 #pragma once
+#include "NereusGuiExport.h"
 #include <QObject>
 #include <QHash>
 #include <QSharedPointer>
@@ -27,7 +28,7 @@ class SliceModel;
 class FFTEngine;
 class ClarityController;
 
-class PanClarityRegistry final : public QObject {
+class NEREUS_GUI_EXPORT PanClarityRegistry final : public QObject {
     Q_OBJECT
 public:
     struct SourceAssociation {

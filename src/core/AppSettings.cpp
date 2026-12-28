@@ -8,7 +8,10 @@
 //
 // =================================================================
 // Modification history (NereusSDR):
-//   2026-04-18 — Reimplemented in C++20/Qt6 for NereusSDR by J.J. Boyd
+//   2026-12-27 - profileFilePath(): a log or data file of the running
+//                profile. J.J. Boyd (KG4VCF), AI-assisted via
+//                Anthropic Claude Code.
+//   2026-04-18 - Reimplemented in C++20/Qt6 for NereusSDR by J.J. Boyd
 //                 (KG4VCF), with AI-assisted transformation via Anthropic
 //                 Claude Code.
 //                 AppSettings XML persistence: key/value semantics (PascalCase keys, True/False string booleans, per-StationName nesting) port Thetis database.cs SaveVarsDictionary/RestoreVarsDictionary pattern; QXmlStream file I/O skeleton follows AetherSDR `src/core/AppSettings.{h,cpp}`.
@@ -204,6 +207,14 @@ QString AppSettings::resolveConfigDir(const QString& profile)
         return root;
     }
     return root + QStringLiteral("/profiles/") + profile;
+}
+
+QString AppSettings::profileFilePath(const QString& fileName)
+{
+    const QString dir = isValidProfileName(s_profileOverride)
+        ? resolveConfigDir(s_profileOverride)
+        : QStandardPaths::writableLocation(QStandardPaths::AppConfigLocation);
+    return dir + QLatin1Char('/') + fileName;
 }
 
 QString AppSettings::resolveSettingsPath(const QString& profile)

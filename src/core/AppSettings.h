@@ -8,7 +8,10 @@
 //
 // =================================================================
 // Modification history (NereusSDR):
-//   2026-04-18 — Reimplemented in C++20/Qt6 for NereusSDR by J.J. Boyd
+//   2026-12-27 - profileFilePath(): a log or data file of the running
+//                profile. J.J. Boyd (KG4VCF), AI-assisted via
+//                Anthropic Claude Code.
+//   2026-04-18 - Reimplemented in C++20/Qt6 for NereusSDR by J.J. Boyd
 //                 (KG4VCF), with AI-assisted transformation via Anthropic
 //                 Claude Code.
 //                 AppSettings XML persistence: key/value semantics (PascalCase keys, True/False string booleans, per-StationName nesting) port Thetis database.cs SaveVarsDictionary/RestoreVarsDictionary pattern; QXmlStream file I/O skeleton follows AetherSDR `src/core/AppSettings.{h,cpp}`.
@@ -532,6 +535,11 @@ public:
     // and the pre-QApplication UiScalePercent read.
     static QString resolveSettingsPath(const QString& profile);
     static QString resolveConfigDir(const QString& profile);
+
+    // Where the running program keeps a log or data file of its own, for
+    // example "dxcluster.log": in its profile, or without one in Qt's
+    // AppConfigLocation, where these files have always been.
+    static QString profileFilePath(const QString& fileName);
 
     // Profile names are restricted to [A-Za-z0-9_-] and non-empty.
     // Anything else (path traversal, whitespace, separators) falls back

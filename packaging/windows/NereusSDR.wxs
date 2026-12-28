@@ -92,6 +92,19 @@
                                 Scope="any"
                                 Protocol="tcp"
                                 Program="[INSTALLFOLDER]NereusSDR.exe" />
+        <!-- The Core that keeps running after the window closes receives P2
+             radio packets itself. Without its own rule Windows Firewall drops
+             them. Mirrors upstream fix dbce1184d (J.J. Boyd, KG4VCF). -->
+        <fire:FirewallException Id="NereusSDRCoreFirewall"
+                                Name="NereusSDR Core (inbound UDP)"
+                                Scope="any"
+                                Protocol="udp"
+                                Program="[INSTALLFOLDER]nereusd.exe" />
+        <fire:FirewallException Id="NereusSDRCoreFirewallTcp"
+                                Name="NereusSDR Core (inbound TCP)"
+                                Scope="any"
+                                Protocol="tcp"
+                                Program="[INSTALLFOLDER]nereusd.exe" />
         <RegistryValue Root="HKLM" Key="Software\NereusSDR" Name="Firewall"
                        Type="integer" Value="1" KeyPath="yes" />
       </Component>

@@ -110,6 +110,18 @@ Section "NereusSDR (required)" SecMain
     DetailPrint "netsh returned $0 — firewall rule may not be active. You can allow NereusSDR manually via Windows Security → Firewall & network protection."
   ${EndIf}
 
+  ; The same for the Core that keeps running after the window closes: it
+  ; receives the radio itself, so it needs the DDC packets let in too.
+  ; Upstream fix dbce1184d by J.J. Boyd (KG4VCF).
+  DetailPrint "Adding Windows Firewall rule: NereusSDR Core (inbound UDP)"
+  nsExec::ExecToLog 'netsh advfirewall firewall delete rule name="NereusSDR Core (inbound UDP)"'
+  Pop $0
+  nsExec::ExecToLog 'netsh advfirewall firewall add rule name="NereusSDR Core (inbound UDP)" dir=in action=allow program="$INSTDIR\nereusd.exe" protocol=UDP profile=any description="Allow inbound UDP from OpenHPSDR radios to the NereusSDR Core"'
+  Pop $0
+  ${If} $0 != 0
+    DetailPrint "netsh returned $0: the firewall rule may not be active. You can allow the NereusSDR Core (nereusd.exe) manually via Windows Security -> Firewall & network protection."
+  ${EndIf}
+
   WriteUninstaller "$INSTDIR\uninstall.exe"
 SectionEnd
 
@@ -135,6 +147,9 @@ Section "Uninstall"
   ; or a previous uninstall already cleaned up), that's fine.
   DetailPrint "Removing Windows Firewall rule: NereusSDR (inbound UDP)"
   nsExec::ExecToLog 'netsh advfirewall firewall delete rule name="NereusSDR (inbound UDP)"'
+  Pop $0
+  DetailPrint "Removing Windows Firewall rule: NereusSDR Core (inbound UDP)"
+  nsExec::ExecToLog 'netsh advfirewall firewall delete rule name="NereusSDR Core (inbound UDP)"'
   Pop $0
 
   RMDir /r "$INSTDIR"

@@ -9,6 +9,9 @@
 // (see https://github.com/ten9876/AetherSDR/blob/main/LICENSE).
 //
 // Modification history (NereusSDR):
+//   2026-12-28  J.J. Boyd / KG4VCF  modeOf: the mode a spot's source says
+//                                    comes before the one in its comment.
+//                                    AI-assisted via Anthropic Claude Code.
 //   2026-05-11  J.J. Boyd / KG4VCF  Phase 3J-2 Task D2. Initial port.
 //                                    AetherSDR's "AetherSDR" namespace
 //                                    becomes "NereusSDR". Implementation
@@ -81,6 +84,11 @@ QString SpotTableModel::extractMode(const QString& comment)
     return {};
 }
 
+QString SpotTableModel::modeOf(const DxSpot& spot)
+{
+    return spot.mode.isEmpty() ? extractMode(spot.comment) : spot.mode;
+}
+
 // From AetherSDR src/gui/DxClusterDialog.cpp:90-126 [@0cd4559]
 QVariant SpotTableModel::data(const QModelIndex& index, int role) const
 {
@@ -94,7 +102,7 @@ QVariant SpotTableModel::data(const QModelIndex& index, int role) const
         case ColTime:    return spot.utcTime.toString("HH:mm");
         case ColFreq:    return QString::number(spot.freqMhz * 1000.0, 'f', 1);
         case ColDxCall:  return spot.dxCall;
-        case ColMode:    return extractMode(spot.comment);
+        case ColMode:    return modeOf(spot);
         case ColComment: return spot.comment;
         case ColSpotter: return spot.spotterCall;
         case ColBand:    return bandForFreq(spot.freqMhz);

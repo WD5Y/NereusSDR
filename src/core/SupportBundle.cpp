@@ -9,6 +9,8 @@
 // 2026-12-01: a settings name containing "sessionkey" is redacted, so the
 // QRZ stay-logged-in key stays out of a support bundle. Brian Sutton
 // (W4KZO), AI-assisted via xAI Grok.
+// 2026-12-27: with a profile, bundles go to the profile's own support folder.
+// J.J. Boyd (KG4VCF) with Claude Code (Anthropic) assistance.
 #include "SupportBundle.h"
 #include "LogCategories.h"
 #include "AppSettings.h"
@@ -94,8 +96,8 @@ SupportBundle::RadioDiagInfo SupportBundle::collectRadioInfo(const RadioModel* m
 
 QString SupportBundle::bundleDirPath()
 {
-    return QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation)
-           + QStringLiteral("/NereusSDR/support");
+    return AppSettings::resolveConfigDir(AppSettings::profileOverride())
+           + QStringLiteral("/support");
 }
 
 SupportBundle::Inputs SupportBundle::gatherInputs(const RadioModel* model)

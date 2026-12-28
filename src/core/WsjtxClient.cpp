@@ -7,6 +7,12 @@
 // (see https://github.com/ten9876/AetherSDR/blob/main/LICENSE).
 //
 // Modification history (NereusSDR):
+//   2026-12-28  J.J. Boyd / KG4VCF  A decode's spot carries its mode.
+//                                  AI-assisted transformation via Anthropic
+//                                  Claude Code.
+//   2026-12-27  J.J. Boyd / KG4VCF  With a profile, the log file is the
+//                                  profile's own. AI-assisted transformation
+//                                  via Anthropic Claude Code.
 //   2026-05-10  J.J. Boyd / KG4VCF  Phase 3J-2 Task B4. Initial port.
 //                                    See WsjtxClient.h for full
 //                                    attribution notes. Binary protocol
@@ -29,11 +35,11 @@
 //                                    Anthropic Claude Code.
 
 #include "WsjtxClient.h"
+#include "AppSettings.h"
 #include "LogCategories.h"
 
 #include <QDataStream>
 #include <QNetworkInterface>
-#include <QStandardPaths>
 #include <QDateTime>
 #include <QDir>
 #include <QFileInfo>
@@ -64,10 +70,11 @@ WsjtxClient::~WsjtxClient()
 // "AetherSDR/...". This keeps the file co-located with the rest of
 // NereusSDR's per-user state, mirroring the SpotCollectorClient (B1),
 // PotaClient (B2), and DxClusterClient (B3) ports.
+// 2026-12-27: with a profile the file is the profile's own
+// (AppSettings::profileFilePath), so it is not another profile's to empty.
 QString WsjtxClient::logFilePath() const
 {
-    return QStandardPaths::writableLocation(QStandardPaths::AppConfigLocation)
-           + "/wsjtx.log";
+    return AppSettings::profileFilePath(QStringLiteral("wsjtx.log"));
 }
 
 // From AetherSDR src/core/WsjtxClient.cpp:33-72 [@0cd4559]
@@ -224,6 +231,9 @@ void WsjtxClient::parseDecode(QDataStream& ds)
     spot.utcTime = QTime::fromMSecsSinceStartOfDay(static_cast<int>(timeMs));
     spot.source = "WSJT-X";
     spot.snr = snr;
+    // NereusSDR addition. The mode by name is in the Status message; the
+    // decode's own mode field, read above, does not have the name.
+    spot.mode = m_mode.trimmed().toUpper();
 
     // Log the decode
     QString logLine = QString("%1  %2  %3 kHz  %4 dB  %5")

@@ -7,6 +7,9 @@
 // (see https://github.com/ten9876/AetherSDR/blob/main/LICENSE).
 //
 // Modification history (NereusSDR):
+//   2026-12-27  J.J. Boyd / KG4VCF  With a profile, the log file is the
+//                                  profile's own. AI-assisted transformation
+//                                  via Anthropic Claude Code.
 //   2026-05-10  J.J. Boyd / KG4VCF  Phase 3J-2 Task B3. Initial port.
 //                                    See DxClusterClient.h for full
 //                                    attribution notes. NereusSDR
@@ -35,10 +38,10 @@
 //                                    Claude Code.
 
 #include "DxClusterClient.h"
+#include "AppSettings.h"
 #include "LogCategories.h"
 
 #include <QRegularExpression>
-#include <QStandardPaths>
 #include <QDateTime>
 #include <QDir>
 #include <QFileInfo>
@@ -81,10 +84,11 @@ DxClusterClient::~DxClusterClient()
 // "AetherSDR/...". This keeps the file co-located with the rest of
 // NereusSDR's per-user state, mirroring the SpotCollectorClient (B1)
 // and PotaClient (B2) ports.
+// 2026-12-27: with a profile the file is the profile's own
+// (AppSettings::profileFilePath), so it is not another profile's to empty.
 QString DxClusterClient::logFilePath() const
 {
-    return QStandardPaths::writableLocation(QStandardPaths::AppConfigLocation)
-           + "/" + m_logFileName;
+    return AppSettings::profileFilePath(m_logFileName);
 }
 
 // From AetherSDR src/core/DxClusterClient.cpp:42-67 [@0cd4559]

@@ -36,6 +36,7 @@
 // =================================================================
 
 #include "gui/SetupPage.h"
+#include "gui/NereusGuiExport.h"
 
 class QGroupBox;
 class QComboBox;
@@ -49,7 +50,7 @@ namespace NereusSDR {
 class ConnectedDevicesList;
 class RadioModel;
 
-class ThisCorePage : public SetupPage {
+class NEREUS_GUI_EXPORT ThisCorePage : public SetupPage {
     Q_OBJECT
 
 public:

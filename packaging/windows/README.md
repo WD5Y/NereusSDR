@@ -57,7 +57,8 @@ The target runs `packaging\windows\build-msi.ps1`, which:
 
 The MSI installs to `Program Files\NereusSDR`, adds Start Menu and Desktop
 shortcuts, writes the Apps & features entry, and adds the OpenHPSDR inbound-UDP
-firewall rule.
+firewall rules for `NereusSDR.exe` and the background Core `nereusd.exe` (plus
+their inbound-TCP rules).
 
 ## Bundled helpers, scripts and container files
 

@@ -966,7 +966,10 @@ StationCapabilities StationCapabilities::fromUpdates(const QList<MirrorUpdate>& 
             } else {
                 budget.spectrumSampleUnitsPerSecond = static_cast<quint64>(value);
             }
-        } else if (u.name == "stationName") {
+        }
+        // A chain of its own: MSVC allows 128 else-ifs in one. No name is in
+        // both. Upstream fix 13d4b80a9 by J.J. Boyd (KG4VCF).
+        if (u.name == "stationName") {
             caps.stationName = u.value.toString();
         } else if (u.name == "radioModel") {
             caps.radioModelName = u.value.toString();
