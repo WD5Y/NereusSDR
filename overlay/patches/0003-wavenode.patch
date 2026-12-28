@@ -2804,7 +2804,7 @@ index 000000000..e3b1918f4
 +} // namespace NereusSDR
 diff --git a/src/gui/meters/WaveNodeReadoutItem.h b/src/gui/meters/WaveNodeReadoutItem.h
 new file mode 100644
-index 000000000..ced5434a4
+index 000000000..453869325
 --- /dev/null
 +++ b/src/gui/meters/WaveNodeReadoutItem.h
 @@ -0,0 +1,30 @@
@@ -2818,7 +2818,7 @@ index 000000000..ced5434a4
 +
 +namespace NereusSDR {
 +
-+class WaveNodeReadoutItem : public MeterItem {
++class NEREUS_GUI_EXPORT WaveNodeReadoutItem : public MeterItem {
 +public:
 +    explicit WaveNodeReadoutItem(QObject* parent = nullptr);
 +
@@ -2973,7 +2973,7 @@ index 000000000..962d76a49
 +} // namespace NereusSDR
 diff --git a/src/gui/meters/WaveNodeRoundMeterItem.h b/src/gui/meters/WaveNodeRoundMeterItem.h
 new file mode 100644
-index 000000000..5dacc2c24
+index 000000000..2c243e4da
 --- /dev/null
 +++ b/src/gui/meters/WaveNodeRoundMeterItem.h
 @@ -0,0 +1,28 @@
@@ -2985,7 +2985,7 @@ index 000000000..5dacc2c24
 +
 +namespace NereusSDR {
 +
-+class WaveNodeRoundMeterItem : public MeterItem {
++class NEREUS_GUI_EXPORT WaveNodeRoundMeterItem : public MeterItem {
 +public:
 +    explicit WaveNodeRoundMeterItem(QObject* parent = nullptr);
 +

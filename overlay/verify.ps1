@@ -535,6 +535,22 @@ if (-not $patches) {
     Check-Contains "overlay\patches\0007-audio-and-dsp.patch" "SetTXAEQCurve" "Thetis 2.10.4 EQ 0 Hz guard in group 0007"
     Check-Contains "overlay\patches\0012-tests.patch" "zeroHzEqProfileProducesFiniteAudio" "Thetis 2.10.4 EQ 0 Hz regression in group 0012"
     Check-Contains "overlay\patches\0001-version-and-packaging.patch" "Richard Samphire" "Thetis 2.10.4 attribution in group 0001"
+    # --- Upstream branch review update (2026.12.27-wd5y-r2) ------------------
+    Check-Contains "overlay\patches\0001-version-and-packaging.patch" "2026.12.27-wd5y-r2" "Upstream-merge display version in group 0001"
+    Check-Contains "overlay\patches\0001-version-and-packaging.patch" "1.12.27.2" "Upstream-merge MSI version in group 0001"
+    Check-Contains "overlay\patches\0001-version-and-packaging.patch" "NereusDllExports.ps1" "Complete MSVC DLL export helper in group 0001"
+    Check-Contains "overlay\patches\0001-version-and-packaging.patch" "claude/rel-20261203-phone-6ba5c9" "Upstream branch review note in group 0001"
+    Check-Contains "overlay\patches\0009-models-and-core.patch" "RecordingDiskWatch" "Recording background disk watch in group 0009"
+    Check-Contains "overlay\patches\0009-models-and-core.patch" "RecordingLimiter" "Pre-PureSignal voice recording limiter in group 0009"
+    Check-Contains "overlay\patches\0009-models-and-core.patch" "consumeMonitor" "Restored recording monitor wiring in group 0009"
+    Check-Contains "overlay\patches\0009-models-and-core.patch" "wireTxDrive" "P1 >61.44 MHz drive gate in group 0009"
+    Check-Contains "overlay\patches\0009-models-and-core.patch" "kRitXitLimitHz" "RIT/XIT 10 kHz clamp in group 0009"
+    Check-Contains "overlay\patches\0012-tests.patch" "tst_p1_no_drive_above_hf" "P1 >61.44 MHz refusal test in group 0012"
+    Check-Contains "overlay\patches\0012-tests.patch" "tst_wdsp_recovery" "WDSP recovery regression test in group 0012"
+    Check-Contains "overlay\patches\0012-tests.patch" "tst_tx_monitor_tap" "Pre-PureSignal monitor tap test in group 0012"
+    Check-Contains "overlay\patches\0012-tests.patch" "tst_settings_schema_v11_migration" "Settings schema v11 migration test in group 0012"
+    Check-Contains "overlay\patches\0012-tests.patch" "tst_recordings_link" "Recordings link test registration in group 0012"
+    Check-Contains "overlay\patches\0012-tests.patch" "FakeMatcherAudioBus" "Remote audio Wi-Fi stall matcher test in group 0012"
 }
 
 if ($failures.Count -eq 0) {

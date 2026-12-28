@@ -6001,7 +6001,7 @@ index f8571dd59..18b3234a3 100644
  extern void RXAbp1Set (int channel);
  
 diff --git a/third_party/wdsp/src/TXA.c b/third_party/wdsp/src/TXA.c
-index 56af61341..d62f5a4df 100644
+index 56af61341..2aee95111 100644
 --- a/third_party/wdsp/src/TXA.c
 +++ b/third_party/wdsp/src/TXA.c
 @@ -2,7 +2,7 @@
@@ -6013,7 +6013,7 @@ index 56af61341..d62f5a4df 100644
  
  This program is free software; you can redistribute it and/or
  modify it under the terms of the GNU General Public License
-@@ -20,15 +20,10 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
+@@ -20,10 +20,17 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
  
  The author can be reached by email at  
  
@@ -6022,15 +6022,17 @@ index 56af61341..d62f5a4df 100644
  
  */
  
--// NereusSDR modifications (2026-09-30 notice, J.J. Boyd KG4VCF, with Anthropic
--// Claude Code; changes made between 2026-09-22 and 2026-09-30 against the
--// pinned TAPR WDSP 2.10 tree at b02d5bac): the CFC stage is created with a fixed fft
--// size of 2048 instead of max(16384, dsp_size), for Nereus CFC compatibility.
--
- #include "comm.h"
- 
- struct _txa txa[MAX_CHANNELS];
-@@ -42,15 +37,12 @@ void create_txa (int channel)
++// Modification history (NereusSDR):
++//   2026-12-20 - J.J. Boyd (KG4VCF), with OpenAI Codex assistance.
++//   Integrated with TAPR WDSP 2.2.0 [@92e842f]. See WDSP-PROVENANCE.md.
++//   2026-12-22 - J.J. Boyd (KG4VCF), with Anthropic Claude Code assistance.
++//   Transmit monitor: the operator's audio from before the PureSignal
++//   correction, paced beside the output ring (NereusTxMonitorBlock).
++
+ // NereusSDR modifications (2026-09-30 notice, J.J. Boyd KG4VCF, with Anthropic
+ // Claude Code; changes made between 2026-09-22 and 2026-09-30 against the
+ // pinned TAPR WDSP 2.10 tree at b02d5bac): the CFC stage is created with a fixed fft
+@@ -42,15 +49,12 @@ void create_txa (int channel)
  	txa[channel].outbuff = (double *) malloc0 (1 * ch[channel].dsp_outsize * sizeof (complex));
  	txa[channel].midbuff = (double *) malloc0 (2 * ch[channel].dsp_size    * sizeof (complex));
  
@@ -6050,7 +6052,7 @@ index 56af61341..d62f5a4df 100644
  		1.0);										// gain
  
  	txa[channel].gen0.p = create_gen (
-@@ -116,7 +108,6 @@ void create_txa (int channel)
+@@ -116,7 +120,6 @@ void create_txa (int channel)
  	{
  	double default_F[11] = {0.0,  32.0,  63.0, 125.0, 250.0, 500.0, 1000.0, 2000.0, 4000.0, 8000.0, 16000.0};
  	double default_G[11] = {0.0, -12.0, -12.0, -12.0,  -1.0,  +1.0,   +4.0,   +9.0,  +12.0,  -10.0,   -10.0};
@@ -6058,7 +6060,7 @@ index 56af61341..d62f5a4df 100644
  	txa[channel].eqp.p = create_eqp (
  		0,											// run - OFF by default
  		ch[channel].dsp_size,						// size
-@@ -134,7 +125,7 @@ void create_txa (int channel)
+@@ -134,7 +137,7 @@ void create_txa (int channel)
  
  	txa[channel].eqmeter.p = create_meter (	
  		1,											// run
@@ -6067,7 +6069,7 @@ index 56af61341..d62f5a4df 100644
  		ch[channel].dsp_size,						// size
  		txa[channel].midbuff,						// pointer to buffer
  		ch[channel].dsp_rate,						// samplerate
-@@ -151,10 +142,10 @@ void create_txa (int channel)
+@@ -151,10 +154,10 @@ void create_txa (int channel)
  		0,											// run
  		1,											// position
  		ch[channel].dsp_size,						// size
@@ -6080,7 +6082,7 @@ index 56af61341..d62f5a4df 100644
  		ch[channel].dsp_rate,						// sample rate
  		0,											// pre-emphasis type
  		300.0,										// f_low
-@@ -187,7 +178,7 @@ void create_txa (int channel)
+@@ -187,7 +190,7 @@ void create_txa (int channel)
  
  	txa[channel].lvlrmeter.p = create_meter (
  		1,											// run
@@ -6089,7 +6091,7 @@ index 56af61341..d62f5a4df 100644
  		ch[channel].dsp_size,						// size
  		txa[channel].midbuff,						// pointer to buffer
  		ch[channel].dsp_rate,						// samplerate
-@@ -198,7 +189,7 @@ void create_txa (int channel)
+@@ -198,7 +201,7 @@ void create_txa (int channel)
  		TXA_LVLR_AV,								// index for average value
  		TXA_LVLR_PK,								// index for peak value
  		TXA_LVLR_GAIN,								// index for gain value
@@ -6098,7 +6100,7 @@ index 56af61341..d62f5a4df 100644
  
  	{
  	double default_F[5] = {200.0, 1000.0, 2000.0, 3000.0, 4000.0};
-@@ -230,7 +221,7 @@ void create_txa (int channel)
+@@ -230,7 +233,7 @@ void create_txa (int channel)
  
  	txa[channel].cfcmeter.p = create_meter (	
  		1,											// run
@@ -6107,7 +6109,7 @@ index 56af61341..d62f5a4df 100644
  		ch[channel].dsp_size,						// size
  		txa[channel].midbuff,						// pointer to buffer
  		ch[channel].dsp_rate,						// samplerate
-@@ -241,16 +232,16 @@ void create_txa (int channel)
+@@ -241,16 +244,16 @@ void create_txa (int channel)
  		TXA_CFC_AV,									// index for average value
  		TXA_CFC_PK,									// index for peak value
  		TXA_CFC_GAIN,								// index for gain value
@@ -6127,7 +6129,7 @@ index 56af61341..d62f5a4df 100644
  		txa[channel].f_low,							// low freq cutoff
  		txa[channel].f_high,						// high freq cutoff
  		ch[channel].dsp_rate,						// samplerate
-@@ -268,15 +259,15 @@ void create_txa (int channel)
+@@ -268,15 +271,15 @@ void create_txa (int channel)
  		0,											// ONLY RUNS WHEN COMPRESSOR IS USED
  		0,											// position
  		ch[channel].dsp_size,						// size
@@ -6146,7 +6148,7 @@ index 56af61341..d62f5a4df 100644
  
  	txa[channel].osctrl.p = create_osctrl (
  		0,											// run
-@@ -290,10 +281,10 @@ void create_txa (int channel)
+@@ -290,10 +293,10 @@ void create_txa (int channel)
  		0,											// ONLY RUNS WHEN COMPRESSOR IS USED
  		0,											// position
  		ch[channel].dsp_size,						// size
@@ -6159,7 +6161,7 @@ index 56af61341..d62f5a4df 100644
  		txa[channel].f_low,							// low freq cutoff
  		txa[channel].f_high,						// high freq cutoff
  		ch[channel].dsp_rate,						// samplerate
-@@ -302,7 +293,7 @@ void create_txa (int channel)
+@@ -302,7 +305,7 @@ void create_txa (int channel)
  
  	txa[channel].compmeter.p = create_meter (
  		1,											// run
@@ -6168,7 +6170,7 @@ index 56af61341..d62f5a4df 100644
  		ch[channel].dsp_size,						// size
  		txa[channel].midbuff,						// pointer to buffer
  		ch[channel].dsp_rate,						// samplerate
-@@ -362,7 +353,7 @@ void create_txa (int channel)
+@@ -362,7 +365,7 @@ void create_txa (int channel)
  		0.10,										// ctcss level
  		100.0,										// ctcss frequency
  		1,											// run bandpass filter
@@ -6177,7 +6179,7 @@ index 56af61341..d62f5a4df 100644
  		0);											// minimum phase flag
  	
  	txa[channel].gen1.p = create_gen (
-@@ -396,7 +387,7 @@ void create_txa (int channel)
+@@ -396,7 +399,7 @@ void create_txa (int channel)
  		TXA_ALC_AV,									// index for average value
  		TXA_ALC_PK,									// index for peak value
  		TXA_ALC_GAIN,								// index for gain value
@@ -6186,7 +6188,7 @@ index 56af61341..d62f5a4df 100644
  
  	txa[channel].sip1.p = create_siphon (
  		1,											// run
-@@ -419,6 +410,8 @@ void create_txa (int channel)
+@@ -419,6 +422,8 @@ void create_txa (int channel)
  		0.0,										// loop delay
  		0);											// mox
  
@@ -6195,7 +6197,7 @@ index 56af61341..d62f5a4df 100644
  	txa[channel].iqc.p = create_iqc(
  		0,											// run
  		ch[channel].dsp_size,						// size
-@@ -430,7 +423,7 @@ void create_txa (int channel)
+@@ -430,7 +435,7 @@ void create_txa (int channel)
  	txa[channel].cfir.p = create_cfir(
  		0,											// run
  		ch[channel].dsp_size,						// size
@@ -6204,7 +6206,7 @@ index 56af61341..d62f5a4df 100644
  		0,											// minimum phase flag
  		txa[channel].midbuff,						// input buffer
  		txa[channel].midbuff,						// output buffer
-@@ -444,16 +437,13 @@ void create_txa (int channel)
+@@ -444,16 +449,13 @@ void create_txa (int channel)
  		0.0,										// raised-cosine transition width
  		0);											// window type
  
@@ -6226,7 +6228,7 @@ index 56af61341..d62f5a4df 100644
  
  	txa[channel].outmeter.p = create_meter (
  		1,											// run
-@@ -469,16 +459,12 @@ void create_txa (int channel)
+@@ -469,16 +471,12 @@ void create_txa (int channel)
  		TXA_OUT_PK,									// index for peak value
  		-1,											// index for gain value
  		0);											// pointer for gain computation
@@ -6244,7 +6246,7 @@ index 56af61341..d62f5a4df 100644
  	destroy_cfir(txa[channel].cfir.p);
  	destroy_calcc (txa[channel].calcc.p);
  	destroy_iqc (txa[channel].iqc.p);
-@@ -507,7 +493,7 @@ void destroy_txa (int channel)
+@@ -507,7 +505,7 @@ void destroy_txa (int channel)
  	destroy_phrot (txa[channel].phrot.p);
  	destroy_panel (txa[channel].panel.p);
  	destroy_gen (txa[channel].gen0.p);
@@ -6253,7 +6255,7 @@ index 56af61341..d62f5a4df 100644
  	_aligned_free (txa[channel].midbuff);
  	_aligned_free (txa[channel].outbuff);
  	_aligned_free (txa[channel].inbuff);
-@@ -518,7 +504,7 @@ void flush_txa (int channel)
+@@ -518,7 +516,7 @@ void flush_txa (int channel)
  	memset (txa[channel].inbuff,  0, 1 * ch[channel].dsp_insize  * sizeof (complex));
  	memset (txa[channel].outbuff, 0, 1 * ch[channel].dsp_outsize * sizeof (complex));
  	memset (txa[channel].midbuff, 0, 2 * ch[channel].dsp_size    * sizeof (complex));
@@ -6262,7 +6264,7 @@ index 56af61341..d62f5a4df 100644
  	flush_gen (txa[channel].gen0.p);
  	flush_panel (txa[channel].panel.p);
  	flush_phrot (txa[channel].phrot.p);
-@@ -546,73 +532,85 @@ void flush_txa (int channel)
+@@ -546,73 +544,102 @@ void flush_txa (int channel)
  	flush_siphon (txa[channel].sip1.p);
  	flush_iqc (txa[channel].iqc.p);
  	flush_cfir(txa[channel].cfir.p);
@@ -6288,6 +6290,17 @@ index 56af61341..d62f5a4df 100644
 +			b[2 * i + 1] = Q * sc;
 +		}
 +	}
++}
++
++// NereusSDR: this block's monitor audio, handed to dexchange () with it.
++static void capture_monitor (int channel)
++{
++	int i;
++	double* out = ch[channel].iob.p->mon_next;
++	const double* in = txa[channel].midbuff;
++	if (out)
++		for (i = 0; i < ch[channel].dsp_size; i++)
++			out[i] = in[2 * i + 0];
 +}
 +
  void xtxa (int channel)
@@ -6326,6 +6339,7 @@ index 56af61341..d62f5a4df 100644
 -	xresample (txa[channel].rsmpout.p);				// output resampler
 -	xmeter (txa[channel].outmeter.p);				// output meter
 -	// print_peak_env ("env_exception.txt", ch[channel].dsp_outsize, txa[channel].outbuff, 0.7);
++	int early;
 +	xHBResampler (txa[channel].rsmpin.p);
 +	xgen (txa[channel].gen0.p);
 +	xpanel (txa[channel].panel.p);
@@ -6348,6 +6362,10 @@ index 56af61341..d62f5a4df 100644
 +	xbandpass (txa[channel].bp2.p, 0);
 +	xmeter (txa[channel].compmeter.p);
 +	xwcpagc (txa[channel].alc.p);
++	// NereusSDR: AM and FM are heard as the audio, from ahead of their
++	// modulators; a test tone (gen1) is made after them, so it is not.
++	early = (getRun_ammod (txa[channel].ammod.p) || getRun_fmmod (txa[channel].fmmod.p)) && !getRun_gen (txa[channel].gen1.p);
++	if (early) capture_monitor (channel);
 +	xammod (txa[channel].ammod.p);
 +	xemphp (txa[channel].preemph.p, 1);
 +	xfmmod (txa[channel].fmmod.p);
@@ -6355,6 +6373,7 @@ index 56af61341..d62f5a4df 100644
 +	xuslew (txa[channel].uslew.p);
 +	xmeter (txa[channel].alcmeter.p);
 +	xsiphon (txa[channel].sip1.p, 0);
++	if (!early) capture_monitor (channel);
 +	xiqc (txa[channel].iqc.p);
 +	publishPeak_iqc (txa[channel].iqc.p, &txa[channel].ps_inpeak, &txa[channel].ps_outpeak);
 +	xcfir(txa[channel].cfir.p);
@@ -6397,7 +6416,7 @@ index 56af61341..d62f5a4df 100644
  	setBuffers_meter (txa[channel].outmeter.p, txa[channel].outbuff);
  	setSize_meter (txa[channel].outmeter.p, ch[channel].dsp_outsize);
  	setSamplerate_meter (txa[channel].outmeter.p, ch[channel].out_rate);
-@@ -620,16 +618,14 @@ void setOutputSamplerate_txa (int channel)
+@@ -620,16 +647,14 @@ void setOutputSamplerate_txa (int channel)
  
  void setDSPSamplerate_txa (int channel)
  {
@@ -6418,7 +6437,7 @@ index 56af61341..d62f5a4df 100644
  	setSamplerate_gen (txa[channel].gen0.p, ch[channel].dsp_rate);
  	setSamplerate_panel (txa[channel].panel.p, ch[channel].dsp_rate);
  	setSamplerate_phrot (txa[channel].phrot.p, ch[channel].dsp_rate);
-@@ -657,28 +653,24 @@ void setDSPSamplerate_txa (int channel)
+@@ -657,28 +682,24 @@ void setDSPSamplerate_txa (int channel)
  	setSamplerate_siphon (txa[channel].sip1.p, ch[channel].dsp_rate);
  	setSamplerate_iqc (txa[channel].iqc.p, ch[channel].dsp_rate);
  	setSamplerate_cfir (txa[channel].cfir.p, ch[channel].dsp_rate);
@@ -6453,7 +6472,7 @@ index 56af61341..d62f5a4df 100644
  	setBuffers_gen (txa[channel].gen0.p, txa[channel].midbuff, txa[channel].midbuff);
  	setSize_gen (txa[channel].gen0.p, ch[channel].dsp_size);
  	setBuffers_panel (txa[channel].panel.p, txa[channel].midbuff, txa[channel].midbuff);
-@@ -733,48 +725,42 @@ void setDSPBuffsize_txa (int channel)
+@@ -733,48 +754,42 @@ void setDSPBuffsize_txa (int channel)
  	setSize_iqc (txa[channel].iqc.p, ch[channel].dsp_size);
  	setBuffers_cfir (txa[channel].cfir.p, txa[channel].midbuff, txa[channel].midbuff);
  	setSize_cfir (txa[channel].cfir.p, ch[channel].dsp_size);
@@ -6515,7 +6534,7 @@ index 56af61341..d62f5a4df 100644
  			SetTXAFMPreEmphRun (channel, 1);
  			break;
  		default:
-@@ -789,44 +775,42 @@ void SetTXAMode (int channel, int mode)
+@@ -789,44 +804,42 @@ void SetTXAMode (int channel, int mode)
  PORT
  void SetTXABandpassFreqs (int channel, double f_low, double f_high)
  {
@@ -6579,7 +6598,7 @@ index 56af61341..d62f5a4df 100644
  	switch (txa[channel].mode)
  	{
  	case TXA_LSB:
-@@ -838,14 +822,14 @@ void TXASetupBPFilters (int channel)
+@@ -838,14 +851,14 @@ void TXASetupBPFilters (int channel)
  	case TXA_SPEC:
  	case TXA_DRM:
  		CalcBandpassFilter (txa[channel].bp0.p, txa[channel].f_low, txa[channel].f_high, 2.0);
@@ -6598,7 +6617,7 @@ index 56af61341..d62f5a4df 100644
  			}
  		}
  		break;
-@@ -853,15 +837,15 @@ void TXASetupBPFilters (int channel)
+@@ -853,15 +866,15 @@ void TXASetupBPFilters (int channel)
  	case TXA_AM:
  	case TXA_SAM:
  	case TXA_FM:
@@ -6618,7 +6637,7 @@ index 56af61341..d62f5a4df 100644
  			}
  		}
  		else
-@@ -871,48 +855,60 @@ void TXASetupBPFilters (int channel)
+@@ -871,48 +884,60 @@ void TXASetupBPFilters (int channel)
  		break;
  	case TXA_AM_LSB:
  		CalcBandpassFilter (txa[channel].bp0.p, -txa[channel].f_high, 0.0, 2.0);
@@ -102094,7 +102113,7 @@ index abcfc4882..98a12eaa0 100644
  #endif
 \ No newline at end of file
 diff --git a/third_party/wdsp/src/iobuffs.c b/third_party/wdsp/src/iobuffs.c
-index 72894ee12..67a6b572b 100644
+index 72894ee12..0317616bc 100644
 --- a/third_party/wdsp/src/iobuffs.c
 +++ b/third_party/wdsp/src/iobuffs.c
 @@ -2,7 +2,7 @@
@@ -102106,7 +102125,7 @@ index 72894ee12..67a6b572b 100644
  
  This program is free software; you can redistribute it and/or
  modify it under the terms of the GNU General Public License
-@@ -20,29 +20,12 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
+@@ -20,29 +20,19 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
  
  The author can be reached by email at  
  
@@ -102125,7 +102144,13 @@ index 72894ee12..67a6b572b 100644
 -// changed. dexchange also calls dsplock.c's test-only exchange hook after the
 -// release (WdspTestExchangeHook; off by default, one pointer test). Source
 -// DSP flow and all upstream attribution are retained.
--
++// Modification history (NereusSDR):
++//   2026-12-20 - J.J. Boyd (KG4VCF), with OpenAI Codex assistance.
++//   Integrated with TAPR WDSP 2.2.0 [@92e842f]. See WDSP-PROVENANCE.md.
++//   2026-12-22 - J.J. Boyd (KG4VCF), with Anthropic Claude Code assistance.
++//   Transmit monitor: the operator's audio from before the PureSignal
++//   correction, paced beside the output ring (NereusTxMonitorBlock).
+ 
  #include "comm.h"
  
 -/********************************************************************************************************
@@ -102137,7 +102162,7 @@ index 72894ee12..67a6b572b 100644
  enum _slew
  {
  	BEGIN = 0,
-@@ -57,8 +40,6 @@ enum _slew
+@@ -57,8 +47,6 @@ enum _slew
  
  void create_slews (IOB a)
  {
@@ -102146,7 +102171,7 @@ index 72894ee12..67a6b572b 100644
  	a->slew.ustate = BEGIN;
  	a->slew.dstate = BEGIN;
  	a->slew.ucount = 0;
-@@ -70,21 +51,8 @@ void create_slews (IOB a)
+@@ -70,21 +58,8 @@ void create_slews (IOB a)
  	a->slew.cup   = (double *) malloc0 ((a->slew.ntup + 1) * sizeof (double));
  	a->slew.cdown = (double *) malloc0 ((a->slew.ntdown + 1) * sizeof (double));
  
@@ -102170,7 +102195,7 @@ index 72894ee12..67a6b572b 100644
  
  	InterlockedBitTestAndReset (&a->slew.upflag, 0);
  	InterlockedBitTestAndReset (&a->slew.downflag, 0);
-@@ -96,6 +64,37 @@ void destroy_slews(IOB a)
+@@ -96,6 +71,37 @@ void destroy_slews(IOB a)
  	_aligned_free (a->slew.cup);
  }
  
@@ -102208,7 +102233,7 @@ index 72894ee12..67a6b572b 100644
  void flush_slews (IOB a)
  {
  	a->slew.ustate = BEGIN;
-@@ -106,7 +105,7 @@ void flush_slews (IOB a)
+@@ -106,7 +112,7 @@ void flush_slews (IOB a)
  	InterlockedBitTestAndReset (&a->slew.downflag, 0);
  }
  
@@ -102217,7 +102242,7 @@ index 72894ee12..67a6b572b 100644
  {
  	int i;
  	double *pout;
-@@ -170,7 +169,7 @@ void upslew0 (IOB a, double* pin)
+@@ -170,7 +176,7 @@ void upslew0 (IOB a, double* pin)
  	}
  }
  
@@ -102226,7 +102251,7 @@ index 72894ee12..67a6b572b 100644
  {
  	int i;
  	double *pout;
-@@ -234,7 +233,7 @@ void upslew2 (IOB a, INREAL* pIin, INREAL* pQin)
+@@ -234,7 +240,7 @@ void upslew2 (IOB a, INREAL* pIin, INREAL* pQin)
  	}
  }
  
@@ -102235,7 +102260,7 @@ index 72894ee12..67a6b572b 100644
  {
  	int i;
  	double *pin;
-@@ -310,7 +309,7 @@ void downslew0 (IOB a, double* pout)
+@@ -310,7 +316,7 @@ void downslew0 (IOB a, double* pout)
  	}
  }
  
@@ -102244,7 +102269,7 @@ index 72894ee12..67a6b572b 100644
  {
  	int i;
  	double *pin;
-@@ -386,17 +385,17 @@ void downslew2 (IOB a, OUTREAL* pIout, OUTREAL* pQout)
+@@ -386,17 +392,17 @@ void downslew2 (IOB a, OUTREAL* pIout, OUTREAL* pQout)
  	}
  }
  
@@ -102268,7 +102293,7 @@ index 72894ee12..67a6b572b 100644
  	a->channel = channel;
  	a->in_size = ch[channel].in_size;
  	a->r1_outsize = ch[channel].dsp_insize;
-@@ -417,30 +416,40 @@ void create_iobuffs (int channel)
+@@ -417,31 +423,52 @@ void create_iobuffs (int channel)
  	a->r1_inidx = 0;
  	a->r1_outidx = 0;
  	a->r1_unqueuedsamps = 0;
@@ -102286,6 +102311,15 @@ index 72894ee12..67a6b572b 100644
 +	a->Sem_OutReady  = CreateSemaphore(0, n, sem_max (a->r2_active_buffsize, a->out_size), 0);
  	a->bfo = ch[channel].bfo;
  	create_slews (a);
++	if (ch[channel].type == 1)
++	{
++		const long long dsp = ch[channel].dsp_size;
++		a->mon_size = (int)(a->r2_active_buffsize * dsp / a->r2_insize);
++		a->mon_outsize = (int)(a->out_size * dsp / a->r2_insize);
++		a->mon_next = (double*) malloc0 (ch[channel].dsp_size * sizeof (double));
++		a->mon_ring = (double*) malloc0 (a->mon_size * sizeof (double));
++		a->mon_gain = 1.0;
++	}
  
  	InterlockedBitTestAndReset(&a->flush_bypass, 0);
  	a->Sem_Flush = CreateSemaphore(0, 0, 1, 0);
@@ -102314,9 +102348,12 @@ index 72894ee12..67a6b572b 100644
 +	CloseHandle (a->Evt_FlushExited);
 +	CloseHandle (a->Evt_MainExited);
  
++	_aligned_free (a->mon_ring);
++	_aligned_free (a->mon_next);
  	destroy_slews (a);
  	CloseHandle (a->Sem_OutReady);
-@@ -454,46 +463,71 @@ void destroy_iobuffs (int channel)
+ 	CloseHandle (a->Sem_BuffReady);
+@@ -454,46 +481,79 @@ void destroy_iobuffs (int channel)
  void flush_iobuffs (int channel)
  {
  	int n;
@@ -102340,6 +102377,14 @@ index 72894ee12..67a6b572b 100644
 -	a->Sem_OutReady  = CreateSemaphore(0, n, 1000, 0);
 +	a->Sem_OutReady  = CreateSemaphore(0, n, sem_max (a->r2_active_buffsize, a->out_size), 0);
  	flush_slews (a);
++	if (a->mon_ring)
++	{
++		memset (a->mon_next, 0, ch[channel].dsp_size * sizeof (double));
++		memset (a->mon_ring, 0, a->mon_size * sizeof (double));
++		a->mon_ready = 0;
++		a->mon_fade = 0;
++		a->mon_gain = 1.0;
++	}
  }
  
  
@@ -102395,7 +102440,22 @@ index 72894ee12..67a6b572b 100644
  		if ((a->r1_inidx += a->in_size) == a->r1_active_buffsize)
  			a->r1_inidx = 0;
  
-@@ -526,17 +560,27 @@ void fexchange0 (int channel, double* in, double* out, int* error)
+@@ -507,6 +567,7 @@ void fexchange0 (int channel, double* in, double* out, int* error)
+ 			if (_InterlockedAnd (&a->slew.downflag, 1))
+ 			{
+ 				downslew0 (a, out);
++				a->mon_fade = 1;
+ 				if (!_InterlockedAnd (&a->slew.downflag, 1))
+ 				{
+ 					InterlockedBitTestAndReset (&ch[channel].exchange, 0);
+@@ -520,23 +581,34 @@ void fexchange0 (int channel, double* in, double* out, int* error)
+ 			memset (out, 0, a->out_size * sizeof (complex));
+ 			*error += -2;
+ 		}
++		a->mon_ready = a->bfo || doit;
+ 		if ((a->r2_outidx += a->out_size) == a->r2_active_buffsize)
+ 			a->r2_outidx = 0;
+ 		LeaveCriticalSection (&ch[channel].csEXCH);
  	}
  }
  
@@ -102425,7 +102485,7 @@ index 72894ee12..67a6b572b 100644
  		if (_InterlockedAnd (&a->slew.upflag, 1))
  			upslew2 (a, Iin, Qin);
  		else
-@@ -545,13 +589,26 @@ void fexchange2 (int channel, INREAL *Iin, INREAL *Qin, OUTREAL *Iout, OUTREAL *
+@@ -545,13 +617,26 @@ void fexchange2 (int channel, INREAL *Iin, INREAL *Qin, OUTREAL *Iout, OUTREAL *
  				(a->r1_baseptr + 2 * a->r1_inidx)[2 * i + 0] = (double)(Iin[i]);
  				(a->r1_baseptr + 2 * a->r1_inidx)[2 * i + 1] = (double)(Qin[i]);
  			}
@@ -102454,7 +102514,7 @@ index 72894ee12..67a6b572b 100644
  		if ((a->r1_inidx += a->in_size) == a->r1_active_buffsize)
  			a->r1_inidx = 0;
  
-@@ -591,29 +648,36 @@ void fexchange2 (int channel, INREAL *Iin, INREAL *Qin, OUTREAL *Iout, OUTREAL *
+@@ -591,29 +676,39 @@ void fexchange2 (int channel, INREAL *Iin, INREAL *Qin, OUTREAL *Iout, OUTREAL *
  	}
  }
  
@@ -102498,6 +102558,9 @@ index 72894ee12..67a6b572b 100644
 +	LeaveCriticalSection (&a->r2_ControlSection);
 +
 +	memcpy (a->r2_baseptr + 2 * a->r2_inidx, in, a->r2_insize * sizeof (complex));
++	if (a->mon_ring)
++		memcpy (a->mon_ring + (long long)a->r2_inidx * ch[channel].dsp_size / a->r2_insize,
++			a->mon_next, ch[channel].dsp_size * sizeof (double));
 +	if ((a->r2_inidx += a->r2_insize) == a->r2_active_buffsize)
 +		a->r2_inidx = 0;
 +	EnterCriticalSection (&a->r2_ControlSection);
@@ -102506,14 +102569,41 @@ index 72894ee12..67a6b572b 100644
  	if (a->bfo && (a->r2_unqueuedsamps += a->r2_insize) >= a->out_size)
  	{
  		n = a->r2_unqueuedsamps / a->out_size;
-@@ -621,4 +685,5 @@ void dexchange (int channel, double* in, double* out)
+@@ -621,4 +716,32 @@ void dexchange (int channel, double* in, double* out)
  		a->r2_unqueuedsamps -= n * a->out_size;
  	}
  	WdspTestExchangeHook (channel);	// NereusSDR test-only seam (dsplock.h); off by default
 +	return 1;
++}
++
++// NereusSDR transmit monitor, see iobuffs.h. The block is the one the last
++// fexchange0 () copied out of the output ring, so the monitor keeps the
++// transmission's own pace. The unkey fade is one short ramp, not the output's
++// down-slew, and a flush (the end of every down-slew) starts over.
++PORT
++int NereusTxMonitorBlock (int channel, float* out, int frames)
++{
++	int i, ok = 0;
++	IOB a;
++	if (!unit_open (channel, 1) || !out) return 0;
++	EnterCriticalSection (&ch[channel].csEXCH);
++	a = ch[channel].iob.p;
++	if (a->mon_ring && a->mon_ready && frames == a->mon_outsize)
++	{
++		const int last = (a->r2_outidx > 0 ? a->r2_outidx : a->r2_active_buffsize) - a->out_size;
++		const double* in = a->mon_ring + (long long)last * ch[channel].dsp_size / a->r2_insize;
++		const double step = ((a->mon_fade ? 0.0 : 1.0) - a->mon_gain) / frames;
++		for (i = 0; i < frames; i++)
++			out[i] = (float)(in[i] * (a->mon_gain += step));
++		a->mon_ready = 0;
++		a->mon_fade = 0;
++		ok = 1;
++	}
++	LeaveCriticalSection (&ch[channel].csEXCH);
++	return ok;
  }
 diff --git a/third_party/wdsp/src/iobuffs.h b/third_party/wdsp/src/iobuffs.h
-index e2f29d5a5..17f61e6c5 100644
+index e2f29d5a5..6629d29c2 100644
 --- a/third_party/wdsp/src/iobuffs.h
 +++ b/third_party/wdsp/src/iobuffs.h
 @@ -2,7 +2,7 @@
@@ -102525,7 +102615,7 @@ index e2f29d5a5..17f61e6c5 100644
  
  This program is free software; you can redistribute it and/or
  modify it under the terms of the GNU General Public License
-@@ -20,7 +20,7 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
+@@ -20,40 +20,47 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
  
  The author can be reached by email at  
  
@@ -102534,7 +102624,14 @@ index e2f29d5a5..17f61e6c5 100644
  
  */
  
-@@ -30,30 +30,32 @@ warren@wpratt.com
++// Modification history (NereusSDR):
++//   2026-12-22 - J.J. Boyd (KG4VCF), with Anthropic Claude Code assistance.
++//   Transmit monitor: the operator's audio from before the PureSignal
++//   correction, paced beside the output ring (NereusTxMonitorBlock).
++
+ #ifndef _iobuffs_h
+ #define _iobuffs_h
+ #include "comm.h"
  typedef struct _iobf
  {
  	int   channel;
@@ -102582,7 +102679,7 @@ index e2f29d5a5..17f61e6c5 100644
  	volatile long exec_bypass;
  	volatile long flush_bypass;
  	HANDLE Sem_Flush;
-@@ -72,6 +74,10 @@ typedef struct _iobf
+@@ -72,6 +79,20 @@ typedef struct _iobf
  		volatile long upflag;
  		volatile long downflag;
  	} slew;
@@ -102590,10 +102687,20 @@ index e2f29d5a5..17f61e6c5 100644
 +	HANDLE Evt_FlushExited;						// set by flush thread as its last act
 +	HANDLE Evt_MainExited;						// set by DSP thread as its last act
 +	int flush_running;							// 1=>flush thread started; 0 couldn't be
++	// NereusSDR transmit monitor (TX channels only, else NULL). mon_ring is
++	// the output pseudo-ring's shadow at dsp_rate, real samples: the same
++	// block is written and read at the same place in each.
++	double* mon_next;							// the DSP thread's current block, dsp_size samples
++	double* mon_ring;
++	int mon_size;								// samples in mon_ring
++	int mon_outsize;							// monitor samples per fexchange0 ()
++	int mon_ready;								// fexchange0 () returned a block not yet read
++	int mon_fade;								// that block was down-slewed
++	double mon_gain;
  } iob, *IOB;
  
  extern void create_slews (IOB a);
-@@ -80,18 +86,31 @@ extern void destroy_slews (IOB a);
+@@ -80,18 +101,37 @@ extern void destroy_slews (IOB a);
  
  extern void flush_slews (IOB a);
  
@@ -102626,6 +102733,12 @@ index e2f29d5a5..17f61e6c5 100644
  
 -extern void dexchange (int channel, double* in, double* out);
 +extern int dexchange (int channel, double* in, double* out);
++
++// NereusSDR: the monitor audio of the block the last fexchange0 () returned,
++// 'frames' real samples at dsp_rate. Returns 1, or 0 with 'out' untouched
++// when there is none. Call from the fexchange0 () thread, after it.
++PORT
++int NereusTxMonitorBlock (int channel, float* out, int frames);
  
  #endif
 \ No newline at end of file

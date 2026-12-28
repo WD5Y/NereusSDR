@@ -7482,7 +7482,7 @@ index 81524995c..0bc49c8e7 100644
      ContainerDocument m_document;
      struct Surface { QPointer<MeterWidget> widget; QJsonObject context; };
 diff --git a/src/gui/containers/ContainerSettingsDialog.cpp b/src/gui/containers/ContainerSettingsDialog.cpp
-index e037639c5..e334f238e 100644
+index e037639c5..a1f000f8e 100644
 --- a/src/gui/containers/ContainerSettingsDialog.cpp
 +++ b/src/gui/containers/ContainerSettingsDialog.cpp
 @@ -8,6 +8,12 @@
@@ -7498,7 +7498,17 @@ index e037639c5..e334f238e 100644
  //   2026-11-06 - Adding an entry on a free canvas takes the height its type
  //                 asks for, if it asks (newEntryCanvasSize). J.J. Boyd
  //                 (KG4VCF), AI-assisted via Anthropic Claude Code.
-@@ -93,28 +99,28 @@
+@@ -50,6 +56,9 @@
+ //                 Panels, Panel sections, Longpath instruments); a heading
+ //                 row cannot be selected and Add on it adds nothing.
+ //                 J.J. Boyd (KG4VCF), AI-assisted via Anthropic Claude Code.
++//   2026-12-26 - The resize grip is made when the window shows, so it opens
++//                 in the corner on a monitor of any scale. J.J. Boyd
++//                 (KG4VCF), AI-assisted via Anthropic Claude Code.
+ //   2026-10-26 - Paste settings onto an LED keeps the target's own guid,
+ //                 so its 4-character ID (named by text overlay gates) does
+ //                 not change. J.J. Boyd (KG4VCF), AI-assisted via Anthropic
+@@ -93,28 +102,28 @@
  //                 ContainerSourceAdapter::writeContainerSource, shared with
  //                 the workspace header's source menu. J.J. Boyd (KG4VCF),
  //                 AI-assisted via Anthropic Claude Code.
@@ -7538,7 +7548,7 @@ index e037639c5..e334f238e 100644
  //                 (KG4VCF), with AI-assisted transformation via Anthropic
  //                 Claude Code.
  //   2026-09-24 - R-R3-49: the Voice Rec/Play control is not offered or
-@@ -227,6 +233,7 @@ mw0lge@grange-lane.co.uk
+@@ -227,6 +236,7 @@ mw0lge@grange-lane.co.uk
  //============================================================================================//
  
  #include "ContainerSettingsDialog.h"
@@ -7546,7 +7556,7 @@ index e037639c5..e334f238e 100644
  #include "gui/ScopedChildWidget.h"
  #include "gui/QtCocoaAccessibleTableCache.h"
  #include "gui/styles/WorkspacePreview.h"
-@@ -234,11 +241,13 @@ mw0lge@grange-lane.co.uk
+@@ -234,11 +244,13 @@ mw0lge@grange-lane.co.uk
  #include "ContainerContentRegistry.h"
  #include "ContainerManager.h"
  #include "ContainerContentHost.h"
@@ -7561,7 +7571,7 @@ index e037639c5..e334f238e 100644
  #include "meter_property_editors/BaseItemEditor.h"
  #include "meter_property_editors/BarItemEditor.h"
  #include "meter_property_editors/SolidColourItemEditor.h"
-@@ -326,12 +335,17 @@ mw0lge@grange-lane.co.uk
+@@ -326,12 +338,17 @@ mw0lge@grange-lane.co.uk
  #include <QLineEdit>
  #include <QCheckBox>
  #include <QComboBox>
@@ -7579,7 +7589,48 @@ index e037639c5..e334f238e 100644
  #include <QJsonDocument>
  #include "core/LogCategories.h"
  #include <QJsonArray>
-@@ -532,6 +546,32 @@ void ContainerSettingsDialog::buildLayout()
+@@ -347,6 +364,9 @@ mw0lge@grange-lane.co.uk
+ #include <QSpinBox>
+ #include <QMessageBox>
+ #include <QSet>
++#include <QShowEvent>
++#include <QSizeGrip>
++#include <QTimer>
+ #include <optional>
+ #include <QClipboard>
+ #include <QApplication>
+@@ -478,7 +498,6 @@ ContainerSettingsDialog::ContainerSettingsDialog(ContainerWidget* container,
+     // the opening size shows the typical editor comfortably.
+     setMinimumSize(960, 600);
+     resize(1200, 900);
+-    setSizeGripEnabled(true);
+ 
+     if (m_manager && m_manager->workspaceStore()) {
+         // Workspace preview: Apply commits through the manager, as the
+@@ -516,6 +535,22 @@ ContainerSettingsDialog::~ContainerSettingsDialog()
+     qDeleteAll(m_workingItems);
+ }
+ 
++void ContainerSettingsDialog::showEvent(QShowEvent* event)
++{
++    QDialog::showEvent(event);
++    if (isSizeGripEnabled()) { return; }
++    // The previews are native windows, so the grip beside them is one too.
++    // Made before the window is on its monitor, it keeps the place and size
++    // that the main monitor's scale gave it: partway across, until a resize.
++    QTimer::singleShot(0, this, [this] {
++        setSizeGripEnabled(true);
++        if (auto* grip = findChild<QSizeGrip*>(QString(), Qt::FindDirectChildrenOnly)) {
++            grip->show();
++            grip->raise();
++        }
++    });
++}
++
+ // ---------------------------------------------------------------------------
+ // Layout construction
+ // ---------------------------------------------------------------------------
+@@ -532,6 +567,32 @@ void ContainerSettingsDialog::buildLayout()
      // --- Container-level properties bar (top) ---
      buildContainerPropertiesSection(root);
  
@@ -7612,7 +7663,7 @@ index e037639c5..e334f238e 100644
      // --- Three-panel splitter ---
      m_splitter = new QSplitter(Qt::Horizontal, this);
      m_splitter->setChildrenCollapsible(false);
-@@ -562,13 +602,13 @@ void ContainerSettingsDialog::buildLayout()
+@@ -562,13 +623,13 @@ void ContainerSettingsDialog::buildLayout()
  
      root->addWidget(m_splitter, 1);
      if (m_editSession && m_manager->previewPoller()) {
@@ -7628,7 +7679,7 @@ index e037639c5..e334f238e 100644
              m_editSession->setDraft(draft);if(m_contentEditor) {m_contentEditor->updateFreeCanvasRect(id,rect);}updateDraftStatus();
          });
          connect(m_preview,&ContainerPreviewWidget::freeCanvasGeometryRestored,this,[this](const ContentEntry& restored){
-@@ -580,7 +620,11 @@ void ContainerSettingsDialog::buildLayout()
+@@ -580,7 +641,11 @@ void ContainerSettingsDialog::buildLayout()
              for(const auto& c:m_editSession->draft().containers) {if(c.id==m_selectedId) {for(int i=0;i<c.contents.size();++i) {if(c.contents[i].id==id) {m_itemList->setCurrentRow(i);return;}}}}
          });
          connect(m_preview,&ContainerPreviewWidget::presentationRequested,m_manager,&ContainerManager::previewPresentationRequested);
@@ -7641,7 +7692,7 @@ index e037639c5..e334f238e 100644
      }
      if (m_editSession) {
          m_draftStatus=new QLabel(this);m_draftStatus->setObjectName("containerDraftStatus");root->addWidget(m_draftStatus);
-@@ -661,7 +705,7 @@ void ContainerSettingsDialog::buildInUsePanel(QWidget* parent)
+@@ -661,7 +726,7 @@ void ContainerSettingsDialog::buildInUsePanel(QWidget* parent)
      connect(m_itemList, &QListWidget::currentRowChanged,
              this, &ContainerSettingsDialog::onItemSelectionChanged);
  
@@ -7650,7 +7701,7 @@ index e037639c5..e334f238e 100644
      // parity with the old flow; it sits alongside the new Remove /
      // Up / Down controls.
      QHBoxLayout* btnRow = new QHBoxLayout;
-@@ -700,7 +744,7 @@ void ContainerSettingsDialog::buildInUsePanel(QWidget* parent)
+@@ -700,7 +765,7 @@ void ContainerSettingsDialog::buildInUsePanel(QWidget* parent)
              }
              m_editSession->setDraft(d);loadCurrentDraft();m_itemList->setCurrentRow(row+1);
          });
@@ -7659,7 +7710,7 @@ index e037639c5..e334f238e 100644
          connect(move,&QPushButton::clicked,this,[this,move]{
              saveCurrentDraft(); auto* menu=new QMenu(this);
              for(const auto& c:m_editSession->draft().containers) {if(c.id==m_selectedId) {continue;} auto* action=menu->addAction(c.name); action->setEnabled(!c.locked);
-@@ -750,7 +794,7 @@ void ContainerSettingsDialog::buildPropertiesPanel(QWidget* parent)
+@@ -750,7 +815,7 @@ void ContainerSettingsDialog::buildPropertiesPanel(QWidget* parent)
  
      // Phase 3G-6 block 7 commit 2: Copy / Paste Settings buttons
      // under the property stack. Mirrors Thetis's per-item clipboard
@@ -7668,7 +7719,7 @@ index e037639c5..e334f238e 100644
      // only enabled when clipboard's type tag matches the selected
      // item's type.
      QHBoxLayout* cpRow = new QHBoxLayout();
-@@ -798,7 +842,7 @@ void ContainerSettingsDialog::populateAvailableList()
+@@ -798,7 +863,7 @@ void ContainerSettingsDialog::populateAvailableList()
                      heading->setFlags(Qt::NoItemFlags);
                      headed = true;
                  }
@@ -7677,7 +7728,7 @@ index e037639c5..e334f238e 100644
                  row->setData(Qt::UserRole,descriptor.typeId); row->setToolTip(descriptor.unavailableReason);
                  if(!descriptor.available) { row->setFlags(row->flags() & ~Qt::ItemIsEnabled); }
              }
-@@ -810,7 +854,7 @@ void ContainerSettingsDialog::populateAvailableList()
+@@ -810,7 +875,7 @@ void ContainerSettingsDialog::populateAvailableList()
      m_availableList->clear();
  
      // Phase 3G-6 block 3 commit 15: Thetis lstMetersAvailable
@@ -7686,7 +7737,7 @@ index e037639c5..e334f238e 100644
      // alphabetical. Section headers are non-selectable disabled
      // QListWidgetItems in a highlight color. Block 4 will revisit
      // the per-entry mapping once the per-item editors are in place
-@@ -818,15 +862,15 @@ void ContainerSettingsDialog::populateAvailableList()
+@@ -818,15 +883,15 @@ void ContainerSettingsDialog::populateAvailableList()
      // with.
      struct Entry { const char* tag; const char* label; };
  
@@ -7705,7 +7756,7 @@ index e037639c5..e334f238e 100644
      // right-arrow works in the Appearance dialog.
      static const Entry kMeterRxItems[] = {
          {"PRESET_SignalBar",    "Signal Strength Peak"},
-@@ -850,7 +894,7 @@ void ContainerSettingsDialog::populateAvailableList()
+@@ -850,7 +915,7 @@ void ContainerSettingsDialog::populateAvailableList()
          {"PRESET_Leveler",      "Leveler"},
          {"PRESET_LevelerGain",  "Leveler Gain"},
          {"PRESET_Mic",          "Mic"},
@@ -7714,7 +7765,7 @@ index e037639c5..e334f238e 100644
          // deferred until a dedicated createPowerBarRowPreset ships.
      };
      // --- Raw building-block items (low-level MeterItem subclasses) ---
-@@ -909,7 +953,7 @@ void ContainerSettingsDialog::populateAvailableList()
+@@ -909,7 +974,7 @@ void ContainerSettingsDialog::populateAvailableList()
          }
      };
  
@@ -7723,7 +7774,7 @@ index e037639c5..e334f238e 100644
      // what most users reach for when building a multimeter container.
      addHeader(QStringLiteral("RX Meters (Thetis)"));
      for (const auto& e : kMeterRxItems) { addEntry(e); }
-@@ -917,7 +961,7 @@ void ContainerSettingsDialog::populateAvailableList()
+@@ -917,7 +982,7 @@ void ContainerSettingsDialog::populateAvailableList()
      addHeader(QStringLiteral("TX Meters (Thetis)"));
      for (const auto& e : kMeterTxItems) { addEntry(e); }
  
@@ -7732,7 +7783,7 @@ index e037639c5..e334f238e 100644
      addHeader(QStringLiteral("RX items"));
      for (const auto& e : kRxItems) { addEntry(e); }
  
-@@ -942,7 +986,7 @@ void ContainerSettingsDialog::onAddFromAvailable()
+@@ -942,7 +1007,7 @@ void ContainerSettingsDialog::onAddFromAvailable()
      if (!sel) { return; }
      const QString tag = sel->data(Qt::UserRole).toString();
      if (tag.isEmpty()) { return; }
@@ -7741,7 +7792,7 @@ index e037639c5..e334f238e 100644
      // compositions rather than raw building-block items. Route to
      // appendPresetRow() which rescales the factory's 0..1 preset
      // into the next stack slot so rows pile up vertically.
-@@ -961,7 +1005,7 @@ void ContainerSettingsDialog::appendPresetRow(const QString& presetName)
+@@ -961,7 +1026,7 @@ void ContainerSettingsDialog::appendPresetRow(const QString& presetName)
      // into a narrow horizontal slot at the current stack bottom. The
      // result: each click adds one row beneath the previous one, up
      // to ~10 rows before the stack clamps at y=0.9. Mirrors Thetis's
@@ -7750,7 +7801,7 @@ index e037639c5..e334f238e 100644
      // Container" flow.
      // An unavailable preset (Max ADC Magnitude) builds nothing.
      if (!presetUnavailableReason(presetName, m_manager ? m_manager->contentRegistry() : nullptr).isEmpty()) { return; }
-@@ -1004,7 +1048,7 @@ void ContainerSettingsDialog::appendPresetRow(const QString& presetName)
+@@ -1004,7 +1069,7 @@ void ContainerSettingsDialog::appendPresetRow(const QString& presetName)
      //
      // Composite presets (ANAN MM, CrossNeedle, etc.) are authored
      // at their Thetis-nominal normalized size directly by the
@@ -7759,7 +7810,7 @@ index e037639c5..e334f238e 100644
      // MeterManager.cs:22472 `Size=(1, 0.441)`. No compress step
      // runs here; the composite's existing rect is left alone.
      //
-@@ -1019,7 +1063,7 @@ void ContainerSettingsDialog::appendPresetRow(const QString& presetName)
+@@ -1019,7 +1084,7 @@ void ContainerSettingsDialog::appendPresetRow(const QString& presetName)
      // then re-lays every stacked item. Thetis `_fHeight=0.05` from
      // MeterManager.cs:21266 + a NereusSDR pixel floor so rows stay
      // readable in tight containers. Rows past widgetH clip
@@ -7768,7 +7819,7 @@ index e037639c5..e334f238e 100644
      // Multimeter parity.
  
      // Next slot index = max existing stack slot + 1.
-@@ -1175,6 +1219,25 @@ void ContainerSettingsDialog::buildContainerPropertiesSection(QVBoxLayout* paren
+@@ -1175,6 +1240,25 @@ void ContainerSettingsDialog::buildContainerPropertiesSection(QVBoxLayout* paren
      borderLabel->setStyleSheet(kLabelStyle);
      m_borderCheck = new QCheckBox(bar);
      m_borderCheck->setStyleSheet("QCheckBox { color: #c8d8e8; }");
@@ -7794,7 +7845,7 @@ index e037639c5..e334f238e 100644
  
      // R-R3-21: the slice the container's controls act on, slices A to D.
      // Saved as 1..4 (Thetis's RX field), so a layout saved as RX1 / RX2
-@@ -1216,6 +1279,7 @@ void ContainerSettingsDialog::buildContainerPropertiesSection(QVBoxLayout* paren
+@@ -1216,6 +1300,7 @@ void ContainerSettingsDialog::buildContainerPropertiesSection(QVBoxLayout* paren
      barLayout->addWidget(m_bgColorBtn);
      barLayout->addWidget(borderLabel);
      barLayout->addWidget(m_borderCheck);
@@ -7802,7 +7853,7 @@ index e037639c5..e334f238e 100644
      barLayout->addWidget(rxLabel);
      barLayout->addWidget(m_rxSourceCombo);
      barLayout->addWidget(showRxLabel);
-@@ -1250,21 +1314,38 @@ void ContainerSettingsDialog::buildContainerPropertiesSection(QVBoxLayout* paren
+@@ -1250,21 +1335,38 @@ void ContainerSettingsDialog::buildContainerPropertiesSection(QVBoxLayout* paren
          return cb;
      };
  
@@ -7849,7 +7900,7 @@ index e037639c5..e334f238e 100644
      m_hidesWhenRxNotUsedCheck = makeCheck(tr("Hide when slice not open"),
                                           m_container && m_container->containerHidesWhenRxNotUsed());
      m_noControlsCheck        = makeCheck(tr("No controls"),
-@@ -1279,6 +1360,117 @@ void ContainerSettingsDialog::buildContainerPropertiesSection(QVBoxLayout* paren
+@@ -1279,6 +1381,117 @@ void ContainerSettingsDialog::buildContainerPropertiesSection(QVBoxLayout* paren
      if (m_lockCheck) {
          row2->addWidget(m_lockCheck);
      }
@@ -7967,7 +8018,7 @@ index e037639c5..e334f238e 100644
      if(m_editSession) {
          m_hideTitleCheck->hide();
          auto* modes=new QHBoxLayout;outer->addLayout(modes);
-@@ -1287,13 +1479,43 @@ void ContainerSettingsDialog::buildContainerPropertiesSection(QVBoxLayout* paren
+@@ -1287,13 +1500,43 @@ void ContainerSettingsDialog::buildContainerPropertiesSection(QVBoxLayout* paren
              // Workspace preview: a header is shown or hidden.
              m_headerCombo->addItem(tr("Always visible"),int(HeaderMode::Shown)); m_headerCombo->addItem(tr("Hidden"),int(HeaderMode::Hidden));
          } else {
@@ -8013,7 +8064,7 @@ index e037639c5..e334f238e 100644
          connect(seed,&QPushButton::clicked,this,[this]{
              saveCurrentDraft();auto draft=m_editSession->draft();
              for(auto& c:draft.containers) {if(c.id!=m_selectedId || c.locked || !m_preview) {continue;}auto stack=c;stack.layout=ContentLayout::VerticalStack;m_preview->setDocument(stack);c=m_preview->seededFromStack();}
-@@ -1301,11 +1523,32 @@ void ContainerSettingsDialog::buildContainerPropertiesSection(QVBoxLayout* paren
+@@ -1301,11 +1544,32 @@ void ContainerSettingsDialog::buildContainerPropertiesSection(QVBoxLayout* paren
          });
          connect(savedPositions,&QPushButton::clicked,this,[this]{
              saveCurrentDraft();auto draft=m_editSession->draft();
@@ -8048,7 +8099,7 @@ index e037639c5..e334f238e 100644
          m_anchorCombo=new QComboBox(bar);m_anchorCombo->setObjectName("containerAnchor");
          const QStringList anchors{tr("Left"),tr("Top left"),tr("Top"),tr("Top right"),tr("Right"),tr("Bottom right"),tr("Bottom"),tr("Bottom left")};
          for(int i=0;i<anchors.size();++i) {m_anchorCombo->addItem(anchors[i],i);}modes->addWidget(m_anchorCombo);modes->addStretch();
-@@ -1331,16 +1574,156 @@ void ContainerSettingsDialog::buildContainerPropertiesSection(QVBoxLayout* paren
+@@ -1331,16 +1595,156 @@ void ContainerSettingsDialog::buildContainerPropertiesSection(QVBoxLayout* paren
              }
              m_editSession->setDraft(draft); updatePreview(); onItemSelectionChanged();
          });
@@ -8207,7 +8258,7 @@ index e037639c5..e334f238e 100644
      m_btnDuplicate = makeBtn(QStringLiteral("Duplicate"), bar);
      m_btnDelete    = makeBtn(QStringLiteral("Delete"),    bar);
      m_btnDelete->setStyleSheet(
-@@ -1355,7 +1738,7 @@ void ContainerSettingsDialog::buildContainerPropertiesSection(QVBoxLayout* paren
+@@ -1355,7 +1759,7 @@ void ContainerSettingsDialog::buildContainerPropertiesSection(QVBoxLayout* paren
      row2->addWidget(m_btnDuplicate);
      row2->addWidget(m_btnDelete);
  
@@ -8216,7 +8267,7 @@ index e037639c5..e334f238e 100644
      // a pure runtime UI affordance showing the user which container
      // is being edited. The others latch into the container on Apply
      // / OK via applyToContainer (live-edit push machinery is block
-@@ -1470,7 +1853,7 @@ void ContainerSettingsDialog::buildButtonBar()
+@@ -1470,7 +1874,7 @@ void ContainerSettingsDialog::buildButtonBar()
          // Phase 3G-6 block 3 commit 14: Cancel reverts the container
          // and its meter items to the snapshot captured on dialog
          // open, then closes. Applied changes from Apply clicks are
@@ -8225,7 +8276,7 @@ index e037639c5..e334f238e 100644
          // action and the snapshot is only a safety net for
          // un-Applied edits.
          revertFromSnapshot();
-@@ -1502,7 +1885,9 @@ void ContainerSettingsDialog::onItemSelectionChanged()
+@@ -1502,7 +1906,9 @@ void ContainerSettingsDialog::onItemSelectionChanged()
          for(const auto& c:m_editSession->draft().containers) { if(c.id!=m_selectedId || row<0 || row>=c.contents.size()) {continue;}
              const auto entry=c.contents[row];if(m_preview) {m_preview->selectEntry(entry.id);}
              auto* scroll=new QScrollArea(m_propertyStack); scroll->setWidgetResizable(true);
@@ -8236,7 +8287,7 @@ index e037639c5..e334f238e 100644
              styleSelectorPopups(m_contentEditor);
              scroll->setWidget(m_contentEditor); m_currentTypeEditor=scroll; m_propertyStack->addWidget(scroll); m_propertyStack->setCurrentWidget(scroll);
              findChild<QPushButton*>("duplicateContent")->setEnabled(!entry.typeId.startsWith("applet:") && !c.locked);
-@@ -1607,6 +1992,21 @@ void ContainerSettingsDialog::onItemSelectionChanged()
+@@ -1607,6 +2013,21 @@ void ContainerSettingsDialog::onItemSelectionChanged()
  // From Thetis setup.cs:33240-33260 [v2.10.3.15] (btnWebImage_goto_next_Click):
  // the web image the 4-char ID names, in the current container first, then
  // in any other, switching the dialog to that container.
@@ -8258,7 +8309,7 @@ index e037639c5..e334f238e 100644
  bool ContainerSettingsDialog::selectDraftWebImage(const QString& fourChar)
  {
      if (!m_editSession || fourChar.isEmpty()) { return false; }
-@@ -1674,6 +2074,8 @@ void ContainerSettingsDialog::onAddItem()
+@@ -1674,6 +2095,8 @@ void ContainerSettingsDialog::onAddItem()
      indicatorsMenu->setStyleSheet(menu->styleSheet());
      indicatorsMenu->addAction(QStringLiteral("LED Indicator"), this, [this]{ addNewItem(QStringLiteral("LED")); });
      indicatorsMenu->addAction(QStringLiteral("Text Readout"),  this, [this]{ addNewItem(QStringLiteral("TEXT")); });
@@ -8267,7 +8318,7 @@ index e037639c5..e334f238e 100644
      indicatorsMenu->addAction(QStringLiteral("Clock"),         this, [this]{ addNewItem(QStringLiteral("CLOCK")); });
      indicatorsMenu->addAction(QStringLiteral("Text Overlay"),  this, [this]{ addNewItem(QStringLiteral("TEXTOVERLAY")); });
  
-@@ -1800,13 +2202,13 @@ void ContainerSettingsDialog::onMoveItemDown()
+@@ -1800,13 +2223,13 @@ void ContainerSettingsDialog::onMoveItemDown()
  }
  
  // ---------------------------------------------------------------------------
@@ -8283,7 +8334,7 @@ index e037639c5..e334f238e 100644
      // background / overlay-style items (ImageItem backgrounds, ANANMM
      // full-container needles) and don't participate in the stack.
      // Without this filter the next-position math would clamp every
-@@ -1818,7 +2220,7 @@ float ContainerSettingsDialog::nextStackYPos(const QVector<MeterItem*>& items)
+@@ -1818,7 +2241,7 @@ float ContainerSettingsDialog::nextStackYPos(const QVector<MeterItem*>& items)
      // new row via `slotH = 0.95 - yPos`; an earlier version of this
      // function clamped the return to 0.9 which caused the NEXT
      // append to overlap the last row once the stack reached the
@@ -8292,7 +8343,7 @@ index e037639c5..e334f238e 100644
      // and the bail-out at the caller never triggered. Callers now
      // see a monotonically increasing yPos and refuse the append
      // cleanly when slotH drops below the threshold.
-@@ -1837,7 +2239,7 @@ float ContainerSettingsDialog::nextStackYPos(const QVector<MeterItem*>& items)
+@@ -1837,7 +2260,7 @@ float ContainerSettingsDialog::nextStackYPos(const QVector<MeterItem*>& items)
      return yPos;
  }
  
@@ -8301,7 +8352,7 @@ index e037639c5..e334f238e 100644
  {
      if(m_editSession) {
          saveCurrentDraft(); auto draft=m_editSession->draft(); ContentEntry entry;
-@@ -1858,10 +2260,35 @@ void ContainerSettingsDialog::addNewItem(const QString& typeTag)
+@@ -1858,10 +2281,35 @@ void ContainerSettingsDialog::addNewItem(const QString& typeTag)
              m_editSession->setDraft(draft);loadCurrentDraft();return;
          }
          entry=m_manager->contentRegistry()->makeEntry(typeTag);
@@ -8338,7 +8389,7 @@ index e037639c5..e334f238e 100644
              // A type may ask for its own height (a Phone/CW copy, to hold either page).
              else if(const QSize reported=m_manager->contentRegistry()->newEntryCanvasSize(entry); reported.isValid()) {initial=QSize(qMax(initial.width(),reported.width()),reported.height());}
              c.contents.last().setFreeCanvasRect(QRectF(QPointF(0,bottom+20),QSizeF(initial)));
-@@ -1894,6 +2321,17 @@ void ContainerSettingsDialog::addNewItem(const QString& typeTag)
+@@ -1894,6 +2342,17 @@ void ContainerSettingsDialog::addNewItem(const QString& typeTag)
          item->setRect(0.0f, yPos, 1.0f, 0.1f);
          item->setBindingId(0);
          newItem = item;
@@ -8356,7 +8407,7 @@ index e037639c5..e334f238e 100644
      } else if (typeTag == QLatin1String("SCALE")) {
          auto* item = static_cast<ScaleItem*>(createDefaultItem(typeTag));
          item->setRect(0.0f, yPos, 1.0f, 0.12f);
-@@ -1925,7 +2363,7 @@ void ContainerSettingsDialog::addNewItem(const QString& typeTag)
+@@ -1925,7 +2384,7 @@ void ContainerSettingsDialog::addNewItem(const QString& typeTag)
  }
  
  // ---------------------------------------------------------------------------
@@ -8365,7 +8416,7 @@ index e037639c5..e334f238e 100644
  // ---------------------------------------------------------------------------
  
  MeterItem* ContainerSettingsDialog::createDefaultItem(const QString& typeTag)
-@@ -1935,7 +2373,7 @@ MeterItem* ContainerSettingsDialog::createDefaultItem(const QString& typeTag)
+@@ -1935,7 +2394,7 @@ MeterItem* ContainerSettingsDialog::createDefaultItem(const QString& typeTag)
  }
  
  // ---------------------------------------------------------------------------
@@ -8374,7 +8425,7 @@ index e037639c5..e334f238e 100644
  // ---------------------------------------------------------------------------
  
  MeterItem* ContainerSettingsDialog::createItemFromSerialized(const QString& data)
-@@ -1948,7 +2386,7 @@ MeterItem* ContainerSettingsDialog::createItemFromSerialized(const QString& data
+@@ -1948,7 +2407,7 @@ MeterItem* ContainerSettingsDialog::createItemFromSerialized(const QString& data
  }
  
  // ---------------------------------------------------------------------------
@@ -8383,7 +8434,7 @@ index e037639c5..e334f238e 100644
  // ---------------------------------------------------------------------------
  
  QString ContainerSettingsDialog::typeTagDisplayName(const QString& tag)
-@@ -1997,7 +2435,7 @@ QString ContainerSettingsDialog::typeTagDisplayName(const QString& tag)
+@@ -1997,7 +2456,7 @@ QString ContainerSettingsDialog::typeTagDisplayName(const QString& tag)
  }
  
  // ---------------------------------------------------------------------------
@@ -8392,7 +8443,7 @@ index e037639c5..e334f238e 100644
  // ---------------------------------------------------------------------------
  
  void ContainerSettingsDialog::refreshItemList()
-@@ -2010,7 +2448,7 @@ void ContainerSettingsDialog::refreshItemList()
+@@ -2010,7 +2469,7 @@ void ContainerSettingsDialog::refreshItemList()
                  if(title.startsWith('{')) { title=m_manager->contentRegistry()->makeEntry(entry.typeId).name; }
                  QString reason=entry.extensions.value("unavailableReason").toString();
                  if(reason.isEmpty() && !m_manager->contentRegistry()->isAvailable(entry)) {reason=m_manager->contentRegistry()->unavailableReason(entry);}
@@ -8401,7 +8452,7 @@ index e037639c5..e334f238e 100644
                  row->setData(Qt::UserRole,entry.id); row->setToolTip(reason);
              }
          }
-@@ -2041,7 +2479,7 @@ void ContainerSettingsDialog::refreshItemList()
+@@ -2041,7 +2500,7 @@ void ContainerSettingsDialog::refreshItemList()
  }
  
  // ---------------------------------------------------------------------------
@@ -8410,7 +8461,7 @@ index e037639c5..e334f238e 100644
  // ---------------------------------------------------------------------------
  
  MeterWidget* ContainerSettingsDialog::findMeterWidget() const
-@@ -2094,7 +2532,7 @@ void ContainerSettingsDialog::updatePreview()
+@@ -2094,7 +2553,7 @@ void ContainerSettingsDialog::updatePreview()
          saveCurrentDraft();updateDraftStatus();
          if(m_preview) { for(const auto& c:m_editSession->draft().containers) { if(c.id==m_selectedId) { m_preview->setDocument(c); if(m_layoutCombo) {m_layoutCombo->setEnabled(!c.locked);}
          for(const QString& action:{QString("seedFreeCanvas"),QString("convertLegacyCanvas")}) {if(auto* button=findChild<QPushButton*>(action)) {button->setEnabled(!c.locked);}}
@@ -8419,7 +8470,7 @@ index e037639c5..e334f238e 100644
          return;
      }
      // Phase 3G-6 block 3 commit 11: live preview removed. In-place
-@@ -2111,8 +2549,23 @@ void ContainerSettingsDialog::updatePreview()
+@@ -2111,8 +2570,23 @@ void ContainerSettingsDialog::updatePreview()
  void ContainerSettingsDialog::onSaveToFile()
  {
      if(m_editSession) {
@@ -8445,7 +8496,7 @@ index e037639c5..e334f238e 100644
          if(!file.open(QIODevice::WriteOnly) || file.write(bytes)!=bytes.size() || !file.commit()) {m_transactionStatus->setText(tr("Could not save container file."));} return;
      }
  
-@@ -2141,10 +2594,15 @@ void ContainerSettingsDialog::onSaveToFile()
+@@ -2141,10 +2615,15 @@ void ContainerSettingsDialog::onSaveToFile()
  void ContainerSettingsDialog::onLoadFromFile()
  {
      if (!m_container && !m_editSession) { return; }
@@ -8463,7 +8514,7 @@ index e037639c5..e334f238e 100644
      if (path.isEmpty()) { return; }
  
      QFile f(path);
-@@ -2154,7 +2612,14 @@ void ContainerSettingsDialog::onLoadFromFile()
+@@ -2154,7 +2633,14 @@ void ContainerSettingsDialog::onLoadFromFile()
          return;
      }
      if (m_editSession) {
@@ -8479,7 +8530,7 @@ index e037639c5..e334f238e 100644
      }
      QTextStream in(&f);
      const QString containerLine = in.readLine();
-@@ -2176,7 +2641,7 @@ void ContainerSettingsDialog::onOpenMmioDialog()
+@@ -2176,7 +2662,7 @@ void ContainerSettingsDialog::onOpenMmioDialog()
  {
      if (m_editSession) { return; }
      // Phase 3G-6 block 5 phase 3: real MMIO endpoints dialog. The
@@ -8488,7 +8539,7 @@ index e037639c5..e334f238e 100644
      // manager with live add/edit/remove backed by
      // ExternalVariableEngine.
      // Owned by ScopedChildWidget: freed once even if the parent dies in exec().
-@@ -2212,10 +2677,11 @@ void ContainerSettingsDialog::onContainerDropdownChanged(int index)
+@@ -2212,10 +2698,11 @@ void ContainerSettingsDialog::onContainerDropdownChanged(int index)
      populateItemList();
  
      // Reload the property bar checkboxes / spinners from the new
@@ -8501,7 +8552,7 @@ index e037639c5..e334f238e 100644
      if (m_rxSourceCombo) {
          const int idx = m_rxSourceCombo->findData(m_container->rxSource());
          if (idx >= 0) { m_rxSourceCombo->setCurrentIndex(idx); }
-@@ -2223,10 +2689,11 @@ void ContainerSettingsDialog::onContainerDropdownChanged(int index)
+@@ -2223,10 +2710,11 @@ void ContainerSettingsDialog::onContainerDropdownChanged(int index)
      if (m_showOnRxCheck) { m_showOnRxCheck->setChecked(m_container->showOnRx()); }
      if (m_showOnTxCheck) { m_showOnTxCheck->setChecked(m_container->showOnTx()); }
      if (m_lockCheck) { m_lockCheck->setChecked(m_container->isLocked()); }
@@ -8514,7 +8565,7 @@ index e037639c5..e334f238e 100644
      if (m_hidesWhenRxNotUsedCheck) {
          m_hidesWhenRxNotUsedCheck->setChecked(m_container->containerHidesWhenRxNotUsed());
      }
-@@ -2765,6 +3232,31 @@ void ContainerSettingsDialog::revertFromSnapshot()
+@@ -2765,6 +3253,31 @@ void ContainerSettingsDialog::revertFromSnapshot()
      m_container->update();
  }
  
@@ -8546,7 +8597,7 @@ index e037639c5..e334f238e 100644
  void ContainerSettingsDialog::reject()
  {
      if (m_editSession) { m_editSession->cancel(); } else { revertFromSnapshot(); }
-@@ -2799,22 +3291,54 @@ void ContainerSettingsDialog::loadCurrentDraft()
+@@ -2799,22 +3312,54 @@ void ContainerSettingsDialog::loadCurrentDraft()
          if (c.id!=m_selectedId) { continue; }
          m_bgColorBtn->setProperty("draftColor",c.config.value("backgroundColor").toString("#0f0f1a"));
          m_bgColorBtn->setStyleSheet(QStringLiteral("background:%1; min-width:32px;").arg(m_bgColorBtn->property("draftColor").toString()));
@@ -8603,7 +8654,7 @@ index e037639c5..e334f238e 100644
          if(m_headerCombo) {
              // Workspace preview: there is no Reveal item; it reads as Hidden.
              const int headerIndex=m_headerCombo->findData(int(c.header));
-@@ -2830,6 +3354,60 @@ void ContainerSettingsDialog::loadCurrentDraft()
+@@ -2830,6 +3375,60 @@ void ContainerSettingsDialog::loadCurrentDraft()
          if(m_layoutCombo) {m_layoutCombo->setCurrentIndex(m_layoutCombo->findData(int(c.layout)));}
          if(m_anchorCombo) {m_anchorCombo->setCurrentIndex(m_anchorCombo->findData(int(c.anchor)));}
          if(m_placementCombo) {m_placementCombo->setCurrentIndex(m_placementCombo->findData(int(c.dockMode)));}
@@ -8664,7 +8715,7 @@ index e037639c5..e334f238e 100644
          if(m_preview) { m_preview->setDocument(c); }
          break;
      }
-@@ -2839,7 +3417,7 @@ void ContainerSettingsDialog::updateDraftStatus()
+@@ -2839,7 +3438,7 @@ void ContainerSettingsDialog::updateDraftStatus()
  {
      if(!m_editSession || !m_draftStatus) {return;}
      const bool pending=m_editSession->hasPendingChanges();
@@ -8673,7 +8724,7 @@ index e037639c5..e334f238e 100644
      if(pending && m_transactionStatus && m_transactionStatus->text()==tr("All drafts saved.")) {m_transactionStatus->clear();}
  }
  CommitResult ContainerSettingsDialog::applyDraft()
-@@ -2849,6 +3427,9 @@ CommitResult ContainerSettingsDialog::applyDraft()
+@@ -2849,6 +3448,9 @@ CommitResult ContainerSettingsDialog::applyDraft()
      if (result.status==CommitStatus::Saved) {
          // Manager projects the one Saved committed signal from this store.
          m_container=m_manager->container(m_selectedId); loadCurrentDraft(); refreshDraftDropdown();
@@ -8683,7 +8734,7 @@ index e037639c5..e334f238e 100644
      }
      if(m_transactionStatus) { m_transactionStatus->setText(result.status==CommitStatus::Saved ? tr("All drafts saved.") : result.error); }
      return result;
-@@ -2893,7 +3474,7 @@ void ContainerSettingsDialog::saveCurrentDraft()
+@@ -2893,7 +3495,7 @@ void ContainerSettingsDialog::saveCurrentDraft()
              if(m_meterFaceCombo && d.config.value("meterFace").toString("Classic")!=m_meterFaceCombo->currentData().toString()) {d.config["meterFace"]=m_meterFaceCombo->currentData().toString();}
              const QString background=m_bgColorBtn->property("draftColor").toString();
              if(!background.isEmpty() && background!=d.config.value("backgroundColor").toString("#0f0f1a")) {d.config["backgroundColor"]=background;}
@@ -8692,7 +8743,7 @@ index e037639c5..e334f238e 100644
              const bool follows=d.config.value("rxSourceMode").toString()==QStringLiteral("followSelectedRx");
              const int source=d.config.contains("sliceId") ? d.config.value("sliceId").toInt()+1 : d.config.value("rxSource").toInt(1);
              const int chosen=m_rxSourceCombo->currentData().toInt();
-@@ -2910,28 +3491,120 @@ void ContainerSettingsDialog::saveCurrentDraft()
+@@ -2910,28 +3512,120 @@ void ContainerSettingsDialog::saveCurrentDraft()
              setBool("highlight",m_highlightCheck->isChecked());
              setBool("showOnRx",m_showOnRxCheck->isChecked(),true); setBool("showOnTx",m_showOnTxCheck->isChecked(),true);
              if (m_lockCheck) { d.locked=m_lockCheck->isChecked(); }
@@ -8816,7 +8867,7 @@ index e037639c5..e334f238e 100644
          m_editSession->setDraft(document);
      }
  }
-@@ -2955,6 +3628,9 @@ void ContainerSettingsDialog::applyToContainer()
+@@ -2955,6 +3649,9 @@ void ContainerSettingsDialog::applyToContainer()
      if (m_lockCheck) {
          m_container->setLocked(m_lockCheck->isChecked());
      }
@@ -8826,7 +8877,7 @@ index e037639c5..e334f238e 100644
      if (m_hideTitleCheck) {
          m_container->setTitleBarVisible(!m_hideTitleCheck->isChecked());
      }
-@@ -2964,8 +3640,12 @@ void ContainerSettingsDialog::applyToContainer()
+@@ -2964,8 +3661,12 @@ void ContainerSettingsDialog::applyToContainer()
      if (m_autoHeightCheck) {
          m_container->setAutoHeight(m_autoHeightCheck->isChecked());
      }
@@ -8841,7 +8892,7 @@ index e037639c5..e334f238e 100644
      }
      if (m_hidesWhenRxNotUsedCheck) {
          m_container->setContainerHidesWhenRxNotUsed(
-@@ -3083,8 +3763,8 @@ void ContainerSettingsDialog::loadPresetByName(const QString& name)
+@@ -3083,8 +3784,8 @@ void ContainerSettingsDialog::loadPresetByName(const QString& name)
  {
      // An unavailable preset (Max ADC Magnitude) builds nothing.
      if (!presetUnavailableReason(name, m_manager ? m_manager->contentRegistry() : nullptr).isEmpty()) { return; }
@@ -8852,7 +8903,7 @@ index e037639c5..e334f238e 100644
      // flow where each meter type the user picks adds a new row below
      // the previous one. Composite presets (ANAN MM, Cross Needle,
      // Magic Eye, full S-Meter, Power/SWR) still replace on load
-@@ -3302,7 +3982,7 @@ void ContainerSettingsDialog::onImport()
+@@ -3302,7 +4003,7 @@ void ContainerSettingsDialog::onImport()
  }
  
  // ---------------------------------------------------------------------------
@@ -8861,7 +8912,7 @@ index e037639c5..e334f238e 100644
  // (block 4 phase 3, restored after block 7 commit 1 deleted the legacy
  // buildXItemEditor methods that lived above this in the file).
  // ---------------------------------------------------------------------------
-@@ -3372,6 +4052,21 @@ bool ContainerSettingsDialog::insertImported(const DocumentResult& result,bool r
+@@ -3372,6 +4073,21 @@ bool ContainerSettingsDialog::insertImported(const DocumentResult& result,bool r
              auto outcome=ContainerArrangeController::returnBatch(d,i,retained);
              if(!outcome.ok) {m_transactionStatus->setText(outcome.error);return false;}
              imported.id=c.id;
@@ -8883,7 +8934,7 @@ index e037639c5..e334f238e 100644
              if(c.id==d.mainContainerId) {imported.contents+=c.contents;}
              c=imported;
          } else {c.contents+=imported.contents;}
-@@ -3434,4 +4129,16 @@ QWidget* ContainerSettingsDialog::buildTypeSpecificEditor(MeterItem* item, QWidg
+@@ -3434,4 +4150,16 @@ QWidget* ContainerSettingsDialog::buildTypeSpecificEditor(MeterItem* item, QWidg
      return ed;
  }
  
@@ -8901,7 +8952,7 @@ index e037639c5..e334f238e 100644
 +
  } // namespace NereusSDR
 diff --git a/src/gui/containers/ContainerSettingsDialog.h b/src/gui/containers/ContainerSettingsDialog.h
-index cfbcaa220..3eb8fa01f 100644
+index cfbcaa220..5b026440c 100644
 --- a/src/gui/containers/ContainerSettingsDialog.h
 +++ b/src/gui/containers/ContainerSettingsDialog.h
 @@ -9,6 +9,12 @@
@@ -8925,7 +8976,24 @@ index cfbcaa220..3eb8fa01f 100644
  #include <QPair>
  #include <QUuid>
  #include <QVector>
-@@ -130,10 +137,12 @@ public:
+@@ -85,6 +92,7 @@ mw0lge@grange-lane.co.uk
+ #include <QStringList>
+ #include <memory>
+ #include "ContainerDocument.h"
++#include "gui/NereusGuiExport.h"
+ 
+ class QListWidget;
+ class QStackedWidget;
+@@ -115,7 +123,7 @@ class ContainerEditSession;
+ class ContainerPreviewWidget;
+ class ContentPropertyEditor;
+ 
+-class ContainerSettingsDialog : public QDialog {
++class NEREUS_GUI_EXPORT ContainerSettingsDialog : public QDialog {
+     Q_OBJECT
+ 
+ public:
+@@ -130,12 +138,20 @@ public:
      ~ContainerSettingsDialog() override;
      ContainerEditSession* editSession() const { return m_editSession.get(); }
      CommitResult applyDraft();
@@ -8937,8 +9005,16 @@ index cfbcaa220..3eb8fa01f 100644
 +    bool selectDraftEntry(const QString& entryId);
      void refreshDraftView();
      void reject() override;
++
++protected:
++    // Makes the resize grip once the window stands on its monitor.
++    void showEvent(QShowEvent* event) override;
++
++public:
      bool importPortableContainer(const QByteArray& bytes);
-@@ -201,7 +210,7 @@ private:
+     bool importPortableEntries(const QString& text);
+     QByteArray exportPortableContainer();
+@@ -201,7 +217,7 @@ private:
      void refreshItemList();
      static QString typeTagDisplayName(const QString& tag);
  
@@ -8947,7 +9023,7 @@ index cfbcaa220..3eb8fa01f 100644
      static MeterItem* createDefaultItem(const QString& typeTag);
      void loadPresetByName(const QString& name);
      // Phase E — Thetis-parity "Add to Container" stacking flow.
-@@ -229,15 +238,32 @@ private:
+@@ -229,15 +245,32 @@ private:
  
      QPointer<ContainerWidget> m_container;
      QPointer<ContainerManager> m_manager;
@@ -8980,7 +9056,7 @@ index cfbcaa220..3eb8fa01f 100644
      bool insertImported(const DocumentResult& result, bool replaceContainer);
      bool m_loadingDraft=false;
      void saveCurrentDraft();
-@@ -325,16 +351,30 @@ private:
+@@ -325,16 +358,30 @@ private:
      QLineEdit* m_titleEdit{nullptr};
      QPushButton* m_bgColorBtn{nullptr};
      QCheckBox* m_borderCheck{nullptr};
@@ -9013,7 +9089,7 @@ index cfbcaa220..3eb8fa01f 100644
      QCheckBox*   m_noControlsCheck{nullptr};
      QCheckBox*   m_highlightCheck{nullptr};
 diff --git a/src/gui/containers/ContainerWidget.cpp b/src/gui/containers/ContainerWidget.cpp
-index 3cc35f4e5..93d59b1a4 100644
+index 3cc35f4e5..f1a43b2c5 100644
 --- a/src/gui/containers/ContainerWidget.cpp
 +++ b/src/gui/containers/ContainerWidget.cpp
 @@ -7,6 +7,72 @@
@@ -9541,7 +9617,7 @@ index 3cc35f4e5..93d59b1a4 100644
      menu.addAction(tr("Hide container (retain placement)"), this,
                     [this] { emit hideContainerRequested(); });
      if (m_popOutShell) {
-@@ -983,11 +1335,88 @@ void ContainerWidget::setContentMinimumWidth(int width)
+@@ -983,12 +1335,89 @@ void ContainerWidget::setContentMinimumWidth(int width)
      // edge strip or floating window holding the container then keeps the
      // content whole, and the 260 px floor still applies.
      m_contentMinimumWidth = qMax(0, width);
@@ -9600,7 +9676,7 @@ index 3cc35f4e5..93d59b1a4 100644
 +            setMaximumWidth(fixed);
 +        }
 +        return;
-+    }
+     }
 +    if (maximumWidth() != QWIDGETSIZE_MAX) {
 +        setMaximumWidth(QWIDGETSIZE_MAX);
 +    }
@@ -9618,21 +9694,22 @@ index 3cc35f4e5..93d59b1a4 100644
 +    }
 +    m_anchorWidthPx = wanted;
 +    applyWidthSizing();
-+}
-+
+ }
+ 
 +void ContainerWidget::setWidthAnchored(bool on)
 +{
 +    if (!on) {
 +        setAnchorWidthPx(0);
 +        return;
-     }
++    }
 +    // Capture the width the operator sees now as the fixed width.
 +    setAnchorWidthPx(qMax(m_widthAnchorAlongGroup ? 120 : kMinContainerWidth, width()));
- }
++}
 +// --- end WD5Y overlay: width anchor ---------------------------------------
- 
++
  void ContainerWidget::setContent(QWidget* widget)
  {
+     QLayout* layout = m_contentHolder->layout();
 @@ -1038,7 +1467,7 @@ void ContainerWidget::setContent(QWidget* widget)
  
  void ContainerWidget::updateTitleBar()
@@ -9818,16 +9895,54 @@ index 3cc35f4e5..93d59b1a4 100644
      if (m_groupHeader && (m_edgePressed || m_dragging) && event->type() == QEvent::KeyPress
          && static_cast<QKeyEvent*>(event)->key() == Qt::Key_Escape) {
          if (m_edgePressed) {
-@@ -1812,7 +2312,7 @@ bool ContainerWidget::eventFilter(QObject* watched, QEvent* event)
+@@ -1704,13 +2204,15 @@ bool ContainerWidget::eventFilter(QObject* watched, QEvent* event)
+             event->type() == QEvent::KeyPress || event->type() == QEvent::KeyRelease) {
+             QTimer::singleShot(0, this, &ContainerWidget::updateChrome);
+         }
+-        if (auto *widget = qobject_cast<QWidget *>(watched);
+-            widget && (widget == this || isAncestorOf(widget))) {
+-            if (event->type() == QEvent::Enter || event->type() == QEvent::MouseMove) {
+-                m_hoverChrome = true;
+-                updateChrome();
+-            }
+-            if (event->type() == QEvent::Resize) {
++        // The type first: this filter sees every event of the program, and
++        // those a widget gets while it is destroyed need no look at it.
++        const bool pointerOver = event->type() == QEvent::Enter || event->type() == QEvent::MouseMove;
++        if (pointerOver || event->type() == QEvent::Resize) {
++            if (auto *widget = qobject_cast<QWidget *>(watched);
++                widget && (widget == this || isAncestorOf(widget))) {
++                if (pointerOver) {
++                    m_hoverChrome = true;
++                }
+                 updateChrome();
+             }
+         }
+@@ -1812,16 +2314,19 @@ bool ContainerWidget::eventFilter(QObject* watched, QEvent* event)
          }
      }
  
 -    // Content area hover — detect mouse in title region when title bar is hidden
 +    // Content area hover â€” detect mouse in title region when title bar is hidden
      // (hidden title bar collapses in layout, so content fills top area)
-     bool isContentArea = (watched == m_contentHolder || watched == m_content);
-     if (!isContentArea && m_content) {
-@@ -1934,7 +2434,7 @@ void ContainerWidget::updateDrag(const QPoint& globalPos)
+-    bool isContentArea = (watched == m_contentHolder || watched == m_content);
+-    if (!isContentArea && m_content) {
++    // Only a mouse move asks which widgets hold which: other events also
++    // come while widgets are being destroyed.
++    const bool hoverMove = !m_structuredChrome && event->type() == QEvent::MouseMove && !m_locked;
++    bool isContentArea = hoverMove && (watched == m_contentHolder || watched == m_content);
++    if (hoverMove && !isContentArea && m_content) {
+         QWidget* w = qobject_cast<QWidget*>(watched);
+         if (w && w->isAncestorOf(m_content) == false && m_content->isAncestorOf(w)) {
+             isContentArea = true;
+         }
+     }
+-    if (!m_structuredChrome && isContentArea && event->type() == QEvent::MouseMove && !m_locked) {
++    if (isContentArea) {
+         QMouseEvent* me = static_cast<QMouseEvent*>(event);
+         bool noControls = m_noControls && !(QApplication::keyboardModifiers() & Qt::ShiftModifier);
+         if (!noControls) {
+@@ -1934,7 +2439,7 @@ void ContainerWidget::updateDrag(const QPoint& globalPos)
          }
          holdDragSize();
      } else {
@@ -9836,7 +9951,7 @@ index 3cc35f4e5..93d59b1a4 100644
          QPoint newPos = globalPos - m_dragStartPos;
          if (ctrlSteps) {
              newPos.setX(roundToNearestTen(newPos.x()));
-@@ -1973,9 +2473,13 @@ void ContainerWidget::endDrag()
+@@ -1973,9 +2478,13 @@ void ContainerWidget::endDrag()
          }
      }
      endDragSizeHold();
@@ -9850,7 +9965,7 @@ index 3cc35f4e5..93d59b1a4 100644
      m_dragStartPos = QPoint();
      m_titleBar->unsetCursor();
      m_titleLabel->setCursor(Qt::OpenHandCursor);
-@@ -2231,7 +2735,7 @@ void ContainerWidget::wireInteractiveItem(MeterItem* item)
+@@ -2231,7 +2740,7 @@ void ContainerWidget::wireInteractiveItem(MeterItem* item)
      } else if (auto* ant = qobject_cast<AntennaButtonItem*>(item)) {
          connect(ant, &AntennaButtonItem::antennaSelected,
                  this, [this,forward](int value) { forward([&] { emit antennaSelected(value); }); });
@@ -9859,7 +9974,7 @@ index 3cc35f4e5..93d59b1a4 100644
          // container's current hasAlex state (set by MainWindow on
          // connect / currentRadioChanged via setBoardCapabilities).
          ant->setHasAlex(m_hasAlex);
-@@ -2333,6 +2837,7 @@ QString ContainerWidget::serialize() const
+@@ -2333,6 +2842,7 @@ QString ContainerWidget::serialize() const
      p << (m_hiddenByMacro ? QStringLiteral("true") : QStringLiteral("false")); // 22
      p << dockModeToString(m_dockMode);                                      // 23 (NereusSDR extension)
      p << (m_titleBarVisible ? QStringLiteral("true") : QStringLiteral("false")); // 24 (Phase 3G-6)
@@ -9867,7 +9982,7 @@ index 3cc35f4e5..93d59b1a4 100644
      return p.join(QLatin1Char('|'));
  }
  
-@@ -2369,7 +2874,7 @@ bool ContainerWidget::deserialize(const QString& data)
+@@ -2369,7 +2879,7 @@ bool ContainerWidget::deserialize(const QString& data)
      setDockedLocation(QPoint(x, y));
      setDockedSize(QSize(w, h));
  
@@ -9876,7 +9991,7 @@ index 3cc35f4e5..93d59b1a4 100644
      bool thetisFloating = (p[6].toLower() == QStringLiteral("true"));
  
      x = p[7].toInt(&ok); if (!ok) { return false; }
-@@ -2416,13 +2921,18 @@ bool ContainerWidget::deserialize(const QString& data)
+@@ -2416,13 +2926,18 @@ bool ContainerWidget::deserialize(const QString& data)
          setTitleBarVisible(p[24].toLower() == QStringLiteral("true"));
      }
  
@@ -9896,7 +10011,7 @@ index 3cc35f4e5..93d59b1a4 100644
  // nested inside this container's content tree. Walks all MeterWidgets
  // reachable from m_content via findChildren (handles nested applet
  // panels that host a header MeterWidget as well as flat content).
-@@ -2448,4 +2958,124 @@ void ContainerWidget::setBoardCapabilities(const BoardCapabilities& caps)
+@@ -2448,4 +2963,124 @@ void ContainerWidget::setBoardCapabilities(const BoardCapabilities& caps)
      }
  }
  
@@ -10022,7 +10137,7 @@ index 3cc35f4e5..93d59b1a4 100644
 +
  } // namespace NereusSDR
 diff --git a/src/gui/containers/ContainerWidget.h b/src/gui/containers/ContainerWidget.h
-index d0953f583..31567a50e 100644
+index d0953f583..3444b8c2e 100644
 --- a/src/gui/containers/ContainerWidget.h
 +++ b/src/gui/containers/ContainerWidget.h
 @@ -11,6 +11,51 @@
@@ -10365,17 +10480,24 @@ index d0953f583..31567a50e 100644
      bool m_clearFloatingBackground{false};
  
      // --- Drag/Resize state ---
-@@ -676,6 +877,9 @@ private:
+@@ -671,18 +872,35 @@ private:
+     bool m_shiftChrome{false};
+     QWidget* m_titleBar{nullptr};
+     QWidget* m_contentHolder{nullptr};
++    // Guarded: content can be deleted while this container lives.
+     // See applyStyleSheet(). m_chromeRules are made once, as the widgets
+     // they style are built.
      QString m_frameRule;
      QString m_chromeRules;
      QString m_holderRule;
+-    QWidget* m_content{nullptr};
 +    // See beginStyleBatch().
 +    int m_styleBatchDepth{0};
 +    bool m_styleBatchPending{false};
-     QWidget* m_content{nullptr};
++    QPointer<QWidget> m_content;
      QWidget* m_resizeGrip{nullptr};
      QLabel* m_titleLabel{nullptr};
-@@ -683,6 +887,19 @@ private:
+     QPushButton* m_btnFloat{nullptr};
      QPushButton* m_btnAxis{nullptr};
      QPushButton* m_btnPin{nullptr};
      QPushButton* m_btnSettings{nullptr};
@@ -10395,7 +10517,7 @@ index d0953f583..31567a50e 100644
  
      // --- Workspace preview header ---
      WorkspaceGroupHeader* m_groupHeader{nullptr};
-@@ -699,6 +916,7 @@ private:
+@@ -699,6 +917,7 @@ private:
      bool m_followsSelectedRx{false};
      int m_sourceMenuRx{0};
      std::function<bool(int)> m_sliceAvailable;
@@ -10403,6 +10525,27 @@ index d0953f583..31567a50e 100644
      Qt::Orientations m_resizeAxes{Qt::Horizontal | Qt::Vertical};
      DockEdge m_dockEdge{DockEdge::Right};
      int m_gridPx{0};
+diff --git a/src/gui/containers/ContentFade.h b/src/gui/containers/ContentFade.h
+index 279db6ec2..3698a0b68 100644
+--- a/src/gui/containers/ContentFade.h
++++ b/src/gui/containers/ContentFade.h
+@@ -64,6 +64,7 @@ mw0lge@grange-lane.co.uk
+ #include <QTimer>
+ #include <QVector>
+ #include <QWidget>
++#include "gui/NereusGuiExport.h"
+ 
+ namespace NereusSDR {
+ 
+@@ -117,7 +118,7 @@ ContentFadeOverlay* overlayFor(QWidget* content);
+ // The dimming veil over a per-instance widget: a child of the content that
+ // takes no mouse input and paints ContentFade::coverColour at alpha
+ // 255 - value(), stepping by ContentFade::nextValue on a timer.
+-class ContentFadeOverlay : public QWidget {
++class NEREUS_GUI_EXPORT ContentFadeOverlay : public QWidget {
+     Q_OBJECT
+ public:
+     ContentFadeOverlay(QWidget* content, bool fadeOnRx, bool fadeOnTx);
 diff --git a/src/gui/containers/ContentPropertyEditor.cpp b/src/gui/containers/ContentPropertyEditor.cpp
 index c0a364de5..15b934dff 100644
 --- a/src/gui/containers/ContentPropertyEditor.cpp
@@ -12552,6 +12695,35 @@ index 000000000..4d1905b4a
 +}
 +
 +} // namespace NereusSDR
+diff --git a/src/gui/containers/MmioEndpointsDialog.cpp b/src/gui/containers/MmioEndpointsDialog.cpp
+index 904f4aab0..0d1060b26 100644
+--- a/src/gui/containers/MmioEndpointsDialog.cpp
++++ b/src/gui/containers/MmioEndpointsDialog.cpp
+@@ -7,6 +7,8 @@
+ //
+ // =================================================================
+ // Modification history (NereusSDR):
++//   2026-12-26 - Remove is gray while no source is picked. J.J. Boyd
++//                 (KG4VCF), AI-assisted via Anthropic Claude Code.
+ //   2026-04-17 — Reimplemented in C++20/Qt6 for NereusSDR by J.J. Boyd
+ //                 (KG4VCF), with AI-assisted transformation via Anthropic
+ //                 Claude Code.
+@@ -148,6 +150,7 @@ MmioEndpointsDialog::MmioEndpointsDialog(QWidget* parent)
+     auto* leftBtnRow = new QHBoxLayout();
+     m_btnAdd    = new QPushButton(QStringLiteral("+ Add"),  leftWrap);
+     m_btnRemove = new QPushButton(QStringLiteral("Remove"), leftWrap);
++    m_btnRemove->setObjectName(QStringLiteral("mmioRemove"));
+     leftBtnRow->addWidget(m_btnAdd);
+     leftBtnRow->addWidget(m_btnRemove);
+     leftBtnRow->addStretch();
+@@ -365,6 +368,7 @@ void MmioEndpointsDialog::onEndpointSelectionChanged()
+ void MmioEndpointsDialog::loadEditorFromEndpoint(MmioEndpoint* ep)
+ {
+     const bool enable = ep != nullptr;
++    m_btnRemove->setEnabled(enable);
+     m_editName->setEnabled(enable);
+     m_comboTransport->setEnabled(enable);
+     m_comboFormat->setEnabled(enable);
 diff --git a/src/gui/containers/OwnedMenu.h b/src/gui/containers/OwnedMenu.h
 index 070527cd1..a3468c3d8 100644
 --- a/src/gui/containers/OwnedMenu.h
@@ -16386,6 +16558,45 @@ index 000000000..37b2f6899
 +}
 +
 +} // namespace NereusSDR::WorkspaceSwitchCover::mac
+diff --git a/src/gui/containers/meter_property_editors/AntennaButtonItemEditor.h b/src/gui/containers/meter_property_editors/AntennaButtonItemEditor.h
+index 3f6b0044f..259272dfb 100644
+--- a/src/gui/containers/meter_property_editors/AntennaButtonItemEditor.h
++++ b/src/gui/containers/meter_property_editors/AntennaButtonItemEditor.h
+@@ -8,7 +8,7 @@ class QCheckBox;
+ namespace NereusSDR {
+ class AntennaButtonItem;
+ 
+-class AntennaButtonItemEditor : public ButtonBoxItemEditor {
++class NEREUS_GUI_EXPORT AntennaButtonItemEditor : public ButtonBoxItemEditor {
+     Q_OBJECT
+ public:
+     explicit AntennaButtonItemEditor(QWidget* parent = nullptr);
+diff --git a/src/gui/containers/meter_property_editors/BandButtonItemEditor.h b/src/gui/containers/meter_property_editors/BandButtonItemEditor.h
+index c05a8138b..1a9f84f65 100644
+--- a/src/gui/containers/meter_property_editors/BandButtonItemEditor.h
++++ b/src/gui/containers/meter_property_editors/BandButtonItemEditor.h
+@@ -4,7 +4,7 @@
+ namespace NereusSDR {
+ class BandButtonItem;
+ 
+-class BandButtonItemEditor : public ButtonBoxItemEditor {
++class NEREUS_GUI_EXPORT BandButtonItemEditor : public ButtonBoxItemEditor {
+     Q_OBJECT
+ public:
+     explicit BandButtonItemEditor(QWidget* parent = nullptr);
+diff --git a/src/gui/containers/meter_property_editors/BarItemEditor.h b/src/gui/containers/meter_property_editors/BarItemEditor.h
+index ddc109b8a..4fdb22769 100644
+--- a/src/gui/containers/meter_property_editors/BarItemEditor.h
++++ b/src/gui/containers/meter_property_editors/BarItemEditor.h
+@@ -25,7 +25,7 @@ namespace NereusSDR {
+ class MeterItem;
+ class BarItem;
+ 
+-class BarItemEditor : public BaseItemEditor {
++class NEREUS_GUI_EXPORT BarItemEditor : public BaseItemEditor {
+     Q_OBJECT
+ public:
+     explicit BarItemEditor(QWidget* parent = nullptr);
 diff --git a/src/gui/containers/meter_property_editors/ButtonBoxItemEditor.cpp b/src/gui/containers/meter_property_editors/ButtonBoxItemEditor.cpp
 index 7dcb1e20e..847710a6f 100644
 --- a/src/gui/containers/meter_property_editors/ButtonBoxItemEditor.cpp
@@ -16419,9 +16630,18 @@ index 7dcb1e20e..847710a6f 100644
  
      m_chkFadeOnRx = makeCheckRow(QStringLiteral("Fade on RX"));
 diff --git a/src/gui/containers/meter_property_editors/ButtonBoxItemEditor.h b/src/gui/containers/meter_property_editors/ButtonBoxItemEditor.h
-index 766eb686a..d97cca8df 100644
+index 766eb686a..10fada9c7 100644
 --- a/src/gui/containers/meter_property_editors/ButtonBoxItemEditor.h
 +++ b/src/gui/containers/meter_property_editors/ButtonBoxItemEditor.h
+@@ -14,7 +14,7 @@ class ButtonBoxItem;
+ // Exposes every common button-box field defined on ButtonBoxItem.
+ // Subclass editors inherit from this and call ButtonBoxItemEditor::setItem()
+ // first, then populate their own extra fields.
+-class ButtonBoxItemEditor : public BaseItemEditor {
++class NEREUS_GUI_EXPORT ButtonBoxItemEditor : public BaseItemEditor {
+     Q_OBJECT
+ public:
+     explicit ButtonBoxItemEditor(QWidget* parent = nullptr);
 @@ -37,6 +37,7 @@ private:
      QDoubleSpinBox* m_spinMargin{nullptr};
      QDoubleSpinBox* m_spinCornerRadius{nullptr};
@@ -16430,3 +16650,354 @@ index 766eb686a..d97cca8df 100644
  
      // FadeOnRx / FadeOnTx
      QCheckBox*      m_chkFadeOnRx{nullptr};
+diff --git a/src/gui/containers/meter_property_editors/ClickBoxItemEditor.h b/src/gui/containers/meter_property_editors/ClickBoxItemEditor.h
+index 60ff76849..f202dcbcf 100644
+--- a/src/gui/containers/meter_property_editors/ClickBoxItemEditor.h
++++ b/src/gui/containers/meter_property_editors/ClickBoxItemEditor.h
+@@ -8,7 +8,7 @@ class QSpinBox;
+ namespace NereusSDR {
+ class ClickBoxItem;
+ 
+-class ClickBoxItemEditor : public BaseItemEditor {
++class NEREUS_GUI_EXPORT ClickBoxItemEditor : public BaseItemEditor {
+     Q_OBJECT
+ public:
+     explicit ClickBoxItemEditor(QWidget* parent = nullptr);
+diff --git a/src/gui/containers/meter_property_editors/ClockItemEditor.h b/src/gui/containers/meter_property_editors/ClockItemEditor.h
+index b71284754..d20c66368 100644
+--- a/src/gui/containers/meter_property_editors/ClockItemEditor.h
++++ b/src/gui/containers/meter_property_editors/ClockItemEditor.h
+@@ -12,7 +12,7 @@ class QPushButton;
+ namespace NereusSDR {
+ class ClockItem;
+ 
+-class ClockItemEditor : public BaseItemEditor {
++class NEREUS_GUI_EXPORT ClockItemEditor : public BaseItemEditor {
+     Q_OBJECT
+ public:
+     explicit ClockItemEditor(QWidget* parent = nullptr);
+diff --git a/src/gui/containers/meter_property_editors/DataOutItemEditor.h b/src/gui/containers/meter_property_editors/DataOutItemEditor.h
+index 56595ad34..538d7167c 100644
+--- a/src/gui/containers/meter_property_editors/DataOutItemEditor.h
++++ b/src/gui/containers/meter_property_editors/DataOutItemEditor.h
+@@ -8,7 +8,7 @@ class QSpinBox;
+ namespace NereusSDR {
+ class DataOutItem;
+ 
+-class DataOutItemEditor : public BaseItemEditor {
++class NEREUS_GUI_EXPORT DataOutItemEditor : public BaseItemEditor {
+     Q_OBJECT
+ public:
+     explicit DataOutItemEditor(QWidget* parent = nullptr);
+diff --git a/src/gui/containers/meter_property_editors/DialItemEditor.h b/src/gui/containers/meter_property_editors/DialItemEditor.h
+index 3191663f6..741895621 100644
+--- a/src/gui/containers/meter_property_editors/DialItemEditor.h
++++ b/src/gui/containers/meter_property_editors/DialItemEditor.h
+@@ -10,7 +10,7 @@ class QSpinBox;
+ namespace NereusSDR {
+ class DialItem;
+ 
+-class DialItemEditor : public BaseItemEditor {
++class NEREUS_GUI_EXPORT DialItemEditor : public BaseItemEditor {
+     Q_OBJECT
+ public:
+     explicit DialItemEditor(QWidget* parent = nullptr);
+diff --git a/src/gui/containers/meter_property_editors/FadeCoverItemEditor.h b/src/gui/containers/meter_property_editors/FadeCoverItemEditor.h
+index d6d266af3..f01304af6 100644
+--- a/src/gui/containers/meter_property_editors/FadeCoverItemEditor.h
++++ b/src/gui/containers/meter_property_editors/FadeCoverItemEditor.h
+@@ -10,7 +10,7 @@ namespace NereusSDR {
+ class MeterItem;
+ class FadeCoverItem;
+ 
+-class FadeCoverItemEditor : public BaseItemEditor {
++class NEREUS_GUI_EXPORT FadeCoverItemEditor : public BaseItemEditor {
+     Q_OBJECT
+ public:
+     explicit FadeCoverItemEditor(QWidget* parent = nullptr);
+diff --git a/src/gui/containers/meter_property_editors/FilterButtonItemEditor.h b/src/gui/containers/meter_property_editors/FilterButtonItemEditor.h
+index 5a2098326..d13ce6011 100644
+--- a/src/gui/containers/meter_property_editors/FilterButtonItemEditor.h
++++ b/src/gui/containers/meter_property_editors/FilterButtonItemEditor.h
+@@ -8,7 +8,7 @@ class QCheckBox;
+ namespace NereusSDR {
+ class FilterButtonItem;
+ 
+-class FilterButtonItemEditor : public ButtonBoxItemEditor {
++class NEREUS_GUI_EXPORT FilterButtonItemEditor : public ButtonBoxItemEditor {
+     Q_OBJECT
+ public:
+     explicit FilterButtonItemEditor(QWidget* parent = nullptr);
+diff --git a/src/gui/containers/meter_property_editors/FilterDisplayItemEditor.h b/src/gui/containers/meter_property_editors/FilterDisplayItemEditor.h
+index 7f095fb50..121013031 100644
+--- a/src/gui/containers/meter_property_editors/FilterDisplayItemEditor.h
++++ b/src/gui/containers/meter_property_editors/FilterDisplayItemEditor.h
+@@ -15,7 +15,7 @@ class QPushButton;
+ namespace NereusSDR {
+ class FilterDisplayItem;
+ 
+-class FilterDisplayItemEditor : public BaseItemEditor {
++class NEREUS_GUI_EXPORT FilterDisplayItemEditor : public BaseItemEditor {
+     Q_OBJECT
+ public:
+     explicit FilterDisplayItemEditor(QWidget* parent = nullptr);
+diff --git a/src/gui/containers/meter_property_editors/HistoryGraphItemEditor.h b/src/gui/containers/meter_property_editors/HistoryGraphItemEditor.h
+index b4be957bc..9d76d080c 100644
+--- a/src/gui/containers/meter_property_editors/HistoryGraphItemEditor.h
++++ b/src/gui/containers/meter_property_editors/HistoryGraphItemEditor.h
+@@ -18,7 +18,7 @@ namespace NereusSDR {
+ 
+ class HistoryGraphItem;
+ 
+-class HistoryGraphItemEditor : public BaseItemEditor {
++class NEREUS_GUI_EXPORT HistoryGraphItemEditor : public BaseItemEditor {
+     Q_OBJECT
+ public:
+     explicit HistoryGraphItemEditor(QWidget* parent = nullptr);
+diff --git a/src/gui/containers/meter_property_editors/ImageItemEditor.h b/src/gui/containers/meter_property_editors/ImageItemEditor.h
+index 8328dfce5..480840cfb 100644
+--- a/src/gui/containers/meter_property_editors/ImageItemEditor.h
++++ b/src/gui/containers/meter_property_editors/ImageItemEditor.h
+@@ -10,7 +10,7 @@ namespace NereusSDR {
+ class MeterItem;
+ class ImageItem;
+ 
+-class ImageItemEditor : public BaseItemEditor {
++class NEREUS_GUI_EXPORT ImageItemEditor : public BaseItemEditor {
+     Q_OBJECT
+ public:
+     explicit ImageItemEditor(QWidget* parent = nullptr);
+diff --git a/src/gui/containers/meter_property_editors/LedItemEditor.h b/src/gui/containers/meter_property_editors/LedItemEditor.h
+index 1e0ba5616..62ae22579 100644
+--- a/src/gui/containers/meter_property_editors/LedItemEditor.h
++++ b/src/gui/containers/meter_property_editors/LedItemEditor.h
+@@ -20,7 +20,7 @@ namespace NereusSDR {
+ 
+ class LEDItem;
+ 
+-class LedItemEditor : public BaseItemEditor {
++class NEREUS_GUI_EXPORT LedItemEditor : public BaseItemEditor {
+     Q_OBJECT
+ public:
+     explicit LedItemEditor(QWidget* parent = nullptr);
+diff --git a/src/gui/containers/meter_property_editors/MagicEyeItemEditor.h b/src/gui/containers/meter_property_editors/MagicEyeItemEditor.h
+index a62c2b958..aaef57468 100644
+--- a/src/gui/containers/meter_property_editors/MagicEyeItemEditor.h
++++ b/src/gui/containers/meter_property_editors/MagicEyeItemEditor.h
+@@ -11,7 +11,7 @@ namespace NereusSDR {
+ 
+ class MagicEyeItem;
+ 
+-class MagicEyeItemEditor : public BaseItemEditor {
++class NEREUS_GUI_EXPORT MagicEyeItemEditor : public BaseItemEditor {
+     Q_OBJECT
+ public:
+     explicit MagicEyeItemEditor(QWidget* parent = nullptr);
+diff --git a/src/gui/containers/meter_property_editors/ModeButtonItemEditor.h b/src/gui/containers/meter_property_editors/ModeButtonItemEditor.h
+index 850f5e080..12834074f 100644
+--- a/src/gui/containers/meter_property_editors/ModeButtonItemEditor.h
++++ b/src/gui/containers/meter_property_editors/ModeButtonItemEditor.h
+@@ -8,7 +8,7 @@ class QCheckBox;
+ namespace NereusSDR {
+ class ModeButtonItem;
+ 
+-class ModeButtonItemEditor : public ButtonBoxItemEditor {
++class NEREUS_GUI_EXPORT ModeButtonItemEditor : public ButtonBoxItemEditor {
+     Q_OBJECT
+ public:
+     explicit ModeButtonItemEditor(QWidget* parent = nullptr);
+diff --git a/src/gui/containers/meter_property_editors/NeedleItemEditor.h b/src/gui/containers/meter_property_editors/NeedleItemEditor.h
+index 16f16eae9..762720b16 100644
+--- a/src/gui/containers/meter_property_editors/NeedleItemEditor.h
++++ b/src/gui/containers/meter_property_editors/NeedleItemEditor.h
+@@ -74,7 +74,7 @@ class NeedleItem;
+ // Phase 3G-6 block 4 — per-item property editor for NeedleItem.
+ // Exposes full Thetis parity for every setter that exists on NeedleItem,
+ // including ANANMM/CrossNeedle calibration table editing.
+-class NeedleItemEditor : public BaseItemEditor {
++class NEREUS_GUI_EXPORT NeedleItemEditor : public BaseItemEditor {
+     Q_OBJECT
+ public:
+     explicit NeedleItemEditor(QWidget* parent = nullptr);
+diff --git a/src/gui/containers/meter_property_editors/NeedleScalePwrItemEditor.h b/src/gui/containers/meter_property_editors/NeedleScalePwrItemEditor.h
+index d9cb54d88..48875d169 100644
+--- a/src/gui/containers/meter_property_editors/NeedleScalePwrItemEditor.h
++++ b/src/gui/containers/meter_property_editors/NeedleScalePwrItemEditor.h
+@@ -71,7 +71,7 @@ class NeedleScalePwrItem;
+ // Phase 3G-6 block 4 — per-item property editor for NeedleScalePwrItem.
+ // Exposes full Thetis parity: colors, font, marks, power, direction,
+ // geometry, and the calibration map (fully editable table).
+-class NeedleScalePwrItemEditor : public BaseItemEditor {
++class NEREUS_GUI_EXPORT NeedleScalePwrItemEditor : public BaseItemEditor {
+     Q_OBJECT
+ public:
+     explicit NeedleScalePwrItemEditor(QWidget* parent = nullptr);
+diff --git a/src/gui/containers/meter_property_editors/NereusBandButtonItemEditor.h b/src/gui/containers/meter_property_editors/NereusBandButtonItemEditor.h
+index d5a3e38ed..bc9328cc6 100644
+--- a/src/gui/containers/meter_property_editors/NereusBandButtonItemEditor.h
++++ b/src/gui/containers/meter_property_editors/NereusBandButtonItemEditor.h
+@@ -12,7 +12,7 @@ class QPushButton;
+ 
+ namespace NereusSDR {
+ 
+-class NereusBandButtonItemEditor : public BandButtonItemEditor {
++class NEREUS_GUI_EXPORT NereusBandButtonItemEditor : public BandButtonItemEditor {
+     Q_OBJECT
+ 
+ public:
+diff --git a/src/gui/containers/meter_property_editors/OtherButtonItemEditor.h b/src/gui/containers/meter_property_editors/OtherButtonItemEditor.h
+index 2764b8a1f..40aa930b9 100644
+--- a/src/gui/containers/meter_property_editors/OtherButtonItemEditor.h
++++ b/src/gui/containers/meter_property_editors/OtherButtonItemEditor.h
+@@ -20,7 +20,7 @@ class QPushButton;
+ 
+ namespace NereusSDR {
+ 
+-class OtherButtonItemEditor : public ButtonBoxItemEditor {
++class NEREUS_GUI_EXPORT OtherButtonItemEditor : public ButtonBoxItemEditor {
+     Q_OBJECT
+ public:
+     // One "Visible controls" row: the button, the heading it sits under,
+diff --git a/src/gui/containers/meter_property_editors/RotatorItemEditor.h b/src/gui/containers/meter_property_editors/RotatorItemEditor.h
+index 37c590f5f..e249c4982 100644
+--- a/src/gui/containers/meter_property_editors/RotatorItemEditor.h
++++ b/src/gui/containers/meter_property_editors/RotatorItemEditor.h
+@@ -17,7 +17,7 @@ class QPushButton;
+ namespace NereusSDR {
+ class RotatorItem;
+ 
+-class RotatorItemEditor : public BaseItemEditor {
++class NEREUS_GUI_EXPORT RotatorItemEditor : public BaseItemEditor {
+     Q_OBJECT
+ public:
+     explicit RotatorItemEditor(QWidget* parent = nullptr);
+diff --git a/src/gui/containers/meter_property_editors/ScaleItemEditor.h b/src/gui/containers/meter_property_editors/ScaleItemEditor.h
+index 5a4129dc2..4e7d07bcf 100644
+--- a/src/gui/containers/meter_property_editors/ScaleItemEditor.h
++++ b/src/gui/containers/meter_property_editors/ScaleItemEditor.h
+@@ -66,7 +66,7 @@ namespace NereusSDR {
+ 
+ class ScaleItem;
+ 
+-class ScaleItemEditor : public BaseItemEditor {
++class NEREUS_GUI_EXPORT ScaleItemEditor : public BaseItemEditor {
+     Q_OBJECT
+ public:
+     explicit ScaleItemEditor(QWidget* parent = nullptr);
+diff --git a/src/gui/containers/meter_property_editors/SignalTextItemEditor.h b/src/gui/containers/meter_property_editors/SignalTextItemEditor.h
+index 7c77c9078..05c699335 100644
+--- a/src/gui/containers/meter_property_editors/SignalTextItemEditor.h
++++ b/src/gui/containers/meter_property_editors/SignalTextItemEditor.h
+@@ -17,7 +17,7 @@ namespace NereusSDR {
+ 
+ class SignalTextItem;
+ 
+-class SignalTextItemEditor : public BaseItemEditor {
++class NEREUS_GUI_EXPORT SignalTextItemEditor : public BaseItemEditor {
+     Q_OBJECT
+ public:
+     explicit SignalTextItemEditor(QWidget* parent = nullptr);
+diff --git a/src/gui/containers/meter_property_editors/SolidColourItemEditor.h b/src/gui/containers/meter_property_editors/SolidColourItemEditor.h
+index 73979c9ae..4c31bc12f 100644
+--- a/src/gui/containers/meter_property_editors/SolidColourItemEditor.h
++++ b/src/gui/containers/meter_property_editors/SolidColourItemEditor.h
+@@ -8,7 +8,7 @@ namespace NereusSDR {
+ class MeterItem;
+ class SolidColourItem;
+ 
+-class SolidColourItemEditor : public BaseItemEditor {
++class NEREUS_GUI_EXPORT SolidColourItemEditor : public BaseItemEditor {
+     Q_OBJECT
+ public:
+     explicit SolidColourItemEditor(QWidget* parent = nullptr);
+diff --git a/src/gui/containers/meter_property_editors/SpacerItemEditor.h b/src/gui/containers/meter_property_editors/SpacerItemEditor.h
+index 3bd10a886..71f989962 100644
+--- a/src/gui/containers/meter_property_editors/SpacerItemEditor.h
++++ b/src/gui/containers/meter_property_editors/SpacerItemEditor.h
+@@ -18,7 +18,7 @@ namespace NereusSDR {
+ class MeterItem;
+ class SpacerItem;
+ 
+-class SpacerItemEditor : public BaseItemEditor {
++class NEREUS_GUI_EXPORT SpacerItemEditor : public BaseItemEditor {
+     Q_OBJECT
+ public:
+     explicit SpacerItemEditor(QWidget* parent = nullptr);
+diff --git a/src/gui/containers/meter_property_editors/TextItemEditor.h b/src/gui/containers/meter_property_editors/TextItemEditor.h
+index 1745b596e..628831234 100644
+--- a/src/gui/containers/meter_property_editors/TextItemEditor.h
++++ b/src/gui/containers/meter_property_editors/TextItemEditor.h
+@@ -12,7 +12,7 @@ namespace NereusSDR {
+ 
+ class TextItem;
+ 
+-class TextItemEditor : public BaseItemEditor {
++class NEREUS_GUI_EXPORT TextItemEditor : public BaseItemEditor {
+     Q_OBJECT
+ public:
+     explicit TextItemEditor(QWidget* parent = nullptr);
+diff --git a/src/gui/containers/meter_property_editors/TextOverlayItemEditor.h b/src/gui/containers/meter_property_editors/TextOverlayItemEditor.h
+index f6850c45b..370f60c8d 100644
+--- a/src/gui/containers/meter_property_editors/TextOverlayItemEditor.h
++++ b/src/gui/containers/meter_property_editors/TextOverlayItemEditor.h
+@@ -20,7 +20,7 @@ namespace NereusSDR {
+ 
+ class TextOverlayItem;
+ 
+-class TextOverlayItemEditor : public BaseItemEditor {
++class NEREUS_GUI_EXPORT TextOverlayItemEditor : public BaseItemEditor {
+     Q_OBJECT
+ public:
+     explicit TextOverlayItemEditor(QWidget* parent = nullptr);
+diff --git a/src/gui/containers/meter_property_editors/TuneStepButtonItemEditor.h b/src/gui/containers/meter_property_editors/TuneStepButtonItemEditor.h
+index 024b0db96..ba9a1c9fc 100644
+--- a/src/gui/containers/meter_property_editors/TuneStepButtonItemEditor.h
++++ b/src/gui/containers/meter_property_editors/TuneStepButtonItemEditor.h
+@@ -8,7 +8,7 @@ class QCheckBox;
+ namespace NereusSDR {
+ class TuneStepButtonItem;
+ 
+-class TuneStepButtonItemEditor : public ButtonBoxItemEditor {
++class NEREUS_GUI_EXPORT TuneStepButtonItemEditor : public ButtonBoxItemEditor {
+     Q_OBJECT
+ public:
+     explicit TuneStepButtonItemEditor(QWidget* parent = nullptr);
+diff --git a/src/gui/containers/meter_property_editors/VfoDisplayItemEditor.h b/src/gui/containers/meter_property_editors/VfoDisplayItemEditor.h
+index 05a346c75..eabf89da7 100644
+--- a/src/gui/containers/meter_property_editors/VfoDisplayItemEditor.h
++++ b/src/gui/containers/meter_property_editors/VfoDisplayItemEditor.h
+@@ -12,7 +12,7 @@ class QPushButton;
+ namespace NereusSDR {
+ class VfoDisplayItem;
+ 
+-class VfoDisplayItemEditor : public BaseItemEditor {
++class NEREUS_GUI_EXPORT VfoDisplayItemEditor : public BaseItemEditor {
+     Q_OBJECT
+ public:
+     explicit VfoDisplayItemEditor(QWidget* parent = nullptr);
+diff --git a/src/gui/containers/meter_property_editors/VoiceRecordPlayItemEditor.h b/src/gui/containers/meter_property_editors/VoiceRecordPlayItemEditor.h
+index 535c248ff..a27c4759f 100644
+--- a/src/gui/containers/meter_property_editors/VoiceRecordPlayItemEditor.h
++++ b/src/gui/containers/meter_property_editors/VoiceRecordPlayItemEditor.h
+@@ -4,7 +4,7 @@
+ namespace NereusSDR {
+ class VoiceRecordPlayItem;
+ 
+-class VoiceRecordPlayItemEditor : public ButtonBoxItemEditor {
++class NEREUS_GUI_EXPORT VoiceRecordPlayItemEditor : public ButtonBoxItemEditor {
+     Q_OBJECT
+ public:
+     explicit VoiceRecordPlayItemEditor(QWidget* parent = nullptr);
+diff --git a/src/gui/containers/meter_property_editors/WebImageItemEditor.h b/src/gui/containers/meter_property_editors/WebImageItemEditor.h
+index eff632ab8..feb5711fb 100644
+--- a/src/gui/containers/meter_property_editors/WebImageItemEditor.h
++++ b/src/gui/containers/meter_property_editors/WebImageItemEditor.h
+@@ -17,7 +17,7 @@ class QPushButton;
+ namespace NereusSDR {
+ class WebImageItem;
+ 
+-class WebImageItemEditor : public BaseItemEditor {
++class NEREUS_GUI_EXPORT WebImageItemEditor : public BaseItemEditor {
+     Q_OBJECT
+ public:
+     explicit WebImageItemEditor(QWidget* parent = nullptr);

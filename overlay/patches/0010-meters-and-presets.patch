@@ -1,3 +1,16 @@
+diff --git a/src/gui/meters/AntennaButtonItem.h b/src/gui/meters/AntennaButtonItem.h
+index cfe4449a7..00352acd1 100644
+--- a/src/gui/meters/AntennaButtonItem.h
++++ b/src/gui/meters/AntennaButtonItem.h
+@@ -68,7 +68,7 @@ enum class HPSDRModel : int;  // forward declaration — Phase 3P-I-b T10
+ 
+ // Antenna selection: Rx Ant 1-3, Rx Aux 1-2, Tx Ant 1-3, Rx/Tx toggle.
+ // Ported from Thetis clsAntennaButtonBox (MeterManager.cs:9502+).
+-class AntennaButtonItem : public ButtonBoxItem {
++class NEREUS_GUI_EXPORT AntennaButtonItem : public ButtonBoxItem {
+     Q_OBJECT
+ 
+ public:
 diff --git a/src/gui/meters/ButtonBoxItem.cpp b/src/gui/meters/ButtonBoxItem.cpp
 index 5d94a05d2..536846c69 100644
 --- a/src/gui/meters/ButtonBoxItem.cpp
@@ -192,6 +205,58 @@ index 2dd81413b..3f40a67e0 100644
      uint32_t m_visibleBits{0xFFFFFFFF};
      bool m_fadeOnRx{false};
      bool m_fadeOnTx{false};
+diff --git a/src/gui/meters/ClockItem.h b/src/gui/meters/ClockItem.h
+index 8a1ebabba..f6035e24b 100644
+--- a/src/gui/meters/ClockItem.h
++++ b/src/gui/meters/ClockItem.h
+@@ -75,7 +75,7 @@ mw0lge@grange-lane.co.uk
+ 
+ namespace NereusSDR {
+ // Dual UTC/Local time display. From Thetis clsClock (MeterManager.cs:14075+).
+-class ClockItem : public MeterItem {
++class NEREUS_GUI_EXPORT ClockItem : public MeterItem {
+     Q_OBJECT
+ public:
+     explicit ClockItem(QObject* parent = nullptr, bool ownTimer = true);
+diff --git a/src/gui/meters/DataOutItem.h b/src/gui/meters/DataOutItem.h
+index 5d90be296..08951fdfa 100644
+--- a/src/gui/meters/DataOutItem.h
++++ b/src/gui/meters/DataOutItem.h
+@@ -91,7 +91,7 @@ constexpr int kDataOutMaxMs = 5000;
+ constexpr int kDataOutStepMs = 10;
+ 
+ // External data output bridge (MMIO). From Thetis clsDataOut (MeterManager.cs:16047+).
+-class DataOutItem : public MeterItem {
++class NEREUS_GUI_EXPORT DataOutItem : public MeterItem {
+     Q_OBJECT
+ public:
+     enum class OutputFormat { Json, Xml, Raw };
+diff --git a/src/gui/meters/FadeCoverItem.h b/src/gui/meters/FadeCoverItem.h
+index c56dc1729..9ba59e59b 100644
+--- a/src/gui/meters/FadeCoverItem.h
++++ b/src/gui/meters/FadeCoverItem.h
+@@ -67,7 +67,7 @@ mw0lge@grange-lane.co.uk
+ 
+ namespace NereusSDR {
+ 
+-class FadeCoverItem : public MeterItem {
++class NEREUS_GUI_EXPORT FadeCoverItem : public MeterItem {
+     Q_OBJECT
+ public:
+     explicit FadeCoverItem(QObject* parent = nullptr);
+diff --git a/src/gui/meters/FilterButtonItem.h b/src/gui/meters/FilterButtonItem.h
+index a432b5c00..eacf94b5f 100644
+--- a/src/gui/meters/FilterButtonItem.h
++++ b/src/gui/meters/FilterButtonItem.h
+@@ -63,7 +63,7 @@ namespace NereusSDR {
+ 
+ // Filter preset buttons: F1-F10, Var1, Var2.
+ // Ported from Thetis clsFilterButtonBox (MeterManager.cs:7674+).
+-class FilterButtonItem : public ButtonBoxItem {
++class NEREUS_GUI_EXPORT FilterButtonItem : public ButtonBoxItem {
+     Q_OBJECT
+ 
+ public:
 diff --git a/src/gui/meters/FilterDisplayItem.cpp b/src/gui/meters/FilterDisplayItem.cpp
 index d4a57b25c..b930c3dc9 100644
 --- a/src/gui/meters/FilterDisplayItem.cpp
@@ -305,6 +370,58 @@ index d4a57b25c..b930c3dc9 100644
              / m_rfFilterStepHz;
          float db = m_characteristicLow;
          if (index >= 0.0 && index < m_rfFilterResponseDb.size() - 1) {
+diff --git a/src/gui/meters/FilterDisplayItem.h b/src/gui/meters/FilterDisplayItem.h
+index 02828f3b9..a7c7dde81 100644
+--- a/src/gui/meters/FilterDisplayItem.h
++++ b/src/gui/meters/FilterDisplayItem.h
+@@ -211,6 +211,8 @@ public:
+     struct SliceFilterState {
+         int     sliceIndex{-1};
+         DSPMode mode{DSPMode::USB};
++        // The RF frequency of filter offset 0: the dial, or in CWU and CWL
++        // SliceModel::passbandOriginHz() while receiving (R-CW-24).
+         double  vfoHz{0.0};
+         int     rxLowHz{0};
+         int     rxHighHz{0};
+diff --git a/src/gui/meters/HistoryGraphItem.h b/src/gui/meters/HistoryGraphItem.h
+index 41ca628e8..081b01875 100644
+--- a/src/gui/meters/HistoryGraphItem.h
++++ b/src/gui/meters/HistoryGraphItem.h
+@@ -199,7 +199,7 @@ struct RingBuffer {
+     }
+ };
+ 
+-class HistoryGraphItem : public MeterItem {
++class NEREUS_GUI_EXPORT HistoryGraphItem : public MeterItem {
+     Q_OBJECT
+ 
+ public:
+diff --git a/src/gui/meters/ItemGroup.h b/src/gui/meters/ItemGroup.h
+index 94f74ae24..b8e848a1c 100644
+--- a/src/gui/meters/ItemGroup.h
++++ b/src/gui/meters/ItemGroup.h
+@@ -65,7 +65,7 @@ namespace NereusSDR {
+ 
+ class MeterWidget;
+ 
+-class ItemGroup : public QObject {
++class NEREUS_GUI_EXPORT ItemGroup : public QObject {
+     Q_OBJECT
+ 
+ public:
+diff --git a/src/gui/meters/MagicEyeItem.h b/src/gui/meters/MagicEyeItem.h
+index 5269fed58..ee260f512 100644
+--- a/src/gui/meters/MagicEyeItem.h
++++ b/src/gui/meters/MagicEyeItem.h
+@@ -70,7 +70,7 @@ namespace NereusSDR {
+ 
+ // From Thetis clsMagicEyeItem (MeterManager.cs:15855+)
+ // Vacuum tube magic eye — green phosphor arc opens/closes with signal.
+-class MagicEyeItem : public MeterItem {
++class NEREUS_GUI_EXPORT MagicEyeItem : public MeterItem {
+     Q_OBJECT
+ 
+ public:
 diff --git a/src/gui/meters/MeterItem.cpp b/src/gui/meters/MeterItem.cpp
 index 8f2cc6513..faea47a98 100644
 --- a/src/gui/meters/MeterItem.cpp
@@ -322,10 +439,27 @@ index 8f2cc6513..faea47a98 100644
          {QStringLiteral("meter.clock"), 0},        // MeterType.CLOCK
          {QStringLiteral("meter.spacer"), 0},       // MeterType.SPACER
 diff --git a/src/gui/meters/MeterItem.h b/src/gui/meters/MeterItem.h
-index c8d7ec0ec..326b59e19 100644
+index c8d7ec0ec..cc05a6c54 100644
 --- a/src/gui/meters/MeterItem.h
 +++ b/src/gui/meters/MeterItem.h
-@@ -453,6 +453,10 @@ public:
+@@ -304,6 +304,7 @@ mw0lge@grange-lane.co.uk
+ //============================================================================================//
+ 
+ #include <QObject>
++#include "gui/NereusGuiExport.h"
+ #include <QSet>
+ #include <QHash>
+ #include <QVector>
+@@ -377,7 +378,7 @@ constexpr int kMinUpdateIntervalMs = 15;
+ // From Thetis setup.designer.cs:55680-55684 [v2.10.3.15] (nudMeterItemUpdateRate.Maximum)
+ constexpr int kMaxUpdateIntervalMs = 5000;
+ 
+-class MeterItem : public QObject {
++class NEREUS_GUI_EXPORT MeterItem : public QObject {
+     Q_OBJECT
+ 
+ public:
+@@ -453,6 +454,10 @@ public:
      virtual bool takeStaticPresentationChange() { return false; }
      virtual bool advanceMeter(qint64 monotonicMs) { Q_UNUSED(monotonicMs); return false; }
      virtual void resetForTxTransition(bool inTx);
@@ -336,6 +470,60 @@ index c8d7ec0ec..326b59e19 100644
      // GUI source handoff: RX presentation only, preserving TX/PA/MMIO state.
      virtual void resetRxSource();
      virtual void setPowerScale(int watts);
+@@ -780,7 +785,7 @@ protected:
+ // ---------------------------------------------------------------------------
+ // SolidColourItem — Background fill
+ // ---------------------------------------------------------------------------
+-class SolidColourItem : public MeterItem {
++class NEREUS_GUI_EXPORT SolidColourItem : public MeterItem {
+     Q_OBJECT
+ public:
+     explicit SolidColourItem(QObject* parent = nullptr) : MeterItem(parent) {}
+@@ -807,7 +812,7 @@ private:
+ constexpr double kImageSmallDiagonalPx = 450.0;
+ constexpr double kImageLargeDiagonalPx = 1200.0;
+ 
+-class ImageItem : public MeterItem {
++class NEREUS_GUI_EXPORT ImageItem : public MeterItem {
+     Q_OBJECT
+ public:
+     explicit ImageItem(QObject* parent = nullptr) : MeterItem(parent) {}
+@@ -882,7 +887,7 @@ constexpr double kMaxBarPowerLimitW = 5000.0;
+ // From Thetis setup.designer.cs:55323-55327 [v2.10.3.15] (nudMeterItemsPowerLimit.Value)
+ constexpr double kDefaultBarPowerLimitW = 100.0;
+ 
+-class BarItem : public MeterItem {
++class NEREUS_GUI_EXPORT BarItem : public MeterItem {
+     Q_OBJECT
+ public:
+     enum class Orientation { Horizontal, Vertical };
+@@ -1199,7 +1204,7 @@ inline constexpr BarItemThetisDefaults kBarItemThetisDefaults{
+ // ---------------------------------------------------------------------------
+ // ScaleItem — Tick marks and labels
+ // ---------------------------------------------------------------------------
+-class ScaleItem : public MeterItem {
++class NEREUS_GUI_EXPORT ScaleItem : public MeterItem {
+     Q_OBJECT
+ public:
+     enum class Orientation { Horizontal, Vertical };
+@@ -1336,7 +1341,7 @@ inline constexpr ScaleItemThetisDefaults kScaleThetisDefaults{
+ // ---------------------------------------------------------------------------
+ // TextItem — Dynamic value readout
+ // ---------------------------------------------------------------------------
+-class TextItem : public MeterItem {
++class NEREUS_GUI_EXPORT TextItem : public MeterItem {
+     Q_OBJECT
+ public:
+     explicit TextItem(QObject* parent = nullptr) : MeterItem(parent) {}
+@@ -1448,7 +1453,7 @@ inline constexpr TextItemThetisDefaults kTextThetisDefaults{
+ //   P3 OverlayStatic:  tick marks, tick labels, source label
+ //   P3 OverlayDynamic: S-unit readout (left), dBm readout (right)
+ // ---------------------------------------------------------------------------
+-class NeedleItem : public MeterItem {
++class NEREUS_GUI_EXPORT NeedleItem : public MeterItem {
+     Q_OBJECT
+ public:
+     // --- ANANMM/CrossNeedle extensions (Phase 3G-4) ---
 diff --git a/src/gui/meters/MeterPoller.cpp b/src/gui/meters/MeterPoller.cpp
 index 381afeee2..b7b8a204c 100644
 --- a/src/gui/meters/MeterPoller.cpp
@@ -1896,7 +2084,7 @@ index 1543bc00b..7a9e4aac5 100644
  
  } // namespace NereusSDR
 diff --git a/src/gui/meters/MeterWidget.h b/src/gui/meters/MeterWidget.h
-index 2d825e905..97e92efc8 100644
+index 2d825e905..3f06c2c68 100644
 --- a/src/gui/meters/MeterWidget.h
 +++ b/src/gui/meters/MeterWidget.h
 @@ -1,4 +1,6 @@
@@ -1906,7 +2094,7 @@ index 2d825e905..97e92efc8 100644
  //   2026-10-12 - Track the approved workspace text minimum in paint caches.
  //                 J.J. Boyd (KG4VCF), AI-assisted via OpenAI Codex.
  
-@@ -104,7 +106,9 @@ mw0lge@grange-lane.co.uk
+@@ -104,19 +106,30 @@ mw0lge@grange-lane.co.uk
  #include <QHash>
  #include <QImage>
  #include <QVector>
@@ -1914,9 +2102,10 @@ index 2d825e905..97e92efc8 100644
  #include <QPointer>
 +#include <QElapsedTimer>
  #include <functional>
++#include "gui/NereusGuiExport.h"
  
  // Intel macOS meters stay on QPainter. Each QRhiWidget is its own Metal
-@@ -112,11 +116,19 @@ mw0lge@grange-lane.co.uk
+ // swapchain, and Qt's beginFrame waits for every other swapchain before
  // the waterfall can present. A screen full of meter swapchains held the
  // row clock. The spectrum remains the one Metal surface. Apple silicon
  // keeps GPU meters.
@@ -1938,7 +2127,16 @@ index 2d825e905..97e92efc8 100644
  #include <QRhiWidget>
  #include <rhi/qrhi.h>
  using MeterBaseClass = QRhiWidget;
-@@ -143,8 +155,25 @@ public:
+@@ -128,7 +141,7 @@ namespace NereusSDR {
+ 
+ class MeterItem;
+ 
+-class MeterWidget : public MeterBaseClass {
++class NEREUS_GUI_EXPORT MeterWidget : public MeterBaseClass {
+     Q_OBJECT
+ 
+ public:
+@@ -143,8 +156,25 @@ public:
      // Replace live items while retaining inert legacy siblings and source order.
      void replaceItems(const QVector<MeterItem*>& items);
      QVector<MeterItem*> items() const { return m_items; }
@@ -1966,7 +2164,7 @@ index 2d825e905..97e92efc8 100644
      // The latest value of each binding this meter has received (data out
      // sends them).
      QHash<int, double> lastBindingValues() const { return m_lastBindingValue; }
-@@ -162,7 +191,7 @@ public:
+@@ -162,7 +192,7 @@ public:
      void setMonotonicClockForTest(std::function<qint64()> clock) { m_monotonicClock = std::move(clock); }
      // The fade veils drawItems and the GPU overlay draw.
      void drawFadeVeilsForTest(QPainter& p) const { drawFadeVeils(p); }
@@ -1975,7 +2173,7 @@ index 2d825e905..97e92efc8 100644
      void clearReadingLayerDirtyFlagsForTest() { m_bgDirty = m_overlayStaticDirty = m_overlayDynamicDirty = false; }
      bool backgroundDirtyForTest() const { return m_bgDirty; }
      bool overlayStaticDirtyForTest() const { return m_overlayStaticDirty; }
-@@ -268,6 +297,8 @@ public:
+@@ -268,6 +298,8 @@ public:
      void inferStackFromGeometry();
  
  signals:
@@ -1984,7 +2182,7 @@ index 2d825e905..97e92efc8 100644
      // Emitted while derived members still exist; QWidget::destroyed may run
      // later while a QPointer still appears live on some Qt backends.
      void aboutToDestroy();
-@@ -279,7 +310,7 @@ signals:
+@@ -279,7 +311,7 @@ signals:
      void displayVisibilityChanged();
  
  protected:
@@ -1993,7 +2191,7 @@ index 2d825e905..97e92efc8 100644
      void initialize(QRhiCommandBuffer* cb) override;
      void render(QRhiCommandBuffer* cb) override;
      void releaseResources() override;
-@@ -289,6 +320,7 @@ protected:
+@@ -289,6 +321,7 @@ protected:
      void mousePressEvent(QMouseEvent* event) override;
      void mouseReleaseEvent(QMouseEvent* event) override;
      void mouseMoveEvent(QMouseEvent* event) override;
@@ -2001,7 +2199,7 @@ index 2d825e905..97e92efc8 100644
      void leaveEvent(QEvent* event) override;
      void wheelEvent(QWheelEvent* event) override;
      void keyPressEvent(QKeyEvent* event) override;
-@@ -297,6 +329,7 @@ protected:
+@@ -297,6 +330,7 @@ protected:
  private:
      friend class ItemGroup; // Legacy preset transfer retains inert serialized siblings.
      void drawItems(QPainter& p);
@@ -2009,7 +2207,7 @@ index 2d825e905..97e92efc8 100644
      static bool applyItemTxState(MeterItem* item, bool tx);
      // Task 39: dims each drawn item whose binding is unavailable.
      void drawUnavailableVeils(QPainter& p) const;
-@@ -308,6 +341,34 @@ private:
+@@ -308,6 +342,34 @@ private:
      // The item last under the pointer: keys go to it, and it hears that
      // the pointer left when the pointer moves off it or leaves the meter.
      QPointer<MeterItem> m_hoverItem;
@@ -2044,7 +2242,7 @@ index 2d825e905..97e92efc8 100644
      struct LegacyRecord { QString raw; QPointer<MeterItem> item; };
      QVector<LegacyRecord> m_legacyRecords;
  
-@@ -318,6 +379,8 @@ private:
+@@ -318,6 +380,8 @@ private:
      bool m_itemTxState{false};
  
      // Raw latest values seed new items; delivery still occurs on each poll.
@@ -2053,7 +2251,7 @@ index 2d825e905..97e92efc8 100644
      QHash<int, double> m_lastBindingValue;
      struct MmioReading { double value; QString reason; MeterItem::BindingSupport support; };
      QHash<QString, MmioReading> m_lastMmioReading;
-@@ -331,23 +394,11 @@ private:
+@@ -331,23 +395,11 @@ private:
      bool m_explicitPowerScale{false};
      std::optional<MeterItem::MeterUnit> m_unitMode;
      void invalidateReadingLayers(bool staticLayers = false);
@@ -2078,6 +2276,19 @@ index 2d825e905..97e92efc8 100644
      void initBackgroundPipeline();
      void initGeometryPipeline();
      void initOverlayPipeline();
+diff --git a/src/gui/meters/NeedleScalePwrItem.h b/src/gui/meters/NeedleScalePwrItem.h
+index 140ef3410..8f902292e 100644
+--- a/src/gui/meters/NeedleScalePwrItem.h
++++ b/src/gui/meters/NeedleScalePwrItem.h
+@@ -68,7 +68,7 @@ namespace NereusSDR {
+ 
+ // From Thetis clsNeedleScalePwrItem (MeterManager.cs:14888+)
+ // Renders power scale text labels at calibration points around needle arcs.
+-class NeedleScalePwrItem : public MeterItem {
++class NEREUS_GUI_EXPORT NeedleScalePwrItem : public MeterItem {
+     Q_OBJECT
+ 
+ public:
 diff --git a/src/gui/meters/NereusBandButtonItem.cpp b/src/gui/meters/NereusBandButtonItem.cpp
 index a06d0bb1f..160cfe7cc 100644
 --- a/src/gui/meters/NereusBandButtonItem.cpp
@@ -2273,7 +2484,7 @@ index a06d0bb1f..160cfe7cc 100644
      font = fitObjectText(font, font.pixelSize(), face.text, rect, false,
                           Qt::TextSingleLine, painter.device());
 diff --git a/src/gui/meters/NereusBandButtonItem.h b/src/gui/meters/NereusBandButtonItem.h
-index 56e06df32..76ff9c3e3 100644
+index 56e06df32..f81c641e1 100644
 --- a/src/gui/meters/NereusBandButtonItem.h
 +++ b/src/gui/meters/NereusBandButtonItem.h
 @@ -15,6 +15,11 @@
@@ -2288,6 +2499,15 @@ index 56e06df32..76ff9c3e3 100644
  //   2026-10-22 - Nereus-styled duplicate of BandButtonItem. Brian Sutton,
  //                 AI-assisted via xAI Grok.
  //   2026-10-22 - Resting and selected faces use the PureSignal button
+@@ -72,7 +77,7 @@ mw0lge@grange-lane.co.uk
+ 
+ namespace NereusSDR {
+ 
+-class NereusBandButtonItem : public BandButtonItem {
++class NEREUS_GUI_EXPORT NereusBandButtonItem : public BandButtonItem {
+     Q_OBJECT
+ 
+ public:
 @@ -94,6 +99,11 @@ public:
      QString serialize() const override;
      bool deserialize(const QString& data) override;
@@ -2941,6 +3161,45 @@ index 2d4057f8a..797231d6b 100644
  }
  // The text as drawn in `box` with `font`: whole when it fits, otherwise cut
  // at the end with an ellipsis so it never spills past the box on either side.
+diff --git a/src/gui/meters/RotatorItem.h b/src/gui/meters/RotatorItem.h
+index 5f3b035d7..3902ef41e 100644
+--- a/src/gui/meters/RotatorItem.h
++++ b/src/gui/meters/RotatorItem.h
+@@ -88,7 +88,7 @@ namespace RotorLink { class RotorModel; }
+ 
+ // From Thetis clsRotatorItem (MeterManager.cs:15042+)
+ // Antenna rotator compass dial with AZ/ELE/BOTH modes.
+-class RotatorItem : public MeterItem {
++class NEREUS_GUI_EXPORT RotatorItem : public MeterItem {
+     Q_OBJECT
+ 
+ public:
+diff --git a/src/gui/meters/SignalTextItem.h b/src/gui/meters/SignalTextItem.h
+index 99179bc88..5d759b740 100644
+--- a/src/gui/meters/SignalTextItem.h
++++ b/src/gui/meters/SignalTextItem.h
+@@ -140,7 +140,7 @@ class ContentConfigNotifier;
+ 
+ // From Thetis clsSignalText (MeterManager.cs:20286+)
+ // Large text signal display with S-units/dBm/uV format switching.
+-class SignalTextItem : public MeterItem {
++class NEREUS_GUI_EXPORT SignalTextItem : public MeterItem {
+     Q_OBJECT
+ 
+ public:
+diff --git a/src/gui/meters/SpacerItem.h b/src/gui/meters/SpacerItem.h
+index 80b7ce06e..38ff069e2 100644
+--- a/src/gui/meters/SpacerItem.h
++++ b/src/gui/meters/SpacerItem.h
+@@ -66,7 +66,7 @@ mw0lge@grange-lane.co.uk
+ 
+ namespace NereusSDR {
+ 
+-class SpacerItem : public MeterItem {
++class NEREUS_GUI_EXPORT SpacerItem : public MeterItem {
+     Q_OBJECT
+ public:
+     explicit SpacerItem(QObject* parent = nullptr);
 diff --git a/src/gui/meters/TextOverlayItem.cpp b/src/gui/meters/TextOverlayItem.cpp
 index 4f4d90bb7..c819bdf2b 100644
 --- a/src/gui/meters/TextOverlayItem.cpp
@@ -3178,9 +3437,18 @@ index 4f4d90bb7..c819bdf2b 100644
      // Runtime state starts again.
      m_scrollXOffset1 = 0.0f;
 diff --git a/src/gui/meters/TextOverlayItem.h b/src/gui/meters/TextOverlayItem.h
-index d3b784fd1..8df9d3a48 100644
+index d3b784fd1..eecdad8c1 100644
 --- a/src/gui/meters/TextOverlayItem.h
 +++ b/src/gui/meters/TextOverlayItem.h
+@@ -87,7 +87,7 @@ namespace NereusSDR {
+ 
+ // From Thetis clsTextOverlay (MeterManager.cs:18746+)
+ // Two-line text display with %VARIABLE% substitution.
+-class TextOverlayItem : public MeterItem {
++class NEREUS_GUI_EXPORT TextOverlayItem : public MeterItem {
+     Q_OBJECT
+ 
+ public:
 @@ -263,11 +263,23 @@ public:
      // Both lines as resolved now, for a refresh that compares them.
      QString presentationKey() const { return resolvedText1() + QLatin1Char('\n') + resolvedText2(); }
@@ -3236,6 +3504,45 @@ index d3b784fd1..8df9d3a48 100644
      bool    m_txLedLogic{false};
      QString m_rxFourChar;
      QString m_txFourChar;
+diff --git a/src/gui/meters/TuneStepButtonItem.h b/src/gui/meters/TuneStepButtonItem.h
+index 544da8da0..6cd24c87c 100644
+--- a/src/gui/meters/TuneStepButtonItem.h
++++ b/src/gui/meters/TuneStepButtonItem.h
+@@ -64,7 +64,7 @@ namespace NereusSDR {
+ 
+ // Tuning step buttons: one per kTuneStepList entry (1 Hz .. 10 MHz).
+ // Ported from Thetis clsTunestepButtons (MeterManager.cs:8026+).
+-class TuneStepButtonItem : public ButtonBoxItem {
++class NEREUS_GUI_EXPORT TuneStepButtonItem : public ButtonBoxItem {
+     Q_OBJECT
+ 
+ public:
+diff --git a/src/gui/meters/VoiceRecordPlayItem.h b/src/gui/meters/VoiceRecordPlayItem.h
+index 3ef840efe..3184234bf 100644
+--- a/src/gui/meters/VoiceRecordPlayItem.h
++++ b/src/gui/meters/VoiceRecordPlayItem.h
+@@ -57,7 +57,7 @@ mw0lge@grange-lane.co.uk
+ #include "ButtonBoxItem.h"
+ namespace NereusSDR {
+ // DVK record/play/stop controls. From Thetis clsVoiceRecordPlay (MeterManager.cs:10222+).
+-class VoiceRecordPlayItem : public ButtonBoxItem {
++class NEREUS_GUI_EXPORT VoiceRecordPlayItem : public ButtonBoxItem {
+     Q_OBJECT
+ public:
+     enum class Action { Record, Play, Stop, Next, Previous };
+diff --git a/src/gui/meters/WaveformMeterItem.h b/src/gui/meters/WaveformMeterItem.h
+index f666038a1..c438dc030 100644
+--- a/src/gui/meters/WaveformMeterItem.h
++++ b/src/gui/meters/WaveformMeterItem.h
+@@ -8,7 +8,7 @@
+ #include <QJsonObject>
+ #include <QSize>
+ namespace NereusSDR {
+-class WaveformMeterItem : public MeterItem
++class NEREUS_GUI_EXPORT WaveformMeterItem : public MeterItem
+ {
+     Q_OBJECT
+   public:
 diff --git a/src/gui/meters/presets/AnanDialOptions.h b/src/gui/meters/presets/AnanDialOptions.h
 new file mode 100644
 index 000000000..d8dab45dc
@@ -3290,6 +3597,19 @@ index 000000000..d8dab45dc
 +}
 +
 +} // namespace NereusSDR::AnanDial
+diff --git a/src/gui/meters/presets/AnanMultiMeterItem.h b/src/gui/meters/presets/AnanMultiMeterItem.h
+index 78ab8cb4d..3c240a9ae 100644
+--- a/src/gui/meters/presets/AnanMultiMeterItem.h
++++ b/src/gui/meters/presets/AnanMultiMeterItem.h
+@@ -2,7 +2,7 @@
+ #pragma once
+ #include "CompositePresetItem.h"
+ namespace NereusSDR {
+-class AnanMultiMeterItem : public CompositePresetItem {
++class NEREUS_GUI_EXPORT AnanMultiMeterItem : public CompositePresetItem {
+     Q_OBJECT
+ public:
+     explicit AnanMultiMeterItem(QObject* parent=nullptr);
 diff --git a/src/gui/meters/presets/BarPresetItem.cpp b/src/gui/meters/presets/BarPresetItem.cpp
 index 67ba1caa5..f2a68079b 100644
 --- a/src/gui/meters/presets/BarPresetItem.cpp
@@ -3384,9 +3704,18 @@ index 67ba1caa5..f2a68079b 100644
      m_label=c.value("label").toString(m_label); m_minimum=c["minValue"].toDouble(); m_maximum=c["maxValue"].toDouble();
      m_redThreshold=c.value("redThreshold").toDouble(m_redThreshold);
 diff --git a/src/gui/meters/presets/BarPresetItem.h b/src/gui/meters/presets/BarPresetItem.h
-index 4d3560050..65260f149 100644
+index 4d3560050..b4a91d9f5 100644
 --- a/src/gui/meters/presets/BarPresetItem.h
 +++ b/src/gui/meters/presets/BarPresetItem.h
+@@ -87,7 +87,7 @@ class TransmitModel;
+ // LEVELER and LEVELER_GAIN, CFC and CFC_GAIN, COMP; DisableMeterType,
+ // MeterManager.cs:26773-26792 [v2.10.3.15]).
+ enum class TxStage { None, Eq, Leveler, Cfc, Compander };
+-class BarPresetItem : public MeterItem {
++class NEREUS_GUI_EXPORT BarPresetItem : public MeterItem {
+     Q_OBJECT
+ public:
+     explicit BarPresetItem(QObject* parent = nullptr);
 @@ -134,6 +134,9 @@ public:
      // Runtime container input is never serialized over the saved face policy.
      QString resolvedFace() const { return m_face==QLatin1String("Container") ? m_containerFace : m_face; }
@@ -3405,6 +3734,19 @@ index 4d3560050..65260f149 100644
      MeterDynamics m_primary, m_average;
      QJsonObject m_unknown;
      bool m_staticDirty = true;
+diff --git a/src/gui/meters/presets/ClockPresetItem.h b/src/gui/meters/presets/ClockPresetItem.h
+index 82f816ece..302a55fbc 100644
+--- a/src/gui/meters/presets/ClockPresetItem.h
++++ b/src/gui/meters/presets/ClockPresetItem.h
+@@ -2,7 +2,7 @@
+ #pragma once
+ #include "CompositePresetItem.h"
+ namespace NereusSDR {
+-class ClockPresetItem : public CompositePresetItem {
++class NEREUS_GUI_EXPORT ClockPresetItem : public CompositePresetItem {
+     Q_OBJECT
+ public:
+     explicit ClockPresetItem(QObject* parent=nullptr);
 diff --git a/src/gui/meters/presets/CompositePresetItem.cpp b/src/gui/meters/presets/CompositePresetItem.cpp
 index 180f9db99..feec301ae 100644
 --- a/src/gui/meters/presets/CompositePresetItem.cpp

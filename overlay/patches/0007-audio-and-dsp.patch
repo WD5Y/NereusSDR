@@ -526,7 +526,7 @@ index 2672dea87..6bb8f386f 100644
      return gotFrames;
  }
 diff --git a/src/core/AudioEngine.h b/src/core/AudioEngine.h
-index 05fe6f626..675a54c2c 100644
+index 05fe6f626..8d3b9d3c5 100644
 --- a/src/core/AudioEngine.h
 +++ b/src/core/AudioEngine.h
 @@ -466,8 +466,6 @@ enum class RemotePlaybackRefusal : int { None = 0, Unavailable = 1, Format = 2 }
@@ -645,6 +645,17 @@ index 05fe6f626..675a54c2c 100644
      /// TX-monitor block consumer. Called via Qt::DirectConnection from
      /// TxChannel::sip1OutputReady on the transmit thread (TxWorkerThread).
      /// When monitor is enabled, converts the mono block from the transmit
+@@ -1349,8 +1394,8 @@ public:
+     void txMonitorBlockReady(const float* samples, int frames);
+ 
+     /// The sample rate of the blocks txMonitorBlockReady receives: the
+-    /// transmit channel's output rate, 192 kHz on Protocol 2 and 48 kHz
+-    /// on Protocol 1. The mix runs at kMasterMixSampleRateHz, so a block
++    /// transmit monitor's, TxChannel::kTxMonitorSampleRateHz (96 kHz) on
++    /// every radio. The mix runs at kMasterMixSampleRateHz, so a block
+     /// at any other rate is resampled on its way in. Thetis does the same
+     /// inside its mixer, where the transmitter's input is registered at
+     /// the transmit channel's output rate and every input has a resampler:
 @@ -1406,19 +1451,6 @@ public:
      // redesign (removal of accumulator side effects).
      int pullTxMic(float* dst, int n);
@@ -1130,7 +1141,7 @@ index 000000000..a7ef7074d
 +
 +} // namespace NereusSDR
 diff --git a/src/core/TxChannel.cpp b/src/core/TxChannel.cpp
-index 1e0a551d1..b0b047724 100644
+index 1e0a551d1..e1049993a 100644
 --- a/src/core/TxChannel.cpp
 +++ b/src/core/TxChannel.cpp
 @@ -421,6 +421,7 @@ warren@wpratt.com
@@ -1152,7 +1163,17 @@ index 1e0a551d1..b0b047724 100644
      // Allocate fexchange0 I/O buffers at correct sizes.
      //
      // Phase 3M-1c TX pump v3: switched from fexchange2 (separate float
-@@ -1177,6 +1182,16 @@ void TxChannel::setDexpBuffer(double* dexpBuf, std::size_t sizeDoubles)
+@@ -920,7 +925,8 @@ TxChannel::TxChannel(int channelId,
+     m_in.assign(static_cast<size_t>(m_inputBufferSize) * 2, 0.0);
+     m_out.assign(static_cast<size_t>(m_outputBufferSize) * 2, 0.0);
+     m_outInterleavedFloat.assign(static_cast<size_t>(m_outputBufferSize) * 2, 0.0f);
+-    m_outIFloatScratch.assign(static_cast<size_t>(m_outputBufferSize), 0.0f);
++    // The mic input is 48 kHz on every radio.
++    m_monitorBlock.assign(static_cast<size_t>(m_inputBufferSize) * (kTxMonitorSampleRateHz / 48000), 0.0f);
+ 
+     // R-R3-39: the transmit lane. A lane wrapper is made before its WDSP
+     // channel opens (the open is the first job queued for it), so the
+@@ -1177,6 +1183,16 @@ void TxChannel::setDexpBuffer(double* dexpBuf, std::size_t sizeDoubles)
  // buffer pointer immediately after.
  // ---------------------------------------------------------------------------
  void TxChannel::pumpDexp(const double* interleavedIn)
@@ -1169,7 +1190,7 @@ index 1e0a551d1..b0b047724 100644
  {
      if (interleavedIn == nullptr || m_dexpBuffer == nullptr ||
          m_dexpBufferSizeDoubles == 0) {
-@@ -1207,6 +1222,15 @@ void TxChannel::pumpDexp(const double* interleavedIn)
+@@ -1207,6 +1223,15 @@ void TxChannel::pumpDexp(const double* interleavedIn)
      // internally via dexp.cs_update; no additional locking needed here.
      std::memcpy(m_dexpBuffer, interleavedIn, m_dexpBufferSizeDoubles * sizeof(double));
      xdexp(kDexpId);
@@ -1185,7 +1206,7 @@ index 1e0a551d1..b0b047724 100644
  #else
      // Non-HAVE_WDSP build: still copy into the buffer so the storage
      // exercise path matches between configs (the DEXP module isn't there
-@@ -1227,7 +1251,7 @@ bool TxChannel::dexpTimingRunning() const
+@@ -1227,7 +1252,7 @@ bool TxChannel::dexpTimingRunning() const
          return false;
      }
      const DEXP a = pdexp[kDexpId];
@@ -1194,7 +1215,7 @@ index 1e0a551d1..b0b047724 100644
          return false;
      }
      // From Thetis wdsp/dexp.c [v2.10.3.15]: the state machine's first state
-@@ -1236,7 +1260,7 @@ bool TxChannel::dexpTimingRunning() const
+@@ -1236,7 +1261,7 @@ bool TxChannel::dexpTimingRunning() const
      // DECAY counts ndecay (:373-377), and back in LOW the VOX turn-off waits
      // for vox_count samples (:333-342; audelay * rate at :144).
      constexpr int kDexpLow = 0;
@@ -1203,7 +1224,7 @@ index 1e0a551d1..b0b047724 100644
  #else
      return false;
  #endif
-@@ -1352,59 +1376,59 @@ bool TxChannel::stageRunningNow(Stage s) const
+@@ -1352,59 +1377,59 @@ bool TxChannel::stageRunningNow(Stage s) const
      const int ch = m_channelId;
      switch (s) {
      // From TXA.c:40   run=0 — rsmpin (turned on later if rate conversion needed)
@@ -1287,7 +1308,7 @@ index 1e0a551d1..b0b047724 100644
      // TAPR WDSP 2.10 makes CALCC opaque.  Read the run state through the
      // narrow compatibility getter rather than dereferencing its structure.
      case Stage::Calcc: {
-@@ -1421,9 +1445,9 @@ bool TxChannel::stageRunningNow(Stage s) const
+@@ -1421,9 +1446,9 @@ bool TxChannel::stageRunningNow(Stage s) const
      // From TXA.c:434  run=0 — cfir (custom CIC FIR, turned on if needed)
      case Stage::Cfir:      return getRun_cfir(txa[ch].cfir.p) != 0;
      // From TXA.c:451  run=0 — rsmpout (output resampler, turned on if needed)
@@ -1299,7 +1320,7 @@ index 1e0a551d1..b0b047724 100644
      default:
          qCWarning(lcDsp) << "TxChannel::stageRunning: unknown stage" << static_cast<int>(s);
          return false;
-@@ -1531,6 +1555,70 @@ void TxChannel::setTuneTone(bool on, double freqHz, double magnitude)
+@@ -1531,6 +1556,70 @@ void TxChannel::setTuneTone(bool on, double freqHz, double magnitude)
  #endif
  }
  
@@ -1370,7 +1391,7 @@ index 1e0a551d1..b0b047724 100644
  // ---------------------------------------------------------------------------
  // setRunning()
  //
-@@ -3908,58 +3996,55 @@ void TxChannel::driveOneTxBlockFromInterleaved(const double* interleavedIn)
+@@ -3908,76 +3997,79 @@ void TxChannel::driveOneTxBlockFromInterleaved(const double* interleavedIn)
      // m_running flips true via MoxController::txReady → setRunning(true)
      // and the radio-write resumes normally on the next pump cycle.
      //
@@ -1380,27 +1401,6 @@ index 1e0a551d1..b0b047724 100644
 -    const bool shouldWriteRx = actualRunning;
 -    if (!shouldWriteRx) {
 -        return;
--    }
--
--    // Convert m_out (interleaved double) → m_outInterleavedFloat for
--    // sendTxIq, which still uses the float* SPSC ring layout.
--    // Without HAVE_WDSP, m_out stays all-zeros (silence stream) — keeps
--    // the ring warm in stub builds.
--    //
--    // NOTE on xtxgain: Thetis cmaster.cs:1118-1122 [v2.10.3.13]
--    // CMSetTXOutputLevelRun sets `run = false` unconditionally (the
--    // commented-out original logic referenced PennyLanePresent which is
--    // legacy hardware not present on modern radios).  Therefore Thetis's
--    // xtxgain (ChannelMaster/txgain.c:66-77) takes the memcpy(out, in)
--    // branch and Igain/Qgain are NOT applied to the I/Q stream.  Only the
--    // CmdHighPriority drive_level byte (= int(255 * audio_volume * 1.02))
--    // attenuates output power.  Matching that behaviour here: pass-through
--    // double → float, no IQ scaling.
--    for (int i = 0; i < outN; ++i) {
--        m_outInterleavedFloat[static_cast<size_t>(2 * i + 0)] =
--            static_cast<float>(m_out[static_cast<size_t>(2 * i + 0)]);
--        m_outInterleavedFloat[static_cast<size_t>(2 * i + 1)] =
--            static_cast<float>(m_out[static_cast<size_t>(2 * i + 1)]);
 -    }
 +    // The MON-path siphon (sip1OutputReady) below now runs for the whole
 +    // pumped chain as well: the TX audio check needs the processed audio
@@ -1427,6 +1427,27 @@ index 1e0a551d1..b0b047724 100644
 +                static_cast<float>(m_out[static_cast<size_t>(2 * i + 1)]);
 +        }
  
+-    // Convert m_out (interleaved double) → m_outInterleavedFloat for
+-    // sendTxIq, which still uses the float* SPSC ring layout.
+-    // Without HAVE_WDSP, m_out stays all-zeros (silence stream) — keeps
+-    // the ring warm in stub builds.
+-    //
+-    // NOTE on xtxgain: Thetis cmaster.cs:1118-1122 [v2.10.3.13]
+-    // CMSetTXOutputLevelRun sets `run = false` unconditionally (the
+-    // commented-out original logic referenced PennyLanePresent which is
+-    // legacy hardware not present on modern radios).  Therefore Thetis's
+-    // xtxgain (ChannelMaster/txgain.c:66-77) takes the memcpy(out, in)
+-    // branch and Igain/Qgain are NOT applied to the I/Q stream.  Only the
+-    // CmdHighPriority drive_level byte (= int(255 * audio_volume * 1.02))
+-    // attenuates output power.  Matching that behaviour here: pass-through
+-    // double → float, no IQ scaling.
+-    for (int i = 0; i < outN; ++i) {
+-        m_outInterleavedFloat[static_cast<size_t>(2 * i + 0)] =
+-            static_cast<float>(m_out[static_cast<size_t>(2 * i + 0)]);
+-        m_outInterleavedFloat[static_cast<size_t>(2 * i + 1)] =
+-            static_cast<float>(m_out[static_cast<size_t>(2 * i + 1)]);
+-    }
+-
 -    // Push to connection's SPSC ring (producer side).
 -    // sendTxIq(iq, n): n = number of complex samples; buffer has 2*n floats.
 -    //
@@ -1475,7 +1496,40 @@ index 1e0a551d1..b0b047724 100644
      }
      if (auto* tap = m_ssbModTap.load(std::memory_order_acquire)) {
          tap->pushIq(m_outInterleavedFloat.data(), outN);
-@@ -4022,9 +4107,338 @@ void TxChannel::setMicPreamp(double linearGain)
+     }
+ 
+-    // Siphon signal — MON path (3M-1b D.5).
++    // Monitor signal: MON, contact recordings and the spectrum recorder.
+     //
+-    // Emit post-SSB-modulator I-channel audio to any subscribed MON consumer
+-    // (AudioEngine::txMonitorBlockReady wired in Phase L).  Cache an I-only
+-    // float view in m_outIFloatScratch for the legacy float* signal API.
++    // The operator's audio after ALC and before the PureSignal correction,
++    // not m_out: the corrected signal is bent on purpose to cancel the
++    // amplifier's distortion, so listened to directly it sounds distorted.
++    // A deliberate departure from Thetis, which mixes the monitor from the
++    // transmit channel's output (cmaster.c:389-394 [v2.10.3.15]). In AM and
++    // FM it is the audio ahead of the modulator (WDSP TXA.c xtxa,
++    // capture_monitor). WDSP hands over the block that belongs to the I/Q
++    // just sent; silence when it has none (the unkey drain).
+     //
+     // CRITICAL: DirectConnection ONLY. The pointer is valid only during
+     // this synchronous slot dispatch.  See sip1OutputReady doc-comment.
+-    for (int i = 0; i < outN; ++i) {
+-        m_outIFloatScratch[static_cast<size_t>(i)] =
+-            static_cast<float>(m_out[static_cast<size_t>(2 * i + 0)]);
+-    }
+-    emit sip1OutputReady(m_outIFloatScratch.data(), m_outputBufferSize);
++    const int monitorFrames = static_cast<int>(m_monitorBlock.size());
++    std::fill(m_monitorBlock.begin(), m_monitorBlock.end(), 0.0f);
++#ifdef HAVE_WDSP
++    NereusTxMonitorBlock(m_channelId, m_monitorBlock.data(), monitorFrames);
++#endif
++    emit sip1OutputReady(m_monitorBlock.data(), monitorFrames);
+ }
+ 
+ // ---------------------------------------------------------------------------
+@@ -4022,9 +4114,338 @@ void TxChannel::setMicPreamp(double linearGain)
      // NaN-aware idempotent guard (matching D.3 pattern for double setters).
      if (!std::isnan(m_micPreampLast) && linearGain == m_micPreampLast) return;
      m_micPreampLast = linearGain;
@@ -1814,7 +1868,7 @@ index 1e0a551d1..b0b047724 100644
  // ---------------------------------------------------------------------------
  // recomputeTxAPanelGain1()
  //
-@@ -4043,6 +4457,26 @@ void TxChannel::setMicPreamp(double linearGain)
+@@ -4043,6 +4464,26 @@ void TxChannel::setMicPreamp(double linearGain)
  // From Thetis console.cs:28805-28817 [v2.10.3.13] — setAudioMicGain.
  // From Thetis wdsp/patchpanel.c:209-216 [v2.10.3.13] — SetTXAPanelGain1.
  // ---------------------------------------------------------------------------
@@ -1841,7 +1895,7 @@ index 1e0a551d1..b0b047724 100644
  void TxChannel::recomputeTxAPanelGain1()
  {
  #ifdef HAVE_WDSP
-@@ -4050,7 +4484,12 @@ void TxChannel::recomputeTxAPanelGain1()
+@@ -4050,7 +4491,12 @@ void TxChannel::recomputeTxAPanelGain1()
          return;
      }
      // R-R3-39: the lane gets the value, not the member.
@@ -1855,7 +1909,7 @@ index 1e0a551d1..b0b047724 100644
          // From Thetis wdsp/patchpanel.c:209-216 [v2.10.3.13]
          if (!txaOpenLive()) return;
          SetTXAPanelGain1(m_channelId, gain);
-@@ -4144,10 +4583,10 @@ float TxChannel::getAlcMeter() const
+@@ -4144,10 +4590,10 @@ float TxChannel::getAlcMeter() const
  //   getCfcMeter()  → GetTXAMeter(ch, TXA_CFC_PK)   TXA.h:58 [v2.10.3.13]
  //   getCompMeter() → GetTXAMeter(ch, TXA_COMP_PK)  TXA.h:61 [v2.10.3.13]
  // ---------------------------------------------------------------------------
@@ -1870,7 +1924,7 @@ index 1e0a551d1..b0b047724 100644
  
  // ---------------------------------------------------------------------------
  // getDexpPeakSignal()  — Phase 3M-3a-iii Task 6
-@@ -4678,24 +5117,33 @@ void TxChannel::setTxEqRunning(bool on)
+@@ -4678,24 +5124,33 @@ void TxChannel::setTxEqRunning(bool on)
  
  void TxChannel::setTxEqGraph10(const std::array<int, 11>& preampPlus10Bands)
  {
@@ -1912,7 +1966,7 @@ index 1e0a551d1..b0b047724 100644
  #endif
  }
  
-@@ -4741,30 +5189,62 @@ void TxChannel::setTxEqProfile(const std::vector<double>& F, const std::vector<d
+@@ -4741,30 +5196,62 @@ void TxChannel::setTxEqProfile(const std::vector<double>& F, const std::vector<d
      m_txEqProfileFLast = F;  // R-R3-49: test read-back only
      m_txEqProfileGLast = G;
      m_txEqProfileQLast = Q;
@@ -1983,7 +2037,7 @@ index 1e0a551d1..b0b047724 100644
  #endif
  }
  
-@@ -4869,21 +5349,23 @@ void TxChannel::setTxLevelerOn(bool on)
+@@ -4869,21 +5356,23 @@ void TxChannel::setTxLevelerOn(bool on)
  
  void TxChannel::setTxLevelerTopDb(double dB)
  {
@@ -2016,7 +2070,7 @@ index 1e0a551d1..b0b047724 100644
  #endif
  }
  
-@@ -4908,21 +5390,23 @@ void TxChannel::setTxLevelerDecayMs(int ms)
+@@ -4908,21 +5397,23 @@ void TxChannel::setTxLevelerDecayMs(int ms)
  
  void TxChannel::setTxAlcMaxGainDb(double dB)
  {
@@ -2049,7 +2103,7 @@ index 1e0a551d1..b0b047724 100644
  #endif
  }
  
-@@ -5075,23 +5559,26 @@ void TxChannel::setTxCfcProfile(const std::vector<double>& F,
+@@ -5075,23 +5566,26 @@ void TxChannel::setTxCfcProfile(const std::vector<double>& F,
  
  void TxChannel::setTxCfcPrecompDb(double dB)
  {
@@ -2085,7 +2139,7 @@ index 1e0a551d1..b0b047724 100644
  #endif
  }
  
-@@ -5156,19 +5643,23 @@ void TxChannel::setTxCpdrOn(bool on)
+@@ -5156,19 +5650,23 @@ void TxChannel::setTxCpdrOn(bool on)
  
  void TxChannel::setTxCpdrGainDb(double dB)
  {
@@ -2116,7 +2170,7 @@ index 1e0a551d1..b0b047724 100644
  #endif
  }
  
-@@ -5592,14 +6083,17 @@ void TxChannel::setTxFilterSizeSamples(int nc)
+@@ -5592,14 +6090,17 @@ void TxChannel::setTxFilterSizeSamples(int nc)
  
  #ifdef NEREUS_BUILD_TESTS
  // R-IOS-13: RxChannel::bandpassMinimumPhaseForTest's read of rxa[] (no
@@ -2136,7 +2190,7 @@ index 1e0a551d1..b0b047724 100644
  #else
      Q_UNUSED(channelId);
      return -1;
-@@ -5612,7 +6106,7 @@ int TxChannel::bandpassMinimumPhaseForTest() const
+@@ -5612,7 +6113,7 @@ int TxChannel::bandpassMinimumPhaseForTest() const
      if (m_channelId < 0 || m_channelId >= MAX_CHANNELS || txa[m_channelId].bp0.p == nullptr) {
          return -1;
      }
@@ -2145,7 +2199,7 @@ index 1e0a551d1..b0b047724 100644
  #else
      return -1;
  #endif
-@@ -6500,6 +6994,126 @@ void TxChannel::setPSFeedbackRate(int rate)
+@@ -6500,6 +7001,126 @@ void TxChannel::setPSFeedbackRate(int rate)
  #endif
  }
  
@@ -2273,7 +2327,7 @@ index 1e0a551d1..b0b047724 100644
  {
      if (samplesPerStream <= 0) {
 diff --git a/src/core/TxChannel.h b/src/core/TxChannel.h
-index 498f02514..f613ebc3c 100644
+index 498f02514..119649229 100644
 --- a/src/core/TxChannel.h
 +++ b/src/core/TxChannel.h
 @@ -397,7 +397,8 @@ warren@wpratt.com
@@ -2286,7 +2340,7 @@ index 498f02514..f613ebc3c 100644
  #include "dsp/ChannelConfig.h"
  #include "dsp/Ps3DisplayAdapter.h"
  #include "dsp/TxChannelState.h"
-@@ -480,6 +481,7 @@ class WdspEngine;  // forward declaration for rebuild()
+@@ -480,9 +481,13 @@ class WdspEngine;  // forward declaration for rebuild()
  // Ported from Thetis wdsp/TXA.c:31-479 [v2.10.3.13] — create_txa() signal
  // flow order determines the Stage enum ordinal values.
  class NEREUS_CORE_EXPORT TxChannel : public QObject {
@@ -2294,7 +2348,13 @@ index 498f02514..f613ebc3c 100644
      Q_OBJECT
  
  public:
-@@ -627,6 +629,13 @@ public:
++    /// The rate of sip1OutputReady's audio: the transmit DSP rate.
++    static constexpr int kTxMonitorSampleRateHz = 96000;
++
+     // ── Stage identity ──────────────────────────────────────────────────────
+     //
+     // Ordinal values MUST match the signal-flow order from create_txa() in
+@@ -627,6 +632,13 @@ public:
  
      int channelId() const noexcept { return m_channelId; }
  
@@ -2308,7 +2368,7 @@ index 498f02514..f613ebc3c 100644
      // WDSP keeps its DEXP (VOX / downward expander) objects in a lookup table
      // with only four slots, separate from the channel table. The TX WDSP
      // channel id (WdspEngine::kTxChannelId, 5) is past its end, so DEXP is
-@@ -818,6 +827,24 @@ public:
+@@ -818,6 +830,24 @@ public:
                       double freqHz   = 0.0,
                       double magnitude = kMaxToneMag);
  
@@ -2333,7 +2393,7 @@ index 498f02514..f613ebc3c 100644
      // ── TX I/Q production loop (3M-1a G.1) ──────────────────────────────────
      //
      // Attach or detach the RadioConnection that receives TX I/Q output from
-@@ -1429,6 +1456,59 @@ public:
+@@ -1429,6 +1459,59 @@ public:
      /// call when invoked (subject to HAVE_WDSP + null-guard).
      void recomputeTxAPanelGain1();
  
@@ -2393,7 +2453,7 @@ index 498f02514..f613ebc3c 100644
      // ── TX meter readouts (3M-1b D.7) ───────────────────────────────────────
  
      /// Sentinel value returned by active meters when the WDSP channel is not
-@@ -1868,6 +1948,10 @@ public:
+@@ -1868,6 +1951,10 @@ public:
      void setTxEqProfile(const std::vector<double>& F, const std::vector<double>& G,
                          const std::vector<double>& Q);
  
@@ -2404,7 +2464,7 @@ index 498f02514..f613ebc3c 100644
      /// TX EQ — filter coefficient count.
      ///
      /// Wraps SetTXAEQNC(channel, nc).  Default 2048 per WDSP create_eqp
-@@ -2496,6 +2580,20 @@ public:
+@@ -2496,6 +2583,20 @@ public:
      /// From Thetis wdsp/calcc.c:1073 [v2.10.3.13].
      void setPSFeedbackRate(int rate);
  
@@ -2425,7 +2485,7 @@ index 498f02514..f613ebc3c 100644
      /// Save the active correction tables to a user-chosen file.  Wraps
      /// PSSaveCorr(channelId, filename).  Used by PsForm Save button and the
      /// PureSignalApplet Save button — see PSForm.cs btnPSSave_Click
-@@ -2801,6 +2899,7 @@ public slots:
+@@ -2801,6 +2902,7 @@ public slots:
      ///   fexchange0 (chid (stream, 0), pcm->in[stream],
      ///               pcm->xmtr[tx].out[0], &error);
      void driveOneTxBlockFromInterleaved(const double* interleavedIn);
@@ -2433,7 +2493,7 @@ index 498f02514..f613ebc3c 100644
  
      // ── DEXP per-block driver (3M-3a-iii Task 20) ────────────────────────────
      //
-@@ -2845,6 +2944,7 @@ public slots:
+@@ -2845,6 +2947,7 @@ public slots:
      /// From Thetis wdsp/cmaster.c:388 [v2.10.3.13] — `xdexp (tx)`.
      /// From Thetis wdsp/dexp.c:266-396 [v2.10.3.13] — xdexp impl.
      void pumpDexp(const double* interleavedIn);
@@ -2441,7 +2501,54 @@ index 498f02514..f613ebc3c 100644
  
      /// R-IOS-13 (2026-09-27): whether DEXP's own timing is running now: the
      /// expander or VOX is on and DEXP is past its low state (attack, open,
-@@ -3022,6 +3122,18 @@ private:
+@@ -2877,10 +2980,13 @@ signals:
+ 
+     // ── MON siphon signal (3M-1b D.5) ────────────────────────────────────────
+     //
+-    /// Emitted on the audio thread inside driveOneTxBlock() after every
+-    /// fexchange2 cycle (and after sendTxIq delivers the block to the radio).
+-    /// Carries the post-SSB-modulator I-channel audio (m_outI) as a raw
+-    /// pointer plus the frame count.
++    /// Emitted on the transmit thread inside driveOneTxBlock() after every
++    /// fexchange0 cycle (and after sendTxIq delivers the block to the radio).
++    /// Carries the operator's audio, mono, as a raw pointer plus the frame
++    /// count: after ALC and before the PureSignal correction, or, in AM and
++    /// FM, ahead of the modulator. It feeds MON, contact recordings and the
++    /// spectrum recorder's transmit audio; what goes on the air is m_out and
++    /// does not depend on it.
+     ///
+     /// **DirectConnection ONLY.** The pointer is only valid during the
+     /// synchronous slot dispatch. Subscribers MUST connect with
+@@ -2888,22 +2994,12 @@ signals:
+     /// be reused on the next driveOneTxBlock() cycle before the queued
+     /// slot runs, leading to silent data corruption.
+     ///
+-    /// Design note (3M-1b): the signal carries m_outI.data() directly —
+-    /// the interleaved-I output of fexchange2, which IS the post-SSB-
+-    /// modulator I-channel. This is the simplest correct tap for MON
+-    /// playback. A dedicated Sip1-stage tap (wdsp/sip.c, TXA stage 25)
+-    /// can be wired in 3M-3 if a different processing point is needed for
+-    /// acoustic monitoring; for 3M-1b the m_outI path is sufficient.
+-    ///
+-    /// Sample rate: the channel's OUTPUT rate, the one it was created
+-    /// with (m_outputBufferSize frames per block), not the TXA dsp-rate:
+-    ///   192 kHz on P2 (256 frames for each 64-frame mic block);
+-    ///   48 kHz on P1 (Hermes / HL2 / Angelia).
+-    /// Subscribers (AudioEngine::txMonitorBlockReady) are responsible for
+-    /// downmix / resample to speaker output rate, and are told the rate
+-    /// beside the connect (AudioEngine::setTxMonitorSampleRate).
+-    ///
+-    /// Plan: 3M-1b D.5 (this commit). Pre-code review §4.3.
++    /// Sample rate: kTxMonitorSampleRateHz on every radio (128 frames for
++    /// each 64-frame mic block), whatever rate the radio takes its I/Q at.
++    /// Subscribers resample to their own rate and are told this one beside
++    /// the connect (AudioEngine::setTxMonitorSampleRate).
++    ///
++    /// Plan: 3M-1b D.5. Pre-code review §4.3.
+     void sip1OutputReady(const float* samples, int frames);
+ 
+     // ── Phase 3M-3a-iii Task 17 — DEXP pushvox bridge signal ─────────────────
+@@ -3022,6 +3118,18 @@ private:
          Ps3FileOperationKind kind) const;
      bool stageRunningNow(Stage s) const;
  
@@ -2460,7 +2567,20 @@ index 498f02514..f613ebc3c 100644
      DspControlThread* m_lane{nullptr};
      // Shared with every queued job: false once the wrapper is retired, so a
      // job still queued never touches it.
-@@ -3444,7 +3556,14 @@ private:
+@@ -3149,10 +3257,8 @@ private:
+     std::atomic<class AmModulationAnalyzer*> m_amModTap{nullptr};  // AM Mod Monitor tap
+     std::atomic<class SsbModulationAnalyzer*> m_ssbModTap{nullptr}; // SSB Mod Monitor tap
+ 
+-    // Float scratch for the post-fexchange0 MON siphon emit — the
+-    // sip1OutputReady signal carries `const float*`, but m_out is double,
+-    // so cache a downcast I-only view here.  Size: m_outputBufferSize floats.
+-    std::vector<float> m_outIFloatScratch;
++    // The monitor audio of the block just sent, for sip1OutputReady.
++    std::vector<float> m_monitorBlock;
+ 
+ #ifdef NEREUS_BUILD_TESTS
+     // Mutable test caches — populated lazily by inIForTest/inQForTest so
+@@ -3444,7 +3550,14 @@ private:
      // From Thetis console.cs:28805-28817 [v2.10.3.13] — setAudioMicGain:
      //   Audio.MicPreamp = 0.0  (mute=true)
      //   Audio.MicPreamp = Math.Pow(10.0, gain_db / 20.0)  (mute=false)
@@ -2475,7 +2595,7 @@ index 498f02514..f613ebc3c 100644
  
      // ── TX fixed-gain last-set value (issue #167 Phase 1 Agent 1C) ───────────
      //
-@@ -3569,6 +3688,40 @@ private:
+@@ -3569,6 +3682,40 @@ private:
      // CPDR carry (mirrors WDSP-wired setTxCpdrOn/GainDb)
      bool    m_cpdrOn       {false};
      double  m_cpdrLevelDb  {0.0};
@@ -9120,7 +9240,7 @@ index a3ec33230..5602d292d 100644
      QPushButton*    m_resetEqBtn       = nullptr;
      QPushButton*    m_ogGuideLink      = nullptr;
 diff --git a/src/gui/applets/TxEqDialog.cpp b/src/gui/applets/TxEqDialog.cpp
-index f9e9c2bec..b1c03b9e1 100644
+index f9e9c2bec..adb254512 100644
 --- a/src/gui/applets/TxEqDialog.cpp
 +++ b/src/gui/applets/TxEqDialog.cpp
 @@ -3,19 +3,19 @@
@@ -9147,7 +9267,7 @@ index f9e9c2bec..b1c03b9e1 100644
  // gain mirror.  We keep that semantics verbatim and ALSO add a
  // lightweight gain-spinbox mirror under each gain slider so users
  // can type exact dB values (NereusSDR-spin, common Qt6 idiom).
-@@ -36,29 +36,35 @@
+@@ -36,29 +36,38 @@
  //     radParaEQ_5/10/18 at eqform.cs:241-275 + 402-600 [v2.10.3.13])
  //
  // Out-of-scope permanently (handled elsewhere):
@@ -9161,6 +9281,9 @@ index f9e9c2bec..b1c03b9e1 100644
  //
  // =================================================================
  // Modification history (NereusSDR):
++//   2026-12-27 - The RX equalizer names the slice by letter.
++//                 J.J. Boyd (KG4VCF),
++//                 AI-assisted via Anthropic Claude Code.
 +//   2026-12-12 — Observe the hosting station's transmit holder for TX
 +//                 Audio Check. J.J. Boyd (KG4VCF) with OpenAI Codex.
 +//   2026-12-12 — Retain TX edits when a floating panel returns or closes.
@@ -9189,7 +9312,7 @@ index f9e9c2bec..b1c03b9e1 100644
  //                 parametric panel toggle added by J.J. Boyd (KG4VCF),
  //                 with AI-assisted transformation via Anthropic Claude
  //                 Code.  Profile combo + Save / Save As / Delete
-@@ -74,9 +80,9 @@
+@@ -74,9 +83,9 @@
  //                 the entry below.)
  //                 Legacy band-column sliders / spinboxes / headers now
  //                 pick up Style::sliderVStyle() + kSpinBoxStyle +
@@ -9201,7 +9324,7 @@ index f9e9c2bec..b1c03b9e1 100644
  //                 dialog-level QSS block in the constructor so the
  //                 parametric panel's default Qt6 widgets (spinboxes,
  //                 combos, radios, checkboxes, group-boxes, labels,
-@@ -164,9 +170,11 @@
+@@ -164,9 +173,11 @@
  //============================================================================================//
  
  #include "TxEqDialog.h"
@@ -9213,7 +9336,7 @@ index f9e9c2bec..b1c03b9e1 100644
  #include "core/ParaEqCurve.h"
  #include "core/ParaEqEnvelope.h"
  #include "core/MicProfileManager.h"
-@@ -175,8 +183,14 @@
+@@ -175,8 +186,14 @@
  #include "gui/widgets/ParametricEqWidget.h"
  #include "gui/widgets/EqEditHistory.h"
  #include "models/RadioModel.h"
@@ -9228,7 +9351,7 @@ index f9e9c2bec..b1c03b9e1 100644
  #include <QApplication>
  #include <QAbstractSpinBox>
  #include <QDataStream>
-@@ -186,6 +200,7 @@
+@@ -186,6 +203,7 @@
  #include <QScreen>
  #include <QScrollArea>
  #include <QScopedValueRollback>
@@ -9236,7 +9359,7 @@ index f9e9c2bec..b1c03b9e1 100644
  #include <QTimer>
  #include <QButtonGroup>
  #include <QCheckBox>
-@@ -228,7 +243,7 @@ constexpr const char* kBandIndexProp = "txEqBandIndex";
+@@ -228,7 +246,7 @@ constexpr const char* kBandIndexProp = "txEqBandIndex";
  bool    s_settingsPermitted = true;
  QString s_settingsReason;
  
@@ -9245,7 +9368,7 @@ index f9e9c2bec..b1c03b9e1 100644
  // eqform.cs:928-967 [v2.10.3.13] (ucParametricEq1 widget property
  // block in the InitializeComponent generated code).
  constexpr double kParaDefaultDbMin       = -24.0;          // cs:944
-@@ -242,7 +257,16 @@ constexpr double kParaDefaultMinPointSpacingHz = 5.0;      // cs:950
+@@ -242,7 +260,16 @@ constexpr double kParaDefaultMinPointSpacingHz = 5.0;      // cs:950
  constexpr int    kParaDefaultBandShadeAlpha = 70;          // cs:938
  constexpr int    kParaDefaultAxisTickLength = 6;           // cs:936
  
@@ -9263,7 +9386,7 @@ index f9e9c2bec..b1c03b9e1 100644
  // eqform.cs:540-600 [v2.10.3.13] (udParaEQ_low / udParaEQ_high) and
  // cs:493-526 (radParaEQ_5/10/18 default 10).
  constexpr int    kParaLowMinHz           =      0;         // cs:559
-@@ -253,35 +277,66 @@ constexpr int    kParaHighMaxHz          =  20000;         // cs:581
+@@ -253,35 +280,66 @@ constexpr int    kParaHighMaxHz          =  20000;         // cs:581
  constexpr int    kParaHighDefaultHz      =  16000;         // cs:595
  
  // 1 kHz minimum spread between Low and High.
@@ -9323,7 +9446,7 @@ index f9e9c2bec..b1c03b9e1 100644
 +        connect(rx, &SliceModel::readOnlyListenerChanged, this, refresh);
 +        if (m_receivers.watchAccess) { m_receivers.watchAccess(this, refresh); }
 +    }
-+    setWindowTitle(rx ? tr("RX Equalizer · Slice %1").arg(rx->sliceIndex() + 1) : tr("TX Equalizer"));
++    setWindowTitle(rx ? tr("RX Equalizer · Slice %1").arg(rx->sliceLetter()) : tr("TX Equalizer"));
      setObjectName(QStringLiteral("TxEqDialog"));
      // Modeless: don't block other interaction.
      setModal(false);
@@ -9339,7 +9462,7 @@ index f9e9c2bec..b1c03b9e1 100644
      // combos, radios, checkboxes, group-boxes, labels) render with the
      // system default theme inside an otherwise-dark dialog, producing the
      // dark-on-dark "invisible boxes" reported during the 3M-3a-ii
-@@ -307,6 +362,7 @@ TxEqDialog::TxEqDialog(RadioModel* radio, QWidget* parent)
+@@ -307,6 +365,7 @@ TxEqDialog::TxEqDialog(RadioModel* radio, QWidget* parent)
      syncFromModel();
      updateEditRowFromSelection();
      rebaseEditHistory();
@@ -9347,7 +9470,7 @@ index f9e9c2bec..b1c03b9e1 100644
      applySettingsPermitted();  // R-R3-49 (parity Task 4)
  
      // Workspace preview: the scoped stylesheet pass runs each time the
-@@ -314,8 +370,239 @@ TxEqDialog::TxEqDialog(RadioModel* radio, QWidget* parent)
+@@ -314,8 +373,239 @@ TxEqDialog::TxEqDialog(RadioModel* radio, QWidget* parent)
      WorkspacePreview::themeOnShow(this);
  }
  
@@ -9365,7 +9488,7 @@ index f9e9c2bec..b1c03b9e1 100644
 +    m_receiveOverride->setChecked(key == own);
 +    m_receiveBypass->setChecked(store.value(own + QStringLiteral("/Bypass")).toString() == QStringLiteral("True"));
 +    m_receiveLate->setChecked(store.value(key + QStringLiteral("/Late")).toString() == QStringLiteral("True"));
-+    setWindowTitle(tr("RX Equalizer · Slice %1 · %2").arg(id + 1)
++    setWindowTitle(tr("RX Equalizer · Slice %1 · %2").arg(m_receiveSlice->sliceLetter())
 +        .arg(key == own ? tr("Override") : tr("Shared default")));
 +    if (!force && key == m_receiveKey && data == m_receiveData) { return; }
 +    if (m_updatingFromModel) {
@@ -9587,7 +9710,7 @@ index f9e9c2bec..b1c03b9e1 100644
      // Finish focused numeric edits while selection/history members are alive;
      // QDialog's base destructor otherwise hides after those members are gone.
      hide();
-@@ -323,16 +610,23 @@ TxEqDialog::~TxEqDialog()
+@@ -323,16 +613,23 @@ TxEqDialog::~TxEqDialog()
  
  TxEqDialog* TxEqDialog::instance(RadioModel* radio, QWidget* parent)
  {
@@ -9618,7 +9741,7 @@ index f9e9c2bec..b1c03b9e1 100644
  
  void TxEqDialog::buildUi()
  {
-@@ -348,9 +642,9 @@ void TxEqDialog::buildUi()
+@@ -348,9 +645,9 @@ void TxEqDialog::buildUi()
      QHBoxLayout* modeRow = new QHBoxLayout;
      m_modeSelector = new QButtonGroup(this);
      m_modeSelector->setObjectName(QStringLiteral("TxEqModeSelector"));
@@ -9630,7 +9753,7 @@ index f9e9c2bec..b1c03b9e1 100644
          button->setCheckable(true); button->setAutoDefault(false);
          button->setAccessibleName(i == 0 ? tr("Graphic EQ mode") : tr("Parametric EQ mode"));
          m_modeSelector->addButton(button, i); button->setChecked(i == (legacy ? 0 : 1));
-@@ -364,12 +658,58 @@ void TxEqDialog::buildUi()
+@@ -364,12 +661,58 @@ void TxEqDialog::buildUi()
      m_redoBtn->setToolTip(tr("Redo EQ edit (Ctrl+Shift+Z / Command+Shift+Z)"));
      modeRow->addWidget(m_undoBtn); modeRow->addWidget(m_redoBtn);
      outer->addLayout(modeRow);
@@ -9691,7 +9814,7 @@ index f9e9c2bec..b1c03b9e1 100644
      advancedToggle->setObjectName(QStringLiteral("TxEqAdvancedToggle"));
      advancedToggle->setCheckable(true); advancedToggle->setAutoDefault(false);
      advancedToggle->setSizePolicy(QSizePolicy::Maximum, QSizePolicy::Fixed);
-@@ -390,10 +730,10 @@ void TxEqDialog::buildUi()
+@@ -390,10 +733,10 @@ void TxEqDialog::buildUi()
      connect(advancedToggle, &QPushButton::toggled, this, [this, advancedToggle](bool on) {
          refreshAdvancedHeight();
          m_advancedScroll->setVisible(on);
@@ -9704,7 +9827,7 @@ index f9e9c2bec..b1c03b9e1 100644
      QHBoxLayout* topRow = new QHBoxLayout;
      topRow->setSpacing(10);
  
-@@ -429,12 +769,15 @@ void TxEqDialog::buildUi()
+@@ -429,12 +772,15 @@ void TxEqDialog::buildUi()
          m_ctfmodeCombo = new QComboBox(this);
          m_ctfmodeCombo->setObjectName(QStringLiteral("TxEqCtfmodeCombo"));
          // Items match WDSP eq.c create_eqp() ctfmode parameter.
@@ -9725,7 +9848,7 @@ index f9e9c2bec..b1c03b9e1 100644
          topRow->addWidget(m_ctfmodeCombo);
      }
  
-@@ -456,6 +799,11 @@ void TxEqDialog::buildUi()
+@@ -456,6 +802,11 @@ void TxEqDialog::buildUi()
      }
  
      topRow->addStretch(1);
@@ -9737,7 +9860,7 @@ index f9e9c2bec..b1c03b9e1 100644
      advancedLayout->addLayout(topRow);
  
      QFrame* sep = new QFrame(this);
-@@ -463,7 +811,7 @@ void TxEqDialog::buildUi()
+@@ -463,7 +814,7 @@ void TxEqDialog::buildUi()
      sep->setFrameShadow(QFrame::Sunken);
      outer->addWidget(sep);
  
@@ -9746,7 +9869,7 @@ index f9e9c2bec..b1c03b9e1 100644
      // toggles which one is visible.
      m_panelStack = new QStackedWidget(this);
      m_panelStack->setObjectName(QStringLiteral("TxEqPanelStack"));
-@@ -479,26 +827,59 @@ void TxEqDialog::buildUi()
+@@ -479,26 +830,59 @@ void TxEqDialog::buildUi()
      advancedLayout->addWidget(paraAdvanced);
      paraAdvanced->setVisible(!legacy);
      refreshAdvancedHeight();
@@ -9811,7 +9934,7 @@ index f9e9c2bec..b1c03b9e1 100644
  // Style::kSpinBoxStyle to both spinboxes, and a kTextPrimary colour
  // override to the header label.  Without this, the band columns
  // rendered with the system default theme inside an otherwise-dark
-@@ -522,7 +903,7 @@ QWidget* buildBandColumn(const QString& headerLabel,
+@@ -522,7 +906,7 @@ QWidget* buildBandColumn(const QString& headerLabel,
      QFont f = hdr->font();
      f.setBold(true);
      hdr->setFont(f);
@@ -9820,7 +9943,7 @@ index f9e9c2bec..b1c03b9e1 100644
      // against the dark dialog background.
      hdr->setStyleSheet(QStringLiteral("color: %1;")
                            .arg(NereusSDR::Style::kTextPrimary));
-@@ -535,7 +916,7 @@ QWidget* buildBandColumn(const QString& headerLabel,
+@@ -535,7 +919,7 @@ QWidget* buildBandColumn(const QString& headerLabel,
      s->setPageStep(3);              // matches LargeChange = 3
      s->setFixedHeight(180);
      s->setProperty(kBandIndexProp, bandIndex);
@@ -9829,7 +9952,7 @@ index f9e9c2bec..b1c03b9e1 100644
      s->setStyleSheet(NereusSDR::Style::sliderVStyle() + QStringLiteral("QSlider::handle:vertical { height: 4px; border-radius: 1px; margin: 0 -6px; }"));
      v->addWidget(s, 1, Qt::AlignHCenter);
      *outSlider = s;
-@@ -545,7 +926,7 @@ QWidget* buildBandColumn(const QString& headerLabel,
+@@ -545,7 +929,7 @@ QWidget* buildBandColumn(const QString& headerLabel,
      db->setSuffix(QString());
      db->setFixedWidth(62);
      db->setProperty(kBandIndexProp, bandIndex);
@@ -9838,7 +9961,7 @@ index f9e9c2bec..b1c03b9e1 100644
      db->setStyleSheet(NereusSDR::Style::kSpinBoxStyle);
      v->addWidget(db);
      auto* dbUnit = new QLabel(QObject::tr("dB"), col); dbUnit->setAlignment(Qt::AlignHCenter); v->addWidget(dbUnit);
-@@ -557,7 +938,7 @@ QWidget* buildBandColumn(const QString& headerLabel,
+@@ -557,7 +941,7 @@ QWidget* buildBandColumn(const QString& headerLabel,
                       TransmitModel::kTxEqFreqHzMax);
          hz->setSuffix(QString());
          hz->setProperty(kBandIndexProp, bandIndex);
@@ -9847,7 +9970,7 @@ index f9e9c2bec..b1c03b9e1 100644
          hz->setStyleSheet(NereusSDR::Style::kSpinBoxStyle);
          hz->ensurePolished();
          // Keep the arrows: Qt 6.12 collapses the padded NoButtons editor
-@@ -599,7 +980,7 @@ QWidget* TxEqDialog::buildLegacyPanel()
+@@ -599,7 +983,7 @@ QWidget* TxEqDialog::buildLegacyPanel()
      legacy->setSpacing(6);
  
      // ── Band columns row (preamp + 10 bands + dB scale label) ───────
@@ -9856,7 +9979,7 @@ index f9e9c2bec..b1c03b9e1 100644
      bandGroup->setMaximumHeight(380);
      QHBoxLayout* bandRow = new QHBoxLayout(bandGroup);
      bandRow->setContentsMargins(8, 14, 8, 8);
-@@ -620,7 +1001,7 @@ QWidget* TxEqDialog::buildLegacyPanel()
+@@ -620,7 +1004,7 @@ QWidget* TxEqDialog::buildLegacyPanel()
          m_preampSlider->setObjectName(QStringLiteral("TxEqPreampSlider"));
          m_preampSpin->setObjectName(QStringLiteral("TxEqPreampSpin"));
          m_preampSlider->setToolTip(
@@ -9865,7 +9988,7 @@ index f9e9c2bec..b1c03b9e1 100644
                 "boosts/cuts.  Range -12 to +15 dB."));
          m_preampSpin->setToolTip(m_preampSlider->toolTip());
          bandRow->addWidget(col);
-@@ -648,7 +1029,7 @@ QWidget* TxEqDialog::buildLegacyPanel()
+@@ -648,7 +1032,7 @@ QWidget* TxEqDialog::buildLegacyPanel()
          bandRow->addWidget(col);
      }
  
@@ -9874,7 +9997,7 @@ index f9e9c2bec..b1c03b9e1 100644
      // lblTXEQ0dB / lblTXEQminus12db markers (eqform.cs:1358-1397).
      {
          QWidget* scaleCol = new QWidget(bandGroup);
-@@ -661,7 +1042,7 @@ QWidget* TxEqDialog::buildLegacyPanel()
+@@ -661,7 +1045,7 @@ QWidget* TxEqDialog::buildLegacyPanel()
          top->setAlignment(Qt::AlignLeft | Qt::AlignTop);
          mid->setAlignment(Qt::AlignLeft | Qt::AlignVCenter);
          bot->setAlignment(Qt::AlignLeft | Qt::AlignBottom);
@@ -9883,7 +10006,7 @@ index f9e9c2bec..b1c03b9e1 100644
          // labels read against the dark dialog background.
          const QString scaleStyle = QStringLiteral("color: %1;")
                                         .arg(NereusSDR::Style::kTextPrimary);
-@@ -693,14 +1074,14 @@ QWidget* TxEqDialog::buildLegacyPanel()
+@@ -693,14 +1077,14 @@ QWidget* TxEqDialog::buildLegacyPanel()
      return root;
  }
  
@@ -9901,7 +10024,7 @@ index f9e9c2bec..b1c03b9e1 100644
  
  QWidget* TxEqDialog::buildParametricPanel()
  {
-@@ -712,13 +1093,13 @@ QWidget* TxEqDialog::buildParametricPanel()
+@@ -712,13 +1096,13 @@ QWidget* TxEqDialog::buildParametricPanel()
      col->setSpacing(6);
  
      QHBoxLayout* editRow = nullptr;
@@ -9917,7 +10040,7 @@ index f9e9c2bec..b1c03b9e1 100644
          row->addSpacing(6);
          row->addWidget(new QLabel(tr("Frequency"), panel));
          m_paraFreqSpin = new QSpinBox(panel);
-@@ -730,7 +1111,7 @@ QWidget* TxEqDialog::buildParametricPanel()
+@@ -730,7 +1114,7 @@ QWidget* TxEqDialog::buildParametricPanel()
              "Center frequency of the selected band in Hz."));
          row->addWidget(m_paraFreqSpin);
  
@@ -9926,7 +10049,7 @@ index f9e9c2bec..b1c03b9e1 100644
          row->addSpacing(6);
          row->addWidget(new QLabel(tr("Gain"), panel));
          m_paraGainSpin = new QDoubleSpinBox(panel);
-@@ -743,7 +1124,7 @@ QWidget* TxEqDialog::buildParametricPanel()
+@@ -743,7 +1127,7 @@ QWidget* TxEqDialog::buildParametricPanel()
              "Gain of the selected band in dB.  Range -24 to +24 dB."));
          row->addWidget(m_paraGainSpin);
  
@@ -9935,7 +10058,7 @@ index f9e9c2bec..b1c03b9e1 100644
          row->addSpacing(6);
          row->addWidget(new QLabel(tr("Width (Q)"), panel));
          m_paraQSpin = new QDoubleSpinBox(panel);
-@@ -756,7 +1137,7 @@ QWidget* TxEqDialog::buildParametricPanel()
+@@ -756,7 +1140,7 @@ QWidget* TxEqDialog::buildParametricPanel()
              "Range 0.2 (very wide) to 20 (very narrow)."));
          row->addWidget(m_paraQSpin);
  
@@ -9944,7 +10067,7 @@ index f9e9c2bec..b1c03b9e1 100644
          row->addSpacing(6);
          row->addWidget(new QLabel(tr("Preamp"), panel));
          m_paraPreampSpin = new QDoubleSpinBox(panel);
-@@ -771,7 +1152,7 @@ QWidget* TxEqDialog::buildParametricPanel()
+@@ -771,7 +1155,7 @@ QWidget* TxEqDialog::buildParametricPanel()
  
          row->addStretch(1);
  
@@ -9953,7 +10076,7 @@ index f9e9c2bec..b1c03b9e1 100644
          m_paraResetBtn = new QPushButton(tr("Reset"), panel);
          m_paraResetBtn->setObjectName(QStringLiteral("TxEqParaResetBtn"));
          m_paraResetBtn->setToolTip(tr(
-@@ -781,14 +1162,14 @@ QWidget* TxEqDialog::buildParametricPanel()
+@@ -781,14 +1165,14 @@ QWidget* TxEqDialog::buildParametricPanel()
          editRow = row;
      }
  
@@ -9970,7 +10093,7 @@ index f9e9c2bec..b1c03b9e1 100644
      // eqform.cs:928-967 [v2.10.3.13].
      m_parametricWidget->setDbMin(kParaDefaultDbMin);
      m_parametricWidget->setDbMax(kParaDefaultDbMax);
-@@ -812,7 +1193,7 @@ QWidget* TxEqDialog::buildParametricPanel()
+@@ -812,7 +1196,7 @@ QWidget* TxEqDialog::buildParametricPanel()
      m_parametricWidget->setEditorPresentationEnabled(true);
      mainRow->addWidget(m_parametricWidget, 1);
  
@@ -9979,7 +10102,7 @@ index f9e9c2bec..b1c03b9e1 100644
      //   Log scale + Use Q Factors + Live Update + warning icon
      //   + Low / High freq spinboxes
      //   + 5/10/18 band radios
-@@ -821,14 +1202,14 @@ QWidget* TxEqDialog::buildParametricPanel()
+@@ -821,14 +1205,14 @@ QWidget* TxEqDialog::buildParametricPanel()
      QVBoxLayout* rightCol = new QVBoxLayout(paraAdvanced);
      rightCol->setSpacing(6);
  
@@ -9996,7 +10119,7 @@ index f9e9c2bec..b1c03b9e1 100644
      m_paraUseQFactorsChk = new QCheckBox(tr("Use Q Factors"), panel);
      m_paraUseQFactorsChk->setObjectName(QStringLiteral("TxEqParaUseQFactorsChk"));
      m_paraUseQFactorsChk->setChecked(true);
-@@ -837,7 +1218,7 @@ QWidget* TxEqDialog::buildParametricPanel()
+@@ -837,7 +1221,7 @@ QWidget* TxEqDialog::buildParametricPanel()
          "the Q columns are ignored and the curve degenerates to flat-band."));
  
  
@@ -10005,7 +10128,7 @@ index f9e9c2bec..b1c03b9e1 100644
      {
          QHBoxLayout* liveRow = new QHBoxLayout;
          liveRow->setSpacing(4);
-@@ -851,7 +1232,7 @@ QWidget* TxEqDialog::buildParametricPanel()
+@@ -851,7 +1235,7 @@ QWidget* TxEqDialog::buildParametricPanel()
              "When off, the WDSP profile is updated only on mouse-release."));
          liveRow->addWidget(m_paraLiveUpdateChk);
  
@@ -10014,7 +10137,7 @@ index f9e9c2bec..b1c03b9e1 100644
          // = false until live mode is engaged).  Use the system warning
          // icon as a stand-in for Thetis's bundled bitmap.
          QLabel* warnIcon = new QLabel(panel);
-@@ -869,50 +1250,7 @@ QWidget* TxEqDialog::buildParametricPanel()
+@@ -869,50 +1253,7 @@ QWidget* TxEqDialog::buildParametricPanel()
  
      rightCol->addSpacing(6);
  
@@ -10066,7 +10189,7 @@ index f9e9c2bec..b1c03b9e1 100644
      // (panelTS1 wraps the three radios; default 10-band).
      {
          QGroupBox* grp = new QGroupBox(tr("Bands"), panel);
-@@ -997,8 +1335,170 @@ QWidget* TxEqDialog::buildParametricPanel()
+@@ -997,8 +1338,170 @@ QWidget* TxEqDialog::buildParametricPanel()
      m_widthSlider->setAccessibleName(tr("Selected band width Q"));
      m_widthSlider->setStyleSheet(Style::sliderHStyle());
      widthRow->addWidget(m_widthSlider, 1); widthRow->addWidget(new QLabel(tr("Narrower"), panel));
@@ -10238,7 +10361,7 @@ index f9e9c2bec..b1c03b9e1 100644
      limitation->setObjectName(QStringLiteral("TxEqWidthLimitation")); limitation->setWordWrap(true);
      details->addWidget(limitation); m_paraQSpin->setToolTip(limitation->text()); m_widthSlider->setToolTip(limitation->text());
      m_countNotice = new QWidget(panel); auto* noticeRow = new QHBoxLayout(m_countNotice);
-@@ -1015,13 +1515,13 @@ QWidget* TxEqDialog::buildParametricPanel()
+@@ -1015,13 +1518,13 @@ QWidget* TxEqDialog::buildParametricPanel()
      return root;
  }
  
@@ -10255,7 +10378,7 @@ index f9e9c2bec..b1c03b9e1 100644
      connect(m_modeSelector, &QButtonGroup::idClicked, this, [this](int id) { onLegacyToggled(id == 0); });
      connect(m_undoBtn, &QPushButton::clicked, this, &TxEqDialog::undoEdit);
      connect(m_redoBtn, &QPushButton::clicked, this, &TxEqDialog::redoEdit);
-@@ -1048,11 +1548,11 @@ void TxEqDialog::wireSignals()
+@@ -1048,11 +1551,11 @@ void TxEqDialog::wireSignals()
      connect(m_parametricWidget, &ParametricEqWidget::editStarted, this, [this] { beginEdit(); m_gestureActive = true; });
      connect(m_parametricWidget, &ParametricEqWidget::editFinished, this, [this] { m_gestureActive = false; finishEdit(); });
  
@@ -10269,7 +10392,7 @@ index f9e9c2bec..b1c03b9e1 100644
      connect(m_preampSlider, &QSlider::valueChanged,
              this, &TxEqDialog::onPreampChanged);
      connect(m_preampSpin, qOverload<int>(&QSpinBox::valueChanged),
-@@ -1076,7 +1576,7 @@ void TxEqDialog::wireSignals()
+@@ -1076,7 +1579,7 @@ void TxEqDialog::wireSignals()
      connect(m_wintypeCombo, qOverload<int>(&QComboBox::currentIndexChanged),
              this, &TxEqDialog::onWintypeChanged);
  
@@ -10278,7 +10401,7 @@ index f9e9c2bec..b1c03b9e1 100644
      if (m_parametricWidget) {
          connect(m_parametricWidget, &ParametricEqWidget::pointsChanged,
                  this, &TxEqDialog::onParametricPointsChanged);
-@@ -1098,6 +1598,36 @@ void TxEqDialog::wireSignals()
+@@ -1098,6 +1601,36 @@ void TxEqDialog::wireSignals()
              this, &TxEqDialog::onParametricLowFreqChanged);
      connect(m_paraHighSpin, qOverload<double>(&QDoubleSpinBox::valueChanged),
              this, &TxEqDialog::onParametricHighFreqChanged);
@@ -10315,7 +10438,7 @@ index f9e9c2bec..b1c03b9e1 100644
      connect(m_paraLogScaleChk, &QCheckBox::toggled,
              this, &TxEqDialog::onParametricLogScaleToggled);
      connect(m_paraUseQFactorsChk, &QCheckBox::toggled,
-@@ -1113,11 +1643,11 @@ void TxEqDialog::wireSignals()
+@@ -1113,11 +1646,11 @@ void TxEqDialog::wireSignals()
      connect(m_paraPreampSpin, qOverload<double>(&QDoubleSpinBox::valueChanged),
              this, &TxEqDialog::onParametricPreampSpinChanged);
  
@@ -10329,7 +10452,7 @@ index f9e9c2bec..b1c03b9e1 100644
  
      connect(&tx, &TransmitModel::txEqEnabledChanged,
              this, &TxEqDialog::syncFromModel);
-@@ -1142,7 +1672,7 @@ void TxEqDialog::wireSignals()
+@@ -1142,7 +1675,7 @@ void TxEqDialog::wireSignals()
      // overwrites the just-loaded curve.
      connect(&tx, &TransmitModel::txEqParaEqDataChanged,
              this, &TxEqDialog::syncParametricFromModel);
@@ -10338,7 +10461,7 @@ index f9e9c2bec..b1c03b9e1 100644
          // Activation is authoritative even if every scalar/blob setter is
          // idempotent: cancel unsaved runtime edits and seed from saved data.
          connect(profiles, &MicProfileManager::activeProfileChanged, this, [this] { syncFromModel(); });
-@@ -1153,15 +1683,15 @@ void TxEqDialog::wireSignals()
+@@ -1153,15 +1686,15 @@ void TxEqDialog::wireSignals()
              this, &TxEqDialog::syncLegacyFromModel);
  }
  
@@ -10358,7 +10481,7 @@ index f9e9c2bec..b1c03b9e1 100644
  }
  
  void TxEqDialog::onPreampChanged(int dB)
-@@ -1228,17 +1758,17 @@ void TxEqDialog::onWintypeChanged(int /*wintype*/)
+@@ -1228,17 +1761,17 @@ void TxEqDialog::onWintypeChanged(int /*wintype*/)
      changed();
  }
  
@@ -10380,7 +10503,7 @@ index f9e9c2bec..b1c03b9e1 100644
  // ─────────────────────────────────────────────────────────────────────
  
  void TxEqDialog::onLegacyToggled(bool legacy)
-@@ -1252,16 +1782,25 @@ void TxEqDialog::onLegacyToggled(bool legacy)
+@@ -1252,16 +1785,25 @@ void TxEqDialog::onLegacyToggled(bool legacy)
      refreshHistoryButtons();
      if (auto* advanced = findChild<QWidget*>(QStringLiteral("TxEqParaAdvancedControls"))) { advanced->setVisible(!legacy); }
      refreshAdvancedHeight();
@@ -10408,7 +10531,7 @@ index f9e9c2bec..b1c03b9e1 100644
      if (legacy != usingLegacyEq()) {
          const QScopedValueRollback<bool> guard(m_updatingFromModel, true);
          m_parametricWidget->cancelEditGesture();
-@@ -1298,20 +1837,31 @@ void TxEqDialog::applySettingsPermitted()
+@@ -1298,20 +1840,31 @@ void TxEqDialog::applySettingsPermitted()
      // A local window's dialog is never closed: the gate is a remote
      // window's (its model does not own local DSP).
      const bool local = m_radio && m_radio->ownsLocalDsp();
@@ -10445,7 +10568,7 @@ index f9e9c2bec..b1c03b9e1 100644
  
  void TxEqDialog::onParametricPointsChanged(bool isDragging)
  {
-@@ -1369,7 +1919,7 @@ void TxEqDialog::refreshAdvancedHeight()
+@@ -1369,7 +1922,7 @@ void TxEqDialog::refreshAdvancedHeight()
      m_advancedControls->layout()->invalidate();
      // Compact in Graphic mode; scroll the larger Parametric section without
      // moving the header disclosure or taking all of the graph's height.
@@ -10454,7 +10577,7 @@ index f9e9c2bec..b1c03b9e1 100644
  }
  
  void TxEqDialog::onParametricBandCountChanged()
-@@ -1381,7 +1931,7 @@ void TxEqDialog::onParametricBandCountChanged()
+@@ -1381,7 +1934,7 @@ void TxEqDialog::onParametricBandCountChanged()
          QSignalBlocker blocker(m_bandCountGroup);
          m_bandCountGroup->button(m_parametricWidget->bandCount())->setChecked(true);
      }
@@ -10463,7 +10586,7 @@ index f9e9c2bec..b1c03b9e1 100644
                             .arg(m_parametricWidget->bandCount()).arg(count));
      m_applyCountBtn->setText(tr("Apply %1 bands").arg(count));
      m_countNotice->show();
-@@ -1390,7 +1940,7 @@ void TxEqDialog::onParametricBandCountChanged()
+@@ -1390,7 +1943,7 @@ void TxEqDialog::onParametricBandCountChanged()
  void TxEqDialog::onParametricLowFreqChanged(double hz)
  {
      if (!m_parametricWidget || !m_paraHighSpin) { return; }
@@ -10472,7 +10595,7 @@ index f9e9c2bec..b1c03b9e1 100644
      // kMinFreqSpreadHz below High.
      const double hi = m_parametricWidget->frequencyMaxHz();
      if (hz + kMinFreqSpreadHz > hi) {
-@@ -1417,6 +1967,246 @@ void TxEqDialog::onParametricHighFreqChanged(double hz)
+@@ -1417,6 +1970,246 @@ void TxEqDialog::onParametricHighFreqChanged(double hz)
      changed();
  }
  
@@ -10719,7 +10842,7 @@ index f9e9c2bec..b1c03b9e1 100644
  void TxEqDialog::onParametricLogScaleToggled(bool on)
  {
      if (!m_parametricWidget) { return; }
-@@ -1477,9 +2267,9 @@ void TxEqDialog::onParametricPreampSpinChanged(double db)
+@@ -1477,9 +2270,9 @@ void TxEqDialog::onParametricPreampSpinChanged(double db)
      changed();
  }
  
@@ -10731,7 +10854,7 @@ index f9e9c2bec..b1c03b9e1 100644
  
  void TxEqDialog::updateEditRowFromSelection()
  {
-@@ -1508,7 +2298,7 @@ void TxEqDialog::updateEditRowFromSelection()
+@@ -1508,7 +2301,7 @@ void TxEqDialog::updateEditRowFromSelection()
      const auto point = m_parametricWidget->points()[idx];
      f = point.frequencyHz; g = point.gainDb; q = point.q;
  
@@ -10740,7 +10863,7 @@ index f9e9c2bec..b1c03b9e1 100644
      { QSignalBlocker b(m_widthSlider); m_widthSlider->setValue(qRound(1000 * std::log(q / .2) / std::log(100.0))); }
      m_ignoreUpdates = true;
      if (m_paraFreqSpin) {
-@@ -1534,14 +2324,14 @@ void TxEqDialog::pushParametricToModel()
+@@ -1534,14 +2327,14 @@ void TxEqDialog::pushParametricToModel()
  {
      if (!m_radio || !m_parametricWidget || m_updatingFromModel) { return; }
      m_updatingFromModel = true;
@@ -10757,7 +10880,7 @@ index f9e9c2bec..b1c03b9e1 100644
      tx.setTxEqParaEqData(
          ParaEqEnvelope::encode(m_parametricWidget->saveToJson()));
  
-@@ -1565,7 +2355,7 @@ void TxEqDialog::syncParametricFromModel()
+@@ -1565,7 +2358,7 @@ void TxEqDialog::syncParametricFromModel()
  {
      if (!m_radio || !m_parametricWidget || m_updatingFromModel) { return; }
      m_parametricWidget->cancelEditGesture();
@@ -10766,7 +10889,7 @@ index f9e9c2bec..b1c03b9e1 100644
  
      // R-IOS-13 / R-R3-49: the TX panel loads the model's value as Thetis's
      // does, through the Core's own reader, so the panel and the Core's
-@@ -1642,17 +2432,18 @@ void TxEqDialog::syncParametricControlsFromWidget()
+@@ -1642,17 +2435,18 @@ void TxEqDialog::syncParametricControlsFromWidget()
          m_paraUseQFactorsChk->setChecked(m_parametricWidget->parametricEq());
      }
      rebuildBandSelectors();
@@ -10789,7 +10912,7 @@ index f9e9c2bec..b1c03b9e1 100644
  
      m_updatingFromModel = true;
  
-@@ -1703,12 +2494,13 @@ void TxEqDialog::syncFromModel()
+@@ -1703,12 +2497,13 @@ void TxEqDialog::syncFromModel()
      // via the txEqParaEqDataChanged signal wired in wireSignals().
      syncParametricFromModel();
      rebaseEditHistory();
@@ -10806,7 +10929,7 @@ index f9e9c2bec..b1c03b9e1 100644
  
  // NereusSDR-original editor transaction plumbing. Runtime snapshots preserve
  // doubles and stable IDs; the existing saved JSON and WDSP conversion stay intact.
-@@ -1764,7 +2556,7 @@ void TxEqDialog::restoreEditState(bool legacy, const QByteArray& state)
+@@ -1764,7 +2559,7 @@ void TxEqDialog::restoreEditState(bool legacy, const QByteArray& state)
      if (legacy) { pushLegacyControls(); }
      else if (m_radio && m_parametricWidget->saveEditState() == m_loadedGraph) {
          const QScopedValueRollback<bool> guard(m_updatingFromModel, true);
@@ -10815,7 +10938,7 @@ index f9e9c2bec..b1c03b9e1 100644
          tx.setTxEqNc(m_ncSpin->value()); tx.setTxEqMp(m_mpChk->isChecked());
          tx.setTxEqCtfmode(m_ctfmodeCombo->currentIndex()); tx.setTxEqWintype(m_wintypeCombo->currentIndex());
          tx.setTxEqParaEqData(m_loadedBlob);
-@@ -1796,9 +2588,13 @@ void TxEqDialog::finishEdit()
+@@ -1796,9 +2591,13 @@ void TxEqDialog::finishEdit()
      for (auto it = m_selectionStates.begin(); it != m_selectionStates.end();) {
          if (!retained.contains(it.key())) { it = m_selectionStates.erase(it); } else { ++it; }
      }
@@ -10830,7 +10953,7 @@ index f9e9c2bec..b1c03b9e1 100644
      m_liveGestureWrote = false; refreshHistoryButtons();
  }
  
-@@ -1808,8 +2604,22 @@ void TxEqDialog::changed(bool dragging)
+@@ -1808,8 +2607,22 @@ void TxEqDialog::changed(bool dragging)
      updateEditRowFromSelection();
      if (m_gestureActive || m_sliderActive || dragging) {
          if (m_paraLiveUpdateChk->isChecked()) {
@@ -10854,7 +10977,7 @@ index f9e9c2bec..b1c03b9e1 100644
          }
      } else if (!m_numericEditor) { finishEdit(); }
  }
-@@ -1818,7 +2628,7 @@ void TxEqDialog::pushLegacyControls()
+@@ -1818,7 +2631,7 @@ void TxEqDialog::pushLegacyControls()
  {
      if (!m_radio || m_updatingFromModel) { return; }
      const QScopedValueRollback<bool> guard(m_updatingFromModel, true);
@@ -10863,7 +10986,7 @@ index f9e9c2bec..b1c03b9e1 100644
      const auto profileUpdate = tx.scopedTxEqProfileUpdate();
      tx.setTxEqPreamp(m_preampSpin->value());
      for (int i = 0; i < 10; ++i) { tx.setTxEqBand(i, m_bandSpins[i]->value()); tx.setTxEqFreq(i, m_freqSpins[i]->value()); }
-@@ -1828,6 +2638,7 @@ void TxEqDialog::pushLegacyControls()
+@@ -1828,6 +2641,7 @@ void TxEqDialog::pushLegacyControls()
  
  void TxEqDialog::rebaseEditHistory()
  {
@@ -10871,7 +10994,7 @@ index f9e9c2bec..b1c03b9e1 100644
      m_gestureActive = false;
      if (m_sliderActive) {
          for (auto* slider : findChildren<QSlider*>()) { if (slider->isSliderDown()) { m_cancelledSlider = slider; QSignalBlocker b(slider); slider->setSliderDown(false); } }
-@@ -1967,10 +2778,22 @@ void TxEqDialog::keyPressEvent(QKeyEvent* event)
+@@ -1967,10 +2781,22 @@ void TxEqDialog::keyPressEvent(QKeyEvent* event)
      QDialog::keyPressEvent(event);
  }
  
@@ -11041,19 +11164,22 @@ index 028cdb93e..a7a81c189 100644
      QRadioButton*   m_paraBands10Radio    = nullptr;
      QRadioButton*   m_paraBands18Radio    = nullptr;
 diff --git a/src/gui/widgets/ParametricEqWidget.cpp b/src/gui/widgets/ParametricEqWidget.cpp
-index b62e7387a..bab0d8a40 100644
+index b62e7387a..deb0d6bbd 100644
 --- a/src/gui/widgets/ParametricEqWidget.cpp
 +++ b/src/gui/widgets/ParametricEqWidget.cpp
-@@ -10,6 +10,8 @@
+@@ -10,6 +10,11 @@
  //
  // =================================================================
  // Modification history (NereusSDR):
++//   2026-12-25: The dBFS numbers of the live spectrum sit clear of the gain
++//               arrow, and only as many show as fit. J.J. Boyd (KG4VCF),
++//               AI-assisted via Anthropic Claude Code.
 +//   2026-12-12 — Preserve the press frequency during vertical point drags
 +//                 (#173). J.J. Boyd (KG4VCF), assisted by OpenAI Codex.
  //   2026-10-02 — Native editor presentation, width gestures and exact runtime
  //                 snapshots by J.J. Boyd (KG4VCF), assisted by OpenAI Codex.
  //   2026-04-30 — Reimplemented in C++20/Qt6 for NereusSDR by
-@@ -87,6 +89,7 @@ mw0lge@grange-lane.co.uk
+@@ -87,6 +92,7 @@ mw0lge@grange-lane.co.uk
  //============================================================================================//
  
  #include "ParametricEqWidget.h"
@@ -11061,7 +11187,7 @@ index b62e7387a..bab0d8a40 100644
  #include "gui/styles/WorkspacePreview.h"
  #include "gui/StyleConstants.h"
  #include <QDataStream>
-@@ -95,6 +98,8 @@ mw0lge@grange-lane.co.uk
+@@ -95,6 +101,8 @@ mw0lge@grange-lane.co.uk
  
  #include "core/ParaEqCurve.h"
  
@@ -11070,7 +11196,54 @@ index b62e7387a..bab0d8a40 100644
  #include <QBrush>
  #include <QCursor>
  #include <QDateTime>
-@@ -1015,6 +1020,7 @@ void ParametricEqWidget::paintEvent(QPaintEvent* /*event*/) {
+@@ -587,10 +595,46 @@ int ParametricEqWidget::computedPlotMarginRight() const {
+     int m = m_plotMarginRight;
+     int gainNeed = m_globalHandleXOffset + (m_globalHandleSize * 2) + m_globalHitExtra + 6;
+     if (gainNeed > m) m = gainNeed;
++    // NereusSDR: room for the live spectrum's numbers beside the arrow. Sized
++    // for the longest one, so the graph does not move when the floor changes.
++    if (m_spectrumVisible) {
++        const QFontMetrics fm(spectrumLabelFont());
++        m = std::max(m, spectrumLabelOffset() + fm.horizontalAdvance(QStringLiteral("-120")) + 4);
++    }
+     if (m < 10) m = 10;
+     return m;
+ }
+ 
++QFont ParametricEqWidget::spectrumLabelFont() const
++{
++    QFont small = font();
++    small.setPointSizeF(std::max(6.5, small.pointSizeF() - 2.0));
++    return small;
++}
++
++int ParametricEqWidget::spectrumLabelOffset() const
++{
++    // drawGlobalGainHandle's arrow spans the offset plus its size.
++    return m_globalHandleXOffset + m_globalHandleSize + 4;
++}
++
++QVector<ParametricEqWidget::SpectrumLabel> ParametricEqWidget::spectrumLabels(const QRect& plot) const
++{
++    QVector<SpectrumLabel> labels;
++    const int span = -m_spectrumFloorDb;
++    if (!m_spectrumVisible || span <= 0) { return labels; }
++    const QFontMetrics fm(spectrumLabelFont());
++    int step = 20;
++    while (step < span && static_cast<double>(step) * plot.height() / span < fm.height() + 1) { step *= 2; }
++    const int x = plot.right() + spectrumLabelOffset();
++    for (int db = 0; db >= m_spectrumFloorDb; db -= step) {
++        const double norm = static_cast<double>(db - m_spectrumFloorDb) / span;
++        const int y = static_cast<int>(std::lround(plot.bottom() - norm * plot.height()));
++        labels.append({db, QRect(x, y - fm.height() / 2, fm.horizontalAdvance(QStringLiteral("-120")), fm.height())});
++    }
++    return labels;
++}
++
+ // From Thetis ucParametricEq.cs:3365-3382 [v2.10.3.13].
+ int ParametricEqWidget::computedPlotMarginBottom() const {
+     if (m_showReadout) return m_plotMarginBottom;
+@@ -1015,6 +1059,7 @@ void ParametricEqWidget::paintEvent(QPaintEvent* /*event*/) {
      if (plot.width() < 2 || plot.height() < 2) return;
  
      drawGrid(g, plot);
@@ -11078,7 +11251,7 @@ index b62e7387a..bab0d8a40 100644
  
      g.save();
      g.setClipRect(plot);
-@@ -1030,6 +1036,7 @@ void ParametricEqWidget::paintEvent(QPaintEvent* /*event*/) {
+@@ -1030,6 +1075,7 @@ void ParametricEqWidget::paintEvent(QPaintEvent* /*event*/) {
  
      drawGlobalGainHandle(g, plot);
      drawBorder           (g, plot);
@@ -11086,7 +11259,7 @@ index b62e7387a..bab0d8a40 100644
      if (m_showReadout) drawReadout(g, plot);
  }
  
-@@ -1872,6 +1879,8 @@ void ParametricEqWidget::mousePressEvent(QMouseEvent* event) {
+@@ -1872,6 +1918,8 @@ void ParametricEqWidget::mousePressEvent(QMouseEvent* event) {
              m_draggingPoint      = true;
              m_draggingGlobalGain = false;
              m_dragIndex          = idx;
@@ -11095,7 +11268,7 @@ index b62e7387a..bab0d8a40 100644
              m_dragDirtyPoint         = false;
              m_dragDirtyGlobalGain    = false;
              m_dragDirtySelectedIndex = false;
-@@ -1885,9 +1894,9 @@ void ParametricEqWidget::mousePressEvent(QMouseEvent* event) {
+@@ -1885,9 +1933,9 @@ void ParametricEqWidget::mousePressEvent(QMouseEvent* event) {
          m_widthDragSide = side;
          m_widthDragBandId = m_points.at(m_selectedIndex).bandId;
          m_dragIndex = m_selectedIndex;
@@ -11107,7 +11280,7 @@ index b62e7387a..bab0d8a40 100644
          const double span = m_frequencyMaxHz - m_frequencyMinHz;
          m_widthPressHalfWidth = std::max(span / (3.0 * clamp(m_widthPressQ, m_qMin, m_qMax)), span / 6000.0) / 2.0;
          m_dragDirtyPoint = false;
-@@ -1918,9 +1927,9 @@ void ParametricEqWidget::mouseMoveEvent(QMouseEvent* event) {
+@@ -1918,9 +1966,9 @@ void ParametricEqWidget::mouseMoveEvent(QMouseEvent* event) {
          EqPoint& point = m_points[index];
          // Apply pointer motion to the virtual (unclipped) Gaussian width.
          // Drawing a clipped handle must not make the first pixel jump Q.
@@ -11119,7 +11292,7 @@ index b62e7387a..bab0d8a40 100644
              : (distance > 0.0 ? clamp(span / (6.0 * distance), m_qMin, m_qMax) : m_qMax);
          if (qAbs(q - point.q) > 0.000001) {
              beginEditGesture();
-@@ -1953,7 +1962,14 @@ void ParametricEqWidget::mouseMoveEvent(QMouseEvent* event) {
+@@ -1953,7 +2001,14 @@ void ParametricEqWidget::mouseMoveEvent(QMouseEvent* event) {
  
          gain = clamp(gain, m_dbMin, m_dbMax);
  
@@ -11135,7 +11308,7 @@ index b62e7387a..bab0d8a40 100644
              freq = freqFromX(plot, pt.x());
              freq = clamp(freq, m_frequencyMinHz, m_frequencyMaxHz);
  
-@@ -1979,7 +1995,7 @@ void ParametricEqWidget::mouseMoveEvent(QMouseEvent* event) {
+@@ -1979,7 +2034,7 @@ void ParametricEqWidget::mouseMoveEvent(QMouseEvent* event) {
  
          bool changed = false;
  
@@ -11144,7 +11317,7 @@ index b62e7387a..bab0d8a40 100644
              beginEditGesture();
              p.frequencyHz = freq;
              changed = true;
-@@ -1992,7 +2008,12 @@ void ParametricEqWidget::mouseMoveEvent(QMouseEvent* event) {
+@@ -1992,7 +2047,12 @@ void ParametricEqWidget::mouseMoveEvent(QMouseEvent* event) {
          }
  
          if (changed) {
@@ -11158,7 +11331,7 @@ index b62e7387a..bab0d8a40 100644
                  enforceOrdering(false);
  
                  int idx = m_dragIndex;
-@@ -2338,6 +2359,277 @@ void ParametricEqWidget::setLogScale(bool on) {
+@@ -2338,6 +2398,262 @@ void ParametricEqWidget::setLogScale(bool on) {
      update();
  }
  
@@ -11408,27 +11581,12 @@ index b62e7387a..bab0d8a40 100644
 +// hidden under the band paint or the curve line.
 +void ParametricEqWidget::drawSpectrumLabels(QPainter& g, const QRect& plot)
 +{
-+    if (!m_spectrumVisible) { return; }
-+    const double floorDb = static_cast<double>(m_spectrumFloorDb);
-+    const double spanDb = 0.0 - floorDb;
-+    if (spanDb <= 0.0) { return; }
-+
++    // Right margin, mirroring the gain labels in the left margin.
 +    g.save();
-+    QFont small = g.font();
-+    small.setPointSizeF(std::max(6.5, small.pointSizeF() - 2.0));
-+    g.setFont(small);
-+    const QColor text(0, 210, 245, 200);
-+    // Right margin, mirroring the gain labels in the left margin. The global
-+    // gain handle sits at the plot edge, so start clear of it.
-+    const int x = plot.right() + 12;
-+    const int width = std::min(40, this->width() - x - 2);
-+    if (width < 20) { g.restore(); return; }
-+    for (int db = 0; db >= m_spectrumFloorDb; db -= 20) {
-+        const double norm = (static_cast<double>(db) - floorDb) / spanDb;
-+        const int y = static_cast<int>(std::lround(plot.bottom() - norm * plot.height()));
-+        const QRect box(x, y - 8, width, 16);
-+        g.setPen(text);
-+        g.drawText(box, Qt::AlignLeft | Qt::AlignVCenter, QString::number(db));
++    g.setFont(spectrumLabelFont());
++    g.setPen(QColor(0, 210, 245, 200));
++    for (const SpectrumLabel& label : spectrumLabels(plot)) {
++        g.drawText(label.box, Qt::AlignLeft | Qt::AlignVCenter, QString::number(label.db));
 +    }
 +    g.restore();
 +}
@@ -11437,19 +11595,22 @@ index b62e7387a..bab0d8a40 100644
  void ParametricEqWidget::setDbMin(double db) {
      double v = db;
 diff --git a/src/gui/widgets/ParametricEqWidget.h b/src/gui/widgets/ParametricEqWidget.h
-index a3daa0099..dafccd6dc 100644
+index a3daa0099..2d0aa86b0 100644
 --- a/src/gui/widgets/ParametricEqWidget.h
 +++ b/src/gui/widgets/ParametricEqWidget.h
-@@ -12,6 +12,8 @@
+@@ -12,6 +12,11 @@
  //
  // =================================================================
  // Modification history (NereusSDR):
++//   2026-12-25: The dBFS numbers of the live spectrum sit clear of the gain
++//               arrow, and only as many show as fit. J.J. Boyd (KG4VCF),
++//               AI-assisted via Anthropic Claude Code.
 +//   2026-12-12 — Preserve the press frequency during vertical point drags
 +//                 (#173). J.J. Boyd (KG4VCF), assisted by OpenAI Codex.
  //   2026-10-02 — Native editor presentation, width gestures and exact runtime
  //                 snapshots by J.J. Boyd (KG4VCF), assisted by OpenAI Codex.
  //   2026-04-30 — Reimplemented in C++20/Qt6 for NereusSDR by
-@@ -80,6 +82,7 @@ mw0lge@grange-lane.co.uk
+@@ -80,6 +85,7 @@ mw0lge@grange-lane.co.uk
  #include <QTimer>
  #include <QVector>
  #include <QWidget>
@@ -11457,7 +11618,7 @@ index a3daa0099..dafccd6dc 100644
  #include "gui/NereusGuiExport.h"
  
  class QPaintEvent;
-@@ -186,6 +189,26 @@ public:
+@@ -186,6 +192,26 @@ public:
      double globalGainDb()                    const { return m_globalGainDb; }
      void   setGlobalGainDb(double db);                                    // cs:704-720
  
@@ -11484,7 +11645,7 @@ index a3daa0099..dafccd6dc 100644
      bool   globalGainIsHorizLine()           const { return m_globalGainIsHorizLine; }
      void   setGlobalGainIsHorizLine(bool on);                             // cs:722-735
  
-@@ -353,14 +376,16 @@ private:
+@@ -353,14 +379,16 @@ private:
      int m_minimumPlotRight = 0;
      int m_widthDragSide = 0;
      int m_widthDragBandId = -1;
@@ -11503,7 +11664,20 @@ index a3daa0099..dafccd6dc 100644
      void drawBarChart       (QPainter& g, const QRect& plot);
      void drawBandShading    (QPainter& g, const QRect& plot);
      void drawCurve          (QPainter& g, const QRect& plot);
-@@ -463,6 +488,14 @@ private:
+@@ -397,6 +425,12 @@ private:
+     QRect  computePlotRect()                                   const;
+     int    computedPlotMarginLeft()                            const;
+     int    computedPlotMarginRight()                           const;
++    // The live spectrum's dBFS numbers (NereusSDR-original): right of the
++    // gain arrow's lane, and only as many as fit without touching.
++    struct SpectrumLabel { int db; QRect box; };
++    QFont  spectrumLabelFont()                                 const;
++    int    spectrumLabelOffset()                               const;
++    QVector<SpectrumLabel> spectrumLabels(const QRect& plot)   const;
+     int    computedPlotMarginBottom()                          const;
+     int    axisLabelMaxWidth()                                 const;
+     float  xFromFreq(const QRect& plot, double frequencyHz)    const;
+@@ -463,6 +497,14 @@ private:
      double           m_frequencyMaxHz          = 4000.0;
  
      double           m_dbMin                   = -24.0;
