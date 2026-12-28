@@ -1,5 +1,33 @@
 # Changelog
 
+## [2026.12.27-wd5y-r2] - 2026-12-27
+
+### WD5Y overlay
+
+- **2026.12.27-wd5y-r2: upstream branch review update.** Fetched and
+  triaged all 691 `boydsoftprez/NereusSDR` branches/tags (main `c369046cb`,
+  active `claude/rel-20261203-phone-6ba5c9`, and older branches) and merged
+  compatible, separately verified updates while keeping every WD5Y overlay
+  feature and existing settings intact. Attribution is retained with each
+  commit: **J.J. Boyd (KG4VCF)** / **Nereus contributors** and named
+  upstream authors; **Richard Samphire (MW0LGE)** / **Thetis contributors**
+  and **Warren Pratt (NR0V)** / **WDSP contributors** for existing
+  Thetis/WDSP behavior; **WD5Y overlay** integration preserved. Merged
+  fixes include CW passband/filter-display centring and Alex zoom guard;
+  closest filter preset and remote/new-container/flag/banner/meter/editor
+  UI fixes; FFT pointer, reconnect timeout, container event-filter and log
+  writer safety; TGXL stale-sweep guard; pre-PureSignal voice recordings
+  with limiter and monitor wiring; RADE V2 1000 Hz filter with schema v11
+  migration; recording disk watch and P1/P2 audio reliability catch-up;
+  TX refusal above 61.44 MHz; refused-tune antenna tracking; RIT/XIT
+  10 kHz clamp; CW keyer frequency-step safety. Added a persistent MSVC
+  complete DLL-export step (`cmake/NereusDllExports.ps1`) and export
+  annotations so future Windows test builds link Qt meta-objects reliably.
+  The 2026.12.27-wd5y-r2 display version and MSI `1.12.27.2` leave the
+  published `wd5y-2026.12.27` tag/artifacts untouched. Large phone-only
+  logbook/plugins/PA-calibration/pulsed-TUNE/APF/CAT and upstream
+  HF-Auto/WaveNode duplicate features were deferred.
+
 ## [2026.12.27] - 2026-12-27
 
 ### WD5Y overlay

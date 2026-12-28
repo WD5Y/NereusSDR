@@ -20,6 +20,31 @@ The Thetis work is older still, starting 2023-01-14.
 
 ---
 
+## 2026.12.27-wd5y-r2 (upstream main and branch review update)
+
+- Maintenance update on the `2026.12.27-wd5y` line, leaving the published
+  `wd5y-2026.12.27` tag, branch and artifacts intact; display version
+  `2026.12.27-wd5y-r2`, MSI `1.12.27.2`.
+- All 691 `boydsoftprez/NereusSDR` branches/tags were fetched and triaged.
+  Merged compatible main and active-branch fixes: CW passband/filter-pane
+  and display centring, Alex zoom guard, closest filter preset, flag /
+  banner / remote container / TX badge, meter/editor layout and naming,
+  reconnect timeout stop, FFT engine pointer clear, container event-filter
+  UAF guard, log writer Qt thread, TGXL stale-sweep guard.
+- Core/audio updates: pre-PureSignal voice recordings with levels and
+  limiter and restored monitor wiring; RADE V2 1000 Hz filter and schema
+  v11 migration; recording disk watch; P1/P2 audio catch-up/reliability
+  telemetry; TX refusal above 61.44 MHz; refused-tune antenna tracking;
+  RIT/XIT 10 kHz clamp; CW keyer reevaluation before TX frequency changes.
+- Build reliability: complete MSVC DLL export generation helper
+  (`cmake/NereusDllExports.ps1`) and GUI/meter/instrument export
+  annotations so Windows test builds link Qt meta-objects reliably.
+- Attribution retained per commit (J.J. Boyd KG4VCF / Nereus contributors,
+  named upstream authors, Richard Samphire MW0LGE / Thetis contributors,
+  Warren Pratt NR0V / WDSP contributors, WD5Y overlay preservation). Large
+  phone-only logbook/plugins/PA-calibration/pulsed-TUNE/APF/CAT and
+  duplicate HF-Auto/WaveNode features deferred.
+
 ## 2026.12.27-wd5y (verified Thetis 2.10.4 dev19 PureSignal and audio updates)
 
 - Maintenance release on the immutable **2026.12.26-wd5y** base (itself the
