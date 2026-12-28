@@ -117,9 +117,21 @@ environment):
   focused sweep; 29 tests in `tst_mic_profile_manager`). The upstream test
   edit in `tests/tst_recordings_panel_window.cpp` is also carried; that
   target is not registered by the WD5Y overlay's test list.
-- Additional regression sweep after the upstream merge is recorded in the
-  accompanying build log; see `overlay/verify.ps1` output for the overlay
-  guard count.
+- Broader related sweep: 28/29 ctest targets passed (the 29 include the
+  focused set plus profile, settings-scope, spot, audio, CWX, RADE and VAX
+  tests). The single failure is pre-existing WD5Y overlay test hygiene in
+  `tst_settings_scope`: nine WD5Y keys (Anvelina tune bypass/TX protect,
+  TX-audio guard, power-hold) are classified `OperatorLocal` outside its
+  exemption list; no classification was changed by this update.
+- Overlay verification: `overlay/verify.ps1` passed **570 checks**; the
+  re-exported 15-patch series was checked against the upstream anchor.
+- Installed Windows package verified: MSI `1.12.27.3` installed with
+  `DisplayVersion` `1.12.27.3`, matching installed `NereusSDR.exe`,
+  `NereusSDRLib.dll`, `nereusd.exe` and `NereusCore.dll` hashes, staged
+  r3/r2/original docs, Start Menu shortcut
+  `NereusSDR 2026.12.27-wd5y-r3`, and the new inbound UDP/TCP firewall rules
+  for `nereusd.exe`. Live settings hash stayed unchanged from the pre-install
+  backup (`C:\Users\joeto\Documents\NereusSDR-backups\2026-12-28-before-12.27-wd5y-r3-install`).
 - Live radio/proof-of-transmission testing still requires the operator's
   low-power dummy-load PureSignal routine: keep PS-A on, avoid
   `ForceATTwhenPSAoff` single-cal behavior, and confirm feedback/corrections
