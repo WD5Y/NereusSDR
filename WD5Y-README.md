@@ -20,6 +20,28 @@ The Thetis work is older still, starting 2023-01-14.
 
 ---
 
+## 2026.12.27-wd5y-r3 (Thetis dev20 profile review and 2026-12-28 upstream update)
+
+- Maintenance update on the `2026.12.27-wd5y` line, leaving the published
+  `wd5y-2026.12.27` and `r2` tags, branches and artifacts intact; display
+  version `2026.12.27-wd5y-r3`, MSI `1.12.27.3`; see
+  `RELEASE-2026.12.27-wd5y-r3.md` (original notes remain
+  `RELEASE-2026.12.27-wd5y.md` and `RELEASE-2026.12.27-wd5y-r2.md`).
+- Thetis v2.10.4 dev20 review: legacy TX profiles with no radio wiring keys
+  inherit the live wiring; `Mic_Source` saves and restores `Vax` as well as
+  `Radio` and `Pc`. Other dev20 items were already present, not applicable
+  or deferred (see release note).
+- 2026-12-28 upstream review: MSI/NSIS firewall rules for the background
+  Core `nereusd.exe`; panadapter no-slice edge strip; MainWindow teardown
+  child-signal disconnect; Setup > Cores selected row readability; WSJT-X
+  spot mode through Spot List/click tuning/PSK Reporter; engine-owned
+  audio pull buffers (mic/VAX/CWX/RADE); per-profile spot/FreeDV logs and
+  support bundles; recording Play button screen-reader names; MSVC/Qt 6.4
+  build fixes and extra GUI export annotations.
+- Attribution retained per commit (J.J. Boyd KG4VCF / Nereus contributors,
+  named upstream authors, Richard Samphire MW0LGE / Thetis contributors,
+  Warren Pratt NR0V / WDSP contributors, WD5Y overlay integration).
+
 ## 2026.12.27-wd5y-r2 (upstream main and branch review update)
 
 - Maintenance update on the `2026.12.27-wd5y` line, leaving the published

@@ -1,5 +1,28 @@
 # Changelog
 
+## [2026.12.27-wd5y-r3] - 2026-12-28
+
+### WD5Y overlay
+
+- **2026.12.27-wd5y-r3: Thetis v2.10.4 dev20 review and 2026-12-28
+  upstream review update.** Preserves every WD5Y overlay feature while
+  merging compatible fixes from **Thetis v2.10.4 dev20** (Richard Samphire
+  MW0LGE / Thetis contributors) and the latest `boydsoftprez/NereusSDR`
+  branch updates (J.J. Boyd KG4VCF / Nereus contributors). Thetis profile
+  fixes: legacy profiles with no wiring keys inherit the live radio wiring,
+  and `Mic_Source` round-trips `Vax` as well as `Radio`/`Pc`. Upstream
+  fixes: background Core `nereusd.exe` firewall rules in the MSI/NSIS
+  installers; panadapter no-slice edge strip; `~MainWindow` child-signal
+  disconnect on close; selected Core readability in Setup > Cores; WSJT-X
+  decode mode through Spot List/click tuning/PSK Reporter; engine-owned
+  microphone/VAX/CWX/RADE audio buffers; per-profile spot/FreeDV logs and
+  support bundles; recording Play button screen-reader names; MSVC/Qt 6.4
+  build compatibility and extra DLL export annotations. The
+  `2026.12.27-wd5y-r3` display version and MSI `1.12.27.3` leave the
+  published `wd5y-2026.12.27` and `r2` tags/artifacts untouched; see
+  `RELEASE-2026.12.27-wd5y-r3.md`. Large phone/logbook/FX/antenna-routing/
+  remote-display chain updates were deferred.
+
 ## [2026.12.27-wd5y-r2] - 2026-12-27
 
 ### WD5Y overlay

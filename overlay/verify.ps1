@@ -274,9 +274,10 @@ Check-Contains "src/models/RadioModel.cpp" "withDiscoveredWireFacts" "Anvelina w
 Check-Contains "CMakeLists.txt" "VERSION 2026.12.27" "CMake project version 2026.12.27"
 Check-Contains "CMakeLists.txt" "2026.12.27-wd5y" "Display version 2026.12.27-wd5y"
 Check-Contains "packaging/windows/build-msi.ps1" '"2026.12.27"' "MSI release version 2026.12.27"
-Check-Contains "packaging/windows/build-msi.ps1" '"1.12.27.2"' "MSI product version 1.12.27.2"
+Check-Contains "packaging/windows/build-msi.ps1" '"1.12.27.3"' "MSI product version 1.12.27.3"
 Check-Contains "packaging/windows/build-msi.ps1" "RELEASE-2026.12.27-wd5y.md" "MSI docs stage 2026.12.27 release note"
 Check-Contains "packaging/windows/build-msi.ps1" "RELEASE-2026.12.27-wd5y-r2.md" "MSI docs stage 2026.12.27-wd5y-r2 release note"
+Check-Contains "packaging/windows/build-msi.ps1" "RELEASE-2026.12.27-wd5y-r3.md" "MSI docs stage 2026.12.27-wd5y-r3 release note"
 Check-Contains "packaging/windows/build-portable.ps1" '"2026.12.27"' "Portable release version 2026.12.27"
 Check-Contains "RELEASE-2026.12.27-wd5y.md" "Thetis v2.10.4 dev19" "2026.12.27 release note Thetis source version"
 Check-Contains "RELEASE-2026.12.27-wd5y.md" "Richard Samphire" "2026.12.27 release note Thetis author credit"
@@ -285,6 +286,10 @@ Check-Contains "RELEASE-2026.12.27-wd5y.md" "J.J. Boyd" "2026.12.27 release note
 Check-Contains "RELEASE-2026.12.27-wd5y.md" "old WD5Y PA Gain page" "2026.12.27 release note keeps old WD5Y PA Gain page"
 Check-Contains "RELEASE-2026.12.27-wd5y-r2.md" "1.12.27.2" "2026.12.27-wd5y-r2 release note MSI version"
 Check-Contains "RELEASE-2026.12.27-wd5y-r2.md" "claude/rel-20261203-phone-6ba5c9" "2026.12.27-wd5y-r2 release note upstream branch review"
+Check-Contains "RELEASE-2026.12.27-wd5y-r3.md" "1.12.27.3" "2026.12.27-wd5y-r3 release note MSI version"
+Check-Contains "RELEASE-2026.12.27-wd5y-r3.md" "Thetis v2.10.4 dev20" "2026.12.27-wd5y-r3 release note Thetis dev20"
+Check-Contains "RELEASE-2026.12.27-wd5y-r3.md" "claude/rel-20261203-logbook" "2026.12.27-wd5y-r3 release note upstream branch review"
+Check-Contains "RELEASE-2026.12.27-wd5y-r3.md" "old WD5Y PA Gain page" "2026.12.27-wd5y-r3 release note keeps WD5Y overlay"
 Check-Contains "RELEASE-2026.12.27-wd5y.md" "100 ms Auto-Attenuate" "2026.12.27 release note Auto-Att settle"
 Check-Contains "RELEASE-2026.12.27-wd5y.md" "0 Hz EQ" "2026.12.27 release note EQ 0 Hz guard"
 Check-Contains "RELEASE-2026.12.26-wd5y.md" "Upstream features retained" "2026.12.26 release note preserved"
@@ -435,6 +440,7 @@ if (-not $patches) {
                           "styleOverlay", "Edit text / box",
                           "VERSION 2026.12.27", "RELEASE-2026.12.27-wd5y.md",
                           "RELEASE-2026.12.27-wd5y-r2.md",
+                          "RELEASE-2026.12.27-wd5y-r3.md",
                           "RELEASE-2026.12.26-wd5y.md",
                           "RELEASE-2026.12.24-wd5y.md", "WDSP 2.2.0",
                           "Signal / Max Bin", "hybridDbmInPassband",
@@ -493,6 +499,7 @@ if (-not $patches) {
     Check-Contains "overlay\patches\0001-version-and-packaging.patch" "VERSION 2026.12.27" "2026.12.27 version in group 0001"
     Check-Contains "overlay\patches\0001-version-and-packaging.patch" "RELEASE-2026.12.27-wd5y.md" "2026.12.27 release note in group 0001"
     Check-Contains "overlay\patches\0001-version-and-packaging.patch" "RELEASE-2026.12.27-wd5y-r2.md" "2026.12.27-wd5y-r2 release note in group 0001"
+    Check-Contains "overlay\patches\0001-version-and-packaging.patch" "RELEASE-2026.12.27-wd5y-r3.md" "2026.12.27-wd5y-r3 release note in group 0001"
     Check-Contains "overlay\patches\0001-version-and-packaging.patch" "RELEASE-2026.12.26-wd5y.md" "2026.12.26 release note kept in group 0001"
     Check-Contains "overlay\patches\0001-version-and-packaging.patch" "RELEASE-2026.12.24-wd5y.md" "2026.12.24 release note kept in group 0001"
     Check-Contains "overlay\patches\0001-version-and-packaging.patch" "RELEASE-2026.12.21-wd5y.md" "2026.12.21 release note kept in group 0001"
@@ -555,6 +562,17 @@ if (-not $patches) {
     Check-Contains "overlay\patches\0012-tests.patch" "tst_settings_schema_v11_migration" "Settings schema v11 migration test in group 0012"
     Check-Contains "overlay\patches\0012-tests.patch" "tst_recordings_link" "Recordings link test registration in group 0012"
     Check-Contains "overlay\patches\0012-tests.patch" "FakeMatcherAudioBus" "Remote audio Wi-Fi stall matcher test in group 0012"
+    # --- Thetis dev20 and upstream review update (2026.12.27-wd5y-r3) ------
+    Check-Contains "overlay\patches\0001-version-and-packaging.patch" "2026.12.27-wd5y-r3" "r3 display version in group 0001"
+    Check-Contains "overlay\patches\0001-version-and-packaging.patch" "1.12.27.3" "r3 MSI version in group 0001"
+    Check-Contains "overlay\patches\0001-version-and-packaging.patch" "NereusSDRCoreFirewall" "Background Core firewall rule in group 0001"
+    Check-Contains "overlay\patches\0001-version-and-packaging.patch" "Thetis v2.10.4 dev20" "Thetis dev20 review note in group 0001"
+    Check-Contains "overlay\patches\0001-version-and-packaging.patch" "Thetis MW0LGE-dev20" "Thetis dev20 profile adaptation in group 0001"
+    Check-Contains "overlay\patches\0009-models-and-core.patch" "profileFilePath" "Per-profile spot logs in group 0009"
+    Check-Contains "overlay\patches\0009-models-and-core.patch" "Mic_Source" "VAX mic source profile round trip in group 0009"
+    Check-Contains "overlay\patches\0009-models-and-core.patch" "devicesListeningThroughRelay" "Antenna routing guard kept in group 0009"
+    Check-Contains "overlay\patches\0012-tests.patch" "tst_spot_log_profile" "Per-profile spot log test in group 0012"
+    Check-Contains "overlay\patches\0012-tests.patch" "closingCutsChildConnectionsToTheWindow" "MainWindow teardown test in group 0012"
 }
 
 if ($failures.Count -eq 0) {
