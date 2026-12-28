@@ -10,7 +10,7 @@ namespace NereusSDR {
 class MeterItem;
 class FadeCoverItem;
 
-class FadeCoverItemEditor : public BaseItemEditor {
+class NEREUS_GUI_EXPORT FadeCoverItemEditor : public BaseItemEditor {
     Q_OBJECT
 public:
     explicit FadeCoverItemEditor(QWidget* parent = nullptr);

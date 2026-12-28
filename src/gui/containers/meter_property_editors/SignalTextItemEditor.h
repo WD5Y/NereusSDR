@@ -17,7 +17,7 @@ namespace NereusSDR {
 
 class SignalTextItem;
 
-class SignalTextItemEditor : public BaseItemEditor {
+class NEREUS_GUI_EXPORT SignalTextItemEditor : public BaseItemEditor {
     Q_OBJECT
 public:
     explicit SignalTextItemEditor(QWidget* parent = nullptr);

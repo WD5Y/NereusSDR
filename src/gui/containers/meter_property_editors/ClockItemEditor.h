@@ -12,7 +12,7 @@ class QPushButton;
 namespace NereusSDR {
 class ClockItem;
 
-class ClockItemEditor : public BaseItemEditor {
+class NEREUS_GUI_EXPORT ClockItemEditor : public BaseItemEditor {
     Q_OBJECT
 public:
     explicit ClockItemEditor(QWidget* parent = nullptr);

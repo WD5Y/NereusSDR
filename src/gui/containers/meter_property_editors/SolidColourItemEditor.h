@@ -8,7 +8,7 @@ namespace NereusSDR {
 class MeterItem;
 class SolidColourItem;
 
-class SolidColourItemEditor : public BaseItemEditor {
+class NEREUS_GUI_EXPORT SolidColourItemEditor : public BaseItemEditor {
     Q_OBJECT
 public:
     explicit SolidColourItemEditor(QWidget* parent = nullptr);

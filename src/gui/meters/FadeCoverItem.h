@@ -67,7 +67,7 @@ mw0lge@grange-lane.co.uk
 
 namespace NereusSDR {
 
-class FadeCoverItem : public MeterItem {
+class NEREUS_GUI_EXPORT FadeCoverItem : public MeterItem {
     Q_OBJECT
 public:
     explicit FadeCoverItem(QObject* parent = nullptr);

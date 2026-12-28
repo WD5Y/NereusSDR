@@ -65,7 +65,7 @@ namespace NereusSDR {
 
 class MeterWidget;
 
-class ItemGroup : public QObject {
+class NEREUS_GUI_EXPORT ItemGroup : public QObject {
     Q_OBJECT
 
 public:

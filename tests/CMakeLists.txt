@@ -585,10 +585,18 @@ nereus_add_test(tst_dsp_asset_store EXTRA_LABELS core)
 nereus_add_test(tst_ps3_correction_files EXTRA_LABELS core)
 if(TARGET wdsp_static)
     nereus_add_test(tst_wdsp_nnr EXTRA_LABELS core)
-    nereus_add_test(tst_wdsp_recovery WdspRecoveryProbe.c CORE_ONLY EXTRA_LABELS core)
+    # Links wdsp_static directly rather than NereusCore: the probe reads
+    # rxa[]/ch[] state, and on Windows NereusCore re-exports WDSP, so linking
+    # both libraries would define those symbols twice.
+    nereus_add_test(tst_wdsp_recovery WdspRecoveryProbe.c DEPENDENCY_ISOLATED EXTRA_LABELS core)
     set_source_files_properties(WdspRecoveryProbe.c PROPERTIES SKIP_PRECOMPILE_HEADERS ON)
-    target_include_directories(tst_wdsp_recovery PRIVATE ${FFTW3_INCLUDE_DIRS})
-    target_compile_definitions(tst_wdsp_recovery PRIVATE WDSP_STATIC_BUILD)
+    target_include_directories(tst_wdsp_recovery PRIVATE
+        ${CMAKE_SOURCE_DIR}/src
+        ${CMAKE_SOURCE_DIR}/third_party/wdsp/src
+        ${FFTW3_INCLUDE_DIRS})
+    target_compile_definitions(tst_wdsp_recovery PRIVATE
+        HAVE_WDSP HAVE_FFTW3 WDSP_STATIC_BUILD NEREUS_BUILD_TESTS)
+    target_link_libraries(tst_wdsp_recovery PRIVATE wdsp_static Qt6::Test)
     # One profile's close never deletes the impulse cache another profile
     # saved in the shared DSP folder.
     nereus_add_test(tst_wdsp_impulse_cache_profiles EXTRA_LABELS core)
@@ -11410,6 +11418,11 @@ nereus_add_test(tst_remote_spectrum_render)
 nereus_add_test(tst_remote_media_controller
     fakes/LoopbackTransport.cpp
     fakes/FakeCaptureChild.cpp)
+# The controller test is one large translation unit and needs /bigobj in
+# Release too, not only the project-wide Debug option.
+if(MSVC AND TARGET tst_remote_media_controller)
+    target_compile_options(tst_remote_media_controller PRIVATE /bigobj)
+endif()
 # R-DISP-HOLD: the window holds the dBm range it asked the Core for, and a
 # context for the same picture blanks nothing.
 nereus_add_test(tst_remote_display_hold
@@ -12287,6 +12300,19 @@ nereus_add_test(tst_recording_store CORE_ONLY)
 # The quiet rule for "stop by itself when it goes quiet" (spec V4;
 # src/core/recordings/QuietRule.h).
 nereus_add_test(tst_recording_quiet_rule CORE_ONLY)
+# Recording plan Task 8: Setup > Cores > Recordings.
+nereus_add_test(tst_recordings_setup_page)
+# Recording plan Task 5: recordings through a loopback link: the facade, the
+# feature gate and every recordings.* verb, then RecordingsAccess, local and
+# remote. No RF, no audio device.
+nereus_add_test(tst_recordings_link
+    fakes/LoopbackTransport.cpp
+    EXTRA_LABELS session)
+target_compile_definitions(tst_recordings_link PRIVATE
+    NEREUS_TEST_DATA_DIR="${CMAKE_SOURCE_DIR}/tests/data")
+nereus_add_test(tst_recordings_access
+    fakes/LoopbackTransport.cpp
+    EXTRA_LABELS session)
 # The contact recorder and the recording service: 24 kHz files, your voice
 # together or apart, start and stop from any device, start and stop by
 # themselves, a full disk, MP3 without an encoder, the taps' copy-only

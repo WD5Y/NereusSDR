@@ -96,6 +96,7 @@
 #include <QColor>
 #include <QList>
 #include <QWidget>
+#include "gui/NereusGuiExport.h"
 
 class QHBoxLayout;
 class QLabel;
@@ -107,7 +108,7 @@ class QStackedWidget;
 namespace NereusSDR {
 
 // From Longpath src/gui/instruments/FrequencyInstrument.h:67 [@551576e3]
-class FrequencyInstrument : public QWidget {
+class NEREUS_GUI_EXPORT FrequencyInstrument : public QWidget {
     Q_OBJECT
 
 public:

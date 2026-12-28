@@ -8,7 +8,7 @@ class QCheckBox;
 namespace NereusSDR {
 class AntennaButtonItem;
 
-class AntennaButtonItemEditor : public ButtonBoxItemEditor {
+class NEREUS_GUI_EXPORT AntennaButtonItemEditor : public ButtonBoxItemEditor {
     Q_OBJECT
 public:
     explicit AntennaButtonItemEditor(QWidget* parent = nullptr);

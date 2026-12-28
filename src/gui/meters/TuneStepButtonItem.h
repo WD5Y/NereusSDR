@@ -64,7 +64,7 @@ namespace NereusSDR {
 
 // Tuning step buttons: one per kTuneStepList entry (1 Hz .. 10 MHz).
 // Ported from Thetis clsTunestepButtons (MeterManager.cs:8026+).
-class TuneStepButtonItem : public ButtonBoxItem {
+class NEREUS_GUI_EXPORT TuneStepButtonItem : public ButtonBoxItem {
     Q_OBJECT
 
 public:

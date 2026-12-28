@@ -8,7 +8,7 @@ class QCheckBox;
 namespace NereusSDR {
 class FilterButtonItem;
 
-class FilterButtonItemEditor : public ButtonBoxItemEditor {
+class NEREUS_GUI_EXPORT FilterButtonItemEditor : public ButtonBoxItemEditor {
     Q_OBJECT
 public:
     explicit FilterButtonItemEditor(QWidget* parent = nullptr);

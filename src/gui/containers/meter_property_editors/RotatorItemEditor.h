@@ -17,7 +17,7 @@ class QPushButton;
 namespace NereusSDR {
 class RotatorItem;
 
-class RotatorItemEditor : public BaseItemEditor {
+class NEREUS_GUI_EXPORT RotatorItemEditor : public BaseItemEditor {
     Q_OBJECT
 public:
     explicit RotatorItemEditor(QWidget* parent = nullptr);

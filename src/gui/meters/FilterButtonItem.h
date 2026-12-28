@@ -63,7 +63,7 @@ namespace NereusSDR {
 
 // Filter preset buttons: F1-F10, Var1, Var2.
 // Ported from Thetis clsFilterButtonBox (MeterManager.cs:7674+).
-class FilterButtonItem : public ButtonBoxItem {
+class NEREUS_GUI_EXPORT FilterButtonItem : public ButtonBoxItem {
     Q_OBJECT
 
 public:

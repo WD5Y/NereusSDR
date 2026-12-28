@@ -77,7 +77,7 @@ mw0lge@grange-lane.co.uk
 
 namespace NereusSDR {
 
-class NereusBandButtonItem : public BandButtonItem {
+class NEREUS_GUI_EXPORT NereusBandButtonItem : public BandButtonItem {
     Q_OBJECT
 
 public:

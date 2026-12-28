@@ -2,7 +2,7 @@
 #pragma once
 #include "CompositePresetItem.h"
 namespace NereusSDR {
-class ClockPresetItem : public CompositePresetItem {
+class NEREUS_GUI_EXPORT ClockPresetItem : public CompositePresetItem {
     Q_OBJECT
 public:
     explicit ClockPresetItem(QObject* parent=nullptr);

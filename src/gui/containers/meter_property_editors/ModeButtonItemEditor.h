@@ -8,7 +8,7 @@ class QCheckBox;
 namespace NereusSDR {
 class ModeButtonItem;
 
-class ModeButtonItemEditor : public ButtonBoxItemEditor {
+class NEREUS_GUI_EXPORT ModeButtonItemEditor : public ButtonBoxItemEditor {
     Q_OBJECT
 public:
     explicit ModeButtonItemEditor(QWidget* parent = nullptr);

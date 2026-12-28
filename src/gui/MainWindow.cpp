@@ -6729,6 +6729,7 @@ void MainWindow::refreshRemoteConnectionUi()
         }
     }
     if (m_stationBlock) {
+        const CoreSettingsContext context = coreSettingsSnapshot();
         // The name the connected Core sent, whichever way this window signed
         // in. Only the label: the settings pages keep asking for a key.
         const RemoteCoreDevicesInfo info = m_stationClient && m_stationClient->isHandshakeComplete()

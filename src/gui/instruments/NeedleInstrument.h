@@ -76,6 +76,7 @@
 #include "gui/instruments/ReadingSource.h"
 
 #include <QWidget>
+#include "gui/NereusGuiExport.h"
 
 namespace NereusSDR {
 
@@ -83,7 +84,7 @@ struct ReadingDescriptor;
 class InstrumentFooter;
 
 // From Longpath src/gui/instruments/NeedleInstrument.h:55 [@551576e3]
-class NeedleInstrument : public QWidget {
+class NEREUS_GUI_EXPORT NeedleInstrument : public QWidget {
     Q_OBJECT
 
 public:

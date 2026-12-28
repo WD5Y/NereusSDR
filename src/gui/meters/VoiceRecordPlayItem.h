@@ -57,7 +57,7 @@ mw0lge@grange-lane.co.uk
 #include "ButtonBoxItem.h"
 namespace NereusSDR {
 // DVK record/play/stop controls. From Thetis clsVoiceRecordPlay (MeterManager.cs:10222+).
-class VoiceRecordPlayItem : public ButtonBoxItem {
+class NEREUS_GUI_EXPORT VoiceRecordPlayItem : public ButtonBoxItem {
     Q_OBJECT
 public:
     enum class Action { Record, Play, Stop, Next, Previous };

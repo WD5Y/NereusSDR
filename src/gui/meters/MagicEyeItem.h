@@ -70,7 +70,7 @@ namespace NereusSDR {
 
 // From Thetis clsMagicEyeItem (MeterManager.cs:15855+)
 // Vacuum tube magic eye — green phosphor arc opens/closes with signal.
-class MagicEyeItem : public MeterItem {
+class NEREUS_GUI_EXPORT MagicEyeItem : public MeterItem {
     Q_OBJECT
 
 public:

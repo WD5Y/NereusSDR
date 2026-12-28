@@ -169,13 +169,12 @@ private slots:
         QCOMPARE(connection.at(0).at(1).toString(), QStringLiteral("This build has no MIDI support."));
         input.checkPorts();
         QCOMPARE(connection.size(), 1);
-        QCOMPARE(MidiInput::supported(),
 #ifdef NEREUS_HAVE_RTMIDI
-                 true
+        const bool expectedSupported = true;
 #else
-                 false
+        const bool expectedSupported = false;
 #endif
-        );
+        QCOMPARE(MidiInput::supported(), expectedSupported);
     }
 
     // ---- Controls out of MidiInput ----

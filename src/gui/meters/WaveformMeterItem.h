@@ -8,7 +8,7 @@
 #include <QJsonObject>
 #include <QSize>
 namespace NereusSDR {
-class WaveformMeterItem : public MeterItem
+class NEREUS_GUI_EXPORT WaveformMeterItem : public MeterItem
 {
     Q_OBJECT
   public:

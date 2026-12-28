@@ -66,7 +66,7 @@ namespace NereusSDR {
 
 class ScaleItem;
 
-class ScaleItemEditor : public BaseItemEditor {
+class NEREUS_GUI_EXPORT ScaleItemEditor : public BaseItemEditor {
     Q_OBJECT
 public:
     explicit ScaleItemEditor(QWidget* parent = nullptr);

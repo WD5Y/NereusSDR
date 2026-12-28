@@ -61,13 +61,14 @@
 #pragma once
 
 #include <QWidget>
+#include "gui/NereusGuiExport.h"
 
 class QLabel;
 
 namespace NereusSDR {
 
 // From Longpath src/gui/instruments/InstrumentFooter.h:36 [@551576e3]
-class InstrumentFooter : public QWidget {
+class NEREUS_GUI_EXPORT InstrumentFooter : public QWidget {
     Q_OBJECT
 
 public:

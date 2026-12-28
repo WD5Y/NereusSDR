@@ -93,6 +93,7 @@
 
 #include <QString>
 #include <QWidget>
+#include "gui/NereusGuiExport.h"
 
 #include <optional>
 
@@ -102,7 +103,7 @@ struct ReadingDescriptor;
 class InstrumentFooter;
 
 // From Longpath src/gui/instruments/BarInstrument.h:53 [@551576e3]
-class BarInstrument : public PaintedTextureWidget {
+class NEREUS_GUI_EXPORT BarInstrument : public PaintedTextureWidget {
     Q_OBJECT
 
 public:

@@ -74,7 +74,7 @@ class NeedleItem;
 // Phase 3G-6 block 4 — per-item property editor for NeedleItem.
 // Exposes full Thetis parity for every setter that exists on NeedleItem,
 // including ANANMM/CrossNeedle calibration table editing.
-class NeedleItemEditor : public BaseItemEditor {
+class NEREUS_GUI_EXPORT NeedleItemEditor : public BaseItemEditor {
     Q_OBJECT
 public:
     explicit NeedleItemEditor(QWidget* parent = nullptr);

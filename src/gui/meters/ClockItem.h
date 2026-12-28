@@ -75,7 +75,7 @@ mw0lge@grange-lane.co.uk
 
 namespace NereusSDR {
 // Dual UTC/Local time display. From Thetis clsClock (MeterManager.cs:14075+).
-class ClockItem : public MeterItem {
+class NEREUS_GUI_EXPORT ClockItem : public MeterItem {
     Q_OBJECT
 public:
     explicit ClockItem(QObject* parent = nullptr, bool ownTimer = true);

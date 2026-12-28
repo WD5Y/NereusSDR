@@ -199,7 +199,7 @@ struct RingBuffer {
     }
 };
 
-class HistoryGraphItem : public MeterItem {
+class NEREUS_GUI_EXPORT HistoryGraphItem : public MeterItem {
     Q_OBJECT
 
 public:

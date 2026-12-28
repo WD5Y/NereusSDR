@@ -18,7 +18,7 @@ namespace NereusSDR {
 class MeterItem;
 class SpacerItem;
 
-class SpacerItemEditor : public BaseItemEditor {
+class NEREUS_GUI_EXPORT SpacerItemEditor : public BaseItemEditor {
     Q_OBJECT
 public:
     explicit SpacerItemEditor(QWidget* parent = nullptr);

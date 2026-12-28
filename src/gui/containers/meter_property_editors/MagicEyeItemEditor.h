@@ -11,7 +11,7 @@ namespace NereusSDR {
 
 class MagicEyeItem;
 
-class MagicEyeItemEditor : public BaseItemEditor {
+class NEREUS_GUI_EXPORT MagicEyeItemEditor : public BaseItemEditor {
     Q_OBJECT
 public:
     explicit MagicEyeItemEditor(QWidget* parent = nullptr);

@@ -10,7 +10,7 @@ class QSpinBox;
 namespace NereusSDR {
 class DialItem;
 
-class DialItemEditor : public BaseItemEditor {
+class NEREUS_GUI_EXPORT DialItemEditor : public BaseItemEditor {
     Q_OBJECT
 public:
     explicit DialItemEditor(QWidget* parent = nullptr);

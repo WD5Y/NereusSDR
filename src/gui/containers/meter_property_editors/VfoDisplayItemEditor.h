@@ -12,7 +12,7 @@ class QPushButton;
 namespace NereusSDR {
 class VfoDisplayItem;
 
-class VfoDisplayItemEditor : public BaseItemEditor {
+class NEREUS_GUI_EXPORT VfoDisplayItemEditor : public BaseItemEditor {
     Q_OBJECT
 public:
     explicit VfoDisplayItemEditor(QWidget* parent = nullptr);

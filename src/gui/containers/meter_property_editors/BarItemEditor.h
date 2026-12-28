@@ -25,7 +25,7 @@ namespace NereusSDR {
 class MeterItem;
 class BarItem;
 
-class BarItemEditor : public BaseItemEditor {
+class NEREUS_GUI_EXPORT BarItemEditor : public BaseItemEditor {
     Q_OBJECT
 public:
     explicit BarItemEditor(QWidget* parent = nullptr);

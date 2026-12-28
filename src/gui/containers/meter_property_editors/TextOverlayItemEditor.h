@@ -20,7 +20,7 @@ namespace NereusSDR {
 
 class TextOverlayItem;
 
-class TextOverlayItemEditor : public BaseItemEditor {
+class NEREUS_GUI_EXPORT TextOverlayItemEditor : public BaseItemEditor {
     Q_OBJECT
 public:
     explicit TextOverlayItemEditor(QWidget* parent = nullptr);

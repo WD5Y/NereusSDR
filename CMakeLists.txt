@@ -3,7 +3,7 @@ project(NereusSDR VERSION 2026.12.27 LANGUAGES C CXX)
 
 # The project version and every user-facing surface carry the WD5Y fork
 # suffix in NEREUSSDR_DISPLAY_VERSION.
-set(NEREUSSDR_DISPLAY_VERSION "2026.12.27-wd5y")
+set(NEREUSSDR_DISPLAY_VERSION "2026.12.27-wd5y-r2")
 
 option(NEREUS_AUTO_EXPORT "Automatic DLL exports (disable for Debug object-limit workaround)" ON)
 
@@ -2795,9 +2795,47 @@ endif()
 # Shared-library plumbing. Core classes crossing the DLL boundary carry
 # explicit import/export annotations. Windows keeps automatic exports for
 # the remaining functions and the application-private GUI DLL.
+#
+# On MSVC, generate the .def ourselves instead of using CMake's
+# WINDOWS_EXPORT_ALL_SYMBOLS scan: CMake 4.4's `cmake -E __create_def` drops
+# Qt staticMetaObject and other constant data that share a COMDAT section,
+# so tests using qobject_cast/findChild/staticMetaObject fail to link. The
+# helper exports every externally defined function and data symbol from the
+# target's exact object list (plus the OBJECT/static-WDSP objects linked into
+# NereusCore), skipping compiler-private symbols. CMake's own scan stays on
+# for MinGW and other toolchains.
 foreach(_nereus_shared_target NereusCore NereusSDRLib)
-    set_target_properties(${_nereus_shared_target} PROPERTIES
-        WINDOWS_EXPORT_ALL_SYMBOLS ${NEREUS_AUTO_EXPORT})
+    if(MSVC AND NEREUS_AUTO_EXPORT)
+        set_target_properties(${_nereus_shared_target} PROPERTIES
+            WINDOWS_EXPORT_ALL_SYMBOLS OFF)
+        set(_nereus_export_objects
+            "${CMAKE_CURRENT_BINARY_DIR}/${_nereus_shared_target}.dir/nereus_export_objects_$<CONFIG>.txt")
+        set(_nereus_extra_objects "")
+        set(_nereus_extra_args "")
+        if(_nereus_shared_target STREQUAL "NereusCore")
+            set(_nereus_extra_objects "$<TARGET_OBJECTS:r8brain>")
+            list(APPEND _nereus_extra_args
+                -ExtraObjectDirs "${CMAKE_CURRENT_BINARY_DIR}/third_party/wdsp/wdsp_static.dir/$<CONFIG>")
+        endif()
+        file(GENERATE OUTPUT "${_nereus_export_objects}"
+            CONTENT "$<TARGET_OBJECTS:${_nereus_shared_target}>;${_nereus_extra_objects}")
+        set(_nereus_export_def
+            "${CMAKE_CURRENT_BINARY_DIR}/${_nereus_shared_target}.dir/$<CONFIG>/exports.def")
+        add_custom_command(TARGET ${_nereus_shared_target} PRE_LINK
+            COMMAND powershell.exe -NoProfile -ExecutionPolicy Bypass
+                -File "${CMAKE_SOURCE_DIR}/cmake/NereusDllExports.ps1"
+                -OutFile "${_nereus_export_def}"
+                -ObjectsFile "${_nereus_export_objects}"
+                -Linker "${CMAKE_LINKER}"
+                ${_nereus_extra_args}
+            COMMENT "Generating complete DLL exports for ${_nereus_shared_target}"
+            VERBATIM)
+        target_link_options(${_nereus_shared_target} PRIVATE
+            "/DEF:${_nereus_export_def}")
+    else()
+        set_target_properties(${_nereus_shared_target} PROPERTIES
+            WINDOWS_EXPORT_ALL_SYMBOLS ${NEREUS_AUTO_EXPORT})
+    endif()
     # MSVC's command-line default emits unreferenced inline COMDATs, which
     # autoexport turns into import-library members (77,416 Core exports
     # exceeded LINK's 65,535-member limit in the Windows release build).

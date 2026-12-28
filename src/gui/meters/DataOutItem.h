@@ -91,7 +91,7 @@ constexpr int kDataOutMaxMs = 5000;
 constexpr int kDataOutStepMs = 10;
 
 // External data output bridge (MMIO). From Thetis clsDataOut (MeterManager.cs:16047+).
-class DataOutItem : public MeterItem {
+class NEREUS_GUI_EXPORT DataOutItem : public MeterItem {
     Q_OBJECT
 public:
     enum class OutputFormat { Json, Xml, Raw };

@@ -14,7 +14,7 @@ class ButtonBoxItem;
 // Exposes every common button-box field defined on ButtonBoxItem.
 // Subclass editors inherit from this and call ButtonBoxItemEditor::setItem()
 // first, then populate their own extra fields.
-class ButtonBoxItemEditor : public BaseItemEditor {
+class NEREUS_GUI_EXPORT ButtonBoxItemEditor : public BaseItemEditor {
     Q_OBJECT
 public:
     explicit ButtonBoxItemEditor(QWidget* parent = nullptr);

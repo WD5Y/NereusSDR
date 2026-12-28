@@ -304,6 +304,7 @@ mw0lge@grange-lane.co.uk
 //============================================================================================//
 
 #include <QObject>
+#include "gui/NereusGuiExport.h"
 #include <QSet>
 #include <QHash>
 #include <QVector>
@@ -377,7 +378,7 @@ constexpr int kMinUpdateIntervalMs = 15;
 // From Thetis setup.designer.cs:55680-55684 [v2.10.3.15] (nudMeterItemUpdateRate.Maximum)
 constexpr int kMaxUpdateIntervalMs = 5000;
 
-class MeterItem : public QObject {
+class NEREUS_GUI_EXPORT MeterItem : public QObject {
     Q_OBJECT
 
 public:
@@ -784,7 +785,7 @@ protected:
 // ---------------------------------------------------------------------------
 // SolidColourItem — Background fill
 // ---------------------------------------------------------------------------
-class SolidColourItem : public MeterItem {
+class NEREUS_GUI_EXPORT SolidColourItem : public MeterItem {
     Q_OBJECT
 public:
     explicit SolidColourItem(QObject* parent = nullptr) : MeterItem(parent) {}
@@ -811,7 +812,7 @@ private:
 constexpr double kImageSmallDiagonalPx = 450.0;
 constexpr double kImageLargeDiagonalPx = 1200.0;
 
-class ImageItem : public MeterItem {
+class NEREUS_GUI_EXPORT ImageItem : public MeterItem {
     Q_OBJECT
 public:
     explicit ImageItem(QObject* parent = nullptr) : MeterItem(parent) {}
@@ -886,7 +887,7 @@ constexpr double kMaxBarPowerLimitW = 5000.0;
 // From Thetis setup.designer.cs:55323-55327 [v2.10.3.15] (nudMeterItemsPowerLimit.Value)
 constexpr double kDefaultBarPowerLimitW = 100.0;
 
-class BarItem : public MeterItem {
+class NEREUS_GUI_EXPORT BarItem : public MeterItem {
     Q_OBJECT
 public:
     enum class Orientation { Horizontal, Vertical };
@@ -1203,7 +1204,7 @@ inline constexpr BarItemThetisDefaults kBarItemThetisDefaults{
 // ---------------------------------------------------------------------------
 // ScaleItem — Tick marks and labels
 // ---------------------------------------------------------------------------
-class ScaleItem : public MeterItem {
+class NEREUS_GUI_EXPORT ScaleItem : public MeterItem {
     Q_OBJECT
 public:
     enum class Orientation { Horizontal, Vertical };
@@ -1340,7 +1341,7 @@ inline constexpr ScaleItemThetisDefaults kScaleThetisDefaults{
 // ---------------------------------------------------------------------------
 // TextItem — Dynamic value readout
 // ---------------------------------------------------------------------------
-class TextItem : public MeterItem {
+class NEREUS_GUI_EXPORT TextItem : public MeterItem {
     Q_OBJECT
 public:
     explicit TextItem(QObject* parent = nullptr) : MeterItem(parent) {}
@@ -1452,7 +1453,7 @@ inline constexpr TextItemThetisDefaults kTextThetisDefaults{
 //   P3 OverlayStatic:  tick marks, tick labels, source label
 //   P3 OverlayDynamic: S-unit readout (left), dBm readout (right)
 // ---------------------------------------------------------------------------
-class NeedleItem : public MeterItem {
+class NEREUS_GUI_EXPORT NeedleItem : public MeterItem {
     Q_OBJECT
 public:
     // --- ANANMM/CrossNeedle extensions (Phase 3G-4) ---

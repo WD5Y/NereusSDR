@@ -64,6 +64,7 @@ mw0lge@grange-lane.co.uk
 #include <QTimer>
 #include <QVector>
 #include <QWidget>
+#include "gui/NereusGuiExport.h"
 
 namespace NereusSDR {
 
@@ -117,7 +118,7 @@ ContentFadeOverlay* overlayFor(QWidget* content);
 // The dimming veil over a per-instance widget: a child of the content that
 // takes no mouse input and paints ContentFade::coverColour at alpha
 // 255 - value(), stepping by ContentFade::nextValue on a timer.
-class ContentFadeOverlay : public QWidget {
+class NEREUS_GUI_EXPORT ContentFadeOverlay : public QWidget {
     Q_OBJECT
 public:
     ContentFadeOverlay(QWidget* content, bool fadeOnRx, bool fadeOnTx);

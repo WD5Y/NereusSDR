@@ -8,7 +8,7 @@ class QSpinBox;
 namespace NereusSDR {
 class ClickBoxItem;
 
-class ClickBoxItemEditor : public BaseItemEditor {
+class NEREUS_GUI_EXPORT ClickBoxItemEditor : public BaseItemEditor {
     Q_OBJECT
 public:
     explicit ClickBoxItemEditor(QWidget* parent = nullptr);

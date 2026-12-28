@@ -2,7 +2,7 @@
 #pragma once
 #include "CompositePresetItem.h"
 namespace NereusSDR {
-class AnanMultiMeterItem : public CompositePresetItem {
+class NEREUS_GUI_EXPORT AnanMultiMeterItem : public CompositePresetItem {
     Q_OBJECT
 public:
     explicit AnanMultiMeterItem(QObject* parent=nullptr);

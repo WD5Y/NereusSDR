@@ -15,7 +15,7 @@ class QPushButton;
 namespace NereusSDR {
 class FilterDisplayItem;
 
-class FilterDisplayItemEditor : public BaseItemEditor {
+class NEREUS_GUI_EXPORT FilterDisplayItemEditor : public BaseItemEditor {
     Q_OBJECT
 public:
     explicit FilterDisplayItemEditor(QWidget* parent = nullptr);

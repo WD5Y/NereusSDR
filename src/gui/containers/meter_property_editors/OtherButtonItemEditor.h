@@ -20,7 +20,7 @@ class QPushButton;
 
 namespace NereusSDR {
 
-class OtherButtonItemEditor : public ButtonBoxItemEditor {
+class NEREUS_GUI_EXPORT OtherButtonItemEditor : public ButtonBoxItemEditor {
     Q_OBJECT
 public:
     // One "Visible controls" row: the button, the heading it sits under,

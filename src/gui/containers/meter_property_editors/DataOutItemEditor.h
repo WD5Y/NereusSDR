@@ -8,7 +8,7 @@ class QSpinBox;
 namespace NereusSDR {
 class DataOutItem;
 
-class DataOutItemEditor : public BaseItemEditor {
+class NEREUS_GUI_EXPORT DataOutItemEditor : public BaseItemEditor {
     Q_OBJECT
 public:
     explicit DataOutItemEditor(QWidget* parent = nullptr);

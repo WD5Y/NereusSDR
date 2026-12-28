@@ -71,7 +71,7 @@ class NeedleScalePwrItem;
 // Phase 3G-6 block 4 — per-item property editor for NeedleScalePwrItem.
 // Exposes full Thetis parity: colors, font, marks, power, direction,
 // geometry, and the calibration map (fully editable table).
-class NeedleScalePwrItemEditor : public BaseItemEditor {
+class NEREUS_GUI_EXPORT NeedleScalePwrItemEditor : public BaseItemEditor {
     Q_OBJECT
 public:
     explicit NeedleScalePwrItemEditor(QWidget* parent = nullptr);

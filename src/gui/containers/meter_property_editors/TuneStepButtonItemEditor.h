@@ -8,7 +8,7 @@ class QCheckBox;
 namespace NereusSDR {
 class TuneStepButtonItem;
 
-class TuneStepButtonItemEditor : public ButtonBoxItemEditor {
+class NEREUS_GUI_EXPORT TuneStepButtonItemEditor : public ButtonBoxItemEditor {
     Q_OBJECT
 public:
     explicit TuneStepButtonItemEditor(QWidget* parent = nullptr);

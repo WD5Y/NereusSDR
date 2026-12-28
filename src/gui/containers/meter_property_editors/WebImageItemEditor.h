@@ -17,7 +17,7 @@ class QPushButton;
 namespace NereusSDR {
 class WebImageItem;
 
-class WebImageItemEditor : public BaseItemEditor {
+class NEREUS_GUI_EXPORT WebImageItemEditor : public BaseItemEditor {
     Q_OBJECT
 public:
     explicit WebImageItemEditor(QWidget* parent = nullptr);

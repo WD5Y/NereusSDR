@@ -93,21 +93,21 @@ class AudioEngine;
 // icon button, word label, 100 px slider and inset readout.
 namespace HeaderVolumeStyle {
 // Transparent, borderless 20 x 20 icon button.
-extern const char* const kIconButton;
+NEREUS_GUI_EXPORT extern const char* const kIconButton;
 // The short word label ("PC", "RADIO"), dimmed while disabled.
-extern const char* const kWordLabel;
+NEREUS_GUI_EXPORT extern const char* const kWordLabel;
 // The PC slider: #1a2a3a groove, #00b4d8 handle and fill, and no fill
 // with a dim handle while disabled (as RADIO's).
-extern const char* const kPcSlider;
+NEREUS_GUI_EXPORT extern const char* const kPcSlider;
 // The RADIO slider: the same groove with the amber #e0a030 handle and
 // fill, and no fill with a dim handle while disabled.
-extern const char* const kRadioSlider;
+NEREUS_GUI_EXPORT extern const char* const kRadioSlider;
 // The inset value readout, dimmed while disabled.
-extern const char* const kReadout;
+NEREUS_GUI_EXPORT extern const char* const kReadout;
 // Logical size of the icon drawn in the 20 x 20 button.
 inline constexpr int kIconPx = 18;
 // The stacked readout (layout C): 9 px text, no vertical padding.
-extern const char* const kReadoutStacked;
+NEREUS_GUI_EXPORT extern const char* const kReadoutStacked;
 // Logical size of the icon drawn in the stacked form's 14 x 14 button.
 inline constexpr int kStackedIconPx = 12;
 

@@ -18,7 +18,7 @@ namespace NereusSDR {
 
 class HistoryGraphItem;
 
-class HistoryGraphItemEditor : public BaseItemEditor {
+class NEREUS_GUI_EXPORT HistoryGraphItemEditor : public BaseItemEditor {
     Q_OBJECT
 public:
     explicit HistoryGraphItemEditor(QWidget* parent = nullptr);

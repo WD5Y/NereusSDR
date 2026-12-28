@@ -156,7 +156,7 @@ private:
 
 // ── AGC / ALC ─────────────────────────────────────────────────────────────────
 
-class AgcAlcSetupPage : public ReceiverDspSetupPage {
+class NEREUS_GUI_EXPORT AgcAlcSetupPage : public ReceiverDspSetupPage {
     Q_OBJECT
 public:
     explicit AgcAlcSetupPage(RadioModel* model, QWidget* parent = nullptr,

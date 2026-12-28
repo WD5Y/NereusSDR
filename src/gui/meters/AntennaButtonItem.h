@@ -68,7 +68,7 @@ enum class HPSDRModel : int;  // forward declaration — Phase 3P-I-b T10
 
 // Antenna selection: Rx Ant 1-3, Rx Aux 1-2, Tx Ant 1-3, Rx/Tx toggle.
 // Ported from Thetis clsAntennaButtonBox (MeterManager.cs:9502+).
-class AntennaButtonItem : public ButtonBoxItem {
+class NEREUS_GUI_EXPORT AntennaButtonItem : public ButtonBoxItem {
     Q_OBJECT
 
 public:

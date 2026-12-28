@@ -8,7 +8,7 @@
 
 namespace NereusSDR {
 
-class WaveNodeReadoutItem : public MeterItem {
+class NEREUS_GUI_EXPORT WaveNodeReadoutItem : public MeterItem {
 public:
     explicit WaveNodeReadoutItem(QObject* parent = nullptr);
 

@@ -6,7 +6,7 @@
 
 namespace NereusSDR {
 
-class WaveNodeRoundMeterItem : public MeterItem {
+class NEREUS_GUI_EXPORT WaveNodeRoundMeterItem : public MeterItem {
 public:
     explicit WaveNodeRoundMeterItem(QObject* parent = nullptr);
 

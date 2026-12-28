@@ -4,7 +4,7 @@
 namespace NereusSDR {
 class BandButtonItem;
 
-class BandButtonItemEditor : public ButtonBoxItemEditor {
+class NEREUS_GUI_EXPORT BandButtonItemEditor : public ButtonBoxItemEditor {
     Q_OBJECT
 public:
     explicit BandButtonItemEditor(QWidget* parent = nullptr);

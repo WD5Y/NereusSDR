@@ -92,6 +92,7 @@ mw0lge@grange-lane.co.uk
 #include <QStringList>
 #include <memory>
 #include "ContainerDocument.h"
+#include "gui/NereusGuiExport.h"
 
 class QListWidget;
 class QStackedWidget;
@@ -122,7 +123,7 @@ class ContainerEditSession;
 class ContainerPreviewWidget;
 class ContentPropertyEditor;
 
-class ContainerSettingsDialog : public QDialog {
+class NEREUS_GUI_EXPORT ContainerSettingsDialog : public QDialog {
     Q_OBJECT
 
 public:

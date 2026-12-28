@@ -68,7 +68,7 @@ namespace NereusSDR {
 
 // From Thetis clsNeedleScalePwrItem (MeterManager.cs:14888+)
 // Renders power scale text labels at calibration points around needle arcs.
-class NeedleScalePwrItem : public MeterItem {
+class NEREUS_GUI_EXPORT NeedleScalePwrItem : public MeterItem {
     Q_OBJECT
 
 public:

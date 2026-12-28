@@ -88,7 +88,7 @@ namespace RotorLink { class RotorModel; }
 
 // From Thetis clsRotatorItem (MeterManager.cs:15042+)
 // Antenna rotator compass dial with AZ/ELE/BOTH modes.
-class RotatorItem : public MeterItem {
+class NEREUS_GUI_EXPORT RotatorItem : public MeterItem {
     Q_OBJECT
 
 public:

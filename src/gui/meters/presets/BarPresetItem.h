@@ -87,7 +87,7 @@ class TransmitModel;
 // LEVELER and LEVELER_GAIN, CFC and CFC_GAIN, COMP; DisableMeterType,
 // MeterManager.cs:26773-26792 [v2.10.3.15]).
 enum class TxStage { None, Eq, Leveler, Cfc, Compander };
-class BarPresetItem : public MeterItem {
+class NEREUS_GUI_EXPORT BarPresetItem : public MeterItem {
     Q_OBJECT
 public:
     explicit BarPresetItem(QObject* parent = nullptr);

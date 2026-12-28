@@ -140,7 +140,7 @@ class ContentConfigNotifier;
 
 // From Thetis clsSignalText (MeterManager.cs:20286+)
 // Large text signal display with S-units/dBm/uV format switching.
-class SignalTextItem : public MeterItem {
+class NEREUS_GUI_EXPORT SignalTextItem : public MeterItem {
     Q_OBJECT
 
 public:

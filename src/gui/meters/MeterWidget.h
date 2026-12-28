@@ -110,6 +110,7 @@ mw0lge@grange-lane.co.uk
 #include <QPointer>
 #include <QElapsedTimer>
 #include <functional>
+#include "gui/NereusGuiExport.h"
 
 // Intel macOS meters stay on QPainter. Each QRhiWidget is its own Metal
 // swapchain, and Qt's beginFrame waits for every other swapchain before
@@ -140,7 +141,7 @@ namespace NereusSDR {
 
 class MeterItem;
 
-class MeterWidget : public MeterBaseClass {
+class NEREUS_GUI_EXPORT MeterWidget : public MeterBaseClass {
     Q_OBJECT
 
 public:

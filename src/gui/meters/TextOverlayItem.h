@@ -87,7 +87,7 @@ namespace NereusSDR {
 
 // From Thetis clsTextOverlay (MeterManager.cs:18746+)
 // Two-line text display with %VARIABLE% substitution.
-class TextOverlayItem : public MeterItem {
+class NEREUS_GUI_EXPORT TextOverlayItem : public MeterItem {
     Q_OBJECT
 
 public:

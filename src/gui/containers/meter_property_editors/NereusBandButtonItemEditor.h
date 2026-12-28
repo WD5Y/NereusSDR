@@ -12,7 +12,7 @@ class QPushButton;
 
 namespace NereusSDR {
 
-class NereusBandButtonItemEditor : public BandButtonItemEditor {
+class NEREUS_GUI_EXPORT NereusBandButtonItemEditor : public BandButtonItemEditor {
     Q_OBJECT
 
 public:

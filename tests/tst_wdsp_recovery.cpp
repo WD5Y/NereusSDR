@@ -67,8 +67,12 @@ private slots:
         constexpr int kDsb = 2;
         constexpr int kAm = 6;
         struct Filter { int mode; double low; double expected; };
+        // WD5Y's RXAbp1Check raises the bp1 gain to 2 whenever a noise
+        // reducer runs (third_party/wdsp/src/RXA.c), so DSB with NR on peaks
+        // at 0.25 rather than TAPR's 0.125. USB already uses that gain and AM
+        // already peaks at 0.25.
         constexpr std::array<Filter, 3> kFilters{{
-            {kDsb, -3000.0, 0.125}, {kUsb, 300.0, 0.125}, {kAm, -3000.0, 0.25}
+            {kDsb, -3000.0, 0.25}, {kUsb, 300.0, 0.125}, {kAm, -3000.0, 0.25}
         }};
         struct Reducer { const char* name; void (*setRun)(int, int); };
         const std::array<Reducer, 5> reducers{{

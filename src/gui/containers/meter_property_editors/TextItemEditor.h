@@ -12,7 +12,7 @@ namespace NereusSDR {
 
 class TextItem;
 
-class TextItemEditor : public BaseItemEditor {
+class NEREUS_GUI_EXPORT TextItemEditor : public BaseItemEditor {
     Q_OBJECT
 public:
     explicit TextItemEditor(QWidget* parent = nullptr);

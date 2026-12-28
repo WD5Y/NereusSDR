@@ -66,7 +66,7 @@ mw0lge@grange-lane.co.uk
 
 namespace NereusSDR {
 
-class SpacerItem : public MeterItem {
+class NEREUS_GUI_EXPORT SpacerItem : public MeterItem {
     Q_OBJECT
 public:
     explicit SpacerItem(QObject* parent = nullptr);

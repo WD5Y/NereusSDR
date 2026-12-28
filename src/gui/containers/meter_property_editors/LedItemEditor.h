@@ -20,7 +20,7 @@ namespace NereusSDR {
 
 class LEDItem;
 
-class LedItemEditor : public BaseItemEditor {
+class NEREUS_GUI_EXPORT LedItemEditor : public BaseItemEditor {
     Q_OBJECT
 public:
     explicit LedItemEditor(QWidget* parent = nullptr);

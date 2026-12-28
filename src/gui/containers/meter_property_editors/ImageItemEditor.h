@@ -10,7 +10,7 @@ namespace NereusSDR {
 class MeterItem;
 class ImageItem;
 
-class ImageItemEditor : public BaseItemEditor {
+class NEREUS_GUI_EXPORT ImageItemEditor : public BaseItemEditor {
     Q_OBJECT
 public:
     explicit ImageItemEditor(QWidget* parent = nullptr);
