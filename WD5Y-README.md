@@ -24,7 +24,9 @@ The Thetis work is older still, starting 2023-01-14.
 
 - Maintenance update on the `2026.12.27-wd5y` line, leaving the published
   `wd5y-2026.12.27` tag, branch and artifacts intact; display version
-  `2026.12.27-wd5y-r2`, MSI `1.12.27.2`.
+  `2026.12.27-wd5y-r2`, MSI `1.12.27.2`; see
+  `RELEASE-2026.12.27-wd5y-r2.md` (original note remains
+  `RELEASE-2026.12.27-wd5y.md`).
 - All 691 `boydsoftprez/NereusSDR` branches/tags were fetched and triaged.
   Merged compatible main and active-branch fixes: CW passband/filter-pane
   and display centring, Alex zoom guard, closest filter preset, flag /

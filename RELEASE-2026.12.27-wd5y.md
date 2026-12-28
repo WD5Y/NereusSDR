@@ -1,75 +1,14 @@
-# NereusSDR 2026.12.27-wd5y-r2 - verified Thetis 2.10.4 dev19 and upstream branch review update
+# NereusSDR 2026.12.27-wd5y - verified Thetis 2.10.4 dev19 PureSignal and audio updates
 
 This is a **WD5Y overlay maintenance release** built on the immutable
 **2026.12.26-wd5y** base (the stable 2026.12.24 codebase plus the 2026-12-26
-PureSignal updates), continuing the `2026.12.27-wd5y` line with a verified
-review of J.J. Boyd's `boydsoftprez/NereusSDR` `main`, its active phone
-release branch and all remaining published branches. It preserves every WD5Y
-overlay feature, including the old WD5Y PA Gain page, PureSignal
-fine-tuning, manual/auto Auto-tune IMD3, the adjusted-item yellow highlight,
-Save tuning, the Manual / Auto test steps button, containers, HF-Auto,
-WaveNode, Anvelina additions, existing radio/PA profiles and settings. The
-published `wd5y-2026.12.27`, `wd5y-2026.12.26`, `wd5y-2026.12.25`,
-`wd5y-2026.12.24` and earlier tags, branches, releases and artifacts remain
-untouched. This work is on branch `wd5y/2026.12.27`; the updated display
-version is `2026.12.27-wd5y-r2` and MSI product version `1.12.27.2`.
-
-## Upstream branch review update (`2026.12.27-wd5y-r2`)
-
-On 2026-12-27 all **691** branches and tags of
-`https://github.com/boydsoftprez/NereusSDR.git` were fetched and triaged
-against the WD5Y 2026.12.27 tree. `upstream/main` was at `c369046cb`
-(2026-12-23), the active release branch
-`claude/rel-20261203-phone-6ba5c9` carried the newest recording, RADE,
-audio-reliability and desktop fixes, and the older branches were checked
-individually. WD5Y-adapted ports already recorded on `wd5y/2026.12.25` were
-re-applied individually; neither that branch nor any upstream overlay or
-phone re-export was merged wholesale. Attribution for each merged item is
-kept with its source commits: **J.J. Boyd (KG4VCF)** and **Nereus
-contributors** (including Simo IU3QEZ, Sigi DH1KLM and other upstream
-authors named in the commits), with **Richard Samphire (MW0LGE)/Thetis
-contributors** and **Warren Pratt (NR0V)/WDSP contributors** retained for
-their code and descriptions, and **WD5Y overlay** integration preserved.
-
-Merged compatible updates include:
-
-- **Main-branch desktop fixes:** CW passband drawn around the dial in the
-  filter pane; filter display and panadapter centred on filter offset 0;
-  Alex bypass guard during zoom rate changes; updated Wi-Fi stall
-  regression rows.
-- **Safe active-branch desktop fixes:** closest-filter-preset matching and
-  slice-following preset rows; slice flag starts from present values;
-  AM Mod Monitor unavailable reason; Display applet whole value layout; RX
-  equalizer title follows the slice letter; CW settings refresh in Setup;
-  About dialog reports the WDSP version from WDSP; Instrument Footer and
-  power bar limit text fit; disabled slider handle colour; ANF naming;
-  container editor resize grip, MMIO Remove disabled state, title bar
-  stacked volume boxes, PEQ dBFS labels, S-meter forward-power label
-  spacing; FFT engine pointer cleared on close; remote Core banner name,
-  new-container active slice, remote TX badge; container event-filter
-  use-after-free guard; VFO filter button fit; reconnect timeout stop;
-  log writer as a Qt thread; TGXL stale-sweep carrier guard.
-- **Core/audio/recording safety and reliability:** pre-PureSignal voice
-  recording path with recording levels and limiter plus restored
-  `RecordingService::consumeMonitor` wiring; RADE V2 1000 Hz filter with
-  settings schema v11 migration; background recording disk watch; remote
-  audio catch-up/concealment/telemetry series for P1/P2 and native
-  playback; refusal of transmission above 61.44 MHz with P1 drive gate;
-  refused tunes no longer move antenna band tracking; RIT/XIT 10 kHz
-  clamp; CW keyer re-evaluation ahead of TX frequency changes.
-- **Build/test reliability:** persistent MSVC complete DLL export
-  generation (`cmake/NereusDllExports.ps1`, `CMakeLists.txt`) so Qt
-  meta-objects and constants are not dropped by CMake's auto-export scan;
-  export annotations on the affected GUI/meter/instrument classes; new
-  recording link/setup/access and WDSP recovery test registrations.
-
-Deliberately deferred from the active phone release branch: the large new
-logbook/Wavelog/QRZ/contest feature set, receive plugins (FX), PA
-gain-calibration architecture, pulsed TUNE/EventBacklog rework, upstream
-HF-Auto/WaveNode duplicates, RX1 preamp catalog migration, APF/CAT feature
-work and phone-only platform/test-re-export changes. These need larger
-schema/session migrations or would duplicate/conflict with the preserved
-WD5Y overlay.
+PureSignal updates). It preserves every WD5Y overlay feature, including the
+old WD5Y PA Gain page, PureSignal fine-tuning, manual/auto Auto-tune IMD3,
+the adjusted-item yellow highlight, Save tuning, the Manual / Auto test
+steps button, existing radio/PA profiles and settings. The published
+`wd5y-2026.12.26`, `wd5y-2026.12.25`, `wd5y-2026.12.24` and earlier tags,
+branches, releases and artifacts remain untouched. This work is on branch
+`wd5y/2026.12.27`.
 
 ## Verification source and attribution
 
@@ -193,28 +132,8 @@ Targeted regression suites built and passed on this tree:
   `tests/tst_device_card_pairs_asio.cpp` (25 passed, 1 skipped),
   `tests/tst_psa_indicator.cpp` (32) and
   `tests/tst_applet_ps_wiring.cpp` (16): passed.
-- WD5Y overlay verification re-exported and rechecked beyond 534 checks; the
-  2026.12.26/2026.12.27 branches/tags and earlier artifacts remain untouched.
-
-For the `2026.12.27-wd5y-r2` upstream-merge update, a targeted 68-test sweep
-covering the merged areas passed **63/68** with the offscreen/font test
-environment: PureSignal coordinator/PSForm/PS3 lifecycle-session-corrections,
-recording contact/store/link/access/setup/DSR/disk-watch/TX monitor tap,
-RADE V2 gate/mode/settings schema v11 migration, audio jitter/remote audio
-receiver (including Wi-Fi stall rows)/telemetry/codec speaker output, filter
-preset/CW filter pane/display composition/pan wings, container settings and
-editor wiring, title bar/accessory readouts/sliders/PEQ/S-meter face,
-band-plan guard and >61.44 MHz P1 drive refusal, RIT/XIT clamp, TGXL carrier
-guard, log retention, and WDSP recovery. The 5 remaining failures are
-pre-existing WD5Y/platform expectations rather than regressions from this
-merge: Windows font-metric layout (`tst_longpath_instruments`, one
-attenuator-layout row in `tst_rx_section_content`), deliberate WD5Y lock and
-AGC-threshold migration policy (`tst_radio_slice_settings_restore`), WD5Y
-workspace-preview self-heal snapshot (`tst_container_settings_workflow` and
-one codec round-trip row), and WD5Y workspace-look color assertion in
-`tst_vfo_widget_workspace_look`. The persistent complete-DLL-export build
-fix was validated by rebuilding the libraries and merged test targets from
-scratch after CMake regeneration.
+- WD5Y overlay verification re-exported and rechecked at 512+ checks; the
+  2026.12.26 branch/tag and artifacts remain untouched.
 
 Live radio/proof-of-transmission testing still requires the operator's
 low-power dummy-load PureSignal routine: keep PS-A on, avoid `ForceATTwhenPSAoff`
@@ -222,13 +141,10 @@ single-cal behavior, and confirm feedback/corrections before RF.
 
 ## Version and packaging
 
-- Project version `2026.12.27`; display/title `2026.12.27-wd5y-r2`; MSI
-  product version `1.12.27.2`; installer docs stage
-  `RELEASE-2026.12.27-wd5y.md`.
-- Release artifacts: `NereusSDR-2026.12.27-wd5y-r2-Windows-x64.msi` and
-  `NereusSDR-2026.12.27-wd5y-r2-portable.zip`; earlier
-  `2026.12.27-wd5y` artifacts are preserved.
+- Project version `2026.12.27`; display/title `2026.12.27-wd5y`; MSI product
+  version `1.12.27.1`; installer docs stage `RELEASE-2026.12.27-wd5y.md`.
+- Release artifacts: `NereusSDR-2026.12.27-wd5y-Windows-x64.msi` and
+  `NereusSDR-2026.12.27-wd5y-portable.zip`.
 - Overlay patch series, documentation and verification checks move to
-  `2026.12.27-wd5y-r2`, while preserving the original 2026.12.27 release
-  note context, its `wd5y-2026.12.27` tag/artifact record and all earlier
-  published releases.
+  `2026.12.27-wd5y`, while preserving the 2026.12.26 release note and all
+  earlier published releases.

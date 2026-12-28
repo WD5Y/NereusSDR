@@ -276,13 +276,15 @@ Check-Contains "CMakeLists.txt" "2026.12.27-wd5y" "Display version 2026.12.27-wd
 Check-Contains "packaging/windows/build-msi.ps1" '"2026.12.27"' "MSI release version 2026.12.27"
 Check-Contains "packaging/windows/build-msi.ps1" '"1.12.27.2"' "MSI product version 1.12.27.2"
 Check-Contains "packaging/windows/build-msi.ps1" "RELEASE-2026.12.27-wd5y.md" "MSI docs stage 2026.12.27 release note"
+Check-Contains "packaging/windows/build-msi.ps1" "RELEASE-2026.12.27-wd5y-r2.md" "MSI docs stage 2026.12.27-wd5y-r2 release note"
 Check-Contains "packaging/windows/build-portable.ps1" '"2026.12.27"' "Portable release version 2026.12.27"
 Check-Contains "RELEASE-2026.12.27-wd5y.md" "Thetis v2.10.4 dev19" "2026.12.27 release note Thetis source version"
 Check-Contains "RELEASE-2026.12.27-wd5y.md" "Richard Samphire" "2026.12.27 release note Thetis author credit"
 Check-Contains "RELEASE-2026.12.27-wd5y.md" "Warren Pratt" "2026.12.27 release note WDSP credit"
 Check-Contains "RELEASE-2026.12.27-wd5y.md" "J.J. Boyd" "2026.12.27 release note Nereus integration credit"
 Check-Contains "RELEASE-2026.12.27-wd5y.md" "old WD5Y PA Gain page" "2026.12.27 release note keeps old WD5Y PA Gain page"
-Check-Contains "RELEASE-2026.12.27-wd5y.md" "1.12.27.2" "2026.12.27 release note MSI version"
+Check-Contains "RELEASE-2026.12.27-wd5y-r2.md" "1.12.27.2" "2026.12.27-wd5y-r2 release note MSI version"
+Check-Contains "RELEASE-2026.12.27-wd5y-r2.md" "claude/rel-20261203-phone-6ba5c9" "2026.12.27-wd5y-r2 release note upstream branch review"
 Check-Contains "RELEASE-2026.12.27-wd5y.md" "100 ms Auto-Attenuate" "2026.12.27 release note Auto-Att settle"
 Check-Contains "RELEASE-2026.12.27-wd5y.md" "0 Hz EQ" "2026.12.27 release note EQ 0 Hz guard"
 Check-Contains "RELEASE-2026.12.26-wd5y.md" "Upstream features retained" "2026.12.26 release note preserved"
@@ -432,6 +434,7 @@ if (-not $patches) {
                           "waveNodeItemsEdit", "editFaceEntryText",
                           "styleOverlay", "Edit text / box",
                           "VERSION 2026.12.27", "RELEASE-2026.12.27-wd5y.md",
+                          "RELEASE-2026.12.27-wd5y-r2.md",
                           "RELEASE-2026.12.26-wd5y.md",
                           "RELEASE-2026.12.24-wd5y.md", "WDSP 2.2.0",
                           "Signal / Max Bin", "hybridDbmInPassband",
@@ -489,6 +492,7 @@ if (-not $patches) {
     Check-Contains "overlay\patches\0002-containers-and-workspace.patch" "Edit text / box" "Container quick text/box edit in group 0002"
     Check-Contains "overlay\patches\0001-version-and-packaging.patch" "VERSION 2026.12.27" "2026.12.27 version in group 0001"
     Check-Contains "overlay\patches\0001-version-and-packaging.patch" "RELEASE-2026.12.27-wd5y.md" "2026.12.27 release note in group 0001"
+    Check-Contains "overlay\patches\0001-version-and-packaging.patch" "RELEASE-2026.12.27-wd5y-r2.md" "2026.12.27-wd5y-r2 release note in group 0001"
     Check-Contains "overlay\patches\0001-version-and-packaging.patch" "RELEASE-2026.12.26-wd5y.md" "2026.12.26 release note kept in group 0001"
     Check-Contains "overlay\patches\0001-version-and-packaging.patch" "RELEASE-2026.12.24-wd5y.md" "2026.12.24 release note kept in group 0001"
     Check-Contains "overlay\patches\0001-version-and-packaging.patch" "RELEASE-2026.12.21-wd5y.md" "2026.12.21 release note kept in group 0001"

@@ -1,14 +1,15 @@
-# WD5Y Nereus overlay - day one to 2026.12.27
+# WD5Y Nereus overlay - day one to 2026.12.27-wd5y-r2
 
 This is the human-readable inventory of every WD5Y addition carried by the
-2026.12.27 WD5Y Nereus overlay (the immutable 2026.12.26-wd5y base with
-official WDSP 2.2.0, version 220, PureSignal 3.0 fine-tuning, manual/auto
-Auto-tune IMD3, and verified Thetis v2.10.4 dev19 PureSignal/audio host
-updates by Richard Samphire MW0LGE and Thetis contributors). It carries every
-item from the 2026.12.13 overlay plus the 2026.12.14, 2026.12.17, 2026.12.19,
-2026.12.20, 2026.12.21, 2026.12.24, 2026.12.26 and 2026.12.27 additions
-listed below. The 2026.12.25 upstream/phone-branch integration is not part
-of this maintenance tree.
+2026.12.27-wd5y-r2 WD5Y Nereus overlay (the immutable 2026.12.26-wd5y base
+with official WDSP 2.2.0, version 220, PureSignal 3.0 fine-tuning,
+manual/auto Auto-tune IMD3, verified Thetis v2.10.4 dev19 PureSignal/audio
+host updates by Richard Samphire MW0LGE and Thetis contributors, and the
+reviewed upstream main/branch update). It carries every item from the
+2026.12.13 overlay plus the 2026.12.14, 2026.12.17, 2026.12.19, 2026.12.20,
+2026.12.21, 2026.12.24, 2026.12.26 and 2026.12.27 additions listed below.
+The 2026.12.25 overlay re-export and phone-only architecture remain excluded
+from this maintenance tree.
 
 
 ## Eras and dates
@@ -25,6 +26,15 @@ history. This inventory is the feature map used by the overlay.
 
 ## Release timeline
 
+- **2026.12.27-wd5y-r2 - upstream main and branch review update.** Reviews
+  all 691 `boydsoftprez/NereusSDR` branches/tags and merges compatible
+  desktop, core, recording, RADE V2, audio-reliability, safety and build
+  fixes while preserving every WD5Y overlay feature. Adds complete MSVC DLL
+  export generation (`cmake/NereusDllExports.ps1`) and export annotations.
+  Display/title `2026.12.27-wd5y-r2`, MSI `1.12.27.2`; release note
+  `RELEASE-2026.12.27-wd5y-r2.md`; the original 2026.12.27 note and tag stay
+  preserved. Overlay groups `0001`, `0002`, `0003`, `0006`, `0007`, `0008`,
+  `0009`, `0010`, `0011`, `0012`, `0013`, `0014`, `0015`.
 - **2026.12.27-wd5y - verified Thetis v2.10.4 dev19 PureSignal and audio
   updates.** Maintenance release on the immutable 2026.12.26-wd5y base.
   PureSignal: 100 ms Auto-Attenuate settle; Monitor solution-status/feedback/

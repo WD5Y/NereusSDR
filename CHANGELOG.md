@@ -24,7 +24,8 @@
   complete DLL-export step (`cmake/NereusDllExports.ps1`) and export
   annotations so future Windows test builds link Qt meta-objects reliably.
   The 2026.12.27-wd5y-r2 display version and MSI `1.12.27.2` leave the
-  published `wd5y-2026.12.27` tag/artifacts untouched. Large phone-only
+  published `wd5y-2026.12.27` tag/artifacts untouched; see
+  `RELEASE-2026.12.27-wd5y-r2.md`. Large phone-only
   logbook/plugins/PA-calibration/pulsed-TUNE/APF/CAT and upstream
   HF-Auto/WaveNode duplicate features were deferred.
 

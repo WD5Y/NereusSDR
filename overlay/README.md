@@ -1,16 +1,17 @@
-# WD5Y Nereus overlay - 2026.12.27
+# WD5Y Nereus overlay - 2026.12.27-wd5y-r2
 
 This folder is the complete **WD5Y Nereus overlay**: the WD5Y delta organised
 as an ordered patch series against a clean upstream NereusSDR checkout. It is
-the WD5Y 2026.12.27 tree: the immutable 2026.12.26-wd5y base (stable
+the WD5Y 2026.12.27-wd5y-r2 tree: the immutable 2026.12.26-wd5y base (stable
 2026.12.24-wd5y codebase with official WDSP 2.2.0, PureSignal 3.0
 fine-tuning, manual/auto Auto-tune IMD3 and the 2026-12-26 PureSignal
-updates) plus verified Thetis v2.10.4 dev19 PureSignal and audio updates
-(Richard Samphire MW0LGE / Thetis contributors). The 2026.12.25
-upstream/phone-branch integration remains intentionally excluded, so the old
-WD5Y PA Gain page and all installed settings remain unchanged. See
-`RELEASE-2026.12.27-wd5y.md`; 2026.12.26 remains preserved at
-`wd5y-2026.12.26` and in `RELEASE-2026.12.26-wd5y.md`.
+updates), verified Thetis v2.10.4 dev19 PureSignal and audio updates
+(Richard Samphire MW0LGE / Thetis contributors), and the reviewed upstream
+main/branch update (J.J. Boyd KG4VCF / Nereus contributors and named
+upstream authors). The old WD5Y PA Gain page and all installed settings
+remain unchanged. See `RELEASE-2026.12.27-wd5y-r2.md`; the original
+2026.12.27 note remains `RELEASE-2026.12.27-wd5y.md`, and 2026.12.26 remains
+preserved at `wd5y-2026.12.26` and in `RELEASE-2026.12.26-wd5y.md`.
 Split into feature groups so it can be replayed onto a future upstream pull.
 See `GROUPS.md`, `INVENTORY.md` and `UPSTREAM-PR.md`.
 
