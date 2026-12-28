@@ -88,6 +88,11 @@
 //                 the command id; claimStationRequest replaces
 //                 setStationExportSaveWaiting. J.J. Boyd (KG4VCF),
 //                 AI-assisted via Claude Code.
+//   2026-12-28 - Thetis MW0LGE-dev20 review [v2.10.4-dev20]: a profile
+//                 with no radio wiring keys inherits the live wiring;
+//                 Mic_Source saves and restores Vax as well as Radio and Pc.
+//                 WD5Y overlay (AI-assisted), adapting Thetis contributors'
+//                 MW0LGE-dev20 profile work.
 // =================================================================
 
 // no-port-check: NereusSDR-original file; Thetis-derived handler logic

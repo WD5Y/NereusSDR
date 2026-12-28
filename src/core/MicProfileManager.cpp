@@ -65,6 +65,11 @@
 //                 answer to its own (claimStationRequest, in place of
 //                 setStationExportSaveWaiting). J.J. Boyd (KG4VCF),
 //                 AI-assisted via Claude Code.
+//   2026-12-28 - Thetis MW0LGE-dev20 review [v2.10.4-dev20]: a profile
+//                 with no radio wiring keys inherits the live wiring;
+//                 Mic_Source saves and restores Vax as well as Radio and Pc.
+//                 WD5Y overlay (AI-assisted), adapting Thetis contributors'
+//                 MW0LGE-dev20 profile work.
 // =================================================================
 
 // no-port-check: NereusSDR-original file; Thetis-derived handler logic
@@ -1772,8 +1777,13 @@ QHash<QString, QVariant> MicProfileManager::captureLiveValues(const TransmitMode
     // 3M-3a-iv post-bench refactor (Option A): AntiVox_Source_VAX bundle
     // write dropped alongside the antiVoxSourceVax property.
     out.insert(QStringLiteral("MonitorVolume"),        QString::number(static_cast<double>(tx->monitorVolume())));
+    // Three-way round trip; VAX was written as "Pc" before the Thetis
+    // MW0LGE-dev20 profile review [v2.10.4-dev20].
+    const MicSource micSource = tx->micSource();
     out.insert(QStringLiteral("Mic_Source"),
-               tx->micSource() == MicSource::Radio ? QStringLiteral("Radio") : QStringLiteral("Pc"));
+               micSource == MicSource::Radio ? QStringLiteral("Radio")
+             : micSource == MicSource::Vax   ? QStringLiteral("Vax")
+                                             : QStringLiteral("Pc"));
 
     // Two-tone is not profile content. Thetis TX profiles carry no
     // two-tone fields (database.cs:4299 AddTXProfileTable [v2.10.3.15]);
@@ -1890,22 +1900,45 @@ void MicProfileManager::applyValuesToModel(const QHash<QString, QVariant>& value
         }
         return it.value().toString();
     };
+    auto has = [&values](const QString& key) {
+        return values.constFind(key) != values.constEnd();
+    };
+
+    // Radio wiring (radioWiringKeys) is this station's, not the voice's. A
+    // profile stored before wiring was kept carries no wiring keys and must
+    // inherit the live wiring rather than reset it to factory defaults.
+    // Thetis MW0LGE-dev20 database.cs:4301-4345 [v2.10.4-dev20]:
+    // EnsureTXAudioOptions -> ensureMicOptions seeds missing MicTip, MicBias,
+    // MicPTT and MicXLR from the current Options. A profile import already
+    // strips these keys (portableValues), so it leaves the radio alone too.
 
     // Mic / VOX / MON
     tx->setMicGainDb(take(QStringLiteral("MicGain"), QStringLiteral("-6")).toInt());
     tx->setMicBoost(take(QStringLiteral("Mic_Input_Boost"), QStringLiteral("True")) == QLatin1String("True"));
-    tx->setMicXlr(take(QStringLiteral("Mic_XLR"), QStringLiteral("True")) == QLatin1String("True"));
-    tx->setLineIn(take(QStringLiteral("Line_Input_On"), QStringLiteral("False")) == QLatin1String("True"));
+    if (has(QStringLiteral("Mic_XLR"))) {
+        tx->setMicXlr(values.value(QStringLiteral("Mic_XLR")).toString() == QLatin1String("True"));
+    }
+    if (has(QStringLiteral("Line_Input_On"))) {
+        tx->setLineIn(values.value(QStringLiteral("Line_Input_On")).toString() == QLatin1String("True"));
+    }
     tx->setLineInBoost(take(QStringLiteral("Line_Input_Level"), QStringLiteral("0")).toDouble());
-    tx->setMicTipRing(take(QStringLiteral("Mic_TipRing"), QStringLiteral("True")) == QLatin1String("True"));
-    tx->setMicBias(take(QStringLiteral("Mic_Bias"), QStringLiteral("False")) == QLatin1String("True"));
-    tx->setMicPttDisabled(take(QStringLiteral("Mic_PTT_Disabled"), QStringLiteral("False")) == QLatin1String("True"));
+    if (has(QStringLiteral("Mic_TipRing"))) {
+        tx->setMicTipRing(values.value(QStringLiteral("Mic_TipRing")).toString() == QLatin1String("True"));
+    }
+    if (has(QStringLiteral("Mic_Bias"))) {
+        tx->setMicBias(values.value(QStringLiteral("Mic_Bias")).toString() == QLatin1String("True"));
+    }
+    if (has(QStringLiteral("Mic_PTT_Disabled"))) {
+        tx->setMicPttDisabled(values.value(QStringLiteral("Mic_PTT_Disabled")).toString() == QLatin1String("True"));
+    }
     // line_in_gain + user_dig_out (Task 2.4)
     // Radio codec lane (2026-09-30): Mic_LineInGain is not applied. The
     // index follows Line_Input_Level (setLineInBoost above), as Thetis
     // SetMicGain derives it from line_in_boost (console.cs:40928-40932
     // [v2.10.3.15]); the key is still written, and ignored here.
-    tx->setUserDigOut(take(QStringLiteral("Mic_UserDigOut"), QStringLiteral("0")).toInt());
+    if (has(QStringLiteral("Mic_UserDigOut"))) {
+        tx->setUserDigOut(values.value(QStringLiteral("Mic_UserDigOut")).toString().toInt());
+    }
     tx->setVoxThresholdDb(take(QStringLiteral("Dexp_Threshold"), QStringLiteral("-40")).toInt());
     tx->setVoxGainScalar(take(QStringLiteral("VOX_GainScalar"), QStringLiteral("1")).toFloat());
     tx->setVoxHangTimeMs(take(QStringLiteral("VOX_HangTime"), QStringLiteral("500")).toInt());
@@ -1914,8 +1947,15 @@ void MicProfileManager::applyValuesToModel(const QHash<QString, QVariant>& value
     // load dropped alongside the antiVoxSourceVax property.
     tx->setMonitorVolume(take(QStringLiteral("MonitorVolume"), QStringLiteral("0.5")).toFloat());
 
-    const QString micSrc = take(QStringLiteral("Mic_Source"), QStringLiteral("Pc"));
-    tx->setMicSource(micSrc == QLatin1String("Radio") ? MicSource::Radio : MicSource::Pc);
+    if (has(QStringLiteral("Mic_Source"))) {
+        const QString micSrc = values.value(QStringLiteral("Mic_Source")).toString();
+        // setMicSource() still coerces Vax where this system has no VAX TX
+        // device and Radio under the HL2 lock.
+        const MicSource source = micSrc == QLatin1String("Radio") ? MicSource::Radio
+                               : micSrc == QLatin1String("Vax")   ? MicSource::Vax
+                                                                  : MicSource::Pc;
+        tx->setMicSource(source);
+    }
 
     // Two-tone is not profile content. Thetis TX profiles carry no
     // two-tone fields (database.cs:4299 AddTXProfileTable [v2.10.3.15]);

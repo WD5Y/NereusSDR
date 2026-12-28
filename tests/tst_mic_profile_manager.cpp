@@ -806,6 +806,110 @@ private slots:
         QCOMPARE(tx.twoToneFreq1(), 1000);
     }
 
+    void setActiveProfile_missingWiringKeysInheritLiveWiring()
+    {
+        // A profile saved before profiles kept radio wiring has no wiring
+        // keys. Selecting it must leave this station's wiring alone instead
+        // of resetting it to factory defaults.
+        // Thetis MW0LGE-dev20 database.cs:4301-4345 [v2.10.4-dev20].
+        TransmitModel tx;
+        tx.loadFromSettings(kMacA);
+        tx.setMicGainDb(-12);
+
+        MicProfileManager mgr;
+        mgr.setMacAddress(kMacA);
+        mgr.load();
+        QVERIFY(mgr.saveProfile(QStringLiteral("Legacy"), &tx));
+
+        auto& s = AppSettings::instance();
+        for (const QString& key : MicProfileManager::radioWiringKeys()) {
+            QVERIFY2(s.contains(profileKey(kMacA, "Legacy", key)), qPrintable(key));
+            s.remove(profileKey(kMacA, "Legacy", key));
+        }
+
+        // Current station wiring, away from factory defaults.
+        tx.setMicXlr(false);
+        tx.setLineIn(true);
+        tx.setMicTipRing(false);
+        tx.setMicBias(true);
+        tx.setMicPttDisabled(true);
+        tx.setUserDigOut(5);
+        tx.setMicSource(MicSource::Radio);
+        tx.setMicGainDb(10);
+
+        QVERIFY(mgr.setActiveProfile(QStringLiteral("Legacy"), &tx));
+        QCOMPARE(tx.micGainDb(), -12);
+        QVERIFY(!tx.micXlr());
+        QVERIFY(tx.lineIn());
+        QVERIFY(!tx.micTipRing());
+        QVERIFY(tx.micBias());
+        QVERIFY(tx.micPttDisabled());
+        QCOMPARE(tx.userDigOut(), 5);
+        QCOMPARE(tx.micSource(), MicSource::Radio);
+
+        // Wiring keys a profile does carry still apply.
+        TransmitModel wired;
+        wired.loadFromSettings(kMacA);
+        wired.setMicXlr(false);
+        wired.setMicPttDisabled(true);
+        wired.setUserDigOut(2);
+        wired.setMicSource(MicSource::Radio);
+        QVERIFY(mgr.saveProfile(QStringLiteral("Wired"), &wired));
+
+        TransmitModel live;
+        live.setMicXlr(true);
+        live.setMicPttDisabled(false);
+        live.setUserDigOut(0);
+        live.setMicSource(MicSource::Pc);
+        QVERIFY(mgr.setActiveProfile(QStringLiteral("Wired"), &live));
+        QVERIFY(!live.micXlr());
+        QVERIFY(live.micPttDisabled());
+        QCOMPARE(live.userDigOut(), 2);
+        QCOMPARE(live.micSource(), MicSource::Radio);
+    }
+
+    void setActiveProfile_micSourceRoundTripsRadioVaxAndPc()
+    {
+        TransmitModel saved;
+        saved.setVaxSourceAvailable(true);
+        saved.setMicSource(MicSource::Vax);
+        QCOMPARE(saved.micSource(), MicSource::Vax);
+
+        MicProfileManager mgr;
+        mgr.setMacAddress(kMacA);
+        mgr.load();
+        QVERIFY(mgr.saveProfile(QStringLiteral("VaxMic"), &saved));
+        QCOMPARE(AppSettings::instance()
+                     .value(profileKey(kMacA, "VaxMic", "Mic_Source")).toString(),
+                 QStringLiteral("Vax"));
+
+        TransmitModel live;
+        live.setVaxSourceAvailable(true);
+        live.setMicSource(MicSource::Radio);
+        QVERIFY(mgr.setActiveProfile(QStringLiteral("VaxMic"), &live));
+        QCOMPARE(live.micSource(), MicSource::Vax);
+
+        // Radio and Pc still round trip.
+        saved.setMicSource(MicSource::Radio);
+        QVERIFY(mgr.saveProfile(QStringLiteral("RadioMic"), &saved));
+        live.setMicSource(MicSource::Pc);
+        QVERIFY(mgr.setActiveProfile(QStringLiteral("RadioMic"), &live));
+        QCOMPARE(live.micSource(), MicSource::Radio);
+
+        saved.setMicSource(MicSource::Pc);
+        QVERIFY(mgr.saveProfile(QStringLiteral("PcMic"), &saved));
+        live.setMicSource(MicSource::Radio);
+        QVERIFY(mgr.setActiveProfile(QStringLiteral("PcMic"), &live));
+        QCOMPARE(live.micSource(), MicSource::Pc);
+
+        // On a system without a VAX transmit device, setMicSource() keeps
+        // its own guard and falls back to Pc.
+        TransmitModel noVax;
+        noVax.setVaxSourceAvailable(false);
+        QVERIFY(mgr.setActiveProfile(QStringLiteral("VaxMic"), &noVax));
+        QCOMPARE(noVax.micSource(), MicSource::Pc);
+    }
+
     void setActiveProfile_unknownProfileReturnsFalse()
     {
         TransmitModel tx;
