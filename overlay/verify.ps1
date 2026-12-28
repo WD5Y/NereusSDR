@@ -572,7 +572,7 @@ if (-not $patches) {
     Check-Contains "overlay\patches\0009-models-and-core.patch" "Mic_Source" "VAX mic source profile round trip in group 0009"
     Check-Contains "overlay\patches\0009-models-and-core.patch" "devicesListeningThroughRelay" "Antenna routing guard kept in group 0009"
     Check-Contains "overlay\patches\0012-tests.patch" "tst_spot_log_profile" "Per-profile spot log test in group 0012"
-    Check-Contains "overlay\patches\0012-tests.patch" "closingCutsChildConnectionsToTheWindow" "MainWindow teardown test in group 0012"
+    Check-Contains "overlay\patches\0008-chrome-and-status.patch" "closingCutsChildConnectionsToTheWindow" "MainWindow teardown test in group 0008"
 }
 
 if ($failures.Count -eq 0) {

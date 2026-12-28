@@ -1,5 +1,5 @@
 diff --git a/tests/CMakeLists.txt b/tests/CMakeLists.txt
-index ba37a9d30..893922409 100644
+index ba37a9d30..c33589930 100644
 --- a/tests/CMakeLists.txt
 +++ b/tests/CMakeLists.txt
 @@ -585,6 +585,18 @@ nereus_add_test(tst_dsp_asset_store EXTRA_LABELS core)
@@ -230,7 +230,16 @@ index ba37a9d30..893922409 100644
  
  # ── Shell-Chrome Redesign sub-PR-1: StationBlock widget ───────────────────
  # 5 tests: default/setRadioName/empty-name appearance switching, click +
-@@ -7985,6 +8067,18 @@ nereus_add_test(tst_spot_auto_start)
+@@ -7392,6 +7474,8 @@ nereus_add_test(tst_pota_client)
+ # rejectsMalformedLine. Source: AetherSDR src/core/DxClusterClient.cpp
+ # [@0cd4559].
+ nereus_add_test(tst_dx_cluster_parser)
++# The spot sources' logs belong to the profile that runs.
++nereus_add_test(tst_spot_log_profile)
+ 
+ # ── Phase 3J-2 Task B4: WsjtxClient binary protocol parser ──────────────────
+ # Pins the contract that WsjtxClient parses big-endian QDataStream Status
+@@ -7985,6 +8069,18 @@ nereus_add_test(tst_spot_auto_start)
  # follows freedv-gui src/pipeline/RADE{Receive,Transmit}Step.{h,cpp}
  # [@77e793a]. I1 ships skeleton bodies only; no DSP yet.
  nereus_add_test(tst_rade_channel)
@@ -249,7 +258,7 @@ index ba37a9d30..893922409 100644
  if(TEST tst_rade_channel)
      set_property(TEST tst_rade_channel APPEND PROPERTY ENVIRONMENT "NEREUS_ENABLE_RADE_V2=1")
  endif()
-@@ -8073,11 +8167,8 @@ nereus_add_test(tst_rade_channel_model_wiring)
+@@ -8073,11 +8169,8 @@ nereus_add_test(tst_rade_channel_model_wiring)
  #   wdspPathStillReachesSendTxIq      With TxPath::Wdsp the worker still
  #                                     drives the WDSP TXA chain.  RADE
  #                                     branch must be opt-in.
@@ -263,7 +272,7 @@ index ba37a9d30..893922409 100644
  nereus_add_test(tst_rade_tx_pump)
  target_compile_definitions(tst_rade_tx_pump PRIVATE NEREUS_BUILD_TESTS)
  
-@@ -8155,6 +8246,15 @@ nereus_add_test(tst_smeter_widget_context_menu)
+@@ -8155,6 +8248,15 @@ nereus_add_test(tst_smeter_widget_context_menu)
  # NereusSDR-native test; no upstream equivalent.
  nereus_add_test(tst_smeter_widget_face)
  
@@ -279,7 +288,7 @@ index ba37a9d30..893922409 100644
  # ── Phase 3P-II Phase 3 (Connection robustness) ──────────────────────────
  # Tasks 55+56: amplifierCreate frame format + flexradioPair accept/reject.
  # Wire formats from FlexRadio PowerGenius Ethernet API wiki spec (design §6.4).
-@@ -8524,6 +8624,10 @@ nereus_add_test(tst_settings_schema_v9_migration)
+@@ -8524,6 +8626,10 @@ nereus_add_test(tst_settings_schema_v9_migration)
  # at the retired -6 dB default to Thetis's 0 dB, once.
  nereus_add_test(tst_settings_schema_v10_migration)
  
@@ -290,7 +299,7 @@ index ba37a9d30..893922409 100644
  # Phase 3F Sub-Epic B Task 1: SliceConfig + DdcAssignment shared structs.
  # 2 tests: slice_config_struct_has_required_fields,
  #          ddc_assignment_struct_has_required_fields.
-@@ -10279,6 +10383,11 @@ nereus_add_test(tst_antenna_kept
+@@ -10279,6 +10385,11 @@ nereus_add_test(tst_antenna_kept
      fakes/LoopbackTransport.cpp
      EXTRA_LABELS session)
  target_compile_definitions(tst_antenna_kept PRIVATE NEREUS_BUILD_TESTS)
@@ -302,7 +311,7 @@ index ba37a9d30..893922409 100644
  nereus_add_test(tst_radio_bound_antenna_rows
      fakes/LoopbackTransport.cpp
      EXTRA_LABELS session)
-@@ -10415,12 +10524,6 @@ nereus_add_test(tst_roundtable_panel_rebuild)
+@@ -10415,12 +10526,6 @@ nereus_add_test(tst_roundtable_panel_rebuild)
  # own window stays on its own arrow), the container snaps, and a rooms
  # refresh leaves the saved workspace alone (offscreen).
  nereus_add_test(tst_roundtable_containers fakes/RemoteWindowHarness.cpp)
@@ -315,7 +324,7 @@ index ba37a9d30..893922409 100644
  # Roundtable plan Task 14: the Roundtable tags on a panadapter: where they
  # go, which fold into +N (your room and rooms that name you never do, a
  # lone neighbor moves aside, folds widen only when the tags don't fit),
-@@ -10793,18 +10896,6 @@ nereus_add_test(tst_bandstack_link
+@@ -10793,18 +10898,6 @@ nereus_add_test(tst_bandstack_link
  target_compile_definitions(tst_bandstack_link PRIVATE
      NEREUS_TEST_DATA_DIR="${CMAKE_SOURCE_DIR}/tests/data")
  
@@ -334,7 +343,7 @@ index ba37a9d30..893922409 100644
  # Band stack plan Task 7: the panel shell and its place beside the pans, both
  # looks, real MainWindow offscreen.
  nereus_add_test(tst_bandstack_panel
-@@ -11327,6 +11418,11 @@ nereus_add_test(tst_remote_spectrum_render)
+@@ -11327,6 +11420,11 @@ nereus_add_test(tst_remote_spectrum_render)
  nereus_add_test(tst_remote_media_controller
      fakes/LoopbackTransport.cpp
      fakes/FakeCaptureChild.cpp)
@@ -346,7 +355,7 @@ index ba37a9d30..893922409 100644
  # R-DISP-HOLD: the window holds the dBm range it asked the Core for, and a
  # context for the same picture blanks nothing.
  nereus_add_test(tst_remote_display_hold
-@@ -11386,31 +11482,8 @@ endif()
+@@ -11386,31 +11484,8 @@ endif()
  # the audio functions as _audio and _audio2, every other function as the
  # rest, _part2 and _part3 (the test's main() places them; the limit is not
  # raised).
@@ -379,7 +388,7 @@ index ba37a9d30..893922409 100644
  
  # iPhone app plan, desktop remote transmit (R-IOS-13, R-R3-42): the window's
  # side of the transmit verbs (copies, epochs, releases) on its own.
-@@ -12063,6 +12136,7 @@ nereus_add_test(tst_display_popup_binding)
+@@ -12063,6 +12138,7 @@ nereus_add_test(tst_display_popup_binding)
  nereus_add_test(tst_display_setup_binding)
  nereus_add_test(tst_display_setup_assembly)
  nereus_add_test(tst_display_band_edges)
@@ -387,7 +396,7 @@ index ba37a9d30..893922409 100644
  
  # ── 3D stacked-trace spectrum plan, Task 22: DisplayApplet ───────────────
  # Pins the left-panel display-controls applet: RadioModel::
-@@ -12140,13 +12214,6 @@ if(Qt6WebSockets_FOUND)
+@@ -12140,13 +12216,6 @@ if(Qt6WebSockets_FOUND)
          fakes/RemoteWindowHarness.cpp fakes/LoopbackTransport.cpp fakes/FakeCaptureChild.cpp)
      target_compile_definitions(tst_hot_key_transmit PRIVATE NEREUS_BUILD_TESTS)
      target_link_libraries(tst_hot_key_transmit PRIVATE Qt6::WebSockets)
@@ -401,7 +410,7 @@ index ba37a9d30..893922409 100644
  endif()
  nereus_add_test(tst_cw_soft_paddle)
  nereus_add_test(tst_hot_key_router fakes/RemoteWindowHarness.cpp)
-@@ -12162,13 +12229,6 @@ if(Qt6WebSockets_FOUND)
+@@ -12162,13 +12231,6 @@ if(Qt6WebSockets_FOUND)
          fakes/RemoteWindowHarness.cpp fakes/LoopbackTransport.cpp fakes/FakeCaptureChild.cpp)
      target_compile_definitions(tst_hot_key_cw PRIVATE NEREUS_BUILD_TESTS)
      target_link_libraries(tst_hot_key_cw PRIVATE Qt6::WebSockets)
@@ -415,7 +424,7 @@ index ba37a9d30..893922409 100644
  endif()
  nereus_add_test(tst_cat_settings CORE_ONLY)
  nereus_add_test(tst_cat_headless CORE_ONLY)
-@@ -12240,6 +12300,19 @@ nereus_add_test(tst_recording_store CORE_ONLY)
+@@ -12240,6 +12302,19 @@ nereus_add_test(tst_recording_store CORE_ONLY)
  # The quiet rule for "stop by itself when it goes quiet" (spec V4;
  # src/core/recordings/QuietRule.h).
  nereus_add_test(tst_recording_quiet_rule CORE_ONLY)
@@ -435,7 +444,7 @@ index ba37a9d30..893922409 100644
  # The contact recorder and the recording service: 24 kHz files, your voice
  # together or apart, start and stop from any device, start and stop by
  # themselves, a full disk, MP3 without an encoder, the taps' copy-only
-@@ -12307,6 +12380,15 @@ nereus_add_test(tst_dsr_desktop_rewind)
+@@ -12307,6 +12382,15 @@ nereus_add_test(tst_dsr_desktop_rewind)
  # disabled with the reason, and the Recordings window's whole-pan rows
  # (src/core/recordings/, src/gui/recordings/DsrSaveBox.cpp, DsrHoursMap.cpp).
  nereus_add_test(tst_dsr_save)
@@ -7730,6 +7739,47 @@ index 31cb425d7..082010dde 100644
              .toUtf8();
      }
  
+diff --git a/tests/fakes/WsjtxPackets.h b/tests/fakes/WsjtxPackets.h
+new file mode 100644
+index 000000000..3ed938a24
+--- /dev/null
++++ b/tests/fakes/WsjtxPackets.h
+@@ -0,0 +1,35 @@
++// SPDX-License-Identifier: GPL-3.0-or-later
++// no-port-check: NereusSDR-original test double.
++//
++// Adapted from upstream tests/fakes/WsjtxPackets.h (J.J. Boyd, KG4VCF,
++// AI-assisted via Anthropic Claude Code) for the WSJT-X spot-mode tests.
++#pragma once
++
++#include <QByteArray>
++#include <QDataStream>
++#include <QString>
++
++#include <functional>
++
++namespace NereusSDR::Test {
++
++inline void putText(QDataStream& out, const QString& text)
++{
++    const QByteArray bytes = text.toUtf8();
++    out << quint32(bytes.size());
++    out.writeRawData(bytes.constData(), int(bytes.size()));
++}
++
++inline QByteArray wsjtxPacket(quint32 type, const std::function<void(QDataStream&)>& body = {},
++                              quint32 schema = 3, quint32 magic = 0xadbccbda)
++{
++    QByteArray packet;
++    QDataStream out(&packet, QIODevice::WriteOnly);
++    out.setByteOrder(QDataStream::BigEndian);
++    out << magic << schema << type;
++    putText(out, QStringLiteral("WSJT-X"));
++    if (body) { body(out); }
++    return packet;
++}
++
++} // namespace NereusSDR::Test
 diff --git a/tests/linux_pipe_ownership/fixture.cpp b/tests/linux_pipe_ownership/fixture.cpp
 index 9069d15c7..68bc9d21d 100644
 --- a/tests/linux_pipe_ownership/fixture.cpp
@@ -9480,6 +9530,73 @@ index c507403b2..b657ae485 100644
 +
  QTEST_MAIN(TstAppletVisibilityController)
  #include "tst_applet_visibility_controller.moc"
+diff --git a/tests/tst_audio_engine_pull_tx_mic.cpp b/tests/tst_audio_engine_pull_tx_mic.cpp
+index 4749d0c0e..398502e72 100644
+--- a/tests/tst_audio_engine_pull_tx_mic.cpp
++++ b/tests/tst_audio_engine_pull_tx_mic.cpp
+@@ -32,9 +32,14 @@
+ #include "core/AudioEngine.h"
+ #include "core/IAudioBus.h"
+ 
++#include "ThreadEndFaults.h"
+ #include "fakes/FakeAudioBus.h"
+ 
++#include <array>
++#include <cstdint>
+ #include <cstring>
++#include <thread>
++#include <vector>
+ 
+ using namespace NereusSDR;
+ 
+@@ -314,6 +319,47 @@ private slots:
+         // Remaining dst slots are untouched.
+         QCOMPARE(dst[1], 0.0f);
+     }
++
++    // ── 10. A plain thread may pull and end ────────────────────────────────
++    // The remote window's microphone thread is a std::thread. On Windows
++    // (MinGW) a buffer of the thread's own was destroyed after the memory
++    // holding it was freed. A plain run mostly survives that; under a
++    // debugger, whose heap checks, the old code stopped here every time.
++
++    void aPlainThreadPullsAndEnds()
++    {
++        const Test::ThreadEndFaults faults;
++        Harness h = makeHarness(float32StereoFmt());
++        for (int i = 0; i < 8; ++i) {
++            h.bus->setPullData(makeFloat32StereoBytes({{0.25f, 0.0f}, {-0.5f, 0.0f}}));
++            std::array<float, 480> dst{};
++            int got = 0;
++            std::thread([&] { got = h.engine->pullTxMic(dst.data(), 480); }).join();
++            QCOMPARE(got, 2);
++            QCOMPARE(dst[0], 0.25f);
++            QCOMPARE(dst[1], -0.5f);
++        }
++        QCOMPARE(faults.count(), 0);
++    }
++
++    // ── 11. A pull larger than the engine's buffer comes whole ─────────────
++
++    void aLargePullComesWholeAndInOrder()
++    {
++        constexpr int kFrames = 20000;
++        Harness h = makeHarness(int16StereoFmt());
++        QByteArray bytes;
++        for (int i = 0; i < kFrames; ++i) {
++            const std::int16_t frame[2] = {static_cast<std::int16_t>(i), -1};
++            bytes.append(reinterpret_cast<const char*>(frame), sizeof(frame));
++        }
++        h.bus->setPullData(bytes);
++        std::vector<float> dst(kFrames, 9.0f);
++        QCOMPARE(h.engine->pullTxMic(dst.data(), kFrames), kFrames);
++        for (int i = 0; i < kFrames; ++i) {
++            QCOMPARE(dst[size_t(i)], static_cast<float>(static_cast<std::int16_t>(i)) / 32768.0f);
++        }
++    }
+ };
+ 
+ QTEST_APPLESS_MAIN(TstAudioEnginePullTxMic)
 diff --git a/tests/tst_audio_engine_rx_leveler.cpp b/tests/tst_audio_engine_rx_leveler.cpp
 index e74bc2df9..95544aba3 100644
 --- a/tests/tst_audio_engine_rx_leveler.cpp
@@ -12815,6 +12932,67 @@ index c56096b0f..199dab9fe 100644
          QCOMPARE(qvariant_cast<CoreRenameController::Outcome>(result.first().at(1)), CoreRenameController::Outcome::AcceptedLocalSaveFailed);
          QCOMPARE(result.first().at(2).toString(), QStringLiteral("KG4VCF/New"));
          QVERIFY(!f.store.target(f.target.id)->lastKnownCoreName); QVERIFY(f.borrowed.isHandshakeComplete());
+diff --git a/tests/tst_cores_setup_page.cpp b/tests/tst_cores_setup_page.cpp
+index 833d5af48..16fa3fb9b 100644
+--- a/tests/tst_cores_setup_page.cpp
++++ b/tests/tst_cores_setup_page.cpp
+@@ -1,6 +1,8 @@
+ // no-port-check: NereusSDR-original fake-session UI checks; no Core/radio/network.
+ // SPDX-License-Identifier: GPL-3.0-or-later
+ // 2026-10-02 J.J. Boyd (KG4VCF), AI-assisted via OpenAI Codex.
++// 2026-12-28 The selected Core can be read in both looks. J.J. Boyd (KG4VCF),
++// AI-assisted via Anthropic Claude Code.
+ #include <QtTest>
+ #include <QApplication>
+ #include <QTemporaryDir>
+@@ -15,6 +17,8 @@
+ #include "gui/setup/ThisCorePage.h"
+ #include "gui/SetupDialog.h"
+ #include "gui/ConnectionSelector.h"
++#include "gui/styles/AppTheme.h"
++#include "gui/styles/WorkspacePreview.h"
+ #include "core/AppSettings.h"
+ #include "core/security/StationIdentity.h"
+ #include "core/session/RemoteDevicesState.h"
+@@ -892,6 +896,38 @@ private slots:
+         page.refreshTargets();
+         QCOMPARE(topEdge(page), frame);
+     }
++    // The selected Core's name and state read against its own row, in the
++    // earlier look and in the workspace look (dark on dark before).
++    void theSelectedCoreCanBeReadInBothLooks() {
++        QTemporaryDir dir;
++        AppSettings settings(dir.filePath(QStringLiteral("settings.xml")));
++        CoreTargetStore store(settings);
++        QVERIFY(store.load());
++        QVERIFY(store.upsert(target(QStringLiteral("one"), QByteArray(32, 'a'))));
++        QVERIFY(store.upsert(target(QStringLiteral("two"), QByteArray(32, 'b'))));
++        for (const bool workspace : {false, true}) {
++            WorkspacePreview::setEnabledForTest(workspace);
++            if (workspace) { applyWorkspacePalette(*qApp); }
++            CoresSetupPage page(&store);
++            page.resize(699, 650);
++            page.show();
++            QVERIFY(QTest::qWaitForWindowExposed(&page));
++            int chosen = 0;
++            for (QPushButton* entry : page.findChildren<QPushButton*>()) {
++                if (!entry->isVisible() || entry->property("coreTargetId").toString() != page.inspectedId()) { continue; }
++                ++chosen;
++                const QImage row = entry->grab().toImage();
++                const QColor behind = row.pixelColor(row.width() - 12, row.height() / 2);
++                for (const QLabel* words : entry->findChildren<QLabel*>()) {
++                    const QColor text = words->palette().color(words->foregroundRole());
++                    QVERIFY2(qAbs(text.lightnessF() - behind.lightnessF()) > 0.3,
++                             qPrintable(words->text() + QLatin1Char(' ') + text.name() + QStringLiteral(" on ") + behind.name()));
++                }
++            }
++            QCOMPARE(chosen, 1);
++        }
++        WorkspacePreview::setEnabledForTest(false);
++    }
+ };
+ QTEST_MAIN(TstCoresSetupPage)
+ #include "tst_cores_setup_page.moc"
 diff --git a/tests/tst_daemon_media_controller.cpp b/tests/tst_daemon_media_controller.cpp
 index 9435c7e21..9be845ad2 100644
 --- a/tests/tst_daemon_media_controller.cpp
@@ -20833,6 +21011,121 @@ index 507d17c4d..5b04df292 100644
      void entryWithoutTheKeyBehavesAsToday()
      {
          ContainerContentRegistry registry;
+diff --git a/tests/tst_mic_profile_manager.cpp b/tests/tst_mic_profile_manager.cpp
+index 21a5a98c9..8d275a799 100644
+--- a/tests/tst_mic_profile_manager.cpp
++++ b/tests/tst_mic_profile_manager.cpp
+@@ -806,6 +806,110 @@ private slots:
+         QCOMPARE(tx.twoToneFreq1(), 1000);
+     }
+ 
++    void setActiveProfile_missingWiringKeysInheritLiveWiring()
++    {
++        // A profile saved before profiles kept radio wiring has no wiring
++        // keys. Selecting it must leave this station's wiring alone instead
++        // of resetting it to factory defaults.
++        // Thetis MW0LGE-dev20 database.cs:4301-4345 [v2.10.4-dev20].
++        TransmitModel tx;
++        tx.loadFromSettings(kMacA);
++        tx.setMicGainDb(-12);
++
++        MicProfileManager mgr;
++        mgr.setMacAddress(kMacA);
++        mgr.load();
++        QVERIFY(mgr.saveProfile(QStringLiteral("Legacy"), &tx));
++
++        auto& s = AppSettings::instance();
++        for (const QString& key : MicProfileManager::radioWiringKeys()) {
++            QVERIFY2(s.contains(profileKey(kMacA, "Legacy", key)), qPrintable(key));
++            s.remove(profileKey(kMacA, "Legacy", key));
++        }
++
++        // Current station wiring, away from factory defaults.
++        tx.setMicXlr(false);
++        tx.setLineIn(true);
++        tx.setMicTipRing(false);
++        tx.setMicBias(true);
++        tx.setMicPttDisabled(true);
++        tx.setUserDigOut(5);
++        tx.setMicSource(MicSource::Radio);
++        tx.setMicGainDb(10);
++
++        QVERIFY(mgr.setActiveProfile(QStringLiteral("Legacy"), &tx));
++        QCOMPARE(tx.micGainDb(), -12);
++        QVERIFY(!tx.micXlr());
++        QVERIFY(tx.lineIn());
++        QVERIFY(!tx.micTipRing());
++        QVERIFY(tx.micBias());
++        QVERIFY(tx.micPttDisabled());
++        QCOMPARE(tx.userDigOut(), 5);
++        QCOMPARE(tx.micSource(), MicSource::Radio);
++
++        // Wiring keys a profile does carry still apply.
++        TransmitModel wired;
++        wired.loadFromSettings(kMacA);
++        wired.setMicXlr(false);
++        wired.setMicPttDisabled(true);
++        wired.setUserDigOut(2);
++        wired.setMicSource(MicSource::Radio);
++        QVERIFY(mgr.saveProfile(QStringLiteral("Wired"), &wired));
++
++        TransmitModel live;
++        live.setMicXlr(true);
++        live.setMicPttDisabled(false);
++        live.setUserDigOut(0);
++        live.setMicSource(MicSource::Pc);
++        QVERIFY(mgr.setActiveProfile(QStringLiteral("Wired"), &live));
++        QVERIFY(!live.micXlr());
++        QVERIFY(live.micPttDisabled());
++        QCOMPARE(live.userDigOut(), 2);
++        QCOMPARE(live.micSource(), MicSource::Radio);
++    }
++
++    void setActiveProfile_micSourceRoundTripsRadioVaxAndPc()
++    {
++        TransmitModel saved;
++        saved.setVaxSourceAvailable(true);
++        saved.setMicSource(MicSource::Vax);
++        QCOMPARE(saved.micSource(), MicSource::Vax);
++
++        MicProfileManager mgr;
++        mgr.setMacAddress(kMacA);
++        mgr.load();
++        QVERIFY(mgr.saveProfile(QStringLiteral("VaxMic"), &saved));
++        QCOMPARE(AppSettings::instance()
++                     .value(profileKey(kMacA, "VaxMic", "Mic_Source")).toString(),
++                 QStringLiteral("Vax"));
++
++        TransmitModel live;
++        live.setVaxSourceAvailable(true);
++        live.setMicSource(MicSource::Radio);
++        QVERIFY(mgr.setActiveProfile(QStringLiteral("VaxMic"), &live));
++        QCOMPARE(live.micSource(), MicSource::Vax);
++
++        // Radio and Pc still round trip.
++        saved.setMicSource(MicSource::Radio);
++        QVERIFY(mgr.saveProfile(QStringLiteral("RadioMic"), &saved));
++        live.setMicSource(MicSource::Pc);
++        QVERIFY(mgr.setActiveProfile(QStringLiteral("RadioMic"), &live));
++        QCOMPARE(live.micSource(), MicSource::Radio);
++
++        saved.setMicSource(MicSource::Pc);
++        QVERIFY(mgr.saveProfile(QStringLiteral("PcMic"), &saved));
++        live.setMicSource(MicSource::Radio);
++        QVERIFY(mgr.setActiveProfile(QStringLiteral("PcMic"), &live));
++        QCOMPARE(live.micSource(), MicSource::Pc);
++
++        // On a system without a VAX transmit device, setMicSource() keeps
++        // its own guard and falls back to Pc.
++        TransmitModel noVax;
++        noVax.setVaxSourceAvailable(false);
++        QVERIFY(mgr.setActiveProfile(QStringLiteral("VaxMic"), &noVax));
++        QCOMPARE(noVax.micSource(), MicSource::Pc);
++    }
++
+     void setActiveProfile_unknownProfileReturnsFalse()
+     {
+         TransmitModel tx;
 diff --git a/tests/tst_midi_decoder.cpp b/tests/tst_midi_decoder.cpp
 index db396a0d8..0477c3c95 100644
 --- a/tests/tst_midi_decoder.cpp
@@ -22736,7 +23029,7 @@ index bee77964a..a2e2859eb 100644
  QTEST_MAIN(TstPaintedTextureWidget)
  #include "tst_painted_texture_widget.moc"
 diff --git a/tests/tst_pan_actions_per_pan.cpp b/tests/tst_pan_actions_per_pan.cpp
-index 5460e859c..74b489b9a 100644
+index 5460e859c..6aa9dd5e1 100644
 --- a/tests/tst_pan_actions_per_pan.cpp
 +++ b/tests/tst_pan_actions_per_pan.cpp
 @@ -95,6 +95,7 @@
@@ -22747,7 +23040,22 @@ index 5460e859c..74b489b9a 100644
  #include "models/RadioModel.h"
  #include "models/SliceModel.h"
  #include "models/SpotModeResolver.h"
-@@ -1121,6 +1122,42 @@ private slots:
+@@ -788,6 +789,14 @@ private slots:
+         QCOMPARE(pan1->visibleNoSliceHint(), QString());
+         model->removeSlice(sliceOnPan(window.get(), QStringLiteral("pan-1"))->sliceIndex());
+         QTRY_COMPARE(pan1->visibleNoSliceHint(), PanadapterApplet::noSliceHintText());
++        // Over the whole display, so no strip of the old one shows beside it.
++        const QWidget* hint = nullptr;
++        for (const QLabel* label : pan1->findChildren<QLabel*>()) {
++            if (label->text() == PanadapterApplet::noSliceHintText()) { hint = label; }
++        }
++        const SpectrumWidget* const sw = pan1->spectrumWidget();
++        QVERIFY(hint && sw);
++        QCOMPARE(QRect(hint->mapToGlobal(QPoint(0, 0)), hint->size()), QRect(sw->mapToGlobal(QPoint(0, 0)), sw->size()));
+         model->setConnectionStateForTest(ConnectionState::Disconnected);
+         QTRY_COMPARE(pan1->visibleNoSliceHint(), QString());
+     }
+@@ -1121,6 +1130,42 @@ private slots:
          QVERIFY(registry->controllerForPan(QStringLiteral("pan-1")) == nullptr);
      }
  
@@ -22790,7 +23098,7 @@ index 5460e859c..74b489b9a 100644
      // A left-click on a spot: the widget tunes the pan's slice, and the
      // slice takes the spot's mode (AetherSDR's spot click), on that pan only.
      void spotClickSetsItsOwnPansSliceMode()
-@@ -1225,16 +1262,171 @@ private slots:
+@@ -1225,16 +1270,171 @@ private slots:
          spot.mode.clear();
          spot.source = QStringLiteral("FreeDV");
          spot.rxFreqMhz = 7.177;
@@ -27974,6 +28282,111 @@ index 3481d220c..ca70df364 100644
      void txBoundNonzeroRxChannelIsStoppedAndRestored()
      {
          RadioModel model;
+diff --git a/tests/tst_radio_model_spot_wiring.cpp b/tests/tst_radio_model_spot_wiring.cpp
+index 96aaebb27..87d8b6399 100644
+--- a/tests/tst_radio_model_spot_wiring.cpp
++++ b/tests/tst_radio_model_spot_wiring.cpp
+@@ -27,7 +27,9 @@
+ #include <QSignalSpy>
+ 
+ #include "models/RadioModel.h"
++#include "fakes/WsjtxPackets.h"
+ #include "models/SpotModel.h"
++#include "models/SpotModeResolver.h"
+ #include "models/FreeDVStationModel.h"
+ #include "models/RxDecodeModel.h"
+ #include "core/DxClusterClient.h"
+@@ -163,6 +165,90 @@ private slots:
+                  QStringLiteral("WSJT-X"));
+     }
+ 
++    // A decode's text does not name its mode; the spot has it from WSJT-X's
++    // status. In a remote window too, which listens to its own WSJT-X.
++    void wsjtxDecodeKeepsItsMode_data()
++    {
++        QTest::addColumn<bool>("remote");
++        QTest::addColumn<double>("dialHz");
++        QTest::addColumn<QString>("mode");
++        QTest::addColumn<int>("clicked");
++        for (const bool remote : {false, true}) {
++            const char* const where = remote ? "remote" : "local";
++            QTest::addRow("%s FT8 40 m", where) << remote << 7074000.0 << "FT8" << int(DSPMode::DIGU);
++            QTest::addRow("%s FT4 20 m", where) << remote << 14080000.0 << "FT4" << int(DSPMode::DIGU);
++            // Not in the click's table: by the band plan, as before.
++            QTest::addRow("%s Q65 6 m", where) << remote << 50275000.0 << "Q65" << int(DSPMode::USB);
++        }
++    }
++    void wsjtxDecodeKeepsItsMode()
++    {
++        QFETCH(bool, remote);
++        QFETCH(double, dialHz);
++        QFETCH(QString, mode);
++        QFETCH(int, clicked);
++        RadioModel model(remote ? RadioModel::Role::Remote : RadioModel::Role::Local);
++        model.wsjtx()->processPacketForTest(Test::wsjtxPacket(1, [&](QDataStream& out) {
++            out << quint64(dialHz);
++            Test::putText(out, mode);
++        }));
++        model.wsjtx()->processPacketForTest(Test::wsjtxPacket(2, [](QDataStream& out) {
++            out << quint8(1) << quint32(61680000) << qint32(5) << double(0.4) << quint32(1320);
++            Test::putText(out, QStringLiteral("~"));
++            Test::putText(out, QStringLiteral("CQ JA1MZK PM95"));
++            out << quint8(0) << quint8(0);
++        }));
++        QCOMPARE(model.spotModel()->spots().size(), 1);
++        const SpotData spot = model.spotModel()->spots().first();
++        QCOMPARE(spot.mode, mode);
++        const auto dsp = SpotModeResolver::dspModeForSpot(spot);
++        QVERIFY(dsp.has_value());
++        QCOMPARE(int(*dsp), clicked);
++        QCOMPARE(model.rxDecodeModel()->decodes().first().mode, mode);
++    }
++
++    // PSK Reporter gets the mode WSJT-X named, and nothing until it has named
++    // one. The client has no server here, so nothing can leave this computer.
++    void wsjtxDecodeIsReportedInItsMode_data()
++    {
++        QTest::addColumn<QString>("mode");
++        QTest::newRow("FT8") << QStringLiteral("FT8");
++        QTest::newRow("FT4") << QStringLiteral("FT4");
++        QTest::newRow("no status yet") << QString();
++    }
++    void wsjtxDecodeIsReportedInItsMode()
++    {
++        QFETCH(QString, mode);
++        RadioModel model;
++        PskReporterClient* const psk = model.pskReporter();
++        psk->setServerHost(QString());
++        QVERIFY(!psk->hasServerHost());
++        psk->setIdentity(QStringLiteral("Q0RX"), QStringLiteral("AA00aa"), QStringLiteral("test"));
++        psk->setAutoSendIntervalSec(PskReporterClient::kReportingIntervalSec);
++        QVERIFY(psk->isAutoSendActive());
++
++        if (!mode.isEmpty()) {
++            model.wsjtx()->processPacketForTest(Test::wsjtxPacket(1, [&](QDataStream& out) {
++                out << quint64(14080000);
++                Test::putText(out, mode);
++            }));
++        }
++        model.wsjtx()->processPacketForTest(Test::wsjtxPacket(2, [](QDataStream& out) {
++            out << quint8(1) << quint32(61680000) << qint32(5) << double(0.4) << quint32(1320);
++            Test::putText(out, QStringLiteral("~"));
++            Test::putText(out, QStringLiteral("CQ JA1MZK PM95"));
++            out << quint8(0) << quint8(0);
++        }));
++        QCOMPARE(model.rxDecodeModel()->decodes().size(), 1);
++
++        const QVector<DxSpot> queued = psk->parseDatagramForTest(psk->buildDatagramForTest());
++        QCOMPARE(queued.size(), mode.isEmpty() ? 0 : 1);
++        if (!mode.isEmpty()) {
++            QCOMPARE(queued.first().dxCall, QStringLiteral("JA1MZK"));
++            QCOMPARE(queued.first().comment, mode);  // the parser puts the mode there
++        }
++    }
++
+     void wsjtxDecodeAppliesToRxDecodeModel()
+     {
+         RadioModel model;
 diff --git a/tests/tst_radio_slice_settings_restore.cpp b/tests/tst_radio_slice_settings_restore.cpp
 index b292ad31e..2f602cceb 100644
 --- a/tests/tst_radio_slice_settings_restore.cpp
@@ -28785,6 +29198,39 @@ index 1c4c86ada..5417856cf 100644
      // A1: one device starts Slice A; the other sees it recording and stops it.
      void anyDeviceStartsAndAnotherStops()
      {
+diff --git a/tests/tst_recordings_panel_window.cpp b/tests/tst_recordings_panel_window.cpp
+index 1e6019f98..71dedf4a9 100644
+--- a/tests/tst_recordings_panel_window.cpp
++++ b/tests/tst_recordings_panel_window.cpp
+@@ -32,6 +32,7 @@
+ #include <QTableWidget>
+ #include <QTest>
+ #include <QTimeZone>
++#include <QToolButton>
+ 
+ #include <memory>
+ 
+@@ -352,6 +353,20 @@ private slots:
+     {
+         Fixture f;
+         RecordingsWindow window(&f.access);
++        // A screen reader is told what each row's button does.
++        const auto names = [&window] {
++            QHash<QString, QString> out;
++            for (QToolButton* b : window.findChildren<QToolButton*>(QStringLiteral("RecordingsRowPlay"))) {
++                out.insert(b->property("recordingId").toString(), b->accessibleName());
++            }
++            return out;
++        };
++        QCOMPARE(names().value(QStringLiteral("c1")), QStringLiteral("Play"));
++        QCOMPARE(names().value(QStringLiteral("w1")), QStringLiteral("Open on the pan"));
++        f.access.setPlayback(PlaybackState{QStringLiteral("local"), QStringLiteral("c1"), 1000, 312000, true, false});
++        QCOMPARE(names().value(QStringLiteral("c1")), QStringLiteral("Stop"));
++        f.access.setPlayback(std::nullopt);
++        QCOMPARE(names().value(QStringLiteral("c1")), QStringLiteral("Play"));
+         QCOMPARE(window.windowTitle(), QStringLiteral("Recordings"));
+         QCOMPARE(window.entries().size(), 9);
+         QCOMPARE(window.visibleIds().first(), QStringLiteral("c1"));
 diff --git a/tests/tst_recordings_setup_page.cpp b/tests/tst_recordings_setup_page.cpp
 index 42f057240..c4c5e140f 100644
 --- a/tests/tst_recordings_setup_page.cpp
@@ -36391,6 +36837,98 @@ index cc5ca4e27..e5ba140d3 100644
          row("setShowRxZeroLineOnWaterfall", u"DisplayShowRxZeroLine"_s,
              [](SpectrumWidget& w) { w.setShowRxZeroLineOnWaterfall(true); });
          row("setShowTxZeroLineOnWaterfall", u"DisplayShowTxZeroLine"_s,
+diff --git a/tests/tst_spot_log_profile.cpp b/tests/tst_spot_log_profile.cpp
+new file mode 100644
+index 000000000..35c99bf54
+--- /dev/null
++++ b/tests/tst_spot_log_profile.cpp
+@@ -0,0 +1,86 @@
++// SPDX-License-Identifier: GPL-3.0-or-later
++// no-port-check: NereusSDR-original test.
++//
++// NereusSDR - the spot sources' logs and the profile
++//
++// A program run with a profile keeps its logs in the profile. Without one they
++// stay where they have always been.
++
++#include "core/AppSettings.h"
++#include "core/DxClusterClient.h"
++#include "core/FreeDVReporterClient.h"
++#include "core/PotaClient.h"
++#include "core/SpotCollectorClient.h"
++#include "core/WsjtxClient.h"
++
++#include <QtTest>
++
++#include <QDir>
++#include <QFile>
++#include <QScopeGuard>
++#include <QSignalSpy>
++#include <QStandardPaths>
++#include <QTcpServer>
++
++using namespace NereusSDR;
++
++class TestSpotLogProfile : public QObject {
++    Q_OBJECT
++private:
++    static QStringList paths()
++    {
++        return {DxClusterClient().logFilePath(), FreeDVReporterClient().logFilePath(), PotaClient().logFilePath(),
++                SpotCollectorClient().logFilePath(), WsjtxClient().logFilePath()};
++    }
++private slots:
++    void cleanup() { AppSettings::setProfileOverride({}); }
++
++    void withoutAProfileTheyStayWhereTheyWere()
++    {
++        const QString usual = QStandardPaths::writableLocation(QStandardPaths::AppConfigLocation);
++        QCOMPARE(paths(), (QStringList{usual + "/dxcluster.log", usual + "/freedv.log", usual + "/pota.log",
++                                       usual + "/spotcollector.log", usual + "/wsjtx.log"}));
++        // And a test's are not the operator's.
++        QStandardPaths::setTestModeEnabled(false);
++        const QString operators = QStandardPaths::writableLocation(QStandardPaths::AppConfigLocation);
++        QStandardPaths::setTestModeEnabled(true);
++        QVERIFY(usual != operators && !usual.startsWith(operators + u'/'));
++    }
++
++    void aProfileHasItsOwn()
++    {
++        AppSettings::setProfileOverride("spot-log-test");
++        const QString own = AppSettings::resolveConfigDir("spot-log-test");
++        QCOMPARE(paths(), (QStringList{own + "/dxcluster.log", own + "/freedv.log", own + "/pota.log",
++                                       own + "/spotcollector.log", own + "/wsjtx.log"}));
++    }
++
++    // The log is emptied at each connection: another profile's is left alone.
++    void connectingWithAProfileKeepsTheOtherLog()
++    {
++        const QString shared = DxClusterClient().logFilePath();
++        QVERIFY(QDir().mkpath(QFileInfo(shared).absolutePath()));
++        QFile before(shared);
++        QVERIFY(before.open(QIODevice::WriteOnly | QIODevice::Truncate));
++        before.write("the operator's spots");
++        before.close();
++        AppSettings::setProfileOverride("spot-log-test");
++        const QString own = AppSettings::resolveConfigDir("spot-log-test");
++        const auto tidy = qScopeGuard([&] {
++            QFile::remove(shared);
++            QDir(own).removeRecursively();
++        });
++        QTcpServer cluster;
++        QVERIFY(cluster.listen(QHostAddress::LocalHost));
++        DxClusterClient client;
++        QSignalSpy connected(&client, &DxClusterClient::connected);
++        client.connectToCluster("127.0.0.1", cluster.serverPort(), "TE5T");
++        QTRY_COMPARE(connected.count(), 1);
++        QVERIFY(QFile::exists(own + "/dxcluster.log"));
++        QVERIFY(before.open(QIODevice::ReadOnly));
++        QCOMPARE(before.readAll(), QByteArray("the operator's spots"));
++    }
++};
++
++QTEST_MAIN(TestSpotLogProfile)
++#include "tst_spot_log_profile.moc"
 diff --git a/tests/tst_spot_source_host.cpp b/tests/tst_spot_source_host.cpp
 index 82196edea..b0ad8e297 100644
 --- a/tests/tst_spot_source_host.cpp
@@ -39238,6 +39776,101 @@ index 6d789ad89..d8112a246 100644
      }
  
      // ── 8. Rescan (Scenario E) apply emits suggested bindings ──────────
+diff --git a/tests/tst_vax_tx_mic_source.cpp b/tests/tst_vax_tx_mic_source.cpp
+index b2e5f53d3..503ed4926 100644
+--- a/tests/tst_vax_tx_mic_source.cpp
++++ b/tests/tst_vax_tx_mic_source.cpp
+@@ -35,11 +35,14 @@
+ #include "core/audio/VaxTxMicSource.h"
+ #include "core/IAudioBus.h"
+ 
++#include "ThreadEndFaults.h"
+ #include "fakes/FakeAudioBus.h"
+ 
+ #include <array>
+ #include <cstring>
+ #include <memory>
++#include <thread>
++#include <vector>
+ 
+ using namespace NereusSDR;
+ 
+@@ -193,6 +196,75 @@ private slots:
+         QCOMPARE(got, 1);
+         QCOMPARE(dst[0], 0.5f);  // average of 0.4 + 0.6
+     }
++
++    // ── 8. The VAX transmit gain scales what the transmitter gets ─────────
++    // Unity is bit for bit the plain downmix, half is exactly half, on both
++    // ways of pulling.
++
++    void txGain_scalesPulledSamples()
++    {
++        const QByteArray frames = makeFloat32StereoBytes({
++            {0.3f, 0.7f}, {-0.123f, 0.456f}, {0.9f, 0.9f},
++        });
++        const std::array<float, 3> plain{
++            0.5f * (0.3f + 0.7f), 0.5f * (-0.123f + 0.456f), 0.5f * (0.9f + 0.9f)};
++
++        for (const float gain : {1.0f, 0.5f, 0.0f}) {
++            for (const bool keepBacklog : {false, true}) {
++                Harness h = makeHarness();
++                h.engine->setVaxTxGain(gain);
++                h.bus->setPullData(frames);
++                std::array<float, 3> dst{9.0f, 9.0f, 9.0f};
++                const int got = keepBacklog
++                    ? h.engine->pullVaxTxMicKeepingBacklog(dst.data(), 3, 480)
++                    : h.engine->pullVaxTxMic(dst.data(), 3);
++                QCOMPARE(got, 3);
++                for (std::size_t i = 0; i < plain.size(); ++i) {
++                    QVERIFY(dst[i] == plain[i] * gain);
++                }
++            }
++        }
++    }
++
++    // ── 9. A plain thread may pull and end ────────────────────────────────
++    // As tst_audio_engine_pull_tx_mic's: the remote window reads the VAX TX
++    // device on a std::thread too.
++
++    void aPlainThreadPullsAndEnds()
++    {
++        const Test::ThreadEndFaults faults;
++        Harness h = makeHarness();
++        for (int i = 0; i < 8; ++i) {
++            h.bus->setPullData(makeFloat32StereoBytes({{0.25f, 0.75f}}));
++            std::array<float, 480> dst{};
++            int got = 0;
++            std::thread([&] {
++                got = h.engine->pullVaxTxMicKeepingBacklog(dst.data(), 480, 480);
++            }).join();
++            QCOMPARE(got, 1);
++            QCOMPARE(dst[0], 0.5f);
++        }
++        QCOMPARE(faults.count(), 0);
++    }
++
++    // ── 10. A pull larger than the engine's buffer comes whole ────────────
++
++    void aLargePullComesWholeAndInOrder()
++    {
++        constexpr int kFrames = 20000;
++        Harness h = makeHarness();
++        QByteArray bytes;
++        for (int i = 0; i < kFrames; ++i) {
++            const float frame[2] = {float(i), float(i)};
++            bytes.append(reinterpret_cast<const char*>(frame), sizeof(frame));
++        }
++        h.bus->setPullData(bytes);
++        std::vector<float> dst(kFrames, -1.0f);
++        QCOMPARE(h.engine->pullVaxTxMic(dst.data(), kFrames), kFrames);
++        for (int i = 0; i < kFrames; ++i) {
++            QCOMPARE(dst[size_t(i)], float(i));
++        }
++    }
+ };
+ 
+ QTEST_APPLESS_MAIN(TstVaxTxMicSource)
 diff --git a/tests/tst_vfo_widget_slice_access.cpp b/tests/tst_vfo_widget_slice_access.cpp
 index 30fff135d..105247a8b 100644
 --- a/tests/tst_vfo_widget_slice_access.cpp
@@ -41676,6 +42309,18 @@ index bae4af902..590ee4fb7 100644
      // D29 with D24: a filled speaker slider keeps its fill left of the
      // handle; right of it the groove is the D29 track.
      void filledSliderUnfilledPartIsTheTrack()
+diff --git a/tests/tst_wsjtx_decoder.cpp b/tests/tst_wsjtx_decoder.cpp
+index e53eb986a..f45fe0305 100644
+--- a/tests/tst_wsjtx_decoder.cpp
++++ b/tests/tst_wsjtx_decoder.cpp
+@@ -98,6 +98,7 @@ void TestWsjtxDecoder::parsesDecodeEmitsSpot() {
+     QCOMPARE(spot.freqMhz, 14.075320);  // (14074000 + 1320) / 1e6
+     QCOMPARE(spot.snr, 5);
+     QCOMPARE(spot.source, QStringLiteral("WSJT-X"));
++    QCOMPARE(spot.mode, QStringLiteral("FT8"));
+ }
+ 
+ void TestWsjtxDecoder::skipsNonNewDecodes() {
 diff --git a/tests/tst_zero_beat.cpp b/tests/tst_zero_beat.cpp
 new file mode 100644
 index 000000000..0375ce529

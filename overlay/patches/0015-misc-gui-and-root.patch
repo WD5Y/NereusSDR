@@ -8658,6 +8658,45 @@ index f3cef959a..13ffdcbb0 100644
      // Parity Task 31: the window's DUP setting; what the pan did last
      // (displayDuplex() when it was applied); whether the transmit view runs.
      bool m_wantDuplex{false};
+diff --git a/src/gui/PanClarityRegistry.h b/src/gui/PanClarityRegistry.h
+index b118befd6..361fb400a 100644
+--- a/src/gui/PanClarityRegistry.h
++++ b/src/gui/PanClarityRegistry.h
+@@ -10,6 +10,7 @@
+ //   Display pill plan Task 12, setHoldLengthProvider() and setClockForTest().
+ // =================================================================
+ #pragma once
++#include "NereusGuiExport.h"
+ #include <QObject>
+ #include <QHash>
+ #include <QSharedPointer>
+@@ -27,7 +28,7 @@ class SliceModel;
+ class FFTEngine;
+ class ClarityController;
+ 
+-class PanClarityRegistry final : public QObject {
++class NEREUS_GUI_EXPORT PanClarityRegistry final : public QObject {
+     Q_OBJECT
+ public:
+     struct SourceAssociation {
+diff --git a/src/gui/PanadapterApplet.cpp b/src/gui/PanadapterApplet.cpp
+index d519744f1..9d2596523 100644
+--- a/src/gui/PanadapterApplet.cpp
++++ b/src/gui/PanadapterApplet.cpp
+@@ -604,9 +604,10 @@ void PanadapterApplet::refreshNoSliceHint()
+     m_noSliceHint->setText(offerTake ? takeReceiverHintText() : noSliceHintText());
+     const QRect spectrumRect = spectrumRectInApplet();
+     if (show) {
+-        placeChip(m_noSliceHint, m_noSliceHintWindow,
+-                  spectrumRect.adjusted(16, 0, -16, offerTake ? -40 : 0),
+-                  true, true);
++        // Over the whole display: the label is opaque on Windows, and what it
++        // left free showed a strip of the old trace. Its words keep the margin.
++        m_noSliceHint->setContentsMargins(16, 0, 16, offerTake ? 40 : 0);
++        placeChip(m_noSliceHint, m_noSliceHintWindow, spectrumRect, true, true);
+     } else {
+         placeChip(m_noSliceHint, m_noSliceHintWindow, QRect(), false, true);
+     }
 diff --git a/src/gui/PanadapterStack.cpp b/src/gui/PanadapterStack.cpp
 index 3877a2b65..75b3d4786 100644
 --- a/src/gui/PanadapterStack.cpp
@@ -18519,10 +18558,10 @@ index 87dd42971..47b11b7b6 100644
  {
 diff --git a/src/gui/hotkeys/devices/AndromedaPanel.cpp b/src/gui/hotkeys/devices/AndromedaPanel.cpp
 new file mode 100644
-index 000000000..1855929e5
+index 000000000..7c5ff2186
 --- /dev/null
 +++ b/src/gui/hotkeys/devices/AndromedaPanel.cpp
-@@ -0,0 +1,1122 @@
+@@ -0,0 +1,1123 @@
 +// SPDX-License-Identifier: GPL-3.0-or-later
 +#include "AndromedaPanel.h"
 +#include "core/AppSettings.h"
@@ -19500,7 +19539,8 @@ index 000000000..1855929e5
 +            display->addWidget(scroller);
 +            pages->insert(id, scroller);
 +        };
-+        const auto addTarget = [=](QAbstractButton* button, int id, const QString& title, const QRect& rect, int shiftedId = 0) {
++        // Named, not [=]: MSVC then looks for this in the enclosing lambda, which has none.
++        const auto addTarget = [addAssignment, panel, display, pages](QAbstractButton* button, int id, const QString& title, const QRect& rect, int shiftedId = 0) {
 +            addAssignment(id, title, shiftedId);
 +            button->setObjectName(QStringLiteral("andromedaTarget:%1").arg(id));
 +            button->setAccessibleName(title);
@@ -20815,10 +20855,20 @@ index 3b4dcb5be..889e36de5 100644
      std::vector<float> m_in;
      std::vector<float> m_out;
 diff --git a/src/gui/recordings/RecordingsWindow.cpp b/src/gui/recordings/RecordingsWindow.cpp
-index 927df19b5..28df1debf 100644
+index 927df19b5..e860f809d 100644
 --- a/src/gui/recordings/RecordingsWindow.cpp
 +++ b/src/gui/recordings/RecordingsWindow.cpp
-@@ -448,6 +448,10 @@ void RecordingsWindow::buildUi()
+@@ -11,6 +11,9 @@
+ //
+ // =================================================================
+ // Modification history (NereusSDR):
++//   2026-12-27 - Names for the rows' Play buttons.
++//                 J.J. Boyd (KG4VCF),
++//                 AI-assisted via Anthropic Claude Code.
+ //   2026-11-15 - New for NereusSDR by J.J. Boyd (KG4VCF), with AI-assisted
+ //                 implementation via Anthropic Claude Code. Recording plan
+ //                 Task 7.
+@@ -448,6 +451,10 @@ void RecordingsWindow::buildUi()
          return b;
      };
      m_play = button(QStringLiteral("Play"), "RecordingsPlay");
@@ -20829,7 +20879,7 @@ index 927df19b5..28df1debf 100644
      m_rename = button(QStringLiteral("Rename…"), "RecordingsRename");
      m_soundOnly = button(QStringLiteral("Save sound only…"), "RecordingsSoundOnly");
      m_copy = button(QStringLiteral("Save a copy here…"), "RecordingsCopy");
-@@ -462,6 +466,17 @@ void RecordingsWindow::buildUi()
+@@ -462,6 +469,17 @@ void RecordingsWindow::buildUi()
      acts->addWidget(m_delete);
      body->addLayout(acts);
      connect(m_play, &QPushButton::clicked, this, &RecordingsWindow::playSelected);
@@ -20847,6 +20897,16 @@ index 927df19b5..28df1debf 100644
      connect(m_rename, &QPushButton::clicked, this, &RecordingsWindow::renameSelected);
      connect(m_soundOnly, &QPushButton::clicked, this, &RecordingsWindow::saveSoundOfSelected);
      connect(m_copy, &QPushButton::clicked, this, &RecordingsWindow::saveCopiesOfSelected);
+@@ -925,6 +943,9 @@ void RecordingsWindow::refreshPlayback()
+                 }
+                 const std::optional<RecordingEntry> row = entryById(id);
+                 const bool wholePan = row.has_value() && row->kind == RecordingKind::WholePan;
++                play->setAccessibleName(on ? QStringLiteral("Stop")
++                                        : wholePan ? QStringLiteral("Open on the pan")
++                                                   : QStringLiteral("Play"));
+                 if (play->isEnabled()) {
+                     play->setToolTip(on ? QStringLiteral("Stop")
+                                      : wholePan ? openOnPanTip() : QStringLiteral("Play on your speaker"));
 diff --git a/src/gui/recordings/RecordingsWindow.h b/src/gui/recordings/RecordingsWindow.h
 index a1292ab92..a44655534 100644
 --- a/src/gui/recordings/RecordingsWindow.h
