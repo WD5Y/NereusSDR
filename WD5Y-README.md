@@ -20,6 +20,14 @@ The Thetis work is older still, starting 2023-01-14.
 
 ---
 
+## 2026.12.29-wd5y-r5 (Signal / Max Bin RX Noise Floor S-meter floor)
+
+- Tracks the Signal / Max Bin hybrid reading's own quiet floor and measures
+  Max Bin from the raw pre-shaped trace, so noise drops by the full selected
+  RX Noise Floor depth while real carriers return to true calibrated dBm.
+  Display `2026.12.29-wd5y-r5`, MSI `1.12.29.5`; see
+  `RELEASE-2026.12.29-wd5y-r5.md`.
+
 ## 2026.12.29-wd5y-r4 (RX Noise Floor S-meter peak-floor alignment)
 
 - Separates peak/average S-meter noise-floor tracking and passband-peak floor

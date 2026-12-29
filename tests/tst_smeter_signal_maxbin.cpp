@@ -261,6 +261,7 @@ private slots:
     void quietBandKeepsExactMaxBinFloor();
     void burstReachesAndHoldsTruePeak();
     void adjacentCarrierDoesNotCompressInFilterReading();
+    void rxNoiseFloorShapingLowersHybridAndMaxBinFloor();
 };
 
 void TestSMeterSignalMaxBin::trueMinus73DbmCarrierReadsS9()
@@ -460,6 +461,46 @@ void TestSMeterSignalMaxBin::burstReachesAndHoldsTruePeak()
     QVERIFY2(maxSeen > kS9Dbm - 0.3,
              qPrintable(QString("pulse peak %1 dBm did not reach true peak")
                             .arg(maxSeen, 0, 'f', 2)));
+}
+
+void TestSMeterSignalMaxBin::rxNoiseFloorShapingLowersHybridAndMaxBinFloor()
+{
+    Fixture fx;
+    qint64 t = 1000;
+    for (unsigned seed = 1; seed <= 40; ++seed) {
+        FrameSpec quiet;
+        quiet.noiseMeanRawDbm = -123.0 - kCalDb;
+        quiet.seed = seed;
+
+        // Measure the unshaped floor, including any noise-only residual
+        // that lifts the held hybrid signal above the Max Bin peak.
+        fx.w.setRxNoiseFloorDisplay(false, 18, 6);
+        fx.w.clearHybridPeakStateForTest();
+        fx.feed(quiet, t);
+        const double rawMax = fx.maxBinAntenna(t);
+        const double rawHybrid = fx.hybridAntenna(t);
+
+        fx.w.setRxNoiseFloorDisplay(true, 18, 6);
+        fx.feed(quiet, t + 100);
+        const double shapedMax = fx.maxBinAntenna(t + 100);
+        const double shapedHybrid = fx.hybridAntenna(t + 100);
+        QVERIFY2(shapedMax < rawMax - 15.0,
+                 qPrintable(QString("seed %1 max bin %2 -> %3")
+                                .arg(seed).arg(rawMax).arg(shapedMax)));
+        QVERIFY2(shapedHybrid < rawHybrid - 15.0,
+                 qPrintable(QString("seed %1 hybrid %2 -> %3")
+                                .arg(seed).arg(rawHybrid).arg(shapedHybrid)));
+        t += 500;
+    }
+
+    // A real -73 dBm (S9) carrier above the floor stays at the true level.
+    FrameSpec signal;
+    signal.carrierAntennaDbm = kS9Dbm;
+    signal.noiseMeanRawDbm = -123.0 - kCalDb;
+    signal.seed = 7;
+    fx.feed(signal, t + 100);
+    QVERIFY2(std::abs(fx.hybridAntenna(t + 100) - kS9Dbm) < 0.5,
+             qPrintable(QString("carrier read %1").arg(fx.hybridAntenna(t + 100))));
 }
 
 void TestSMeterSignalMaxBin::adjacentCarrierDoesNotCompressInFilterReading()

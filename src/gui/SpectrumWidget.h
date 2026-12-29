@@ -1171,6 +1171,7 @@ public:
     // visually sees on the trace.
     double peakDbmInSlicePassband() const;
     double peakDbmInPassband(double lowHz, double highHz) const;
+    double rawPeakDbmInPassband(double lowHz, double highHz) const;
     // Traditional in-filter signal reading combined with the strongest-bin
     // reading: total FFT power inside [lowHz, highHz] with the noise floor
     // removed, peak-detected with a fast attack and slow release, and never
@@ -1193,6 +1194,8 @@ private:
     struct HybridPeakState {
         double heldSignalDbm{-400.0};
         qint64 updatedMs{-1};
+        double noiseFloorDbm{-200.0};
+        bool noiseFloorSet{false};
     };
     struct HybridMeasurement {
         double signalDbm{-400.0};
@@ -1203,7 +1206,8 @@ private:
     HybridMeasurement measureHybridSignal(double lowHz, double highHz) const;
     // Advance one passband's peak hold to nowMs with a new measurement.
     void updateHybridPeak(const HybridMeasurement& measurement,
-                          double lowHz, double highHz, qint64 nowMs) const;
+                          double lowHz, double highHz, qint64 nowMs,
+                          double rawPeakDbm) const;
     // Frame-rate peak tracking for this pan's own slice passband.
     void updateHybridPeakForOwnPassband() const;
     qint64 hybridClockMs() const;
@@ -2295,6 +2299,9 @@ public:
     // Same shaping for a single measured dBm reading (passband Max Bin /
     // hybrid S-meter sources), using the pan's tracked floor.
     double rxNoiseFloorShapedDbm(double dbm) const;
+    double rxNoiseFloorShapedDbmWithFloor(double dbm, bool& floorSet,
+                                          double& floorDbm,
+                                          double dtSec) const;
 
     // NF colour customisation — From Thetis display.cs:2316/2329 [v2.10.3.13]:
     //   noisefloor_color      = Color.Red     (line + box)
@@ -5391,6 +5398,9 @@ private:
     // const, but they run on the GUI thread like the meter poll.
     mutable bool   m_rxNoiseFloorPeakFloorSet{false};
     mutable double m_rxNoiseFloorPeakFloorDbm{-200.0};
+    // Raw trace before receive NFL display shaping, kept so measurements
+    // (Max Bin, roundtable, noise floor) read the unshaped value.
+    QVector<float> m_rxNoiseFloorRawPixels;
 
     // 3D Stacked-Trace Spectrum Plan Task 18: this widget's owned
     // DisplaySettingsModel (one per SpectrumWidget / panadapter),

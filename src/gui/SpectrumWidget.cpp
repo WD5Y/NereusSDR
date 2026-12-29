@@ -2949,6 +2949,7 @@ void SpectrumWidget::updateSpectrumFromTxPixels(int receiverId,
         const float  b   = (*sourcePixels)[qBound(firstBin, i1, lastBin)];
         m_renderedPixels[x] = static_cast<float>(a + (b - a) * f);
     }
+    m_rxNoiseFloorRawPixels.clear();
 
     m_hasNewSpectrum = true;
     emit spectrumFrameRendered();
@@ -7530,8 +7531,11 @@ void SpectrumWidget::updateReducedSpectrumOverlays()
     // their true reference while the operator sees the lowered floor and
     // the true signal level above it.
     if (m_rxNoiseFloorDisplay && m_rxNoiseFloorDepthDb > 0) {
+        m_rxNoiseFloorRawPixels = m_renderedPixels;
         applyRxNoiseFloorDisplayTo(m_renderedPixels);
         applyRxNoiseFloorDisplayTo(m_wfRenderedPixels);
+    } else {
+        m_rxNoiseFloorRawPixels.clear();
     }
 }
 
@@ -7550,6 +7554,11 @@ void SpectrumWidget::setRxNoiseFloorDisplay(bool on, int depthDb, int thresholdD
     m_rxNoiseFloorThresholdDb = threshold;
     m_rxNoiseFloorPeakFloorSet = false;
     m_rxNoiseFloorPeakFloorDbm = -200.0;
+    m_rxNoiseFloorRawPixels.clear();
+    for (auto& state : m_hybridPeakStates) {
+        state.noiseFloorSet = false;
+        state.noiseFloorDbm = -200.0;
+    }
     markOverlayDirty();
     update();
 }
@@ -7584,26 +7593,40 @@ void SpectrumWidget::applyRxNoiseFloorDisplayTo(QVector<float>& pixels) const
 
 double SpectrumWidget::rxNoiseFloorShapedDbm(double dbm) const
 {
+    return rxNoiseFloorShapedDbmWithFloor(
+        dbm, m_rxNoiseFloorPeakFloorSet, m_rxNoiseFloorPeakFloorDbm, 0.0);
+}
+
+double SpectrumWidget::rxNoiseFloorShapedDbmWithFloor(double dbm,
+                                                      bool& floorSet,
+                                                      double& floorDbm,
+                                                      double dtSec) const
+{
     if (!m_rxNoiseFloorDisplay || m_rxNoiseFloorDepthDb <= 0
         || !std::isfinite(dbm) || dbm <= -300.0) {
         return dbm;
     }
-    // Track the passband peak's own quiet level (peak noise sits above the
-    // trace follower's average-like floor). Slow rise, faster fall, like
-    // the core S-meter pump.
-    if (!m_rxNoiseFloorPeakFloorSet) {
-        m_rxNoiseFloorPeakFloorDbm = dbm;
-        m_rxNoiseFloorPeakFloorSet = true;
-    } else if (dbm < m_rxNoiseFloorPeakFloorDbm) {
-        m_rxNoiseFloorPeakFloorDbm += 0.3 * (dbm - m_rxNoiseFloorPeakFloorDbm);
-    } else if (dbm < m_rxNoiseFloorPeakFloorDbm
-               + m_rxNoiseFloorThresholdDb + 3.0) {
-        m_rxNoiseFloorPeakFloorDbm = std::min(
-            dbm, m_rxNoiseFloorPeakFloorDbm
-                + RxNoiseFloor::kNoiseRiseDbPerSec * 0.1);
+    // Track the source's own quiet level (peak noise, passband noise and
+    // the hybrid residue all sit at different quiet levels). Slow rise,
+    // faster fall, like the core S-meter pump.
+    if (!floorSet || !std::isfinite(floorDbm) || floorDbm <= -300.0) {
+        floorDbm = dbm;
+        floorSet = true;
+    } else if (dbm < floorDbm) {
+        if (dtSec > 0.0) {
+            const double dt = std::clamp(dtSec, 0.001, 2.0);
+            const double alpha = 1.0 - std::exp(-dt / 0.05);
+            floorDbm += alpha * (dbm - floorDbm);
+        } else {
+            floorDbm += 0.3 * (dbm - floorDbm);
+        }
+    } else if (dbm < floorDbm + m_rxNoiseFloorThresholdDb + 3.0) {
+        const double dt = dtSec > 0.0 ? std::clamp(dtSec, 0.001, 2.0) : 0.1;
+        floorDbm = std::min(
+            dbm, floorDbm + RxNoiseFloor::kNoiseRiseDbPerSec * dt);
     }
     return RxNoiseFloor::shapedDisplayDbm(
-        dbm, m_rxNoiseFloorPeakFloorDbm,
+        dbm, floorDbm,
         m_rxNoiseFloorThresholdDb, m_rxNoiseFloorDepthDb);
 }
 
@@ -8106,6 +8129,14 @@ double SpectrumWidget::peakDbmInSlicePassband() const
 
 double SpectrumWidget::peakDbmInPassband(double loHz, double hiHz) const
 {
+    // Receive-only noise-floor display shaping applies to this measured
+    // passband peak too, so the Max Bin S-meter reading follows the same
+    // lowered floor and full-signal level as the trace.
+    return rxNoiseFloorShapedDbm(rawPeakDbmInPassband(loHz, hiHz));
+}
+
+double SpectrumWidget::rawPeakDbmInPassband(double loHz, double hiHz) const
+{
     // Deliberate NereusSDR-specific divergence from the dent-in-place rule
     // (design section 8.3, decision recorded 2026-07-28): this feeds
     // WdspEngine's MaxBin detector and therefore the analog S-Meter. Thetis
@@ -8138,10 +8169,7 @@ double SpectrumWidget::peakDbmInPassband(double loHz, double hiHz) const
     for (int i = firstPx; i <= lastPx; ++i) {
         if (src[i] > peak) { peak = src[i]; }
     }
-    // Receive-only noise-floor display shaping applies to this measured
-    // passband peak too, so the Max Bin / Signal-Max-Bin S-meter readings
-    // follow the same lowered floor and full-signal level as the trace.
-    return rxNoiseFloorShapedDbm(static_cast<double>(peak));
+    return static_cast<double>(peak);
 }
 
 // Traditional in-filter signal reading combined with Max Bin.  WD5Y overlay
@@ -8361,7 +8389,8 @@ SpectrumWidget::HybridMeasurement SpectrumWidget::measureHybridSignal(double loH
 }
 
 void SpectrumWidget::updateHybridPeak(const HybridMeasurement& measurement,
-                                      double loHz, double hiHz, qint64 nowMs) const
+                                      double loHz, double hiHz, qint64 nowMs,
+                                      double rawPeakDbm) const
 {
     if (!measurement.valid) {
         return;
@@ -8382,8 +8411,9 @@ void SpectrumWidget::updateHybridPeak(const HybridMeasurement& measurement,
     }
     HybridPeakState& state = it.value();
     double held = state.heldSignalDbm;
+    double dtSec = 0.0;
     if (state.updatedMs >= 0 && nowMs > state.updatedMs) {
-        const double dtSec = static_cast<double>(nowMs - state.updatedMs) / 1000.0;
+        dtSec = static_cast<double>(nowMs - state.updatedMs) / 1000.0;
         if (dtSec >= static_cast<double>(kHybridStateExpiryMs) / 1000.0) {
             held = -400.0;
         } else {
@@ -8400,6 +8430,16 @@ void SpectrumWidget::updateHybridPeak(const HybridMeasurement& measurement,
     }
     state.heldSignalDbm = held;
     state.updatedMs = nowMs;
+    // The hybrid reading has its own quiet level: passband noise sum sits
+    // above the single Max Bin peak, so shaping it against the peak floor
+    // would leave noise unattenuated. Track the final raw reading instead.
+    if (m_rxNoiseFloorDisplay && m_rxNoiseFloorDepthDb > 0) {
+        const double rawHybrid = std::max(rawPeakDbm, held);
+        if (std::isfinite(rawHybrid) && rawHybrid > -300.0) {
+            rxNoiseFloorShapedDbmWithFloor(rawHybrid, state.noiseFloorSet,
+                                           state.noiseFloorDbm, dtSec);
+        }
+    }
 }
 
 void SpectrumWidget::updateHybridPeakForOwnPassband() const
@@ -8415,24 +8455,34 @@ void SpectrumWidget::updateHybridPeakForOwnPassband() const
     const double hi = origin + static_cast<double>(m_filterHighHz);
     const HybridMeasurement measurement = measureHybridSignal(lo, hi);
     if (measurement.valid) {
-        updateHybridPeak(measurement, lo, hi, hybridClockMs());
+        updateHybridPeak(measurement, lo, hi, hybridClockMs(),
+                         rawPeakDbmInPassband(lo, hi));
     }
 }
 
 double SpectrumWidget::hybridDbmInPassband(double loHz, double hiHz) const
 {
-    const double fallback = peakDbmInPassband(loHz, hiHz);
+    const double rawPeak = rawPeakDbmInPassband(loHz, hiHz);
     const HybridMeasurement measurement = measureHybridSignal(loHz, hiHz);
     if (!measurement.valid) {
-        return fallback;
+        return rxNoiseFloorShapedDbm(rawPeak);
     }
-    updateHybridPeak(measurement, loHz, hiHz, hybridClockMs());
-    double reading = fallback;
+    updateHybridPeak(measurement, loHz, hiHz, hybridClockMs(), rawPeak);
+    double reading = rawPeak;
     const auto it = m_hybridPeakStates.constFind(hybridPassbandKey(loHz, hiHz));
     if (it != m_hybridPeakStates.constEnd() && std::isfinite(it->heldSignalDbm)) {
-        reading = std::max(reading, rxNoiseFloorShapedDbm(it->heldSignalDbm));
+        reading = std::max(reading, it->heldSignalDbm);
     }
-    return reading;
+    if (!m_rxNoiseFloorDisplay || m_rxNoiseFloorDepthDb <= 0
+        || !std::isfinite(reading) || reading <= -300.0) {
+        return reading;
+    }
+    if (it != m_hybridPeakStates.constEnd() && it->noiseFloorSet) {
+        return RxNoiseFloor::shapedDisplayDbm(
+            reading, it->noiseFloorDbm,
+            m_rxNoiseFloorThresholdDb, m_rxNoiseFloorDepthDb);
+    }
+    return rxNoiseFloorShapedDbm(reading);
 }
 
 // ---------------------------------------------------------------------------
@@ -8565,9 +8615,14 @@ void SpectrumWidget::applyVisualNotchDent(QVector<float>& pixels,
 
 const QVector<float>& SpectrumWidget::measurementPixels() const
 {
-    return (m_undentedPixels.size() == m_renderedPixels.size())
-               ? m_undentedPixels
-               : m_renderedPixels;
+    if (m_undentedPixels.size() == m_renderedPixels.size()) {
+        return m_undentedPixels;
+    }
+    if (m_rxNoiseFloorDisplay && m_rxNoiseFloorDepthDb > 0
+        && m_rxNoiseFloorRawPixels.size() == m_renderedPixels.size()) {
+        return m_rxNoiseFloorRawPixels;
+    }
+    return m_renderedPixels;
 }
 
 SpectrumWidget::SpectrumLayout SpectrumWidget::spectrumLayout() const

@@ -1,5 +1,15 @@
 # Changelog
 
+## [2026.12.29-wd5y-r5] - 2026-12-29
+
+### WD5Y overlay
+
+- **Signal / Max Bin RX Noise Floor S-meter floor.** Measure Max Bin from the
+  raw pre-shaped trace and track the hybrid reading's own quiet floor so
+  Signal / Max Bin noise drops by the full selected depth and real carriers
+  return to the true calibrated dBm level. Removes temporary diagnostics. See
+  `RELEASE-2026.12.29-wd5y-r5.md`.
+
 ## [2026.12.29-wd5y-r4] - 2026-12-29
 
 ### WD5Y overlay
