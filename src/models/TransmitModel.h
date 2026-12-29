@@ -369,6 +369,7 @@
 #include <QByteArray>
 #include <QMetaType>
 #include <QObject>
+#include <QPointer>
 #include <QScopeGuard>
 #include "core/CfcEditProfile.h"
 #include "core/CwTypes.h"
@@ -1041,16 +1042,21 @@ public:
 
     class HeldEditPause {
     public:
-        explicit HeldEditPause(TransmitModel& model) : m_model(model)
+        explicit HeldEditPause(TransmitModel& model) : m_model(&model)
         {
-            ++m_model.m_heldEditPauses;
+            ++m_model->m_heldEditPauses;
         }
-        ~HeldEditPause() { --m_model.m_heldEditPauses; }
+        ~HeldEditPause()
+        {
+            // A callback (e.g. CAT mode write) may delete the RadioModel and
+            // this TransmitModel while the pause is still on the stack.
+            if (m_model) { --m_model->m_heldEditPauses; }
+        }
         HeldEditPause(const HeldEditPause&) = delete;
         HeldEditPause& operator=(const HeldEditPause&) = delete;
 
     private:
-        TransmitModel& m_model;
+        QPointer<TransmitModel> m_model;
     };
 
     /// Bulk-write all 15 persisted mic/VOX/MON properties to AppSettings.
