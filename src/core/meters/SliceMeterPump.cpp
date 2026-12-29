@@ -396,48 +396,67 @@ void SliceMeterPump::poll()
             }
             break;
         }
-        // Receive noise-floor display shaping. The quiet level is learned
-        // from the average reading: it follows a quieter reading down and
-        // rises slowly only while no signal holds it up. The same rule
-        // lowers the floor readings by the selected depth and leaves a
-        // signal above floor + threshold untouched. MaxBin readings from a
-        // pan are already shaped on the trace; only the raw engine fallback
-        // is shaped here.
+        // Receive noise-floor display shaping. Peak and average readings
+        // have different quiet levels, so each tracks its own floor: it
+        // follows a quieter reading down and rises slowly only while no
+        // signal holds it up. The same rule lowers the floor readings by
+        // the selected depth and leaves a signal above floor + threshold
+        // untouched. MaxBin readings from a pan are already shaped on the
+        // trace; only the raw engine fallback is shaped here.
         const int nfDepth = slice->rxNoiseFloorDepthDb();
         const int nfThreshold = slice->rxNoiseFloorThresholdDb();
-        const bool nfActive = slice->rxNoiseFloorEnabled() && nfDepth > 0
-            && std::isfinite(signalAverageDbm)
+        const bool nfEnabled = slice->rxNoiseFloorEnabled() && nfDepth > 0;
+        const bool rawPeakValid = std::isfinite(signalPeakDbm)
+            && signalPeakDbm > kNoReadingDbm;
+        const bool rawAvgValid = std::isfinite(signalAverageDbm)
             && signalAverageDbm > kNoReadingDbm;
+        const bool nfActive = nfEnabled && (rawPeakValid || rawAvgValid);
+        const double rawPeakDbm = signalPeakDbm;
+        const double rawAverageDbm = signalAverageDbm;
+        double peakFloorDbm = -400.0;
+        double averageFloorDbm = -400.0;
         if (nfActive) {
             const int id = slice->sliceIndex();
-            auto it = m_meterNoiseFloorDbm.find(id);
-            if (it == m_meterNoiseFloorDbm.end()) {
-                it = m_meterNoiseFloorDbm.insert(
-                    id, signalAverageDbm);
-            } else if (signalAverageDbm < it.value()) {
-                it.value() += 0.3 * (signalAverageDbm - it.value());
-            } else if (signalAverageDbm
-                       < it.value() + static_cast<double>(nfThreshold) + 3.0) {
-                const double dt = std::clamp(m_timer.interval() / 1000.0,
-                                             0.01, 2.0);
-                it.value() = std::min(
-                    signalAverageDbm,
-                    it.value() + RxNoiseFloor::kNoiseRiseDbPerSec * dt);
+            const double dt = std::clamp(m_timer.interval() / 1000.0,
+                                         0.01, 2.0);
+            const double rise = RxNoiseFloor::kNoiseRiseDbPerSec * dt;
+            const auto track = [&](QHash<int, double>& map, double reading,
+                                   bool valid) -> double {
+                if (!valid) { return map.value(id, reading); }
+                auto it = map.find(id);
+                if (it == map.end()) {
+                    it = map.insert(id, reading);
+                } else if (reading < it.value()) {
+                    it.value() += 0.3 * (reading - it.value());
+                } else if (reading
+                           < it.value() + static_cast<double>(nfThreshold) + 3.0) {
+                    it.value() = std::min(reading, it.value() + rise);
+                }
+                return it.value();
+            };
+            peakFloorDbm = track(m_meterPeakFloorDbm, rawPeakDbm, rawPeakValid);
+            averageFloorDbm = track(m_meterAverageFloorDbm, rawAverageDbm,
+                                    rawAvgValid);
+            if (rawPeakValid) {
+                signalPeakDbm = RxNoiseFloor::shapedDisplayDbm(
+                    rawPeakDbm, peakFloorDbm, nfThreshold, nfDepth);
             }
-            const double floorDbm = it.value();
-            signalPeakDbm = RxNoiseFloor::shapedDisplayDbm(
-                signalPeakDbm, floorDbm, nfThreshold, nfDepth);
-            signalAverageDbm = RxNoiseFloor::shapedDisplayDbm(
-                signalAverageDbm, floorDbm, nfThreshold, nfDepth);
+            if (rawAvgValid) {
+                signalAverageDbm = RxNoiseFloor::shapedDisplayDbm(
+                    rawAverageDbm, averageFloorDbm, nfThreshold, nfDepth);
+            }
             const bool panAlreadyShaped =
                 (source == MeterSource::MaxBin && m_maxBinSource)
                 || (source == MeterSource::SignalMaxBin && m_hybridSource);
             if (!panAlreadyShaped) {
+                const double floorDbm = (source == MeterSource::SignalPeak)
+                    ? peakFloorDbm : averageFloorDbm;
                 dbm = RxNoiseFloor::shapedDisplayDbm(
                     dbm, floorDbm, nfThreshold, nfDepth);
             }
-        } else if (!slice->rxNoiseFloorEnabled()) {
-            m_meterNoiseFloorDbm.remove(slice->sliceIndex());
+        } else if (!nfEnabled) {
+            m_meterPeakFloorDbm.remove(slice->sliceIndex());
+            m_meterAverageFloorDbm.remove(slice->sliceIndex());
         }
 
         slice->setSignalStrengthDbm(dbm);

@@ -20,6 +20,14 @@ The Thetis work is older still, starting 2023-01-14.
 
 ---
 
+## 2026.12.29-wd5y-r4 (RX Noise Floor S-meter peak-floor alignment)
+
+- Separates peak/average S-meter noise-floor tracking and passband-peak floor
+  for Max Bin / Signal / Max Bin S-meter modes so all S-meter modes follow the
+  lowered floor and restore the calibrated signal level. Display
+  `2026.12.29-wd5y-r4`, MSI `1.12.29.4`; see
+  `RELEASE-2026.12.29-wd5y-r4.md`.
+
 ## 2026.12.29-wd5y-r3 (RX Noise Floor S-meter alignment)
 
 - Fixes S-meter Max Bin and Signal / Max Bin modes to use the same RX Noise

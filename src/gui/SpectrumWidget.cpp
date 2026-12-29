@@ -7548,6 +7548,8 @@ void SpectrumWidget::setRxNoiseFloorDisplay(bool on, int depthDb, int thresholdD
     m_rxNoiseFloorDisplay = on;
     m_rxNoiseFloorDepthDb = depth;
     m_rxNoiseFloorThresholdDb = threshold;
+    m_rxNoiseFloorPeakFloorSet = false;
+    m_rxNoiseFloorPeakFloorDbm = -200.0;
     markOverlayDirty();
     update();
 }
@@ -7586,18 +7588,23 @@ double SpectrumWidget::rxNoiseFloorShapedDbm(double dbm) const
         || !std::isfinite(dbm) || dbm <= -300.0) {
         return dbm;
     }
-    double floorDbm = -140.0;
-    if (m_noiseFloor.seeded()) {
-        floorDbm = static_cast<double>(m_noiseFloor.lerpAverage());
-    } else if (!m_renderedPixels.isEmpty()) {
-        QVector<float> sorted = m_renderedPixels;
-        const qsizetype at = sorted.size() / 5;
-        std::nth_element(sorted.begin(), sorted.begin() + at, sorted.end());
-        floorDbm = static_cast<double>(sorted.at(at));
+    // Track the passband peak's own quiet level (peak noise sits above the
+    // trace follower's average-like floor). Slow rise, faster fall, like
+    // the core S-meter pump.
+    if (!m_rxNoiseFloorPeakFloorSet) {
+        m_rxNoiseFloorPeakFloorDbm = dbm;
+        m_rxNoiseFloorPeakFloorSet = true;
+    } else if (dbm < m_rxNoiseFloorPeakFloorDbm) {
+        m_rxNoiseFloorPeakFloorDbm += 0.3 * (dbm - m_rxNoiseFloorPeakFloorDbm);
+    } else if (dbm < m_rxNoiseFloorPeakFloorDbm
+               + m_rxNoiseFloorThresholdDb + 3.0) {
+        m_rxNoiseFloorPeakFloorDbm = std::min(
+            dbm, m_rxNoiseFloorPeakFloorDbm
+                + RxNoiseFloor::kNoiseRiseDbPerSec * 0.1);
     }
-    return RxNoiseFloor::shapedDisplayDbm(dbm, floorDbm,
-                                          m_rxNoiseFloorThresholdDb,
-                                          m_rxNoiseFloorDepthDb);
+    return RxNoiseFloor::shapedDisplayDbm(
+        dbm, m_rxNoiseFloorPeakFloorDbm,
+        m_rxNoiseFloorThresholdDb, m_rxNoiseFloorDepthDb);
 }
 
 // Feed new FFT frame -- single Thetis-faithful pipeline.

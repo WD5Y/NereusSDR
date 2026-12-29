@@ -1,8 +1,8 @@
-# WD5Y Nereus overlay - day one to 2026.12.29-wd5y-r3
+# WD5Y Nereus overlay - day one to 2026.12.29-wd5y-r4
 
 This is the human-readable inventory of every WD5Y addition carried by the
-2026.12.29-wd5y-r3 WD5Y Nereus overlay (receive-only RX Noise Floor mode with
-S-meter alignment on top of 2026.12.29-wd5y; the immutable 2026.12.26-wd5y base with
+2026.12.29-wd5y-r4 WD5Y Nereus overlay (receive-only RX Noise Floor mode with
+S-meter peak-floor alignment on top of 2026.12.29-wd5y; the immutable 2026.12.26-wd5y base with
 official WDSP 2.2.0, version 220, PureSignal 3.0 fine-tuning, manual/auto
 Auto-tune IMD3, verified Thetis v2.10.4 dev19/dev20 updates, the Thetis
 dev21/dev22 hybrid review, and reviewed upstream main/branch updates). It
@@ -27,6 +27,12 @@ history. This inventory is the feature map used by the overlay.
 
 ## Release timeline
 
+- **2026.12.29-wd5y-r4 - RX Noise Floor S-meter peak-floor alignment.**
+  Track quiet peak/average S-meter floors separately and passband-peak floor
+  for Max Bin / Signal / Max Bin so every S-meter mode follows the lowered
+  floor and restores the calibrated signal level. Display `2026.12.29-wd5y-r4`,
+  MSI `1.12.29.4`; release note `RELEASE-2026.12.29-wd5y-r4.md`; earlier
+  notes/tags preserved. Overlay groups `0001`-`0015`.
 - **2026.12.29-wd5y-r3 - RX Noise Floor S-meter alignment.** Panadapter
   passband Max Bin and Signal / Max Bin S-meter sources use the same noise-floor
   depth/threshold shaping as the trace and other S-meter modes. Display

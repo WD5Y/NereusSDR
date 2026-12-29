@@ -1,9 +1,9 @@
-# WD5Y Nereus overlay - 2026.12.29-wd5y-r3
+# WD5Y Nereus overlay - 2026.12.29-wd5y-r4
 
 This folder is the complete **WD5Y Nereus overlay**: the WD5Y delta organised
 as an ordered patch series against a clean upstream NereusSDR checkout. It is
-the WD5Y 2026.12.29-wd5y-r3 tree (receive-only RX Noise Floor mode and S-meter
-alignment on top of the 2026.12.29-wd5y hybrid): the immutable 2026.12.26-wd5y base (stable
+the WD5Y 2026.12.29-wd5y-r4 tree (receive-only RX Noise Floor mode with
+S-meter peak-floor alignment on top of the 2026.12.29-wd5y hybrid): the immutable 2026.12.26-wd5y base (stable
 2026.12.24-wd5y codebase with official WDSP 2.2.0, PureSignal 3.0
 fine-tuning, manual/auto Auto-tune IMD3 and the 2026-12-26 PureSignal
 updates), the verified Thetis v2.10.4 dev19/dev20 updates and dev21/dev22
@@ -37,7 +37,7 @@ See `GROUPS.md`, `INVENTORY.md` and `UPSTREAM-PR.md`.
 | Upstream merged in 2026.12.19 (upstream 2026.12.2) | `main` `49005f8ae` (RADE Auto/FreeDV RADE 2.5 refresh, Roundtable chat read/clear, dock Fit to dock/tabbed applets, Blank Canvas placement fixes, Andromeda/TCI fixes) |
 | WD5Y source | `wd5y/2026.12.14` (`2d3556d01`) + 2026.12.17 merges + 2026.12.19 upstream merge + 2026-12-18 PA reading smoothing + 2026-12-19 text/box items |
 | Re-versioned tree | `wd5y/2026.12.20` (`2026.12.20-wd5y`) |
-| Current tree (2026.12.29-wd5y-r3) | `wd5y/2026.12.29` (`2026.12.29-wd5y-r3`): 2026.12.29 hybrid plus receive-only RX Noise Floor mode with S-meter alignment on the immutable 2026.12.26-wd5y base; keeps old WD5Y PA Gain page and all earlier tags/releases intact |
+| Current tree (2026.12.29-wd5y-r4) | `wd5y/2026.12.29` (`2026.12.29-wd5y-r4`): 2026.12.29 hybrid plus receive-only RX Noise Floor mode with S-meter peak-floor alignment on the immutable 2026.12.26-wd5y base; keeps old WD5Y PA Gain page and all earlier tags/releases intact |
 | Published base (2026.12.26) | `wd5y/2026.12.26` (`2026.12.26-wd5y`): maintenance update on the stable 2026.12.24-wd5y baseline (PureSignal Auto-tune fresh-calibration/recovery fix, yellow adjusted-item highlight, Save tuning action); keeps old WD5Y PA Gain page, `wd5y-2026.12.25`, `wd5y-2026.12.24`, `wd5y-2026.12.21`, `wd5y-2026.12.20` and earlier tags/releases intact |
 | Published tree (2026.12.24) | `wd5y/2026.12.24` (`2026.12.24-wd5y`): PureSignal 3.0 fine-tuning and manual/auto Auto-tune IMD3 on top of 2026.12.21; published tag/branch/release kept intact |
 | WDSP upgraded in 2026.12.20 | Official WDSP 2.2.0 (release 2026-12-15, version 220) with the retained Nereus/WD5Y extensions; 2026.12.21 integrates the remaining PR #916 WDSP 2.2.0 product features and verification |

@@ -272,9 +272,10 @@ Check-Contains "src/models/RadioModel.cpp" "withDiscoveredWireFacts" "Anvelina w
 
 # --- 2026.12.29 release version and packaging ------------------------------
 Check-Contains "CMakeLists.txt" "VERSION 2026.12.29" "CMake project version 2026.12.29"
-Check-Contains "CMakeLists.txt" "2026.12.29-wd5y-r3" "Display version 2026.12.29-wd5y-r3"
+Check-Contains "CMakeLists.txt" "2026.12.29-wd5y-r4" "Display version 2026.12.29-wd5y-r4"
 Check-Contains "packaging/windows/build-msi.ps1" '"2026.12.29"' "MSI release version 2026.12.29"
-Check-Contains "packaging/windows/build-msi.ps1" '"1.12.29.3"' "MSI product version 1.12.29.3"
+Check-Contains "packaging/windows/build-msi.ps1" '"1.12.29.4"' "MSI product version 1.12.29.4"
+Check-Contains "packaging/windows/build-msi.ps1" "RELEASE-2026.12.29-wd5y-r4.md" "MSI docs stage 2026.12.29-wd5y-r4 release note"
 Check-Contains "packaging/windows/build-msi.ps1" "RELEASE-2026.12.29-wd5y-r3.md" "MSI docs stage 2026.12.29-wd5y-r3 release note"
 Check-Contains "packaging/windows/build-msi.ps1" "RELEASE-2026.12.29-wd5y-r2.md" "MSI docs stage 2026.12.29-wd5y-r2 release note"
 Check-Contains "packaging/windows/build-msi.ps1" "RELEASE-2026.12.29-wd5y.md" "MSI docs stage 2026.12.29 release note"
@@ -304,6 +305,9 @@ Check-Contains "RELEASE-2026.12.29-wd5y-r2.md" "schema remains" "2026.12.29-wd5y
 Check-Contains "RELEASE-2026.12.29-wd5y-r3.md" "1.12.29.3" "2026.12.29-wd5y-r3 release note MSI version"
 Check-Contains "RELEASE-2026.12.29-wd5y-r3.md" "S-meter" "2026.12.29-wd5y-r3 release note S-meter alignment"
 Check-Contains "RELEASE-2026.12.29-wd5y-r3.md" "schema remains" "2026.12.29-wd5y-r3 release note schema"
+Check-Contains "RELEASE-2026.12.29-wd5y-r4.md" "1.12.29.4" "2026.12.29-wd5y-r4 release note MSI version"
+Check-Contains "RELEASE-2026.12.29-wd5y-r4.md" "peak" "2026.12.29-wd5y-r4 release note peak-floor"
+Check-Contains "RELEASE-2026.12.29-wd5y-r4.md" "schema remains" "2026.12.29-wd5y-r4 release note schema"
 Check-Contains "RELEASE-2026.12.27-wd5y.md" "100 ms Auto-Attenuate" "2026.12.27 release note Auto-Att settle"
 Check-Contains "RELEASE-2026.12.27-wd5y.md" "0 Hz EQ" "2026.12.27 release note EQ 0 Hz guard"
 Check-Contains "RELEASE-2026.12.26-wd5y.md" "Upstream features retained" "2026.12.26 release note preserved"
@@ -458,6 +462,7 @@ if (-not $patches) {
                           "RELEASE-2026.12.29-wd5y.md",
                           "RELEASE-2026.12.29-wd5y-r2.md",
                           "RELEASE-2026.12.29-wd5y-r3.md",
+                          "RELEASE-2026.12.29-wd5y-r4.md",
                           "RELEASE-2026.12.26-wd5y.md",
                           "RELEASE-2026.12.24-wd5y.md", "WDSP 2.2.0",
                           "Signal / Max Bin", "hybridDbmInPassband",
@@ -592,6 +597,8 @@ if (-not $patches) {
     Check-Contains "overlay\patches\0012-tests.patch" "tst_spot_log_profile" "Per-profile spot log test in group 0012"
     Check-Contains "overlay\patches\0008-chrome-and-status.patch" "closingCutsChildConnectionsToTheWindow" "MainWindow teardown test in group 0008"
     # --- Thetis dev21/dev22 hybrid and 2026-12-29 upstream update ------------
+    Check-Contains "overlay\patches\0001-version-and-packaging.patch" "2026.12.29-wd5y-r4" "2026.12.29-wd5y-r4 display version in group 0001"
+    Check-Contains "overlay\patches\0001-version-and-packaging.patch" "1.12.29.4" "2026.12.29-wd5y-r4 MSI version in group 0001"
     Check-Contains "overlay\patches\0001-version-and-packaging.patch" "2026.12.29-wd5y-r3" "2026.12.29-wd5y-r3 display version in group 0001"
     Check-Contains "overlay\patches\0001-version-and-packaging.patch" "1.12.29.3" "2026.12.29-wd5y-r3 MSI version in group 0001"
     Check-Contains "overlay\patches\0001-version-and-packaging.patch" "2026.12.29-wd5y-r2" "2026.12.29-wd5y-r2 display version in group 0001"

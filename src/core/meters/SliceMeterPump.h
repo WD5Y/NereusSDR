@@ -227,9 +227,11 @@ private:
     std::function<MeterSource()> m_sourceSelector;
     std::function<double(const SliceModel*)> m_maxBinSource;
     std::function<double(const SliceModel*)> m_hybridSource;
-    // Per-slice quiet S-meter level used by the receive noise-floor display
-    // shaping; never persisted.
-    QHash<int, double> m_meterNoiseFloorDbm;
+    // Per-slice quiet S-meter levels used by the receive noise-floor display
+    // shaping; never persisted. Peak and average noise sit at different
+    // levels, so each source tracks its own floor.
+    QHash<int, double> m_meterPeakFloorDbm;
+    QHash<int, double> m_meterAverageFloorDbm;
 };
 
 } // namespace NereusSDR

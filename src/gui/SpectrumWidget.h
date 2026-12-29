@@ -5386,6 +5386,11 @@ private:
     bool   m_rxNoiseFloorDisplay{false};
     int    m_rxNoiseFloorDepthDb{18};
     int    m_rxNoiseFloorThresholdDb{6};
+    // Passband Max Bin / hybrid noise peak floor (peak noise is above the
+    // trace follower's floor). Mutable because the measurement methods are
+    // const, but they run on the GUI thread like the meter poll.
+    mutable bool   m_rxNoiseFloorPeakFloorSet{false};
+    mutable double m_rxNoiseFloorPeakFloorDbm{-200.0};
 
     // 3D Stacked-Trace Spectrum Plan Task 18: this widget's owned
     // DisplaySettingsModel (one per SpectrumWidget / panadapter),

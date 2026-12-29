@@ -1,5 +1,15 @@
 # Changelog
 
+## [2026.12.29-wd5y-r4] - 2026-12-29
+
+### WD5Y overlay
+
+- **S-meter peak-floor alignment for RX Noise Floor.** Track quiet peak and
+  average S-meter levels separately and passband-peak floor for Max Bin /
+  Signal / Max Bin, so the default peak S-meter modes drop with the panadapter
+  floor and restore true calibrated readings on signals. See
+  `RELEASE-2026.12.29-wd5y-r4.md`.
+
 ## [2026.12.29-wd5y-r3] - 2026-12-29
 
 ### WD5Y overlay
