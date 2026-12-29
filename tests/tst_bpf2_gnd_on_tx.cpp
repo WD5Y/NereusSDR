@@ -23,7 +23,7 @@
 //
 // Covered: the wire (keyed set when ticked, clear when unticked, unkeyed
 // clear either way, taken at the TX edge), the box (model visibility, per
-// MAC persistence, default ticked), a hidden-box model (G2E, ORIONMKII)
+// MAC persistence, default ticked), a hidden-box model (G2E, ANAN200D)
 // sending the ticked default, the Core's "alex" reload applying a saved key
 // (scheduleRemoteHardwareApply; the window's write across the link is
 // tst_remote_hl2_io's), the key's transmit family, and a remote window on a
@@ -200,8 +200,8 @@ private slots:
         QTest::newRow("ANAN_G2_1K") << int(HPSDRModel::ANAN_G2_1K) << true;
         QTest::newRow("ANVELINAPRO3") << int(HPSDRModel::ANVELINAPRO3) << true;
         QTest::newRow("REDPITAYA") << int(HPSDRModel::REDPITAYA) << true;
+        QTest::newRow("ORIONMKII") << int(HPSDRModel::ORIONMKII) << true;
         QTest::newRow("ANAN_G2E") << int(HPSDRModel::ANAN_G2E) << false;
-        QTest::newRow("ORIONMKII") << int(HPSDRModel::ORIONMKII) << false;
         QTest::newRow("ANAN200D") << int(HPSDRModel::ANAN200D) << false;
         QTest::newRow("ANAN100D") << int(HPSDRModel::ANAN100D) << false;
         QTest::newRow("HERMES") << int(HPSDRModel::HERMES) << false;
@@ -234,7 +234,7 @@ private slots:
         QTest::addColumn<int>("model");
         QTest::addColumn<int>("board");
         QTest::newRow("ANAN_G2E") << int(HPSDRModel::ANAN_G2E) << int(HPSDRHW::HermesC10);
-        QTest::newRow("ORIONMKII") << int(HPSDRModel::ORIONMKII) << int(HPSDRHW::OrionMKII);
+        QTest::newRow("ANAN200D") << int(HPSDRModel::ANAN200D) << int(HPSDRHW::OrionMKII);
     }
     void hiddenBoxModel_sendsTheTickedDefault()
     {
