@@ -16937,6 +16937,17 @@ void SpectrumWidget::mousePressEvent(QMouseEvent* event)
     }
 
     if (event->button() == Qt::RightButton) {
+        // Thetis dev22 grip reset: a right-click on the spectrum/waterfall
+        // divider evens the split before the overlay menu below claims it.
+        {
+            static constexpr int kDividerGrab = 6;
+            if (my >= dividerY - kDividerGrab
+                && my < dividerY + kDividerH + kDividerGrab) {
+                setSpectrumFrac(0.5f);
+                event->accept();
+                return;
+            }
+        }
         // The dBm strip claims right-press first: on that strip a right drag
         // adjusts the RANGE (Thetis gridmaxadjust, PanDisplay.cs:4424-4431
         // [v2.10.3.15]), and the notch / spot / overlay menus below would
@@ -17308,12 +17319,10 @@ void SpectrumWidget::mousePressEvent(QMouseEvent* event)
     static constexpr int kDividerGrab = 6;
     const bool onDivider = my >= dividerY - kDividerGrab
         && my < dividerY + kDividerH + kDividerGrab;
-    // Thetis dev22 grip reset: right-click (or double-click here) makes an
-    // even split; left-drag still resizes inside the existing 10-90% clamp.
-    if (onDivider
-        && (event->button() == Qt::RightButton
-            || (event->type() == QEvent::MouseButtonDblClick
-                && event->button() == Qt::LeftButton))) {
+    // Thetis dev22 grip reset: double-click here makes an even split;
+    // left-drag still resizes inside the existing 10-90% clamp.
+    if (onDivider && event->type() == QEvent::MouseButtonDblClick
+        && event->button() == Qt::LeftButton) {
         setSpectrumFrac(0.5f);
         event->accept();
         return;
