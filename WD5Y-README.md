@@ -20,6 +20,26 @@ The Thetis work is older still, starting 2023-01-14.
 
 ---
 
+## 2026.12.29-wd5y (Thetis dev21/dev22 hybrid review and 2026-12-29 upstream update)
+
+- Hybrid WD5Y release on the 2026.12.26-wd5y base, carrying the reviewed
+  2026.12.27-wd5y/r2/r3 work into a new dated version; display
+  `2026.12.29-wd5y`, MSI `1.12.29.1`; see `RELEASE-2026.12.29-wd5y.md` and
+  preserve all earlier notes/tags/branches.
+- Thetis v2.10.4 dev21/dev22: OrionMKII `Gnd BPF2 on Tx` visibility and
+  spectrum/waterfall divider right-click/double-click even-split reset.
+  Most other dev21/dev22 features (EQ live audio spectrum, native container
+  groups, per-pan split persistence, data-driven band plans, wideband wings)
+  are already present; WFM, custom band-plan editor, RA logger, AmpView
+  shaders, VAC optimiser and standalone wideband window are deferred.
+- 2026-12-29 upstream Nereus review: CAT RIT/XIT limit readback + callback
+  safety; remote typed CW hex identity; CAT Input PTT serial switch RTS/DTR
+  power; TX audio meters reconnect; P1 speaker demand; first-run speaker
+  level adaptation; FreeDV Reporter spots panadapter toggle; Audio Chain
+  `--` no-reading display; settings-scope WD5Y exemption documentation.
+  Logbook/FX/phone/PA-calibration/antenna-routing/remote-display follow-ups
+  deferred.
+
 ## 2026.12.27-wd5y-r3 (Thetis dev20 profile review and 2026-12-28 upstream update)
 
 - Maintenance update on the `2026.12.27-wd5y` line, leaving the published

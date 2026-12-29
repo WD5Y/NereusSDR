@@ -1,5 +1,26 @@
 # Changelog
 
+## [2026.12.29-wd5y] - 2026-12-29
+
+### WD5Y overlay
+
+- **2026.12.29-wd5y: Thetis v2.10.4 dev22 hybrid review and 2026-12-29
+  upstream update.** Preserves every WD5Y overlay feature on the WD5Y base
+  while merging compatible improvements from **Thetis v2.10.4 dev21/dev22**
+  (Richard Samphire MW0LGE / Thetis contributors) and the latest
+  `boydsoftprez/NereusSDR` branches (J.J. Boyd KG4VCF / Nereus contributors).
+  Thetis merges: OrionMKII `Gnd BPF2 on Tx` visibility and right-click/double-
+  click spectrum-waterfall divider even-split reset. Upstream merges: CAT
+  RIT/XIT limit readback and HeldEditPause model-deletion safety; remote typed
+  CW hex identity; CAT Input PTT serial RTS/DTR switch power (reported by
+  WD5Y); TX audio meters across reconnect; P1 speaker demand preservation;
+  first-run 50% vs upgrade full speaker volume; hide FreeDV Reporter spots on
+  a window's panadapter; Audio Chain `--` no-reading display; settings-scope
+  WD5Y local-key exemptions. Large Thetis WFM/band-plan editor/RA/AmpView/VAC
+  optimiser/wideband window and upstream logbook/FX/phone/PA-calibration
+  feature sets deferred. Schema remains v11; display version
+  `2026.12.29-wd5y`, MSI `1.12.29.1`; see `RELEASE-2026.12.29-wd5y.md`.
+
 ## [2026.12.27-wd5y-r3] - 2026-12-28
 
 ### WD5Y overlay
