@@ -39,6 +39,7 @@
 #include <QComboBox>
 #include <QFrame>
 #include <QLabel>
+#include <QMouseEvent>
 #include <QPushButton>
 #include <QScopeGuard>
 #include <QSignalSpy>
@@ -573,12 +574,18 @@ void TestDisplayApplet::dividerRightClickOrDoubleClick_evensSplit()
 
     w.setSpectrumFrac(0.7f);
     const int dividerY = w.notchSpecRectForTest().height() + 1;
-    QTest::mouseClick(&w, Qt::RightButton, Qt::NoModifier, QPoint(mx, dividerY));
+    QMouseEvent rightPress(QEvent::MouseButtonPress, QPointF(mx, dividerY),
+                           w.mapToGlobal(QPointF(mx, dividerY)),
+                           Qt::RightButton, Qt::RightButton, Qt::NoModifier);
+    QApplication::sendEvent(&w, &rightPress);
     QCOMPARE(w.spectrumFrac(), 0.5f);
 
     w.setSpectrumFrac(0.65f);
     const int dividerY2 = w.notchSpecRectForTest().height() + 1;
-    QTest::mouseDClick(&w, Qt::LeftButton, Qt::NoModifier, QPoint(mx, dividerY2));
+    QMouseEvent dblClick(QEvent::MouseButtonDblClick, QPointF(mx, dividerY2),
+                         w.mapToGlobal(QPointF(mx, dividerY2)),
+                         Qt::LeftButton, Qt::LeftButton, Qt::NoModifier);
+    QApplication::sendEvent(&w, &dblClick);
     QCOMPARE(w.spectrumFrac(), 0.5f);
 }
 

@@ -419,6 +419,17 @@ const QSet<QString> kCoreExemptExact = {
     QStringLiteral("DisplayProfileApplied"),
     QStringLiteral("ClarityEnabled"),
     QStringLiteral("SettingsSchemaVersion"),
+    // WD5Y overlay local controls read by core/models (Anvelina tune/tx
+    // guards, TX Audio Check and power hold): per-computer, not station.
+    QStringLiteral("Helpers/WaveNodeAnvelinaTuneBypass"),
+    QStringLiteral("Helpers/WaveNodeAnvelinaTxProtect"),
+    QStringLiteral("TxAudioCheckNoMox"),
+    QStringLiteral("tx/guardAttack"),
+    QStringLiteral("tx/guardRelease"),
+    QStringLiteral("tx/powerHold/enabled"),
+    QStringLiteral("tx/powerHold/maxTrimDb"),
+    QStringLiteral("tx/powerHold/stepDb"),
+    QStringLiteral("tx/powerHold/stepMs"),
 };
 
 // R-R3-42: keys of a server that src/core implements but only this
