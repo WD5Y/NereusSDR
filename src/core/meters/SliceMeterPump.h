@@ -122,6 +122,7 @@ mw0lge@grange-lane.co.uk
 // Richard Samphire can be reached by email at :  mw0lge@grange-lane.co.uk                    //
 //============================================================================================//
 
+#include <QHash>
 #include <QObject>
 #include <QPointer>
 #include <QTimer>
@@ -226,6 +227,9 @@ private:
     std::function<MeterSource()> m_sourceSelector;
     std::function<double(const SliceModel*)> m_maxBinSource;
     std::function<double(const SliceModel*)> m_hybridSource;
+    // Per-slice quiet S-meter level used by the receive noise-floor display
+    // shaping; never persisted.
+    QHash<int, double> m_meterNoiseFloorDbm;
 };
 
 } // namespace NereusSDR

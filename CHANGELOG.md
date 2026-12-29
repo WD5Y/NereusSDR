@@ -1,5 +1,18 @@
 # Changelog
 
+## [2026.12.29-wd5y-r2] - 2026-12-29
+
+### WD5Y overlay
+
+- **Receive-only RX Noise Floor mode.** Per-receiver opt-in `NFL` control in
+  the RX pallet (toggle + depth, right-click quick popup with Enable/Depth/
+  Threshold/Reset to defaults/More Settings) and Setup > DSP > AGC/ALC
+  controls. Look-ahead downward expander on the local RX audio after RX
+  Leveler returns to unity when a signal is detected; RF/passband station
+  keep-open; panadapter trace/waterfall and S-meter display shape with the
+  same depth/threshold. Off defaults: depth 18 dB, threshold 6 dB; schema
+  remains v11. See `RELEASE-2026.12.29-wd5y-r2.md`.
+
 ## [2026.12.29-wd5y] - 2026-12-29
 
 ### WD5Y overlay

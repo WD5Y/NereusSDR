@@ -17586,6 +17586,7 @@ void RadioModel::publishRxLevelers()
         return;
     }
     std::array<RxLevelerParams, AudioEngine::kMaxSliceAudioViews> params{};
+    std::array<RxNoiseFloorParams, AudioEngine::kMaxSliceAudioViews> noiseFloor{};
     // Only the station that runs the DSP levels: a remote window's audio
     // arrives already leveled by the Core.
     if (m_role == Role::Local) {
@@ -17611,10 +17612,16 @@ void RadioModel::publishRxLevelers()
                 p.releaseMs = RxLeveler::kAutoReleaseMs;
             }
             p.resetCount = m_rxLevelerResetCounts.value(id, 0);
+            RxNoiseFloorParams& nf = noiseFloor[static_cast<size_t>(id)];
+            nf.on = s->rxNoiseFloorEnabled() && s->rxNoiseFloorDepthDb() > 0;
+            nf.depthDb = s->rxNoiseFloorDepthDb();
+            nf.thresholdDb = s->rxNoiseFloorThresholdDb();
+            nf.resetCount = p.resetCount;
             const auto track = m_rxLevelerTracks.constFind(id);
             if (track != m_rxLevelerTracks.constEnd()) {
                 p.stationPresent = track->gate.stationPresent();
                 p.nearOverload = track->gate.nearOverload();
+                nf.stationPresent = track->gate.stationPresent();
                 // With the panadapter deciding, the loudness is read
                 // without the filter's outer edge, so a neighbor
                 // overlapping it does not move the level. Without it the
@@ -17629,6 +17636,7 @@ void RadioModel::publishRxLevelers()
     }
     for (int id = 0; id < AudioEngine::kMaxSliceAudioViews; ++id) {
         m_audioEngine->setSliceRxLeveler(id, params[static_cast<size_t>(id)]);
+        m_audioEngine->setSliceRxNoiseFloor(id, noiseFloor[static_cast<size_t>(id)]);
     }
 }
 
@@ -17660,9 +17668,14 @@ void RadioModel::feedRxLevelerSpectrum(int streamIndex, const QVector<float>& bi
     const double centreHz = streamCentreHz(streamIndex);
     const RecordingService* recordings = m_recordingService.get();
     for (const SliceModel* s : std::as_const(m_slices)) {
-        if (s == nullptr || s->streamIndex() != streamIndex
-            || s->rxLevelerMode() == RxLevelerMode::Off
-            || !RxLeveler::modeAllows(s->dspMode())) {
+        if (s == nullptr || s->streamIndex() != streamIndex) {
+            continue;
+        }
+        const bool levelerOn = s->rxLevelerMode() != RxLevelerMode::Off
+            && RxLeveler::modeAllows(s->dspMode());
+        const bool noiseFloorOn = s->rxNoiseFloorEnabled()
+            && s->rxNoiseFloorDepthDb() > 0;
+        if (!levelerOn && !noiseFloorOn) {
             continue;
         }
         // A slice playing the past hears the recording, while these bins are
@@ -17724,8 +17737,12 @@ void RadioModel::updateRxLevelers()
             resetRxStationGate(id);     // a retune or a band change
         }
         track.frequencyHz = s->frequency();
-        if (s->rxLevelerMode() == RxLevelerMode::Off) {
-            // Not learning while off: turned on later, it starts afresh.
+        const bool levelerOn = s->rxLevelerMode() != RxLevelerMode::Off;
+        const bool noiseFloorOn = s->rxNoiseFloorEnabled()
+            && s->rxNoiseFloorDepthDb() > 0;
+        if (!levelerOn && !noiseFloorOn) {
+            // Not learning while both are off: turned on later, the gate
+            // starts afresh.
             track.gate.reset();
             track.voice.reset();
             s->setRxLevelerGainDb(0.0);
@@ -28915,6 +28932,12 @@ void RadioModel::wireSliceSignals(SliceModel* slice)
     connect(slice, &SliceModel::rxLevelerReleaseMsChanged, this,
             [pushRxLeveler](int) { pushRxLeveler(); });
     connect(slice, &SliceModel::rxLevelerMaxCutDbChanged, this,
+            [pushRxLeveler](int) { pushRxLeveler(); });
+    connect(slice, &SliceModel::rxNoiseFloorEnabledChanged, this,
+            [pushRxLeveler](bool) { pushRxLeveler(); });
+    connect(slice, &SliceModel::rxNoiseFloorDepthDbChanged, this,
+            [pushRxLeveler](int) { pushRxLeveler(); });
+    connect(slice, &SliceModel::rxNoiseFloorThresholdDbChanged, this,
             [pushRxLeveler](int) { pushRxLeveler(); });
 
     // SNB → WDSP

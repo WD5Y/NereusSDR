@@ -2280,6 +2280,19 @@ public:
     void setNoiseFloorFastAttack(bool on);
     bool noiseFloorFastAttack() const { return m_noiseFloor.fastAttack(); }
 
+    // Receive noise-floor mode display shaping for this pan. When on, the
+    // drawn trace and waterfall floor are lowered by depthDb across the
+    // learned noise floor and lift smoothly back to the true level for
+    // signals above floor + thresholdDb. Display only; the noise-floor
+    // follower still measures the raw trace.
+    void setRxNoiseFloorDisplay(bool on, int depthDb, int thresholdDb);
+    bool rxNoiseFloorDisplayForTest() const { return m_rxNoiseFloorDisplay; }
+    int  rxNoiseFloorDepthDbForTest() const { return m_rxNoiseFloorDepthDb; }
+    int  rxNoiseFloorThresholdDbForTest() const { return m_rxNoiseFloorThresholdDb; }
+    // Applies the display shaping to a trace copy using this pan's current
+    // follow floor (test seam and used by updateReducedSpectrumOverlays).
+    void applyRxNoiseFloorDisplayTo(QVector<float>& pixels) const;
+
     // NF colour customisation — From Thetis display.cs:2316/2329 [v2.10.3.13]:
     //   noisefloor_color      = Color.Red     (line + box)
     //   noisefloor_color_text = Color.Yellow  (dBm label)
@@ -5365,6 +5378,11 @@ private:
     int    m_stepHz{100};           // tuning step size
 
     int    m_panIndex{0};            // for per-pan settings keys
+    // Receive noise-floor mode display (receive only; applied to drawn
+    // spectrum and waterfall pixels, not to the measured trace).
+    bool   m_rxNoiseFloorDisplay{false};
+    int    m_rxNoiseFloorDepthDb{18};
+    int    m_rxNoiseFloorThresholdDb{6};
 
     // 3D Stacked-Trace Spectrum Plan Task 18: this widget's owned
     // DisplaySettingsModel (one per SpectrumWidget / panadapter),

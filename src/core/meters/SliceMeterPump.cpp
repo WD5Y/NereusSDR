@@ -102,6 +102,7 @@ mw0lge@grange-lane.co.uk
 #include "core/RadioStatus.h"
 #include "core/RxChannel.h"
 #include "core/WdspEngine.h"
+#include "core/dsp/RxNoiseFloor.h"
 #include "core/WdspTypes.h"
 #include "models/RadioModel.h"
 #include "models/SliceModel.h"
@@ -320,7 +321,7 @@ void SliceMeterPump::poll()
         // refresh, read when readings.readNs says (asking the lane for the
         // next one, as getMeter did).
         const RxChannel::MeterReadings readings = ch->meterReadings();
-        const double signalPeakDbm =
+        double signalPeakDbm =
             readings.value(RxMeterType::SignalPeak) + sliceOffsetDb;
 
 
@@ -329,7 +330,7 @@ void SliceMeterPump::poll()
         // The adjacent ADC_REAL case at dsp.cs:959 carries //MW0LGE [2.9.0.7]
         // attribution that we preserve verbatim per GPL inline-tag rule.
         // Display-side offset per console.cs:46828 [v2.10.3.13].
-        const double signalAverageDbm =
+        double signalAverageDbm =
             readings.value(RxMeterType::SignalAvg) + sliceOffsetDb;
 
         // R-R3-39: the readings above come from the receive lane's cache,
@@ -395,6 +396,50 @@ void SliceMeterPump::poll()
             }
             break;
         }
+        // Receive noise-floor display shaping. The quiet level is learned
+        // from the average reading: it follows a quieter reading down and
+        // rises slowly only while no signal holds it up. The same rule
+        // lowers the floor readings by the selected depth and leaves a
+        // signal above floor + threshold untouched. MaxBin readings from a
+        // pan are already shaped on the trace; only the raw engine fallback
+        // is shaped here.
+        const int nfDepth = slice->rxNoiseFloorDepthDb();
+        const int nfThreshold = slice->rxNoiseFloorThresholdDb();
+        const bool nfActive = slice->rxNoiseFloorEnabled() && nfDepth > 0
+            && std::isfinite(signalAverageDbm)
+            && signalAverageDbm > kNoReadingDbm;
+        if (nfActive) {
+            const int id = slice->sliceIndex();
+            auto it = m_meterNoiseFloorDbm.find(id);
+            if (it == m_meterNoiseFloorDbm.end()) {
+                it = m_meterNoiseFloorDbm.insert(
+                    id, signalAverageDbm);
+            } else if (signalAverageDbm < it.value()) {
+                it.value() += 0.3 * (signalAverageDbm - it.value());
+            } else if (signalAverageDbm
+                       < it.value() + static_cast<double>(nfThreshold) + 3.0) {
+                const double dt = std::clamp(m_timer.interval() / 1000.0,
+                                             0.01, 2.0);
+                it.value() = std::min(
+                    signalAverageDbm,
+                    it.value() + RxNoiseFloor::kNoiseRiseDbPerSec * dt);
+            }
+            const double floorDbm = it.value();
+            signalPeakDbm = RxNoiseFloor::shapedDisplayDbm(
+                signalPeakDbm, floorDbm, nfThreshold, nfDepth);
+            signalAverageDbm = RxNoiseFloor::shapedDisplayDbm(
+                signalAverageDbm, floorDbm, nfThreshold, nfDepth);
+            const bool panAlreadyShaped =
+                (source == MeterSource::MaxBin && m_maxBinSource)
+                || (source == MeterSource::SignalMaxBin && m_hybridSource);
+            if (!panAlreadyShaped) {
+                dbm = RxNoiseFloor::shapedDisplayDbm(
+                    dbm, floorDbm, nfThreshold, nfDepth);
+            }
+        } else if (!slice->rxNoiseFloorEnabled()) {
+            m_meterNoiseFloorDbm.remove(slice->sliceIndex());
+        }
+
         slice->setSignalStrengthDbm(dbm);
         slice->setSignalPeakDbm(signalPeakDbm);
         slice->setSignalAverageDbm(signalAverageDbm);

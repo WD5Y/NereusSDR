@@ -377,6 +377,7 @@
 #include "core/NereusCoreExport.h"
 #include "core/CwSidetone.h"
 #include "core/dsp/RxLeveler.h"
+#include "core/dsp/RxNoiseFloor.h"
 #include "AudioDeviceConfig.h"
 #include "IAudioBus.h"
 #include "audio/AsioSession.h"
@@ -598,6 +599,13 @@ public:
     double sliceRxLevelerGainDb(int sliceId) const noexcept;
     // Any thread: what was last published for the slice (both words).
     RxLevelerParams sliceRxLeveler(int sliceId) const noexcept;
+
+    // Receive-only noise-floor gate, per slice id (RxNoiseFloor.h). Runs
+    // after RX Leveler and before the speaker/remote mix; VAX/TCI taps
+    // still receive the plain block. Off bypasses bit-identically.
+    void setSliceRxNoiseFloor(int sliceId, const RxNoiseFloorParams& params) noexcept;
+    double sliceRxNoiseFloorGainDb(int sliceId) const noexcept;
+    RxNoiseFloorParams sliceRxNoiseFloor(int sliceId) const noexcept;
 
     // Legacy start/stop retained for the single-entry-point symmetry the
     // rest of the codebase expects. Speakers bus is opened lazily the
@@ -1975,6 +1983,9 @@ private:
     // The reset count each leveler last ran with (RxLevelerParams::
     // resetCount), audio thread only: a new count starts that leveler over.
     std::array<int, kMaxSliceAudioViews> m_rxLevelerResetSeen{};
+    // Receive-only noise-floor gate: packed params and per-slice state.
+    std::array<std::atomic<std::uint64_t>, kMaxSliceAudioViews> m_sliceRxNoiseFloor{};
+    std::array<RxNoiseFloor, kMaxSliceAudioViews> m_rxNoiseFloors;
 
     // Post-EQ receive peak per slice: the loudest sample of the most recent
     // block. Written on the audio thread, read by the RX EQ level badge.

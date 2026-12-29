@@ -848,6 +848,7 @@
 #include "gui/SpectrumTraceFramePlan.h"
 #include "gui/SpectrumTraceRibbon.h"
 #include "core/ControlRanges.h"
+#include "core/dsp/RxNoiseFloor.h"
 #include "StyleConstants.h"
 #include "spectrum/WaterfallTicker.h"
 #include "widgets/VfoWidget.h"
@@ -7523,7 +7524,60 @@ void SpectrumWidget::updateReducedSpectrumOverlays()
         }
     }
 #endif
+    // Receive noise-floor mode: shape the drawn trace/waterfall after the
+    // raw noise-floor follower has measured the frame. measurementPixels()
+    // (m_undentedPixels) stays raw, so the follower and Auto AGC keep
+    // their true reference while the operator sees the lowered floor and
+    // the true signal level above it.
+    if (m_rxNoiseFloorDisplay && m_rxNoiseFloorDepthDb > 0) {
+        applyRxNoiseFloorDisplayTo(m_renderedPixels);
+        applyRxNoiseFloorDisplayTo(m_wfRenderedPixels);
+    }
+}
 
+void SpectrumWidget::setRxNoiseFloorDisplay(bool on, int depthDb, int thresholdDb)
+{
+    const int depth = std::clamp(depthDb, RxNoiseFloor::kDepthMinDb,
+                                 RxNoiseFloor::kDepthMaxDb);
+    const int threshold = std::clamp(thresholdDb, RxNoiseFloor::kThresholdMinDb,
+                                     RxNoiseFloor::kThresholdMaxDb);
+    if (m_rxNoiseFloorDisplay == on && m_rxNoiseFloorDepthDb == depth
+        && m_rxNoiseFloorThresholdDb == threshold) {
+        return;
+    }
+    m_rxNoiseFloorDisplay = on;
+    m_rxNoiseFloorDepthDb = depth;
+    m_rxNoiseFloorThresholdDb = threshold;
+    markOverlayDirty();
+    update();
+}
+
+void SpectrumWidget::applyRxNoiseFloorDisplayTo(QVector<float>& pixels) const
+{
+    if (!m_rxNoiseFloorDisplay || m_rxNoiseFloorDepthDb <= 0
+        || pixels.isEmpty()) {
+        return;
+    }
+    double floorDbm = -140.0;
+    if (m_noiseFloor.seeded()) {
+        floorDbm = static_cast<double>(m_noiseFloor.lerpAverage());
+    } else {
+        // First frame before the follower has seeded: estimate from the
+        // quiet fifth of this trace so the very first paint already looks
+        // right. Only runs once per pan.
+        QVector<float> sorted = pixels;
+        const qsizetype at = sorted.size() / 5;
+        std::nth_element(sorted.begin(), sorted.begin() + at, sorted.end());
+        floorDbm = static_cast<double>(sorted.at(at));
+    }
+    if (!std::isfinite(floorDbm) || floorDbm <= -300.0) {
+        return;
+    }
+    for (float& value : pixels) {
+        value = static_cast<float>(RxNoiseFloor::shapedDisplayDbm(
+            static_cast<double>(value), floorDbm,
+            m_rxNoiseFloorThresholdDb, m_rxNoiseFloorDepthDb));
+    }
 }
 
 // Feed new FFT frame -- single Thetis-faithful pipeline.
