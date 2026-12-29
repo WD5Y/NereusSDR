@@ -38,6 +38,8 @@ bool AudioToolReceivers::permits(const SliceModel* slice) const
 
 namespace {
 using Q = QObject;
+// WDSP's value for a stage with nothing to read (meter.c xmeter).
+constexpr double kAudioChainNoReadingDb = -400.0;
 QDialog* window(QWidget* owner, const QString& title)
 {
     auto* dialog = new QDialog(owner);
@@ -115,6 +117,7 @@ void inspector(QWidget* parent, RadioModel* model, AudioTools* tools, const Audi
                             || (i == 3 && rx->activeNr() == NrSlot::Off));
                     const double db = data.at(i);
                     rows[i]->setText(off ? Q::tr("Bypassed") : !std::isfinite(db) ? Q::tr("Unavailable") :
+                        db <= kAudioChainNoReadingDb ? QStringLiteral("--") :
                         Q::tr("%1 dBFS%2").arg(db, 0, 'f', 1).arg(db >= 0 ? Q::tr("  OVER") : QString()));
                 }
             });
