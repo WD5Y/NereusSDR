@@ -17298,7 +17298,19 @@ void SpectrumWidget::mousePressEvent(QMouseEvent* event)
     // 2. Divider bar (thin line) — resize spectrum/waterfall split up/down
     // Grab zone extends 6px above/below the 4px visual line for easier targeting
     static constexpr int kDividerGrab = 6;
-    if (my >= dividerY - kDividerGrab && my < dividerY + kDividerH + kDividerGrab) {
+    const bool onDivider = my >= dividerY - kDividerGrab
+        && my < dividerY + kDividerH + kDividerGrab;
+    // Thetis dev22 grip reset: right-click (or double-click here) makes an
+    // even split; left-drag still resizes inside the existing 10-90% clamp.
+    if (onDivider
+        && (event->button() == Qt::RightButton
+            || (event->type() == QEvent::MouseButtonDblClick
+                && event->button() == Qt::LeftButton))) {
+        setSpectrumFrac(0.5f);
+        event->accept();
+        return;
+    }
+    if (onDivider) {
         m_draggingDivider = true;
         setCursor(Qt::SplitVCursor);
         return;
@@ -18199,6 +18211,18 @@ bool SpectrumWidget::isOnDbmStrip(const QPoint& pos) const
 
 void SpectrumWidget::contextMenuEvent(QContextMenuEvent* event)
 {
+    // Thetis dev22 grip reset: a right click on the spectrum/waterfall divider
+    // evens the split instead of opening the pan menu.
+    {
+        static constexpr int kDividerGrab = 6;
+        const int dividerY = spectrumLayout().divider.top();
+        const int my = event->pos().y();
+        if (my >= dividerY - kDividerGrab && my < dividerY + kDividerH + kDividerGrab) {
+            setSpectrumFrac(0.5f);
+            event->accept();
+            return;
+        }
+    }
     // A right press on the dBm strip is a range drag (Thetis gridmaxadjust,
     // PanDisplay.cs:4424-4431 [v2.10.3.15]), so swallow the context menu
     // there. Without this the pan menu opens on top of the gesture: Qt
