@@ -2,13 +2,13 @@
 
 Base: `9cf603d51`
 WD5Y tree: `HEAD`
-Generated: 2026-12-29 15:55
+Generated: 2026-12-29 16:05
 
 Apply in filename order with `git apply --3way` (or `overlay/apply.ps1`).
 
 | # | Patch | Group | Files |
 |---|---|---|---:|
-| 1 | `0001-version-and-packaging.patch` | 0001 `version-and-packaging` | 83 |
+| 1 | `0001-version-and-packaging.patch` | 0001 `version-and-packaging` | 84 |
 | 2 | `0002-containers-and-workspace.patch` | 0002 `containers-and-workspace` | 87 |
 | 3 | `0003-wavenode.patch` | 0003 `wavenode` | 19 |
 | 4 | `0004-hf-auto.patch` | 0004 `hf-auto` | 12 |
