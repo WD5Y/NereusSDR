@@ -2292,6 +2292,9 @@ public:
     // Applies the display shaping to a trace copy using this pan's current
     // follow floor (test seam and used by updateReducedSpectrumOverlays).
     void applyRxNoiseFloorDisplayTo(QVector<float>& pixels) const;
+    // Same shaping for a single measured dBm reading (passband Max Bin /
+    // hybrid S-meter sources), using the pan's tracked floor.
+    double rxNoiseFloorShapedDbm(double dbm) const;
 
     // NF colour customisation — From Thetis display.cs:2316/2329 [v2.10.3.13]:
     //   noisefloor_color      = Color.Red     (line + box)

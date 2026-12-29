@@ -7580,6 +7580,26 @@ void SpectrumWidget::applyRxNoiseFloorDisplayTo(QVector<float>& pixels) const
     }
 }
 
+double SpectrumWidget::rxNoiseFloorShapedDbm(double dbm) const
+{
+    if (!m_rxNoiseFloorDisplay || m_rxNoiseFloorDepthDb <= 0
+        || !std::isfinite(dbm) || dbm <= -300.0) {
+        return dbm;
+    }
+    double floorDbm = -140.0;
+    if (m_noiseFloor.seeded()) {
+        floorDbm = static_cast<double>(m_noiseFloor.lerpAverage());
+    } else if (!m_renderedPixels.isEmpty()) {
+        QVector<float> sorted = m_renderedPixels;
+        const qsizetype at = sorted.size() / 5;
+        std::nth_element(sorted.begin(), sorted.begin() + at, sorted.end());
+        floorDbm = static_cast<double>(sorted.at(at));
+    }
+    return RxNoiseFloor::shapedDisplayDbm(dbm, floorDbm,
+                                          m_rxNoiseFloorThresholdDb,
+                                          m_rxNoiseFloorDepthDb);
+}
+
 // Feed new FFT frame -- single Thetis-faithful pipeline.
 //
 // Mirrors Thetis Display.cs:4970-5378 [v2.10.3.13] DrawPanadapterDX2D's
@@ -8111,7 +8131,10 @@ double SpectrumWidget::peakDbmInPassband(double loHz, double hiHz) const
     for (int i = firstPx; i <= lastPx; ++i) {
         if (src[i] > peak) { peak = src[i]; }
     }
-    return static_cast<double>(peak);
+    // Receive-only noise-floor display shaping applies to this measured
+    // passband peak too, so the Max Bin / Signal-Max-Bin S-meter readings
+    // follow the same lowered floor and full-signal level as the trace.
+    return rxNoiseFloorShapedDbm(static_cast<double>(peak));
 }
 
 // Traditional in-filter signal reading combined with Max Bin.  WD5Y overlay
@@ -8400,7 +8423,7 @@ double SpectrumWidget::hybridDbmInPassband(double loHz, double hiHz) const
     double reading = fallback;
     const auto it = m_hybridPeakStates.constFind(hybridPassbandKey(loHz, hiHz));
     if (it != m_hybridPeakStates.constEnd() && std::isfinite(it->heldSignalDbm)) {
-        reading = std::max(reading, it->heldSignalDbm);
+        reading = std::max(reading, rxNoiseFloorShapedDbm(it->heldSignalDbm));
     }
     return reading;
 }

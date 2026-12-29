@@ -20,6 +20,13 @@ The Thetis work is older still, starting 2023-01-14.
 
 ---
 
+## 2026.12.29-wd5y-r3 (RX Noise Floor S-meter alignment)
+
+- Fixes S-meter Max Bin and Signal / Max Bin modes to use the same RX Noise
+  Floor depth/threshold shaping as the panadapter and other S-meter modes.
+  Display `2026.12.29-wd5y-r3`, MSI `1.12.29.3`; see
+  `RELEASE-2026.12.29-wd5y-r3.md`.
+
 ## 2026.12.29-wd5y-r2 (receive-only RX Noise Floor test build)
 
 - Adds a receive-only RX Noise Floor mode: `NFL` in the RX pallet (right-click

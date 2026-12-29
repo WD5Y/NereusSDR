@@ -1,5 +1,14 @@
 # Changelog
 
+## [2026.12.29-wd5y-r3] - 2026-12-29
+
+### WD5Y overlay
+
+- **RX Noise Floor S-meter alignment.** Apply the same noise-floor depth and
+  threshold shaping to the panadapter passband Max Bin and Signal / Max Bin
+  S-meter sources, so all S-meter modes match the lowered panadapter floor and
+  restored true signal level. See `RELEASE-2026.12.29-wd5y-r3.md`.
+
 ## [2026.12.29-wd5y-r2] - 2026-12-29
 
 ### WD5Y overlay

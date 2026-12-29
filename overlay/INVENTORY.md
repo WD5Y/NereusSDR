@@ -1,8 +1,8 @@
-# WD5Y Nereus overlay - day one to 2026.12.29-wd5y-r2
+# WD5Y Nereus overlay - day one to 2026.12.29-wd5y-r3
 
 This is the human-readable inventory of every WD5Y addition carried by the
-2026.12.29-wd5y-r2 WD5Y Nereus overlay (receive-only RX Noise Floor mode on
-top of 2026.12.29-wd5y; the immutable 2026.12.26-wd5y base with
+2026.12.29-wd5y-r3 WD5Y Nereus overlay (receive-only RX Noise Floor mode with
+S-meter alignment on top of 2026.12.29-wd5y; the immutable 2026.12.26-wd5y base with
 official WDSP 2.2.0, version 220, PureSignal 3.0 fine-tuning, manual/auto
 Auto-tune IMD3, verified Thetis v2.10.4 dev19/dev20 updates, the Thetis
 dev21/dev22 hybrid review, and reviewed upstream main/branch updates). It
@@ -27,6 +27,12 @@ history. This inventory is the feature map used by the overlay.
 
 ## Release timeline
 
+- **2026.12.29-wd5y-r3 - RX Noise Floor S-meter alignment.** Panadapter
+  passband Max Bin and Signal / Max Bin S-meter sources use the same noise-floor
+  depth/threshold shaping as the trace and other S-meter modes. Display
+  `2026.12.29-wd5y-r3`, MSI `1.12.29.3`; release note
+  `RELEASE-2026.12.29-wd5y-r3.md`; earlier notes/tags preserved. Overlay
+  groups `0001`-`0015`.
 - **2026.12.29-wd5y-r2 - receive-only RX Noise Floor mode.** Per-receiver
   `NFL` control in the RX pallet (right-click quick popup) and Setup > DSP >
   AGC/ALC: look-ahead audio expander, RF/passband keep-open, panadapter and
