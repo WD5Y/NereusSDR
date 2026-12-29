@@ -6,6 +6,10 @@
 //
 // =================================================================
 // Modification history (NereusSDR):
+//   2026-12-28: The Core's report of this window's own CW: a finished or late
+//               one leaves the next request's answer due, and Stop retires
+//               its activity. J.J. Boyd (KG4VCF), AI-assisted via Anthropic
+//               Claude Code.
 //   2026-11-05: Hot keys (R-HK-13), remote dot and dash: setCwPaddle.
 //               J.J. Boyd (KG4VCF), AI-assisted via Claude Code.
 //   2026-10-27: Add approved remote CW hold/activity integration for
@@ -309,6 +313,7 @@ void RemoteTransmitClient::retireSession()
     m_cwRetiredEpoch = 0;
     m_cwEpoch = 0;
     m_cwPending = false;
+    m_cwEndedWhilePending = false;
     m_cwOwner = CwOwner::None;
     m_cwPaddleReported = {};
     ++m_cwGeneration;
@@ -376,22 +381,51 @@ quint32 RemoteTransmitClient::send(const QByteArray& verb, const QList<MirrorUpd
 // answers every copy alike and acts once; a refusal is cwRefused.
 void RemoteTransmitClient::setRemoteCwActivity(quint32 epoch, bool active)
 {
+    if (!m_available || epoch == 0) { return; }
     if (active) {
-        if (epoch == 0 || epoch <= m_cwRetiredEpoch || (!m_cwPending && m_cwEpoch == 0)) { return; }
-        if (m_cwEpoch != 0 && epoch < m_cwEpoch) { return; }
+        if (epoch <= m_cwRetiredEpoch || epoch < m_cwEpoch || (!m_cwPending && m_cwEpoch == 0)) { return; }
+        // It may be the activity before the waiting request's, so the request's
+        // answer stays due.
         m_cwEpoch = epoch;
-        m_cwPending = false;
-    } else {
-        m_cwRetiredEpoch = std::max(m_cwRetiredEpoch, epoch);
-        if (m_cwEpoch != epoch) { return; }
-        m_cwEpoch = 0;
-        m_cwPending = false;
-        m_cwOwner = CwOwner::None;
-        ++m_cwGeneration;
-        const QPointer<RemoteTransmitClient> self(this);
-        emit cwActivityEnded();
-        if (!self) { return; }
+        refreshKeepalive();
+        return;
     }
+    m_cwRetiredEpoch = std::max(m_cwRetiredEpoch, epoch);
+    if (m_cwEpoch != epoch) { return; }
+    m_cwEpoch = 0;
+    if (m_cwPending) {
+        // The next text is already sent: its answer brings its own epoch.
+        m_cwEndedWhilePending = true;
+        return;
+    }
+    finishCwActivity();
+}
+
+// Nothing of this window's is sent any more, and no answer is due.
+void RemoteTransmitClient::finishCwActivity()
+{
+    m_cwEpoch = 0;
+    m_cwPending = false;
+    m_cwEndedWhilePending = false;
+    m_cwOwner = CwOwner::None;
+    ++m_cwGeneration;
+    const QPointer<RemoteTransmitClient> self(this);
+    emit cwActivityEnded();
+    if (!self) { return; }
+    refreshKeepalive();
+}
+
+// The waiting request started nothing: what it would have replaced goes on, and
+// its key's release must still find it, unless that ended during the wait.
+void RemoteTransmitClient::settleUnstartedCw(CwOwner before)
+{
+    if (m_cwEndedWhilePending && m_cwEpoch == 0) {
+        finishCwActivity();
+        return;
+    }
+    m_cwOwner = before;
+    m_cwPending = false;
+    m_cwEndedWhilePending = false;
     refreshKeepalive();
 }
 
@@ -422,8 +456,11 @@ quint32 RemoteTransmitClient::sendCwMemory(int number)
 quint32 RemoteTransmitClient::stopCw()
 {
     ++m_cwGeneration;
+    // A late report of what Stop ended must not bring it back under the next text.
+    m_cwRetiredEpoch = std::max(m_cwRetiredEpoch, m_cwEpoch);
     m_cwEpoch = 0;
     m_cwPending = false;
+    m_cwEndedWhilePending = false;
     m_cwOwner = CwOwner::None;
     refreshKeepalive();
     const QPointer<RemoteTransmitClient> self(this);
@@ -439,8 +476,10 @@ void RemoteTransmitClient::endCwActivityOf(CwOwner key)
 {
     if (m_cwOwner == key) {
         ++m_cwGeneration;
+        // Not retired: typed text sent right after may append to this activity.
         m_cwEpoch = 0;
         m_cwPending = false;
+        m_cwEndedWhilePending = false;
         m_cwOwner = CwOwner::None;
         refreshKeepalive();
     }
@@ -829,19 +868,19 @@ void RemoteTransmitClient::commandFinished(quint32 commandId, const QByteArray& 
                 }
             }
             if (epoch != 0 && active && epoch > m_cwRetiredEpoch) {
-                setRemoteCwActivity(epoch, true); keepaliveTick();
-            } else {
-                m_cwOwner = command.cwOwnerBefore;
+                m_cwEpoch = std::max(m_cwEpoch, epoch);
                 m_cwPending = false;
+                m_cwEndedWhilePending = false;
                 refreshKeepalive();
+                keepaliveTick();
+            } else {
+                settleUnstartedCw(command.cwOwnerBefore);
             }
         }
         if (!accepted) {
-            // What this press would have replaced is still running, and its key's
-            // release must still find it.
-            m_cwOwner = command.cwOwnerBefore;
-            m_cwPending = false;
-            refreshKeepalive();
+            const QPointer<RemoteTransmitClient> self(this);
+            settleUnstartedCw(command.cwOwnerBefore);
+            if (!self) { return; }
             emit cwRefused(shown, code, fix);
         }
         return;

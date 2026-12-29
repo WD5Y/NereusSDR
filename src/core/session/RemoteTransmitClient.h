@@ -46,6 +46,9 @@
 //
 // =================================================================
 // Modification history (NereusSDR):
+//   2026-12-28: The Core's report of this window's own CW: a finished or late
+//               one leaves the next request's answer due.
+//               J.J. Boyd (KG4VCF), AI-assisted via Anthropic Claude Code.
 //   2026-11-06: First-look fixes: a key's release ends only what that key
 //               started; cwActivityEnded. J.J. Boyd (KG4VCF), AI-assisted via
 //               Claude Code.
@@ -166,6 +169,8 @@ public:
     void setChannelCwKeepalive(CwKeepaliveSender sender) { m_channelCwKeepalive = std::move(sender); }
     void setAuxiliaryCwKeepalive(CwKeepaliveSender sender) { m_auxiliaryCwKeepalive = std::move(sender); }
     quint32 remoteCwEpoch() const { return m_cwEpoch; }
+    /// The Core's report (`txState`) of this window's CW activity. It never
+    /// settles a request: only that request's own answer does.
     void setRemoteCwActivity(quint32 epoch, bool active);
     void setCwReleaseAvailable(bool available) { m_cwReleaseAvailable = available; }
     void setCwPaddleAvailable(bool available) { m_cwPaddleAvailable = available; }
@@ -384,6 +389,10 @@ private:
     bool m_cwPaddleAvailable{false};
     bool m_cwReleaseAvailable{false};
     bool m_cwPending{false};
+    /// The activity under a waiting request ended; told if the request starts nothing.
+    bool m_cwEndedWhilePending{false};
+    void finishCwActivity();
+    void settleUnstartedCw(CwOwner before);
     CwOwner m_cwOwner{CwOwner::None};
     QPair<bool, bool> m_cwPaddleReported{false, false};    // dot, dash, as last sent
     quint32 m_cwEpoch{0};
