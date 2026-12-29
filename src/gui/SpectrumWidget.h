@@ -3877,6 +3877,7 @@ protected:
     // the toolbar collapses or moves.
     void childEvent(QChildEvent* event) override;
     void mousePressEvent(QMouseEvent* event) override;
+    void mouseDoubleClickEvent(QMouseEvent* event) override;
     void mouseMoveEvent(QMouseEvent* event) override;
     void mouseReleaseEvent(QMouseEvent* event) override;
     /// Swallowed over the dBm strip, where right-drag adjusts the range;

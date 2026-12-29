@@ -18226,6 +18226,23 @@ bool SpectrumWidget::isOnDbmStrip(const QPoint& pos) const
     return pos.x() >= width() - kDbmStripW && pos.y() < specH;
 }
 
+void SpectrumWidget::mouseDoubleClickEvent(QMouseEvent* event)
+{
+    // Thetis dev22 grip reset: double-click the spectrum/waterfall divider for
+    // an even split; left-drag still resizes inside the existing 10-90% clamp.
+    if (event->button() == Qt::LeftButton) {
+        static constexpr int kDividerGrab = 6;
+        const int dividerY = spectrumLayout().divider.top();
+        const int my = static_cast<int>(event->position().y());
+        if (my >= dividerY - kDividerGrab && my < dividerY + kDividerH + kDividerGrab) {
+            setSpectrumFrac(0.5f);
+            event->accept();
+            return;
+        }
+    }
+    SpectrumBaseClass::mouseDoubleClickEvent(event);
+}
+
 void SpectrumWidget::contextMenuEvent(QContextMenuEvent* event)
 {
     // Thetis dev22 grip reset: a right click on the spectrum/waterfall divider
