@@ -83,6 +83,8 @@ private slots:
 
     void panReset_showsTheReloadedValues();
 
+    void dividerRightClickOrDoubleClick_evensSplit();
+
     void everyRowShowsItsWholeNameAndValue_data();
     void everyRowShowsItsWholeNameAndValue();
 };
@@ -557,6 +559,27 @@ void TestDisplayApplet::everyRowShowsItsWholeNameAndValue_data()
     QTest::addColumn<bool>("workspaceLook");
     QTest::newRow("workspace look") << true;
     QTest::newRow("old look") << false;
+}
+
+void TestDisplayApplet::dividerRightClickOrDoubleClick_evensSplit()
+{
+    // Thetis dev22 grip reset: right-click or double-click the divider evens
+    // the spectrum/waterfall split without opening the pan menu.
+    SpectrumWidget w;
+    w.resize(600, 500);
+    w.show();
+    QCoreApplication::processEvents();
+    const int mx = w.width() / 2;
+
+    w.setSpectrumFrac(0.7f);
+    const int dividerY = w.notchSpecRectForTest().height() + 1;
+    QTest::mouseClick(&w, Qt::RightButton, Qt::NoModifier, QPoint(mx, dividerY));
+    QCOMPARE(w.spectrumFrac(), 0.5f);
+
+    w.setSpectrumFrac(0.65f);
+    const int dividerY2 = w.notchSpecRectForTest().height() + 1;
+    QTest::mouseDClick(&w, Qt::LeftButton, Qt::NoModifier, QPoint(mx, dividerY2));
+    QCOMPARE(w.spectrumFrac(), 0.5f);
 }
 
 void TestDisplayApplet::everyRowShowsItsWholeNameAndValue()
