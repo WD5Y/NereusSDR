@@ -1,5 +1,5 @@
 diff --git a/tests/CMakeLists.txt b/tests/CMakeLists.txt
-index ba37a9d30..c33589930 100644
+index ba37a9d30..64e0b97ae 100644
 --- a/tests/CMakeLists.txt
 +++ b/tests/CMakeLists.txt
 @@ -585,6 +585,18 @@ nereus_add_test(tst_dsp_asset_store EXTRA_LABELS core)
@@ -21,9 +21,13 @@ index ba37a9d30..c33589930 100644
      # One profile's close never deletes the impulse cache another profile
      # saved in the shared DSP folder.
      nereus_add_test(tst_wdsp_impulse_cache_profiles EXTRA_LABELS core)
-@@ -818,6 +830,9 @@ nereus_add_test(tst_widget_style_scoping)
+@@ -817,7 +829,13 @@ nereus_add_test(tst_workspace_reset_layout fakes/RemoteWindowHarness.cpp)
+ nereus_add_test(tst_widget_style_scoping)
  # The meter poller publishes nothing while MainWindow's RadioModel is destroyed (real MainWindow offscreen).
  nereus_add_test(tst_mainwindow_meter_teardown fakes/RemoteWindowHarness.cpp)
++# The transmit audio meters read after every reconnect (real MainWindow, loopback P1 fake, offscreen).
++nereus_add_test(tst_tx_meters_reconnect fakes/RemoteWindowHarness.cpp fakes/P1FakeRadio.cpp)
++target_compile_definitions(tst_tx_meters_reconnect PRIVATE NEREUS_BUILD_TESTS)
  nereus_add_test(tst_longpath_instruments)
 +nereus_add_test(tst_longpath_trace)
 +add_executable(nereus_longpath_replay EXCLUDE_FROM_ALL tools/nereus_longpath_replay.cpp)
@@ -31,7 +35,7 @@ index ba37a9d30..c33589930 100644
  # Workspace preview: added copies of the SIGNAL STRENGTH dial (per-copy settings, own source).
  nereus_add_test(tst_smeter_dial_content)
  nereus_add_test(tst_container_document)
-@@ -917,6 +932,9 @@ nereus_add_test(tst_painted_texture_widget_cpu DEPENDENCY_ISOLATED
+@@ -917,6 +935,9 @@ nereus_add_test(tst_painted_texture_widget_cpu DEPENDENCY_ISOLATED
  if(TARGET tst_painted_texture_widget_cpu)
      target_include_directories(tst_painted_texture_widget_cpu PRIVATE ${CMAKE_SOURCE_DIR}/src)
      target_link_libraries(tst_painted_texture_widget_cpu PRIVATE Qt6::Widgets Qt6::Test)
@@ -41,7 +45,7 @@ index ba37a9d30..c33589930 100644
  endif()
  nereus_add_test(tst_workspace_spectrum_font_minimum)
  
-@@ -1723,14 +1741,6 @@ nereus_add_test(tst_vfo_level_bar_gpu NATIVE_WINDOW)
+@@ -1723,14 +1744,6 @@ nereus_add_test(tst_vfo_level_bar_gpu NATIVE_WINDOW)
  nereus_add_test(tst_scrollable_label)
  nereus_add_test(tst_vfo_mode_containers)
  nereus_add_test(tst_vfo_tooltip_coverage)
@@ -56,7 +60,7 @@ index ba37a9d30..c33589930 100644
  
  # Regression test for issue #73 — VfoWidget frequency-entry parser
  nereus_add_test(tst_vfo_frequency_parser)
-@@ -2822,6 +2832,8 @@ nereus_add_test(tst_preamp_mode)
+@@ -2822,6 +2835,8 @@ nereus_add_test(tst_preamp_mode)
  # (Thetis enums.cs:443 TXPinActions [@501e3f5]), and AppSettings round-trip
  # under hardware/<mac>/oc/{rx,tx}/<band>/pin<n> and .../actions/pin<n>/action.
  nereus_add_test(tst_oc_matrix)
@@ -65,7 +69,7 @@ index ba37a9d30..c33589930 100644
  
  # ── Anvelina PRO3 DX open collector outputs (DX OUT 7..10) ───────────────────
  # Wire byte (bits 1-4, kDxWireMask 0x1E), per-MAC persistence under
-@@ -3288,6 +3300,10 @@ nereus_add_test(tst_fft_router_topology)
+@@ -3288,6 +3303,10 @@ nereus_add_test(tst_fft_router_topology)
  # console.cs:31913-31925 [v2.10.3.15]; promoting to a free DDC instead of
  # disabling Multi-RX is a documented divergence (design doc §3).
  nereus_add_test(tst_slice_stream_allocator)
@@ -76,7 +80,7 @@ index ba37a9d30..c33589930 100644
  
  # ── Phase 3F Sub-Epic I Tasks 5-6: DDC stream pool + slice binding ─────────
  # RadioModel-level coverage of the pool the allocator sizes: pool sizing per
-@@ -3401,11 +3417,27 @@ nereus_add_test(tst_fft_topology)
+@@ -3401,11 +3420,27 @@ nereus_add_test(tst_fft_topology)
  # [@0cd4559]; see docs/attribution/aethersdr-reconciliation.md Bucket A.
  nereus_add_test(tst_pan_floating_window)
  
@@ -104,7 +108,7 @@ index ba37a9d30..c33589930 100644
  
  # ── Phase 3P-F Task 5b: PennyLaneController model ────────────────────────────
  # Smoke test: default extCtrlEnabled = true (matches Thetis penny_ext_ctrl_enabled=true),
-@@ -3593,8 +3625,10 @@ target_compile_definitions(tst_pa_gain_by_band_page_editor PRIVATE NEREUS_BUILD_
+@@ -3593,8 +3628,10 @@ target_compile_definitions(tst_pa_gain_by_band_page_editor PRIVATE NEREUS_BUILD_
  # user cancel halts cleanly (no partial writes), completion writes profile
  # via PaProfileManager, settle timer dispatches readings, cancel during
  # initialization, HF-only sweep skips VHF/GEN/WWV/XVTR.
@@ -117,7 +121,7 @@ index ba37a9d30..c33589930 100644
  
  # ── Phase 3P-H Task 5a: Alex-2 Filters live LED selection ────────────────────
  # Verifies AntennaAlexAlex2Tab::updateActiveLeds() follows Thetis
-@@ -3816,6 +3850,8 @@ nereus_add_test(tst_nf_aware_grid)
+@@ -3816,6 +3853,8 @@ nereus_add_test(tst_nf_aware_grid)
  # 12 table-driven tests cover US/UK/Japan 60m channelization, extended bypass,
  # different-band guard, and 20m in/out-of-band cases.
  nereus_add_test(tst_band_plan_guard)
@@ -126,7 +130,7 @@ index ba37a9d30..c33589930 100644
  
  # ── Phase 3M-1b Task K.1: BandPlanGuard SSB-mode allow-list for TX ─────────
  # isModeAllowedForTx: allowed (LSB/USB/DIGL/DIGU/AM/SAM/DSB/CWL/CWU) and
-@@ -4045,6 +4081,9 @@ target_compile_definitions(tst_tx_mic_latency PRIVATE NEREUS_BUILD_TESTS)
+@@ -4045,6 +4084,9 @@ target_compile_definitions(tst_tx_mic_latency PRIVATE NEREUS_BUILD_TESTS)
  # WDSP channels: the Setup > DSP filter type reaches TXASetMP / RXASetMP as
  # Thetis sends it (Low Latency is minimum phase).
  nereus_add_test(tst_tx_latency_dsp)
@@ -136,7 +140,7 @@ index ba37a9d30..c33589930 100644
  # Receive leveler (2026-11-14): the leveler and its station check on
  # synthetic voice nets (tests/RxLevelerSynth.h); the measurement the Auto
  # values came from prints with NEREUS_RXL_MATRIX=1.
-@@ -4110,8 +4149,16 @@ nereus_add_test(tst_pa_scaling)
+@@ -4110,8 +4152,16 @@ nereus_add_test(tst_pa_scaling)
  # (computeAlexFwdPower) — RadioModel.cpp call-site migration deferred to
  # Phase 4 Agent 4A.
  nereus_add_test(tst_pa_telemetry_scaling)
@@ -153,7 +157,7 @@ index ba37a9d30..c33589930 100644
  
  # ── Phase 3M-0 Task 8: SpectrumWidget "HIGH SWR" overlay state ───────────────
  # Verifies setHighSwrOverlay(active, foldback) stores state, foldback flag
-@@ -4175,6 +4222,23 @@ endif()
+@@ -4175,6 +4225,23 @@ endif()
  # and a fake spectrum: offsets, refusals, cancel and full restore.
  nereus_add_test(tst_level_calibration_run)
  
@@ -177,7 +181,7 @@ index ba37a9d30..c33589930 100644
  # ── Phase 3M-1a H.3: TxApplet wiring model-layer contracts ───────────────────
  # Verifies TransmitModel::setPower/tunePowerForBand round-trips, powerChanged
  # and tunePowerByBandChanged signals, MoxController default states,
-@@ -4295,6 +4359,9 @@ nereus_add_test(tst_phone_applet_vax_toggle)
+@@ -4295,6 +4362,9 @@ nereus_add_test(tst_phone_applet_vax_toggle)
  # default values from TransmitModel, bidirectional binding (UI → model
  # and model → UI), the m_updatingFromModel echo guard, and the
  # instance() singleton pattern.
@@ -187,7 +191,7 @@ index ba37a9d30..c33589930 100644
  nereus_add_test(tst_tx_eq_dialog)
  
  # R-R3-49 (parity Task 4, group A fix wave): the TX EQ arrays the TX
-@@ -4960,6 +5027,13 @@ if(TEST tst_rade_v2_link_gate)
+@@ -4960,6 +5030,13 @@ if(TEST tst_rade_v2_link_gate)
          ENVIRONMENT "${_rade_link_on_env};NEREUS_ENABLE_RADE_V2=1"
          ENVIRONMENT_MODIFICATION "QT_QPA_PLATFORM=set:offscreen"
          TIMEOUT 120 LABELS "${_rade_link_labels}")
@@ -201,7 +205,7 @@ index ba37a9d30..c33589930 100644
  endif()
  
  # The immutable process switch is exercised in separate processes.
-@@ -5122,6 +5196,11 @@ nereus_add_test(tst_radio_model_dexp_routing)
+@@ -5122,6 +5199,11 @@ nereus_add_test(tst_radio_model_dexp_routing)
  # all-steps-fire, slot connectable via QObject::connect.
  nereus_add_test(tst_radio_model_mox_hardware_flip)
  target_compile_definitions(tst_radio_model_mox_hardware_flip PRIVATE NEREUS_BUILD_TESTS)
@@ -213,7 +217,7 @@ index ba37a9d30..c33589930 100644
  
  # Task 33 (R-IOS-03): RadioModel::stopAllTx, ported from Thetis console.cs
  # StopAllTx. MOX, TUNE and two-tone each end with all four keying states
-@@ -5523,6 +5602,7 @@ target_compile_definitions(tst_tx_worker_rade_path_enum PRIVATE NEREUS_BUILD_TES
+@@ -5523,6 +5605,7 @@ target_compile_definitions(tst_tx_worker_rade_path_enum PRIVATE NEREUS_BUILD_TES
  # RADE branch.  Unit-tested here in isolation to pin the DSP
  # correctness contract.
  nereus_add_test(tst_rade_tx_filters)
@@ -221,7 +225,7 @@ index ba37a9d30..c33589930 100644
  
  # ── Phase 3M-1c TX pump v3 — TxMicSource (Thetis Inbound/cm_main port) ──
  # Verifies the ring + semaphore primitives that source the worker's
-@@ -6402,6 +6482,8 @@ nereus_add_test(tst_system_tile)
+@@ -6402,6 +6485,8 @@ nereus_add_test(tst_system_tile)
  # reading in the warning colour, and shows this computer only (with the
  # reason) when the Core's reading is unavailable.
  nereus_add_test(tst_cpu_row_cycler)
@@ -230,7 +234,7 @@ index ba37a9d30..c33589930 100644
  
  # ── Shell-Chrome Redesign sub-PR-1: StationBlock widget ───────────────────
  # 5 tests: default/setRadioName/empty-name appearance switching, click +
-@@ -7392,6 +7474,8 @@ nereus_add_test(tst_pota_client)
+@@ -7392,6 +7477,8 @@ nereus_add_test(tst_pota_client)
  # rejectsMalformedLine. Source: AetherSDR src/core/DxClusterClient.cpp
  # [@0cd4559].
  nereus_add_test(tst_dx_cluster_parser)
@@ -239,7 +243,7 @@ index ba37a9d30..c33589930 100644
  
  # ── Phase 3J-2 Task B4: WsjtxClient binary protocol parser ──────────────────
  # Pins the contract that WsjtxClient parses big-endian QDataStream Status
-@@ -7985,6 +8069,18 @@ nereus_add_test(tst_spot_auto_start)
+@@ -7985,6 +8072,18 @@ nereus_add_test(tst_spot_auto_start)
  # follows freedv-gui src/pipeline/RADE{Receive,Transmit}Step.{h,cpp}
  # [@77e793a]. I1 ships skeleton bodies only; no DSP yet.
  nereus_add_test(tst_rade_channel)
@@ -258,7 +262,7 @@ index ba37a9d30..c33589930 100644
  if(TEST tst_rade_channel)
      set_property(TEST tst_rade_channel APPEND PROPERTY ENVIRONMENT "NEREUS_ENABLE_RADE_V2=1")
  endif()
-@@ -8073,11 +8169,8 @@ nereus_add_test(tst_rade_channel_model_wiring)
+@@ -8073,11 +8172,8 @@ nereus_add_test(tst_rade_channel_model_wiring)
  #   wdspPathStillReachesSendTxIq      With TxPath::Wdsp the worker still
  #                                     drives the WDSP TXA chain.  RADE
  #                                     branch must be opt-in.
@@ -272,7 +276,7 @@ index ba37a9d30..c33589930 100644
  nereus_add_test(tst_rade_tx_pump)
  target_compile_definitions(tst_rade_tx_pump PRIVATE NEREUS_BUILD_TESTS)
  
-@@ -8155,6 +8248,15 @@ nereus_add_test(tst_smeter_widget_context_menu)
+@@ -8155,6 +8251,15 @@ nereus_add_test(tst_smeter_widget_context_menu)
  # NereusSDR-native test; no upstream equivalent.
  nereus_add_test(tst_smeter_widget_face)
  
@@ -288,7 +292,7 @@ index ba37a9d30..c33589930 100644
  # ── Phase 3P-II Phase 3 (Connection robustness) ──────────────────────────
  # Tasks 55+56: amplifierCreate frame format + flexradioPair accept/reject.
  # Wire formats from FlexRadio PowerGenius Ethernet API wiki spec (design §6.4).
-@@ -8524,6 +8626,10 @@ nereus_add_test(tst_settings_schema_v9_migration)
+@@ -8524,6 +8629,10 @@ nereus_add_test(tst_settings_schema_v9_migration)
  # at the retired -6 dB default to Thetis's 0 dB, once.
  nereus_add_test(tst_settings_schema_v10_migration)
  
@@ -299,7 +303,7 @@ index ba37a9d30..c33589930 100644
  # Phase 3F Sub-Epic B Task 1: SliceConfig + DdcAssignment shared structs.
  # 2 tests: slice_config_struct_has_required_fields,
  #          ddc_assignment_struct_has_required_fields.
-@@ -10279,6 +10385,11 @@ nereus_add_test(tst_antenna_kept
+@@ -10279,6 +10388,11 @@ nereus_add_test(tst_antenna_kept
      fakes/LoopbackTransport.cpp
      EXTRA_LABELS session)
  target_compile_definitions(tst_antenna_kept PRIVATE NEREUS_BUILD_TESTS)
@@ -311,7 +315,7 @@ index ba37a9d30..c33589930 100644
  nereus_add_test(tst_radio_bound_antenna_rows
      fakes/LoopbackTransport.cpp
      EXTRA_LABELS session)
-@@ -10415,12 +10526,6 @@ nereus_add_test(tst_roundtable_panel_rebuild)
+@@ -10415,12 +10529,6 @@ nereus_add_test(tst_roundtable_panel_rebuild)
  # own window stays on its own arrow), the container snaps, and a rooms
  # refresh leaves the saved workspace alone (offscreen).
  nereus_add_test(tst_roundtable_containers fakes/RemoteWindowHarness.cpp)
@@ -324,7 +328,7 @@ index ba37a9d30..c33589930 100644
  # Roundtable plan Task 14: the Roundtable tags on a panadapter: where they
  # go, which fold into +N (your room and rooms that name you never do, a
  # lone neighbor moves aside, folds widen only when the tags don't fit),
-@@ -10793,18 +10898,6 @@ nereus_add_test(tst_bandstack_link
+@@ -10793,18 +10901,6 @@ nereus_add_test(tst_bandstack_link
  target_compile_definitions(tst_bandstack_link PRIVATE
      NEREUS_TEST_DATA_DIR="${CMAKE_SOURCE_DIR}/tests/data")
  
@@ -343,7 +347,7 @@ index ba37a9d30..c33589930 100644
  # Band stack plan Task 7: the panel shell and its place beside the pans, both
  # looks, real MainWindow offscreen.
  nereus_add_test(tst_bandstack_panel
-@@ -11327,6 +11420,11 @@ nereus_add_test(tst_remote_spectrum_render)
+@@ -11327,6 +11423,11 @@ nereus_add_test(tst_remote_spectrum_render)
  nereus_add_test(tst_remote_media_controller
      fakes/LoopbackTransport.cpp
      fakes/FakeCaptureChild.cpp)
@@ -355,7 +359,7 @@ index ba37a9d30..c33589930 100644
  # R-DISP-HOLD: the window holds the dBm range it asked the Core for, and a
  # context for the same picture blanks nothing.
  nereus_add_test(tst_remote_display_hold
-@@ -11386,31 +11484,8 @@ endif()
+@@ -11386,31 +11487,8 @@ endif()
  # the audio functions as _audio and _audio2, every other function as the
  # rest, _part2 and _part3 (the test's main() places them; the limit is not
  # raised).
@@ -388,7 +392,7 @@ index ba37a9d30..c33589930 100644
  
  # iPhone app plan, desktop remote transmit (R-IOS-13, R-R3-42): the window's
  # side of the transmit verbs (copies, epochs, releases) on its own.
-@@ -12063,6 +12138,7 @@ nereus_add_test(tst_display_popup_binding)
+@@ -12063,6 +12141,7 @@ nereus_add_test(tst_display_popup_binding)
  nereus_add_test(tst_display_setup_binding)
  nereus_add_test(tst_display_setup_assembly)
  nereus_add_test(tst_display_band_edges)
@@ -396,7 +400,7 @@ index ba37a9d30..c33589930 100644
  
  # ── 3D stacked-trace spectrum plan, Task 22: DisplayApplet ───────────────
  # Pins the left-panel display-controls applet: RadioModel::
-@@ -12140,13 +12216,6 @@ if(Qt6WebSockets_FOUND)
+@@ -12140,13 +12219,6 @@ if(Qt6WebSockets_FOUND)
          fakes/RemoteWindowHarness.cpp fakes/LoopbackTransport.cpp fakes/FakeCaptureChild.cpp)
      target_compile_definitions(tst_hot_key_transmit PRIVATE NEREUS_BUILD_TESTS)
      target_link_libraries(tst_hot_key_transmit PRIVATE Qt6::WebSockets)
@@ -410,7 +414,7 @@ index ba37a9d30..c33589930 100644
  endif()
  nereus_add_test(tst_cw_soft_paddle)
  nereus_add_test(tst_hot_key_router fakes/RemoteWindowHarness.cpp)
-@@ -12162,13 +12231,6 @@ if(Qt6WebSockets_FOUND)
+@@ -12162,13 +12234,6 @@ if(Qt6WebSockets_FOUND)
          fakes/RemoteWindowHarness.cpp fakes/LoopbackTransport.cpp fakes/FakeCaptureChild.cpp)
      target_compile_definitions(tst_hot_key_cw PRIVATE NEREUS_BUILD_TESTS)
      target_link_libraries(tst_hot_key_cw PRIVATE Qt6::WebSockets)
@@ -424,7 +428,7 @@ index ba37a9d30..c33589930 100644
  endif()
  nereus_add_test(tst_cat_settings CORE_ONLY)
  nereus_add_test(tst_cat_headless CORE_ONLY)
-@@ -12240,6 +12302,19 @@ nereus_add_test(tst_recording_store CORE_ONLY)
+@@ -12240,6 +12305,19 @@ nereus_add_test(tst_recording_store CORE_ONLY)
  # The quiet rule for "stop by itself when it goes quiet" (spec V4;
  # src/core/recordings/QuietRule.h).
  nereus_add_test(tst_recording_quiet_rule CORE_ONLY)
@@ -444,7 +448,7 @@ index ba37a9d30..c33589930 100644
  # The contact recorder and the recording service: 24 kHz files, your voice
  # together or apart, start and stop from any device, start and stop by
  # themselves, a full disk, MP3 without an encoder, the taps' copy-only
-@@ -12307,6 +12382,15 @@ nereus_add_test(tst_dsr_desktop_rewind)
+@@ -12307,6 +12385,15 @@ nereus_add_test(tst_dsr_desktop_rewind)
  # disabled with the reason, and the Recordings window's whole-pan rows
  # (src/core/recordings/, src/gui/recordings/DsrSaveBox.cpp, DsrHoursMap.cpp).
  nereus_add_test(tst_dsr_save)
@@ -460,6 +464,40 @@ index ba37a9d30..c33589930 100644
  # Recording plan Task 26: Setup > Cores > Digital Spectrum Recorder against a
  # fake access. On and its status, the hours at the receivers and rates now,
  # the in-use bar's moving head and red zone, each control sending its field,
+diff --git a/tests/CatSerialTestDevice.h b/tests/CatSerialTestDevice.h
+index 808f3c70d..d64830c82 100644
+--- a/tests/CatSerialTestDevice.h
++++ b/tests/CatSerialTestDevice.h
+@@ -1,5 +1,7 @@
+ // no-port-check: NereusSDR-original injected serial device for byte/pin/lifecycle tests.
+ // 2026-10-04 J.J. Boyd (KG4VCF), AI-assisted via OpenAI Codex.
++// 2026-12-25 Records the RTS and DTR line changes. J.J. Boyd (KG4VCF),
++//            AI-assisted via Anthropic Claude Code.
+ #pragma once
+ #include "core/cat/CatSerialTransport.h"
+ #include <functional>
+@@ -10,6 +12,8 @@ public:
+     bool holdOutput{false}; qint64 bufferedOutput{0};
+     qint64 pendingBytes() const override { return bufferedOutput; }
+     bool refuseOpen{false}; qint64 maximumWrite{4096}; QByteArray output; QByteArray input;
++    // Each RTS and DTR change, and what the port does when the lines come on.
++    QList<bool> lineChanges; bool refuseLines{false}; std::function<void(bool)> onLines;
+     int opens{0}; int closes{0}; int pinReads{0};
+     std::function<void()> onClose;
+     std::function<void()> onWrite;
+@@ -32,6 +36,12 @@ public:
+         if (!pinsAvailable) { error = "injected pin sampling unavailable"; return false; }
+         sampledCts = cts; sampledDsr = dsr; return true;
+     }
++    bool setOutputLines(bool on, QString& error) override {
++        lineChanges += on;
++        if (refuseLines) { error = "injected line refusal"; return false; }
++        if (onLines) { onLines(on); }
++        return true;
++    }
+     void receive(const QByteArray& bytes) { input += bytes; emit readyRead(); }
+     void completeWrite() { bufferedOutput = 0; emit bytesWritten(1); }
+     void disappear() { emit errorOccurred("injected device disappearance"); }
 diff --git a/tests/FakeZeroBeatHost.h b/tests/FakeZeroBeatHost.h
 new file mode 100644
 index 000000000..e6417f8a1
@@ -3860,7 +3898,7 @@ index 000000000..b7be03905
 +    ]
 +}
 diff --git a/tests/data/link/v1/surface.json b/tests/data/link/v1/surface.json
-index 33757d6f2..27cb8cfe3 100644
+index 33757d6f2..2f6286e52 100644
 --- a/tests/data/link/v1/surface.json
 +++ b/tests/data/link/v1/surface.json
 @@ -103,7 +103,7 @@
@@ -5778,7 +5816,18 @@ index 33757d6f2..27cb8cfe3 100644
                  }
              ]
          },
-@@ -10940,6 +11227,26 @@
+@@ -10921,6 +11208,10 @@
+                 "key": "FreeDvReporter/FrequencyAsKhz",
+                 "scope": "operatorLocal"
+             },
++            {
++                "key": "FreeDvSpotsOnPanadapter",
++                "scope": "operatorLocal"
++            },
+             {
+                 "key": "Roundtable/EarlierTurnsShown",
+                 "scope": "operatorLocal"
+@@ -10940,6 +11231,26 @@
              {
                  "key": "Roundtable/WindowGeometry",
                  "scope": "operatorLocal"
@@ -5805,7 +5854,7 @@ index 33757d6f2..27cb8cfe3 100644
              }
          ],
          "operatorLocalKeys": [
-@@ -10953,6 +11260,7 @@
+@@ -10953,6 +11264,7 @@
              "ConnectionTargets/",
              "RemoteVax/",
              "RemoteRigctld/",
@@ -5813,7 +5862,7 @@ index 33757d6f2..27cb8cfe3 100644
              "SpotCollector",
              "Wsjtx"
          ],
-@@ -10999,6 +11307,7 @@
+@@ -10999,6 +11311,7 @@
              "MultimeterDelayMs",
              "NetworkWatchdogEnabled",
              "LimitFiltersToSidebands",
@@ -5821,7 +5870,7 @@ index 33757d6f2..27cb8cfe3 100644
              "MoxTimeOutEnabled",
              "MoxTimeOutSeconds",
              "PingTimeOutEnabled",
-@@ -11030,6 +11339,8 @@
+@@ -11030,6 +11343,8 @@
              "Snb",
              "Rade",
              "filters/",
@@ -10492,6 +10541,38 @@ index 5f4a7c71a..f8f683a13 100644
      }
  
      // A faded container row: the fade cover (a plain widget raised over the
+diff --git a/tests/tst_bpf2_gnd_on_tx.cpp b/tests/tst_bpf2_gnd_on_tx.cpp
+index dbe1917ec..740068d59 100644
+--- a/tests/tst_bpf2_gnd_on_tx.cpp
++++ b/tests/tst_bpf2_gnd_on_tx.cpp
+@@ -23,7 +23,7 @@
+ //
+ // Covered: the wire (keyed set when ticked, clear when unticked, unkeyed
+ // clear either way, taken at the TX edge), the box (model visibility, per
+-// MAC persistence, default ticked), a hidden-box model (G2E, ORIONMKII)
++// MAC persistence, default ticked), a hidden-box model (G2E, ANAN200D)
+ // sending the ticked default, the Core's "alex" reload applying a saved key
+ // (scheduleRemoteHardwareApply; the window's write across the link is
+ // tst_remote_hl2_io's), the key's transmit family, and a remote window on a
+@@ -200,8 +200,8 @@ private slots:
+         QTest::newRow("ANAN_G2_1K") << int(HPSDRModel::ANAN_G2_1K) << true;
+         QTest::newRow("ANVELINAPRO3") << int(HPSDRModel::ANVELINAPRO3) << true;
+         QTest::newRow("REDPITAYA") << int(HPSDRModel::REDPITAYA) << true;
++        QTest::newRow("ORIONMKII") << int(HPSDRModel::ORIONMKII) << true;
+         QTest::newRow("ANAN_G2E") << int(HPSDRModel::ANAN_G2E) << false;
+-        QTest::newRow("ORIONMKII") << int(HPSDRModel::ORIONMKII) << false;
+         QTest::newRow("ANAN200D") << int(HPSDRModel::ANAN200D) << false;
+         QTest::newRow("ANAN100D") << int(HPSDRModel::ANAN100D) << false;
+         QTest::newRow("HERMES") << int(HPSDRModel::HERMES) << false;
+@@ -234,7 +234,7 @@ private slots:
+         QTest::addColumn<int>("model");
+         QTest::addColumn<int>("board");
+         QTest::newRow("ANAN_G2E") << int(HPSDRModel::ANAN_G2E) << int(HPSDRHW::HermesC10);
+-        QTest::newRow("ORIONMKII") << int(HPSDRModel::ORIONMKII) << int(HPSDRHW::OrionMKII);
++        QTest::newRow("ANAN200D") << int(HPSDRModel::ANAN200D) << int(HPSDRHW::OrionMKII);
+     }
+     void hiddenBoxModel_sendsTheTickedDefault()
+     {
 diff --git a/tests/tst_button_colours.cpp b/tests/tst_button_colours.cpp
 new file mode 100644
 index 000000000..f2ef1043e
@@ -11001,6 +11082,177 @@ index b1eb140ca..5439f968d 100644
 +
  QTEST_MAIN(TstCalibrationTab)
  #include "tst_calibration_tab.moc"
+diff --git a/tests/tst_cat_rx_commands.cpp b/tests/tst_cat_rx_commands.cpp
+index 3d2b224d8..45522a156 100644
+--- a/tests/tst_cat_rx_commands.cpp
++++ b/tests/tst_cat_rx_commands.cpp
+@@ -30,6 +30,7 @@
+ #include <QJsonDocument>
+ #include <QJsonArray>
+ #include <QJsonObject>
++#include <algorithm>
+ #include "models/RadioModel.h"
+ #include "models/SliceModel.h"
+ #include "TestFunctionGroups.h"
+@@ -358,11 +359,16 @@ private slots:
+         return std::abs(value)>9999 ? QByteArray("O;") : code+(value<0 ? "-" : "+")+QByteArray::number(std::abs(value))+";";
+     };
+     for (int value : {-99999,-10000,-9999,9999,10000,99999}) {
++        // RIT and XIT stop at the slice's limit whoever sets them (2026-12-25).
++        const int offset=std::clamp(value,-SliceModel::kRitXitLimitHz,SliceModel::kRitXitLimitHz);
+         model.sliceById(0)->setRitHz(value); model.sliceById(0)->setXitHz(value); model.sliceById(0)->setFilter(value,value+1); model.sliceById(2)->setFilter(value,value+1);
+-        for (const QByteArray& code : {QByteArray("ZZRF"),QByteArray("ZZXF"),QByteArray("ZZFL"),QByteArray("ZZFS")}) {
++        for (const QByteArray& code : {QByteArray("ZZRF"),QByteArray("ZZXF")}) {
++            QCOMPARE(service.processFrame(id,code+';'),expectedFor(code,offset));
++        }
++        for (const QByteArray& code : {QByteArray("ZZFL"),QByteArray("ZZFS")}) {
+             QCOMPARE(service.processFrame(id,code+';'),expectedFor(code,value));
+         }
+-        QCOMPARE(model.sliceById(0)->ritHz(),value); QCOMPARE(model.sliceById(0)->xitHz(),value); QCOMPARE(model.sliceById(0)->filterLow(),value); QCOMPARE(model.sliceById(2)->filterLow(),value);
++        QCOMPARE(model.sliceById(0)->ritHz(),offset); QCOMPARE(model.sliceById(0)->xitHz(),offset); QCOMPARE(model.sliceById(0)->filterLow(),value); QCOMPARE(model.sliceById(2)->filterLow(),value);
+         model.sliceById(0)->setFilter(value-1,value); model.sliceById(2)->setFilter(value-1,value);
+         for (const QByteArray& code : {QByteArray("ZZFH"),QByteArray("ZZFR")}) {
+             QCOMPARE(service.processFrame(id,code+';'),expectedFor(code,value));
+@@ -370,6 +376,17 @@ private slots:
+         QCOMPARE(model.sliceById(0)->filterHigh(),value); QCOMPARE(model.sliceById(2)->filterHigh(),value);
+     }
+  }
++ void offsetsPastTheLimitStopThereWithoutAnError() {
++    RadioModel model; slices(model); const quint64 id=start(model); CatService& service=*model.catService();
++    SliceModel* slice=model.sliceById(0); const int limit=SliceModel::kRitXitLimitHz;
++    slice->setRitHz(limit-5);
++    for (int step=0; step<2; ++step) { QCOMPARE(service.processFrame(id,"RU;"),QByteArray()); QCOMPARE(slice->ritHz(),limit); }
++    slice->setRitHz(5-limit);
++    for (int step=0; step<2; ++step) { QCOMPARE(service.processFrame(id,"RD;"),QByteArray()); QCOMPARE(slice->ritHz(),-limit); }
++    slice->setXitHz(limit);
++    QCOMPARE(service.processFrame(id,"ZZXU;"),QByteArray()); QCOMPARE(slice->xitHz(),limit);
++    QCOMPARE(service.processFrame(id,"RU99999;"),QByteArray()); QCOMPARE(slice->ritHz(),limit);
++ }
+  void filterRepliesFollowTheConstraint() {
+     // A filter write the slice constrains still answers "": Thetis's ZZSF
+     // always does (CAT/CATCommands.cs:6247-6253 [v2.10.3.15]), and its
+diff --git a/tests/tst_cat_serial_ptt.cpp b/tests/tst_cat_serial_ptt.cpp
+index fb9845906..63896958f 100644
+--- a/tests/tst_cat_serial_ptt.cpp
++++ b/tests/tst_cat_serial_ptt.cpp
+@@ -11,6 +11,9 @@
+ // 2026-10-26 An idle pin keeps a CAT TX held during the walk back to
+ //            receive; the pin's release edge cancels it. J.J. Boyd
+ //            (KG4VCF), AI-assisted via Anthropic Claude Code.
++// 2026-12-25 The Input PTT port's RTS and DTR lines, a loopback that never
++//            keys, and the transmit slice when no slice is chosen. J.J. Boyd
++//            (KG4VCF), AI-assisted via Anthropic Claude Code.
+ #include <QtTest>
+ #include "CatFixtureHarness.h"
+ #include "CatSerialTestDevice.h"
+@@ -38,6 +41,9 @@ class TstCatSerialPtt : public QObject {
+         service.applyPttSample(channel, cts, dsr);
+     }
+     bool configure(CatService& service, const std::shared_ptr<CatSerialTestDevice>& device, bool separate = false, int channel = 1) {
++        // These cases inject each sample. linesSettleBeforeAReleaseCounts
++        // covers the wait itself.
++        service.setPttLineSettleMsForTest(0);
+         if (!service.setSerialTransportFactoryForTest([device] { return std::make_shared<CatSerialTransport>(device); })) { return false; }
+         CatEndpointConfig config; config.binding.primarySliceId = 0; config.binding.secondarySliceId = 1;
+         config.serialEnabled = !separate; config.serialDevice = "test-owned-device";
+@@ -205,6 +211,89 @@ private slots:
+         newest.rttyDiguHz=124; QVERIFY(service.applyGlobalConfig(newest)); QCOMPARE(service.pttState(),QString("Disabled")); QCOMPARE(failedDevice->opens,1);
+         service.stopAll(); pumpCat(); model.injectConnectionForTest(nullptr);
+     }
++    void linesAreOnOnlyForThePttPort_data() {
++        QTest::addColumn<bool>("separate"); QTest::newRow("shared") << false; QTest::newRow("physical") << true;
++    }
++    void linesAreOnOnlyForThePttPort() {
++        QFETCH(bool, separate);
++        RxCatMockConnection connection; RadioModel model; setup(model, connection); CatService& service = *model.catService();
++        // Every port of its own: the PTT port and another CAT port.
++        QList<std::shared_ptr<CatSerialTestDevice>> devices;
++        QVERIFY(service.setSerialTransportFactoryForTest([&devices] {
++            devices += std::make_shared<CatSerialTestDevice>(); return std::make_shared<CatSerialTransport>(devices.last());
++        }));
++        const auto named = [&devices](const QString& name) {
++            for (auto it = devices.crbegin(); it != devices.crend(); ++it) { if ((*it)->accepted.serialDevice == name) { return *it; } }
++            return std::shared_ptr<CatSerialTestDevice>();
++        };
++        for (int channel : {1, 2}) {
++            CatEndpointConfig config; config.binding.primarySliceId = 0; config.serialEnabled = true;
++            config.serialDevice = "test-port-" + QString::number(channel); QVERIFY(service.applyChannelConfig(channel, config));
++        }
++        CatGlobalConfig global = service.globalConfig(); global.pttEnabled = true; global.pttUseCts = true;
++        global.pttDeviceSource = separate ? "Physical" : "CAT1"; global.pttSerialDevice = "test-ptt"; QVERIFY(service.applyGlobalConfig(global));
++        service.startConfigured();
++        const auto ptt = named(separate ? "test-ptt" : "test-port-1"); const auto other = named("test-port-2");
++        QVERIFY(ptt && other); QVERIFY(ptt->opened && other->opened);
++        QCOMPARE(ptt->lineChanges, QList<bool>{true}); QVERIFY(other->lineChanges.isEmpty());
++        // Another choice: off on the old port, on for the new one.
++        global.pttDeviceSource = "CAT2"; QVERIFY(service.reconfigureGlobal(global));
++        QCOMPARE(ptt->lineChanges, (QList<bool>{true, false})); QCOMPARE(other->lineChanges, QList<bool>{true});
++        QCOMPARE(ptt->opened, !separate);
++        // Input PTT off: off, and the CAT port stays open.
++        global.pttEnabled = false; QVERIFY(service.reconfigureGlobal(global));
++        QCOMPARE(other->lineChanges, (QList<bool>{true, false})); QVERIFY(other->opened);
++        global.pttEnabled = true; QVERIFY(service.reconfigureGlobal(global)); QCOMPARE(other->lineChanges.last(), true);
++        // Off before the port closes.
++        bool offFirst = false; other->onClose = [&] { offFirst = !other->lineChanges.last(); };
++        service.stopAll(); QVERIFY(offFirst); QVERIFY(!other->opened); QCOMPARE(other->lineChanges.size(), 4);
++        other->onClose = {}; model.injectConnectionForTest(nullptr);
++    }
++    void aRefusedLineLeavesCatRunning() {
++        RxCatMockConnection connection; RadioModel model; setup(model, connection);
++        const auto device = std::make_shared<CatSerialTestDevice>(); device->refuseLines = true; CatService& service = *model.catService();
++        QVERIFY(configure(service, device));
++        QTest::ignoreMessage(QtWarningMsg, QRegularExpression("refused to turn its RTS and DTR lines on.*injected line refusal"));
++        service.startConfigured(); QVERIFY(device->opened); QCOMPARE(service.sessionIds(1).size(), 1);
++        sample(service, device, 1, false, false); sample(service, device, 1, true, false); QVERIFY(model.moxController()->isMox());
++        service.stopAll(); pumpCat(); model.injectConnectionForTest(nullptr);
++    }
++    void linesSettleBeforeAReleaseCounts() {
++        // A loopback reads released for a moment after the lines come on,
++        // then pressed for good. It must never key, on open or later.
++        RxCatMockConnection connection; RadioModel model; setup(model, connection);
++        const auto device = std::make_shared<CatSerialTestDevice>(); CatService& service = *model.catService();
++        QVERIFY(configure(service, device)); service.setPttLineSettleMsForTest(200);
++        device->cts = false; device->dsr = false;
++        device->onLines = [&](bool on) { if (on) { QTimer::singleShot(60, device.get(), [device] { device->cts = true; device->dsr = true; }); } };
++        QSignalSpy accepted(model.moxController(), &MoxController::requestAccepted);
++        service.startConfigured(); QCOMPARE(service.pttState(), QString("Waiting for release"));
++        QTest::qWait(400); QVERIFY(device->cts); QCOMPARE(accepted.count(), 0); QCOMPARE(service.pttState(), QString("Waiting for release"));
++        // A real release, then a press, keys; the release unkeys.
++        device->cts = false; device->dsr = false; QTRY_COMPARE(service.pttState(), QString("Armed"));
++        device->cts = true; QTRY_VERIFY(model.moxController()->isMox());
++        device->cts = false; QTRY_VERIFY(!model.moxController()->isMox());
++        service.stopAll(); device->onLines = {}; pumpCat(); model.injectConnectionForTest(nullptr);
++    }
++    void noChosenSliceKeysTheTransmitSlice() {
++        RxCatMockConnection connection; RadioModel model; setup(model, connection);
++        const auto device = std::make_shared<CatSerialTestDevice>(); CatService& service = *model.catService();
++        // A separate switch port on a CAT channel nobody set up.
++        QVERIFY(configure(service, device, true, 3));
++        CatEndpointConfig empty = service.channelConfig(3); empty.binding = {}; QVERIFY(service.applyChannelConfig(3, empty));
++        QCOMPARE(service.channelConfig(3).binding.primarySliceId, -1);
++        service.startConfigured();
++        QVERIFY(model.txSliceArbiter()->requestHandoff(1, SliceOwnership::stationDevice()));
++        sample(service, device, 3, true, false); QVERIFY(!model.moxController()->isMox()); // Pressed at open.
++        sample(service, device, 3, false, false); sample(service, device, 3, true, false);
++        QVERIFY(model.moxController()->isMox()); QCOMPARE(model.txSliceArbiter()->txBoundSliceId(), 1);
++        sample(service, device, 3, false, false); pumpCat(); QVERIFY(!model.moxController()->isMox());
++        // Transmit permission still decides.
++        model.moxController()->setKeyingGate([](PttMode, const KeyerIdentity&) { return KeyingAnswer{KeyingVerdict::Refuse, TxRefusals::changingHands()}; });
++        sample(service, device, 3, true, false); QVERIFY(!model.moxController()->isMox()); QCOMPARE(service.pttState(), QString("PTT request refused"));
++        model.moxController()->setKeyingGate({});
++        service.stopAll(); pumpCat(); model.injectConnectionForTest(nullptr);
++    }
+     void singleInputAndRefusal_data() {
+         QTest::addColumn<bool>("useCts"); QTest::newRow("CTS-legacy-RTS") << true; QTest::newRow("DSR-legacy-DTR") << false;
+     }
+@@ -333,6 +422,7 @@ private slots:
+         const auto device = std::make_shared<CatSerialTestDevice>(); CatService& service = *model.catService();
+         QVERIFY(service.setSerialTransportFactoryForTest([device] { return std::make_shared<CatSerialTransport>(device); }));
+         CatEndpointConfig config; config.serialEnabled = true; config.serialDevice = "test-owned";
++        service.setPttLineSettleMsForTest(0);   // injects each sample, as configure() says
+         config.binding.primarySliceId = 0; config.binding.secondarySliceId = 1; QVERIFY(service.applyChannelConfig(channel, config));
+         CatGlobalConfig global = service.globalConfig(); global.pttEnabled = true; global.pttUseCts = true;
+         global.pttDeviceSource = "CAT" + QString::number(channel); QVERIFY(service.applyGlobalConfig(global)); service.startConfigured();
 diff --git a/tests/tst_clarity_levels.cpp b/tests/tst_clarity_levels.cpp
 index 67bd7a10d..d6024f601 100644
 --- a/tests/tst_clarity_levels.cpp
@@ -13753,18 +14005,20 @@ index e8a45ce1e..231e03641 100644
      {
          host().onDeviceEvent(DeviceId::StreamDeckPlus, down("button1"));
 diff --git a/tests/tst_display_applet.cpp b/tests/tst_display_applet.cpp
-index 9b1392ef8..c10acb5ac 100644
+index 9b1392ef8..f63784d20 100644
 --- a/tests/tst_display_applet.cpp
 +++ b/tests/tst_display_applet.cpp
-@@ -40,6 +40,7 @@
+@@ -39,7 +39,9 @@
+ #include <QComboBox>
  #include <QFrame>
  #include <QLabel>
++#include <QMouseEvent>
  #include <QPushButton>
 +#include <QScopeGuard>
  #include <QSignalSpy>
  #include <QSlider>
  
-@@ -47,6 +48,7 @@
+@@ -47,6 +49,7 @@
  #include "core/spectrum/WaterfallPalettes.h"
  #include "gui/applets/DisplayApplet.h"
  #include "gui/SpectrumWidget.h"
@@ -13772,17 +14026,19 @@ index 9b1392ef8..c10acb5ac 100644
  #include "models/DisplaySettingsModel.h"
  #include "models/RadioModel.h"
  
-@@ -80,6 +82,9 @@ private slots:
+@@ -80,6 +83,11 @@ private slots:
      void resetButton_writesSevenDefaultsOntoModel();
  
      void panReset_showsTheReloadedValues();
++
++    void dividerRightClickOrDoubleClick_evensSplit();
 +
 +    void everyRowShowsItsWholeNameAndValue_data();
 +    void everyRowShowsItsWholeNameAndValue();
  };
  
  // ---------------------------------------------------------------------
-@@ -541,5 +546,60 @@ void TestDisplayApplet::panReset_showsTheReloadedValues()
+@@ -541,5 +549,87 @@ void TestDisplayApplet::panReset_showsTheReloadedValues()
      QCOMPARE(applet.colorGainSliderForTest()->value(), shipGain);
  }
  
@@ -13797,6 +14053,33 @@ index 9b1392ef8..c10acb5ac 100644
 +    QTest::addColumn<bool>("workspaceLook");
 +    QTest::newRow("workspace look") << true;
 +    QTest::newRow("old look") << false;
++}
++
++void TestDisplayApplet::dividerRightClickOrDoubleClick_evensSplit()
++{
++    // Thetis dev22 grip reset: right-click or double-click the divider evens
++    // the spectrum/waterfall split without opening the pan menu.
++    SpectrumWidget w;
++    w.resize(600, 500);
++    w.show();
++    QCoreApplication::processEvents();
++    const int mx = w.width() / 2;
++
++    w.setSpectrumFrac(0.7f);
++    const int dividerY = w.notchSpecRectForTest().height() + 1;
++    QMouseEvent rightPress(QEvent::MouseButtonPress, QPointF(mx, dividerY),
++                           w.mapToGlobal(QPointF(mx, dividerY)),
++                           Qt::RightButton, Qt::RightButton, Qt::NoModifier);
++    QApplication::sendEvent(&w, &rightPress);
++    QCOMPARE(w.spectrumFrac(), 0.5f);
++
++    w.setSpectrumFrac(0.65f);
++    const int dividerY2 = w.notchSpecRectForTest().height() + 1;
++    QMouseEvent dblClick(QEvent::MouseButtonDblClick, QPointF(mx, dividerY2),
++                         w.mapToGlobal(QPointF(mx, dividerY2)),
++                         Qt::LeftButton, Qt::LeftButton, Qt::NoModifier);
++    QApplication::sendEvent(&w, &dblClick);
++    QCOMPARE(w.spectrumFrac(), 0.5f);
 +}
 +
 +void TestDisplayApplet::everyRowShowsItsWholeNameAndValue()
@@ -19352,6 +19635,68 @@ index 835a7929e..d04233476 100644
      void withdrawalDuringAdmittedDrainInvalidatesTheResult() {
          MasterMixer mix;
          mix.setRampFrames(1);
+diff --git a/tests/tst_master_output_widget.cpp b/tests/tst_master_output_widget.cpp
+index 4512bb39e..0282235f4 100644
+--- a/tests/tst_master_output_widget.cpp
++++ b/tests/tst_master_output_widget.cpp
+@@ -455,6 +455,57 @@ private slots:
+         QVERIFY(std::abs(engine.volume() - 0.75f) < 1e-3f);
+     }
+ 
++    // Nothing saved yet: the speakers start at half, and nothing is saved
++    // until the operator moves the slider. A saved level is used as it is.
++    void firstRunStartsAtHalfVolume() {
++        AudioEngine engine;
++        MasterOutputWidget w(&engine);
++        auto* slider = w.findChild<QSlider*>();
++        QVERIFY(slider);
++        QCOMPARE(slider->value(), 50);
++        QCOMPARE(engine.volume(), 0.5f);
++        auto& s = AppSettings::instance();
++        QVERIFY(!s.contains(QStringLiteral("audio/Master/Volume")));
++
++        s.setValue(QStringLiteral("audio/Master/Volume"), QStringLiteral("1.000"));
++        AudioEngine savedEngine;
++        MasterOutputWidget saved(&savedEngine);
++        QCOMPARE(saved.findChild<QSlider*>()->value(), 100);
++        QCOMPARE(savedEngine.volume(), 1.0f);
++    }
++
++    // Someone upgrading who never moved the slider has settings but no saved
++    // volume, and keeps the full level the last version played at. The next
++    // start of a first run is not an upgrade.
++    void anUpgradeWithNoSavedVolumeKeepsFullLevel() {
++        QTemporaryDir dir;
++        QVERIFY(dir.isValid());
++        const QString startKey = QStringLiteral("audio/Master/StartVolume");
++        {
++            AppSettings older(dir.filePath(QStringLiteral("old.settings")));
++            older.setValue(QStringLiteral("SettingsSchemaVersion"), QStringLiteral("10"));
++            older.save();
++            AppSettings upgraded(dir.filePath(QStringLiteral("old.settings")));
++            upgraded.load();
++            AppSettings::keepSpeakerStartVolume(upgraded);
++            QCOMPARE(upgraded.value(startKey).toString(), QStringLiteral("1.0"));
++            QVERIFY(!upgraded.contains(QStringLiteral("audio/Master/Volume")));
++        }
++        for (int start = 0; start < 2; ++start) {
++            AppSettings fresh(dir.filePath(QStringLiteral("new.settings")));
++            fresh.load();
++            QCOMPARE(fresh.hadSavedSettings(), start == 1);
++            AppSettings::keepSpeakerStartVolume(fresh);
++            QCOMPARE(fresh.value(startKey).toString(), QStringLiteral("0.5"));
++        }
++
++        AppSettings::instance().setValue(startKey, QStringLiteral("1.0"));
++        AudioEngine engine;
++        MasterOutputWidget w(&engine);
++        QCOMPARE(w.findChild<QSlider*>()->value(), 100);
++        QCOMPARE(engine.volume(), 1.0f);
++    }
++
+     // ── 3. Slider move persists audio/Master/Volume ────────────────────────
+ 
+     void sliderPersistsVolume() {
 diff --git a/tests/tst_media_replace.cpp b/tests/tst_media_replace.cpp
 index c9f0a597f..16dc36e9c 100644
 --- a/tests/tst_media_replace.cpp
@@ -27646,13 +27991,15 @@ index 43e5f6877..91a3828ef 100644
          link.clientEnd->sendText(SessionMessages::encode(SessionMessages::propertyWrite("slice:0", {
              MirrorUpdate{0, "dspMode", MirrorWireKind::Enum, qlonglong(14)}}, 71)));
 diff --git a/tests/tst_radio_codec_speaker_out.cpp b/tests/tst_radio_codec_speaker_out.cpp
-index 1f45b15f8..244782212 100644
+index 1f45b15f8..8b3e5d66f 100644
 --- a/tests/tst_radio_codec_speaker_out.cpp
 +++ b/tests/tst_radio_codec_speaker_out.cpp
-@@ -28,6 +28,14 @@
+@@ -28,6 +28,16 @@
  // transmit ring empty.
  // =================================================================
  // Modification history (NereusSDR):
++//   2026-12-22: Cover P1 catch-up across passes and actual drift during a burst.
++//               J.J. Boyd (KG4VCF), assisted by OpenAI Codex.
 +//   2026-12-22: Compare delayed P1 speaker sends with on-time packets.
 +//               J.J. Boyd (KG4VCF), AI-assisted via OpenAI Codex.
 +//   2026-12-22: Compare delayed P2 speaker sends with on-time packets.
@@ -27664,15 +28011,19 @@ index 1f45b15f8..244782212 100644
  //   2026-11-01  J.J. Boyd / KG4VCF  Radio audio clock regression coverage
  //                                    during only-slice CW TX, with the
  //                                    computer oscillator unkeyed.
-@@ -64,6 +72,7 @@
+@@ -64,8 +74,11 @@
  
  #include "fakes/FakeAudioBus.h"
  
++#include <algorithm>
 +#include <array>
  #include <cstring>
  #include <memory>
++#include <utility>
  #include <vector>
-@@ -413,6 +422,238 @@ private slots:
+ 
+ using namespace NereusSDR;
+@@ -413,6 +426,283 @@ private slots:
          QCOMPARE(conn.radioAudioStats().underruns, quint64(1));
      }
  
@@ -27684,6 +28035,9 @@ index 1f45b15f8..244782212 100644
 +        QTest::newRow("trim without underrun") << 8;
 +        QTest::newRow("trim and underrun") << 9;
 +        QTest::newRow("burst cap") << 16;
++        QTest::newRow("second pass") << 17;
++        QTest::newRow("two passes with a backlog") << 24;
++        QTest::newRow("three passes") << 33;
 +    }
 +
 +    void p1_senderCatchUpMatchesOnTimePackets()
@@ -27722,12 +28076,54 @@ index 1f45b15f8..244782212 100644
 +            now += kPacketNs;
 +            QCOMPARE(timely->serviceEp2SendForTest(now, &reference), 1);
 +        }
-+        QCOMPARE(delayed->serviceEp2SendForTest(now, &actual), due);
++        // Service the same debt on successive passes without advancing
++        // the clock. Each individual pass must still respect the cap.
++        constexpr int kMaxBurst = 16; // P1RadioConnection::kEp2MaxBurstPerTick
++        for (int left = due; left > 0; left -= kMaxBurst) {
++            QCOMPARE(delayed->serviceEp2SendForTest(now, &actual), std::min(left, kMaxBurst));
++        }
++        QCOMPARE(delayed->serviceEp2SendForTest(now, &actual), 0);
 +        QCOMPARE(timely->radioAudioStats().trimmedFrames, quint64(0));
 +        QCOMPARE(timely->radioAudioStats().underruns, quint64(0));
 +        QCOMPARE(delayed->radioAudioStats().trimmedFrames, quint64(0));
 +        QCOMPARE(delayed->radioAudioStats().underruns, quint64(0));
 +        QCOMPARE(actual, reference);
++    }
++
++    void p1_driftDuringCatchUpCannotStarveTheCurrentBurst()
++    {
++        P1RadioConnection conn;
++        conn.init();
++        conn.setBoardForTest(HPSDRHW::HermesLite);
++        conn.armEp2ForTest(QHostAddress::LocalHost, 9);
++        QList<QByteArray> frames;
++        constexpr qint64 kPacketNs = 2'625'000; // P1RadioConnection::kEp2PacketIntervalUs
++        const auto block = stereo(64, kLeft, kRight);
++        QCOMPARE(conn.serviceEp2SendForTest(0, &frames), 0);
++        for (int i = 0; i < 18; ++i) { conn.pushRadioAudio(block.data(), 64); }
++        QCOMPARE(conn.serviceEp2SendForTest(kPacketNs, &frames), 1);
++
++        // 1,026 remain, then 48 mixer blocks bring the queue to 4,098.
++        // Even after 16 packets (2,016 frames) the surplus is real.
++        for (int i = 0; i < 48; ++i) { conn.pushRadioAudio(block.data(), 64); }
++        QCOMPARE(conn.serviceEp2SendForTest(17 * kPacketNs, &frames), 16);
++        // Leave 1,024 frames for the last of the 32 due 63-frame reads.
++        QCOMPARE(conn.radioAudioStats().trimmedFrames, quint64(4098 - 31 * 63 - 1024));
++        QCOMPARE(conn.radioAudioStats().underruns, quint64(0));
++        // Verify the speaker payload as well as the counters, including
++        // the final zone of the last packet. Same HL2 layout as above.
++        QCOMPARE(frames.size(), 17);
++        for (const QByteArray& packet : std::as_const(frames)) {
++            QCOMPARE(packet.size(), 1032);
++            for (const int zone : {16, 528}) {
++                for (int sample = 0; sample < 63; ++sample) {
++                    const int offset = zone + sample * 8;
++                    QCOMPARE(be16(packet, offset), kLeftWire);
++                    QCOMPARE(be16(packet, offset + 2), kRightWire);
++                }
++            }
++        }
++        QCOMPARE(conn.radioAudioStats().reprimeSilenceFrames, quint64(0));
 +    }
 +
 +    void p1_senderStillTrimsDriftAndReportsStarvation()
@@ -30255,6 +30651,149 @@ index b5805b744..646e9be5e 100644
          const RemoteAudioReceiverTelemetry after = remoteMedia.audioTelemetry();
          const double seconds = measured.elapsed() / 1000.0;
          QCOMPARE(after.generation, before.generation); // no restart
+diff --git a/tests/tst_remote_cw.cpp b/tests/tst_remote_cw.cpp
+index ff1030509..17772c5a9 100644
+--- a/tests/tst_remote_cw.cpp
++++ b/tests/tst_remote_cw.cpp
+@@ -12,6 +12,9 @@
+ //
+ // =================================================================
+ // Modification history (NereusSDR):
++//   2026-12-28: A remote window knows its own CW from the Core's report, and
++//               another device's from it. J.J. Boyd (KG4VCF), AI-assisted
++//               via Anthropic Claude Code.
+ //   2026-10-30: Park the controlled worker before peer-close delivery to
+ //               prove direct main-thread release for J.J. Boyd (KG4VCF),
+ //               AI-assisted via OpenAI Codex.
+@@ -34,6 +37,11 @@
+ #include "core/safety/RemoteTxWatchdog.h"
+ #include "core/safety/RemoteCwSafetyState.h"
+ #include "core/MoxController.h"
++#include "core/security/ClientDeviceIdentity.h"
++#include "core/session/RemoteTransmitClient.h"
++#include "core/session/StationClient.h"
++#include "core/session/TransmitStateFacade.h"
++#include "core/settings/SettingsProxy.h"
+ 
+ #include <QEvent>
+ #include <QPointer>
+@@ -249,6 +257,40 @@ QStringList capabilityNames(const LoopbackTransport* app)
+     return names;
+ }
+ 
++// A remote window signed in with its own device key.
++struct RemoteWindow {
++    QTemporaryDir keyDir;
++    std::shared_ptr<const ClientDeviceIdentity> key = std::make_shared<const ClientDeviceIdentity>(
++        ClientDeviceIdentity::loadOrCreate(keyDir.path()));
++    RadioModel remote{RadioModel::Role::Remote};
++    SettingsProxy proxy;
++    StationClient client{&remote, &proxy};
++
++    bool connectTo(Core& core)
++    {
++        PairedDevice device;
++        device.id = key->fingerprint();
++        device.publicKeySpki = key->publicKeySpki();
++        device.name = QStringLiteral("Shack MacBook");
++        device.kind = QStringLiteral("computer");
++        client.setDeviceIdentity(key, device.name, QStringLiteral("MacBook"));
++        if (!core.server->deviceStore()->add(device)) {
++            return false;
++        }
++        auto* coreEnd = new LoopbackTransport(QStringLiteral("station"));
++        auto* peer = new LoopbackTransport(QStringLiteral("window"));
++        coreEnd->setPeerAddress(QStringLiteral("192.0.2.30"));
++        peer->setPeerCertificateSha256(core.certSha256());
++        coreEnd->linkTo(peer);
++        client.startSession(peer, QString(), QString(),
++                            core.server->stationIdentity().fingerprint());
++        core.server->acceptTransport(coreEnd);
++        return QTest::qWaitFor([this]() {
++            return client.stationLinkReady() && client.remoteTransmit()->cwAvailable();
++        }, 5000);
++    }
++};
++
+ } // namespace
+ 
+ class TstRemoteCw : public QObject {
+@@ -701,6 +743,75 @@ private slots:
+         QCOMPARE(rig.upAt.load(), qint64(0));
+     }
+ 
++    // The Core names the sender in hexadecimal; the window's own id is base64url.
++    void aRemoteWindowKnowsItsOwnCw()
++    {
++        CwCore rig;
++        RemoteWindow window;
++        QVERIFY(window.connectTo(rig.core));
++        RemoteTransmitClient* const remote = window.client.remoteTransmit();
++        const TransmitState* const state = window.client.transmitState();
++        QVERIFY(remote != nullptr && state != nullptr);
++        QVERIFY(window.client.requestTakeTransmit(false, 0, false) != 0);
++        QTRY_VERIFY(window.client.holdsTransmitHere());
++
++        QVERIFY(remote->sendCwText(QStringLiteral("CQ CQ")) != 0);
++        QTRY_VERIFY(state->remoteCwActive());
++        QCOMPARE(state->remoteCwDeviceId(), QString::fromLatin1(window.key->fingerprint().toHex()));
++        const quint32 first = rig.core.model->remoteCwActivity().epoch;
++        QCOMPARE(remote->remoteCwEpoch(), first);
++        QVERIFY(remote->keepaliveRunning());
++
++        // The Core ends it: only its report says so to the window.
++        rig.core.model->stopCwxFor(window.key->fingerprint());
++        QTRY_VERIFY(!state->remoteCwActive());
++        QTRY_COMPARE(remote->remoteCwEpoch(), 0u);
++        QTRY_VERIFY(!remote->keepaliveRunning());
++
++        // Stop, and another text at once, before the reports of the first are in.
++        QVERIFY(remote->sendCwText(QStringLiteral("CQ CQ")) != 0);
++        QVERIFY(remote->stopCw() != 0);
++        QVERIFY(remote->sendCwText(QStringLiteral("TEST TEST")) != 0);
++        QTRY_VERIFY(state->remoteCwActive());
++        QTest::qWait(200); // four of the Core's report intervals
++        const quint32 last = rig.core.model->remoteCwActivity().epoch;
++        QVERIFY(last > first);
++        QCOMPARE(remote->remoteCwEpoch(), last);
++        QVERIFY(remote->keepaliveRunning());
++        QVERIFY(remote->stopCw() != 0);
++        QTRY_VERIFY(!state->remoteCwActive());
++        QCOMPARE(remote->remoteCwEpoch(), 0u);
++        QVERIFY(!remote->keepaliveRunning());
++    }
++
++    void anotherDevicesCwIsNotTheRemoteWindows()
++    {
++        CwCore rig;
++        Device phone(QStringLiteral("iPhone"), QStringLiteral("phone"));
++        rig.core.pair(phone);
++        LoopbackTransport* app = rig.core.signIn(phone, kCwPeer);
++        QVERIFY(admitted(app));
++        RemoteWindow window;
++        QVERIFY(window.connectTo(rig.core));
++        RemoteTransmitClient* const remote = window.client.remoteTransmit();
++        const TransmitState* const state = window.client.transmitState();
++        QVERIFY(remote != nullptr && state != nullptr);
++        QVERIFY(rig.core.invoke(app, "tx.take").value(QStringLiteral("accepted")).toBool());
++        QVERIFY(rig.core.invoke(app, "cw.send", {utf8("text", QStringLiteral("CQ CQ"))})
++                    .value(QStringLiteral("accepted")).toBool());
++        QTRY_VERIFY(state->remoteCwActive());
++        QCOMPARE(state->remoteCwDeviceId(), QString::fromLatin1(phone.key.fingerprint().toHex()));
++        QCoreApplication::processEvents();
++        QCOMPARE(remote->remoteCwEpoch(), 0u);
++        QVERIFY(!remote->keepaliveRunning());
++        // Its Stop leaves the phone's CW alone.
++        QVERIFY(remote->stopCw() != 0);
++        QTest::qWait(100);
++        QVERIFY(rig.core.model->remoteCwActivityMatches(phone.key.fingerprint(),
++                                                        rig.core.model->remoteCwActivity().epoch));
++        QVERIFY(state->remoteCwActive());
++    }
++
+     // Another device taking transmit ends the holder's CW at once.
+     void anotherDevicesTakeEndsTheCw()
+     {
 diff --git a/tests/tst_remote_display_hold.cpp b/tests/tst_remote_display_hold.cpp
 index fb528e651..722f0b5b3 100644
 --- a/tests/tst_remote_display_hold.cpp
@@ -31804,12 +32343,30 @@ index c3705e513..fb3c91538 100644
          QVERIFY(flagFloor->isHidden());
      }
 diff --git a/tests/tst_remote_spots.cpp b/tests/tst_remote_spots.cpp
-index 7e13cec9d..9748702a4 100644
+index 7e13cec9d..8fc5bab1e 100644
 --- a/tests/tst_remote_spots.cpp
 +++ b/tests/tst_remote_spots.cpp
-@@ -57,6 +57,9 @@
+@@ -43,20 +43,27 @@
+ 
+ #include <QtTest>
+ 
++#include <QCheckBox>
+ #include <QHash>
+ #include <QJsonObject>
+ #include <QLineEdit>
+ #include <QPlainTextEdit>
+ #include <QPushButton>
++#include <QScopeGuard>
+ #include <QSignalSpy>
+ #include <QSpinBox>
+ #include <QTemporaryDir>
+ 
++#include <chrono>
+ #include <iterator>
+ 
  #include "core/AppSettings.h"
  #include "core/DxClusterClient.h"
++#include "core/RadioDiscovery.h"
  #include "core/SpotSourceHost.h"
 +#include "core/SliceOwnership.h"
 +#include "UnusedLoopbackPort.h"
@@ -31817,7 +32374,52 @@ index 7e13cec9d..9748702a4 100644
  #include "core/WsjtxClient.h"
  #include "core/session/RecordStream.h"
  #include "core/station/StationRadios.h"
-@@ -175,6 +178,49 @@ private slots:
+@@ -67,6 +74,8 @@
+ #include "fakes/LoopbackTransport.h"
+ #include "fakes/RemoteWindowHarness.h"
+ #include "fakes/UpgradedCoreToken.h"
++#include "gui/MainWindow.h"
++#include "gui/SpectrumWidget.h"
+ #include "gui/SpotHubDialog.h"
+ #include "models/RadioModel.h"
+ #include "models/SpotModeResolver.h"
+@@ -93,12 +102,13 @@ std::unique_ptr<RadioModel> makeCore()
+     return model;
+ }
+ 
+-void addCoreSpot(RadioModel& core, int index, const QString& call, double mhz)
++void addCoreSpot(RadioModel& core, int index, const QString& call, double mhz,
++                 const QString& source = QStringLiteral("Cluster"))
+ {
+     QMap<QString, QString> kvs;
+     kvs[QStringLiteral("callsign")] = call;
+     kvs[QStringLiteral("rx_freq")] = QString::number(mhz, 'f', 4);
+-    kvs[QStringLiteral("source")] = QStringLiteral("Cluster");
++    kvs[QStringLiteral("source")] = source;
+     kvs[QStringLiteral("spotter_callsign")] = QStringLiteral("W3LPL");
+     kvs[QStringLiteral("comment")] = QStringLiteral("CW");
+     core.spotModel()->applySpotStatus(index, kvs);
+@@ -114,6 +124,19 @@ QStringList calls(const SpotModel& model)
+     return out;
+ }
+ 
++// The calls the window's panadapters hold as spot markers.
++QStringList overlayCalls(const MainWindow& window)
++{
++    QStringList out;
++    for (const SpectrumWidget* pan : window.findChildren<SpectrumWidget*>()) {
++        for (const SpectrumWidget::SpotMarker& marker : pan->spotMarkersForTest()) {
++            out.append(marker.callsign);
++        }
++    }
++    out.sort();
++    return out;
++}
++
+ struct Session {
+     Session(RadioModel* core, const QString& securityDir, QObject* parent)
+         : settings(settingsDir.filePath(QStringLiteral("NereusSDR.settings")))
+@@ -175,6 +198,49 @@ private slots:
  
      void cleanupTestCase() { QVERIFY(RemoteWindowHarness::removeIsolatedProfile()); }
  
@@ -31867,6 +32469,108 @@ index 7e13cec9d..9748702a4 100644
      void theWindowShowsTheCoresSpots()
      {
          std::unique_ptr<RadioModel> core = makeCore();
+@@ -477,6 +543,101 @@ private slots:
+         QCOMPARE(host->toolTip(), QString());
+     }
+ 
++    // Issue 927: "Show FreeDV Reporter spots on the panadapter" takes the
++    // FreeDV Reporter spots off this window's panadapter alone and brings
++    // them back; the model keeps every spot, and the choice is saved.
++    void freeDvSpotsLeaveAndReturnToThePanadapter()
++    {
++        const QStringList both{QStringLiteral("JA1ABC"), QStringLiteral("KF7DV")};
++        const QStringList clusterOnly{QStringLiteral("JA1ABC")};
++        RadioDiscovery::clearHoldOffForTest();
++        {
++            RadioDiscovery discovery;
++            discovery.holdOffScans(std::chrono::minutes{5});
++        }
++        const auto releaseHoldOff = qScopeGuard([] { RadioDiscovery::clearHoldOffForTest(); });
++        {
++            MainWindow window({}, nullptr, MainWindow::ConnectionStartup::Deferred);
++            window.show();
++            RadioModel* model = window.radioModel();
++            addCoreSpot(*model, 1, QStringLiteral("JA1ABC"), 14.025);
++            addCoreSpot(*model, 2, QStringLiteral("KF7DV"), 14.236, QStringLiteral("FreeDV"));
++            QTRY_COMPARE(overlayCalls(window), both);
++
++            QVERIFY(QMetaObject::invokeMethod(&window, "openSpotHub"));
++            auto* hub = window.findChild<SpotHubDialog*>();
++            QVERIFY(hub);
++            auto* box = hub->findChild<QCheckBox*>(QStringLiteral("freedvSpotsOnPanadapterChk"));
++            QVERIFY(box);
++            QCOMPARE(box->text(), QStringLiteral("Show FreeDV Reporter spots on the panadapter"));
++            QVERIFY(box->isEnabled());
++            QVERIFY(box->isChecked());
++
++            box->click();
++            QCOMPARE(overlayCalls(window), clusterOnly);
++            QCOMPARE(model->spotModel()->spots().size(), 2);
++            // A new one does not appear; another source's does.
++            addCoreSpot(*model, 3, QStringLiteral("KG7DV"), 7.177, QStringLiteral("FreeDV"));
++            addCoreSpot(*model, 4, QStringLiteral("VK2XYZ"), 7.010);
++            QTRY_COMPARE(overlayCalls(window),
++                         (QStringList{QStringLiteral("JA1ABC"), QStringLiteral("VK2XYZ")}));
++            QCOMPARE(model->spotModel()->spots().size(), 4);
++            model->spotModel()->removeSpot(3);
++            model->spotModel()->removeSpot(4);
++
++            box->click();
++            QTRY_COMPARE(overlayCalls(window), both);
++            QCOMPARE(model->spotModel()->spots().size(), 2);
++            box->click();
++            QCOMPARE(overlayCalls(window), clusterOnly);
++        }
++        // Saved to the file, and the next window starts from it.
++        AppSettings saved(AppSettings::instance().filePath());
++        saved.load();
++        QCOMPARE(saved.value(QStringLiteral("FreeDvSpotsOnPanadapter")).toString(),
++                 QStringLiteral("False"));
++        MainWindow window({}, nullptr, MainWindow::ConnectionStartup::Deferred);
++        window.show();
++        addCoreSpot(*window.radioModel(), 2, QStringLiteral("KF7DV"), 14.236, QStringLiteral("FreeDV"));
++        addCoreSpot(*window.radioModel(), 1, QStringLiteral("JA1ABC"), 14.025);
++        QTRY_COMPARE(overlayCalls(window), clusterOnly);
++    }
++
++    // The same with the spots of a Core, in a real remote window; the Core
++    // keeps its spots and is not asked.
++    void freeDvSpotsOfACoreLeaveAndReturnToThePanadapter()
++    {
++        const QStringList both{QStringLiteral("JA1ABC"), QStringLiteral("KF7DV")};
++        RemoteWindowHarness h;
++        QVERIFY(h.start());
++        QAction* spotHub = h.menuAction(QStringLiteral("&Tools"), QStringLiteral("Spot &Hub..."));
++        QVERIFY(spotHub);
++        spotHub->trigger();
++        auto* hub = h.window()->findChild<SpotHubDialog*>();
++        QVERIFY(hub);
++        auto* box = hub->findChild<QCheckBox*>(QStringLiteral("freedvSpotsOnPanadapterChk"));
++        QVERIFY(box);
++        // This window's own choice: it never waits for the Core.
++        QVERIFY(box->isEnabled());
++        QVERIFY(box->isChecked());
++
++        addCoreSpot(h.station(), 1, QStringLiteral("JA1ABC"), 14.025);
++        addCoreSpot(h.station(), 2, QStringLiteral("KF7DV"), 14.236, QStringLiteral("FreeDV"));
++        QAction* connect = h.menuAction(QStringLiteral("&Radio"), QStringLiteral("&Connect"));
++        QVERIFY(connect && connect->isEnabled());
++        connect->trigger();
++        QTRY_VERIFY_WITH_TIMEOUT(h.client()->isHandshakeComplete(), 10000);
++        QTRY_COMPARE(overlayCalls(*h.window()), both);
++
++        box->click();
++        QCOMPARE(overlayCalls(*h.window()), QStringList{QStringLiteral("JA1ABC")});
++        QCOMPARE(h.remoteModel()->spotModel()->spots().size(), 2);
++        QCOMPARE(h.remoteModel()->spotTableModel()->rowCount(), 2);
++        QCOMPARE(h.station().spotModel()->spots().size(), 2);
++        box->click();
++        QTRY_COMPARE(overlayCalls(*h.window()), both);
++    }
++
+ private:
+     QTemporaryDir m_securityDir;
+ };
 diff --git a/tests/tst_remote_telemetry.cpp b/tests/tst_remote_telemetry.cpp
 index 07dfe6a40..87fac71e7 100644
 --- a/tests/tst_remote_telemetry.cpp
@@ -31900,6 +32604,132 @@ index 07dfe6a40..87fac71e7 100644
          QVERIFY(line.contains(QStringLiteral(" driftRatio=not measured driftPpm=not measured ")));
          QVERIFY(line.contains(QStringLiteral(" coreSystemCpuPercent=not measured coreProcessCpuPercentOfAllCpus=not measured"
              " coreMemoryAvailableKiB=not measured coreMemoryTotalKiB=not measured"
+diff --git a/tests/tst_remote_transmit_client.cpp b/tests/tst_remote_transmit_client.cpp
+index 01189e33e..12c86cc27 100644
+--- a/tests/tst_remote_transmit_client.cpp
++++ b/tests/tst_remote_transmit_client.cpp
+@@ -12,6 +12,9 @@
+ //
+ // =================================================================
+ // Modification history (NereusSDR):
++//   2026-12-28 - The Core's report of this window's own CW beside a request
++//                still waiting for its answer. J.J. Boyd (KG4VCF),
++//                AI-assisted via Anthropic Claude Code.
+ //   2026-09-25 - Created for the desktop remote window's transmit
+ //                (R-IOS-13, R-R3-42). J.J. Boyd (KG4VCF), AI-assisted via
+ //                Anthropic Claude Code.
+@@ -237,6 +240,111 @@ private slots:
+         QVERIFY(!client.keepaliveRunning());
+     }
+ 
++    // The Core finishes one text as the next is on its way.
++    void aFinishedReportLeavesTheNextTextsAnswerDue()
++    {
++        Recorder core;
++        RemoteTransmitClient client(core.sender());
++        client.setAvailable(true);
++        client.setCwAvailable(true);
++        QSignalSpy ended(&client, &RemoteTransmitClient::cwActivityEnded);
++        const auto answer = [&client](quint32 id, qint64 epoch) {
++            client.commandFinished(id, "cw.send", true, {},
++                {{0, "cwEpoch", MirrorWireKind::Int64, epoch},
++                 {1, "cwActive", MirrorWireKind::Bool, true}});
++        };
++        answer(client.sendCwText(QStringLiteral("CQ")), 11);
++        client.setRemoteCwActivity(11, true); // the running text's own report
++        QCOMPARE(client.remoteCwEpoch(), 11u);
++        const quint32 next = client.sendCwText(QStringLiteral("TEST"));
++        client.setRemoteCwActivity(11, false);
++        QVERIFY(client.keepaliveRunning());
++        QCOMPARE(ended.size(), 0);
++        answer(next, 12);
++        QCOMPARE(client.remoteCwEpoch(), 12u);
++        QVERIFY(client.keepaliveRunning());
++
++        // Appended to a running text: the same activity goes on.
++        const quint32 append = client.sendCwText(QStringLiteral("K"));
++        client.setRemoteCwActivity(12, true);
++        answer(append, 12);
++        QCOMPARE(client.remoteCwEpoch(), 12u);
++
++        // The report first, then the answer.
++        const quint32 early = client.sendCwMemory(1);
++        client.setRemoteCwActivity(13, true);
++        QCOMPARE(client.remoteCwEpoch(), 13u);
++        client.commandFinished(early, "cw.memory", true, {},
++            {{0, "cwEpoch", MirrorWireKind::Int64, qint64{13}},
++             {1, "cwActive", MirrorWireKind::Bool, true}});
++        QCOMPARE(client.remoteCwEpoch(), 13u);
++
++        // The next is refused after the running one ended: all of it is over.
++        const quint32 no = client.sendCwText(QStringLiteral("K"));
++        client.setRemoteCwActivity(13, false);
++        QVERIFY(client.keepaliveRunning());
++        client.commandFinished(no, "cw.send", false, QStringLiteral("No."), {});
++        QCOMPARE(ended.size(), 1);
++        QCOMPARE(client.remoteCwEpoch(), 0u);
++        QVERIFY(!client.keepaliveRunning());
++    }
++
++    // A report of what a stop or a release ended lands after it.
++    void aLateReportNeitherRevivesStoppedCwNorSettlesTheNext()
++    {
++        Recorder core;
++        RemoteTransmitClient client(core.sender());
++        client.setAvailable(true);
++        client.setCwAvailable(true);
++        client.setCwPaddleAvailable(true);
++        const auto answer = [&client](quint32 id, const QByteArray& verb, qint64 epoch) {
++            client.commandFinished(id, verb, true, {},
++                {{0, "cwEpoch", MirrorWireKind::Int64, epoch},
++                 {1, "cwActive", MirrorWireKind::Bool, true}});
++        };
++        answer(client.sendCwText(QStringLiteral("CQ")), "cw.send", 21);
++        QVERIFY(client.stopCw() != 0);
++        client.setRemoteCwActivity(21, true);
++        QCOMPARE(client.remoteCwEpoch(), 0u);
++        QVERIFY(!client.keepaliveRunning());
++        const quint32 next = client.sendCwText(QStringLiteral("TEST"));
++        client.setRemoteCwActivity(21, true);
++        QCOMPARE(client.remoteCwEpoch(), 0u);
++        client.setRemoteCwActivity(21, false);
++        answer(next, "cw.send", 22);
++        QCOMPARE(client.remoteCwEpoch(), 22u);
++        QVERIFY(client.keepaliveRunning());
++        QVERIFY(client.stopCw() != 0);
++
++        // A quick second dot, with the first one's reports still on their way.
++        answer(client.setCwPaddle(true, false), "cw.paddle", 23);
++        QVERIFY(client.setCwPaddle(false, false) != 0);
++        const quint32 second = client.setCwPaddle(true, false);
++        client.setRemoteCwActivity(23, true);
++        client.setRemoteCwActivity(23, false);
++        QVERIFY(client.keepaliveRunning());
++        answer(second, "cw.paddle", 24);
++        QCOMPARE(client.remoteCwEpoch(), 24u);
++        QVERIFY(client.keepaliveRunning());
++
++        // Text right after a release may append to the same activity.
++        QVERIFY(client.setCwPaddle(false, false) != 0);
++        answer(client.sendCwText(QStringLiteral("K")), "cw.send", 24);
++        QCOMPARE(client.remoteCwEpoch(), 24u);
++        QVERIFY(client.keepaliveRunning());
++
++        // The link goes: a report of the old session changes nothing, and the
++        // next session's numbers may start again.
++        client.setAvailable(false);
++        client.setRemoteCwActivity(24, false);
++        client.setAvailable(true);
++        client.setCwAvailable(true);
++        client.setRemoteCwActivity(24, true);
++        QVERIFY(!client.keepaliveRunning());
++        answer(client.sendCwText(QStringLiteral("CQ")), "cw.send", 1);
++        QCOMPARE(client.remoteCwEpoch(), 1u);
++    }
++
+     void oldCoreStillAllowsCwStopAndKeyUp()
+     {
+         Recorder core;
 diff --git a/tests/tst_remote_tx_eq_cfc.cpp b/tests/tst_remote_tx_eq_cfc.cpp
 index d2c92860b..a3ff49e09 100644
 --- a/tests/tst_remote_tx_eq_cfc.cpp
@@ -35532,7 +36362,7 @@ index 000000000..527a8b861
 +QTEST_MAIN(TestSettingsSchemaV11Migration)
 +#include "tst_settings_schema_v11_migration.moc"
 diff --git a/tests/tst_settings_scope.cpp b/tests/tst_settings_scope.cpp
-index cb595f5ed..7ecee2b9f 100644
+index cb595f5ed..2017bb88b 100644
 --- a/tests/tst_settings_scope.cpp
 +++ b/tests/tst_settings_scope.cpp
 @@ -109,6 +109,12 @@
@@ -35548,7 +36378,7 @@ index cb595f5ed..7ecee2b9f 100644
  #include <QtTest>
  #include <QDir>
  #include <QDirIterator>
-@@ -405,6 +411,10 @@ const QStringList kCoreExemptPrefixes = {
+@@ -405,10 +411,25 @@ const QStringList kCoreExemptPrefixes = {
  
  const QSet<QString> kCoreExemptExact = {
      QStringLiteral("tx/OwnerSlot"),
@@ -35559,7 +36389,22 @@ index cb595f5ed..7ecee2b9f 100644
      QStringLiteral("DisplayGridStep"),
      QStringLiteral("DisplayProfileApplied"),
      QStringLiteral("ClarityEnabled"),
-@@ -684,6 +694,20 @@ private slots:
+     QStringLiteral("SettingsSchemaVersion"),
++    // WD5Y overlay local controls read by core/models (Anvelina tune/tx
++    // guards, TX Audio Check and power hold): per-computer, not station.
++    QStringLiteral("Helpers/WaveNodeAnvelinaTuneBypass"),
++    QStringLiteral("Helpers/WaveNodeAnvelinaTxProtect"),
++    QStringLiteral("TxAudioCheckNoMox"),
++    QStringLiteral("tx/guardAttack"),
++    QStringLiteral("tx/guardRelease"),
++    QStringLiteral("tx/powerHold/enabled"),
++    QStringLiteral("tx/powerHold/maxTrimDb"),
++    QStringLiteral("tx/powerHold/stepDb"),
++    QStringLiteral("tx/powerHold/stepMs"),
+ };
+ 
+ // R-R3-42: keys of a server that src/core implements but only this
+@@ -684,6 +705,20 @@ private slots:
              << QStringLiteral("Roundtable/FirstRunSeen") << int(SettingsScope::OperatorLocal);
          QTest::newRow("Roundtable/WindowGeometry is OperatorLocal (this computer's window)")
              << QStringLiteral("Roundtable/WindowGeometry") << int(SettingsScope::OperatorLocal);
@@ -35580,10 +36425,12 @@ index cb595f5ed..7ecee2b9f 100644
  
          // The other three FftPoolConfig knobs (MainWindow.cpp:1512's "the
          // four display AppSettings-sourced knobs"). MainWindow.cpp is
-@@ -845,6 +869,8 @@ private slots:
+@@ -845,6 +880,10 @@ private slots:
              << int(SettingsScope::OperatorLocal);
          QTest::newRow("FreeDvReporter/FrequencyAsKhz is OperatorLocal (a display unit)")
              << QStringLiteral("FreeDvReporter/FrequencyAsKhz") << int(SettingsScope::OperatorLocal);
++        QTest::newRow("FreeDvSpotsOnPanadapter is OperatorLocal (this window's panadapter)")
++            << QStringLiteral("FreeDvSpotsOnPanadapter") << int(SettingsScope::OperatorLocal);
 +        QTest::newRow("NewSlice/Mode is Station (the Core's new-slice choices)")
 +            << QStringLiteral("NewSlice/Mode") << int(SettingsScope::Station);
      }
@@ -36961,6 +37808,37 @@ index 82196edea..b0ad8e297 100644
          if (expected < 0) {
              QVERIFY(!f.contains(QStringLiteral("resolvedMode")));
          } else {
+diff --git a/tests/tst_spothub_display_knobs.cpp b/tests/tst_spothub_display_knobs.cpp
+index f67dc393e..60f30e651 100644
+--- a/tests/tst_spothub_display_knobs.cpp
++++ b/tests/tst_spothub_display_knobs.cpp
+@@ -90,6 +90,26 @@ private slots:
+         QCOMPARE(w.showSpots(), true);
+     }
+ 
++    // The FreeDV tab's panadapter switch hides that source on every pan,
++    // the spots a pan already holds included, and no other source. The
++    // Display tab's own FreeDV box still hides it too.
++    void loadSpotDisplaySettingsAppliesTheFreeDvPanadapterSwitch()
++    {
++        SpectrumWidget w;
++        w.loadSpotDisplaySettings();
++        QVERIFY(w.isSpotSourceVisible("FreeDV"));
++        testSettings().setValue("FreeDvSpotsOnPanadapter", "False");
++        w.loadSpotDisplaySettings();
++        QVERIFY(!w.isSpotSourceVisible("FreeDV"));
++        QVERIFY(w.isSpotSourceVisible("Cluster"));
++        testSettings().setValue("FreeDvSpotsOnPanadapter", "True");
++        w.loadSpotDisplaySettings();
++        QVERIFY(w.isSpotSourceVisible("FreeDV"));
++        testSettings().setValue("SpotSourceVisible/FreeDV", "False");
++        w.loadSpotDisplaySettings();
++        QVERIFY(!w.isSpotSourceVisible("FreeDV"));
++    }
++
+     void loadSpotDisplaySettingsAppliesAllNumericKnobs()
+     {
+         testSettings().setValue("SpotFontSize", 22);
 diff --git a/tests/tst_stage_guard.cpp b/tests/tst_stage_guard.cpp
 new file mode 100644
 index 000000000..40e7ee711
@@ -38778,6 +39656,139 @@ index d07e640f5..dfd6c6006 100644
      void singleton_returnsSameInstance()
      {
          RadioModel rm;
+diff --git a/tests/tst_tx_meters_reconnect.cpp b/tests/tst_tx_meters_reconnect.cpp
+new file mode 100644
+index 000000000..6ab077e07
+--- /dev/null
++++ b/tests/tst_tx_meters_reconnect.cpp
+@@ -0,0 +1,127 @@
++// no-port-check: NereusSDR-original regression for the transmit audio meters across a reconnect.
++// Modification history (NereusSDR):
++//   2026-12-24 - Created: the meters were bound to the session's first TX
++//                channel only, so the LEVELER, ALC and MIC meters stayed
++//                blank after the radio dropped and came back. J.J. Boyd
++//                (KG4VCF), AI-assisted via Anthropic Claude Code.
++//
++// The real MainWindow against the loopback P1 fake. No radio, sound device
++// or transmit keying: the poller is put in its transmit state directly.
++#include <QtTest/QtTest>
++#include <QLoggingCategory>
++#include <QSignalSpy>
++#include <chrono>
++#include <memory>
++
++#include "core/AudioEngine.h"
++#include "core/ConnectionState.h"
++#include "core/RadioDiscovery.h"
++#include "core/TxChannel.h"
++#include "core/WdspEngine.h"
++#include "fakes/FakeAudioBus.h"
++#include "fakes/NoCaptureHelper.h"
++#include "fakes/P1FakeRadio.h"
++#include "fakes/RemoteWindowHarness.h"
++#include "gui/MainWindow.h"
++#include "gui/meters/MeterPoller.h"
++#include "models/RadioModel.h"
++
++using namespace NereusSDR;
++using NereusSDR::Test::P1FakeRadio;
++using NereusSDR::Test::RemoteWindowHarness;
++
++namespace {
++
++void installFakeAudio(AudioEngine& engine)
++{
++    AudioFormat format;
++    format.sampleRate = 48000;
++    format.channels = 2;
++    format.sample = AudioFormat::Sample::Float32;
++    auto speakers = std::make_unique<FakeAudioBus>(QStringLiteral("Fake speakers"));
++    auto txInput = std::make_unique<FakeAudioBus>(QStringLiteral("Fake TX input"));
++    speakers->open(format);
++    txInput->open(format);
++    engine.setSpeakersBusForTest(std::move(speakers));
++    engine.setTxInputBusForTest(std::move(txInput));
++}
++
++// The poller hands a MIC reading out only while it holds a TX channel.
++bool micReadingArrives(MeterPoller& poller)
++{
++    QSignalSpy readings(&poller, &MeterPoller::txMeterReading);
++    return QTest::qWaitFor([&readings]() {
++        for (const QList<QVariant>& reading : std::as_const(readings)) {
++            if (reading.at(0).toInt() == MeterBinding::TxMic) { return true; }
++        }
++        return false;
++    }, 3000);
++}
++
++} // namespace
++
++class TstTxMetersReconnect : public QObject
++{
++    Q_OBJECT
++
++private slots:
++    void initTestCase()
++    {
++        QLoggingCategory::setFilterRules(QStringLiteral("nereus.*.debug=false"));
++        QVERIFY(RemoteWindowHarness::useIsolatedProfile(QStringLiteral("tx-meters-reconnect")));
++        qApp->setStyle(QStringLiteral("Fusion"));
++        RadioDiscovery::clearHoldOffForTest();
++        RadioDiscovery discovery;
++        discovery.holdOffScans(std::chrono::minutes{30});
++    }
++
++    void transmitMetersReadAfterEveryConnect()
++    {
++#ifndef HAVE_WDSP
++        QSKIP("Requires a real WDSP TX channel");
++#else
++        P1FakeRadio fake;
++        fake.start();
++        RadioInfo info;
++        info.address = fake.localAddress();
++        info.port = fake.localPort();
++        info.boardType = HPSDRHW::HermesLite;
++        info.protocol = ProtocolVersion::Protocol1;
++        info.macAddress = QStringLiteral("aa:bb:cc:11:22:33");
++        info.firmwareVersion = 72;
++        info.name = QStringLiteral("Meter reconnect fake");
++
++        auto window = std::make_unique<MainWindow>(RemoteStationOptions{}, nullptr,
++                                                   MainWindow::ConnectionStartup::Deferred);
++        RadioModel* const model = window->radioModel();
++        auto* const poller = window->findChild<MeterPoller*>();
++        QVERIFY(model);
++        QVERIFY(poller);
++        model->audioEngine()->setStartInitializerForTest(installFakeAudio);
++        model->wdspEngine()->setSynchronousInitForTest(true);
++        Test::useNoCaptureHelper(*model);
++
++        for (int connect = 1; connect <= 3; ++connect) {
++            RadioDiscovery::clearHoldOffForTest();
++            model->connectToRadio(info);
++            QTRY_COMPARE_WITH_TIMEOUT(model->connectionState(), ConnectionState::Connected, 10000);
++            QTRY_VERIFY_WITH_TIMEOUT(model->txChannel() != nullptr, 10000);
++            QVERIFY(model->waitForTransmitLaneForTest(60000));
++
++            poller->setInTx(true);
++            QVERIFY2(micReadingArrives(*poller),
++                     qPrintable(QStringLiteral("no transmit reading after connect %1").arg(connect)));
++            poller->setInTx(false);
++
++            QSignalSpy channelChanged(model, &RadioModel::txChannelChanged);
++            model->disconnectFromRadio();
++            QTRY_VERIFY_WITH_TIMEOUT(model->txChannel() == nullptr, 10000);
++            QCOMPARE(channelChanged.count(), 1);
++            QCOMPARE(channelChanged.at(0).at(0).value<TxChannel*>(), nullptr);
++        }
++#endif
++    }
++};
++
++QTEST_MAIN(TstTxMetersReconnect)
++#include "tst_tx_meters_reconnect.moc"
 diff --git a/tests/tst_tx_monitor_tap.cpp b/tests/tst_tx_monitor_tap.cpp
 new file mode 100644
 index 000000000..9afade9f6
