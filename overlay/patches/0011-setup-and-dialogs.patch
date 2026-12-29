@@ -313,7 +313,7 @@ index d4149f323..2c32edaa3 100644
      // What Reset to Smooth Defaults asks before it runs. The Setup
      // description's row carries the same question (its `confirm`).
 diff --git a/src/gui/setup/DspSetupPages.cpp b/src/gui/setup/DspSetupPages.cpp
-index 1fa31f82a..5216a62cd 100644
+index 1fa31f82a..560be6b1c 100644
 --- a/src/gui/setup/DspSetupPages.cpp
 +++ b/src/gui/setup/DspSetupPages.cpp
 @@ -108,6 +108,8 @@
@@ -325,7 +325,17 @@ index 1fa31f82a..5216a62cd 100644
  // =================================================================
  
  //=================================================================
-@@ -537,6 +539,18 @@ void AgcAlcSetupPage::rebuildForActiveSlice()
+@@ -386,6 +388,9 @@ void AgcAlcSetupPage::rebuildForActiveSlice()
+     m_rxLevelerRelease = nullptr;
+     m_rxLevelerMaxCut = nullptr;
+     m_rxLevelerBoostLbl = nullptr;
++    m_rxNoiseFloorChk = nullptr;
++    m_rxNoiseFloorDepth = nullptr;
++    m_rxNoiseFloorThreshold = nullptr;
+     RadioModel* model = this->model();
+     SliceModel* slice = selectedSlice();
+     if (!slice) {
+@@ -537,6 +542,18 @@ void AgcAlcSetupPage::rebuildForActiveSlice()
      m_autoAgcOffset->setToolTip(QStringLiteral("dB shift from noise floor"));
      addLabeledSpinner(autoAgcLay, "± Offset", m_autoAgcOffset);
  
@@ -344,7 +354,7 @@ index 1fa31f82a..5216a62cd 100644
      connect(m_autoAgcChk, &QCheckBox::toggled,
              slice, &SliceModel::setAutoAgcEnabled);
  
-@@ -544,6 +558,16 @@ void AgcAlcSetupPage::rebuildForActiveSlice()
+@@ -544,6 +561,16 @@ void AgcAlcSetupPage::rebuildForActiveSlice()
              this, [slice](int val) {
          slice->setAutoAgcOffset(static_cast<double>(val));
      });
@@ -361,7 +371,75 @@ index 1fa31f82a..5216a62cd 100644
  
      // ── Custom-mode gating ───────────────────────────────────────────────────
      // From Thetis v2.10.3.13 setup.cs:5046-5076 — CustomRXAGCEnabled
-@@ -1955,6 +1979,8 @@ void NrAnfSetupPage::rebuildForActiveSlice()
+@@ -686,6 +713,67 @@ void AgcAlcSetupPage::rebuildForActiveSlice()
+     updateRxLevelerGating(slice->rxLevelerMode());
+     refreshRxLevelerBoost();
+ 
++    // RX Noise Floor (receive only). Lower the noise floor by a chosen
++    // depth while no signal is present; a signal above the threshold comes
++    // back at full level. The same depth shapes the panadapter and S-meter.
++    QGroupBox* nfGrp = addSection("RX Noise Floor (receive only)");
++    QVBoxLayout* nfLay = qobject_cast<QVBoxLayout*>(nfGrp->layout());
++
++    m_rxNoiseFloorChk = new QCheckBox("Enable");
++    m_rxNoiseFloorChk->setProperty("nereusSetupId", "dsp.agcAlc.rxNoiseFloorEnabled");
++    m_rxNoiseFloorChk->setChecked(slice->rxNoiseFloorEnabled());
++    m_rxNoiseFloorChk->setToolTip(QStringLiteral(
++        "Lowers the receive noise floor by the chosen depth. Full audio "
++        "returns when a signal is detected; receive-only, no transmit "
++        "effect. VAX, TCI and decoders still get the plain audio."));
++    nfLay->addWidget(m_rxNoiseFloorChk);
++
++    m_rxNoiseFloorDepth = new QSpinBox;
++    m_rxNoiseFloorDepth->setProperty("nereusSetupId", "dsp.agcAlc.rxNoiseFloorDepthDb");
++    m_rxNoiseFloorDepth->setRange(RxNoiseFloor::kDepthMinDb, RxNoiseFloor::kDepthMaxDb);
++    m_rxNoiseFloorDepth->setSuffix(" dB");
++    m_rxNoiseFloorDepth->setValue(slice->rxNoiseFloorDepthDb());
++    m_rxNoiseFloorDepth->setToolTip(QStringLiteral(
++        "How far noise at the floor is lowered, on the audio, panadapter and "
++        "S-meter."));
++    addLabeledSpinner(nfLay, "Depth", m_rxNoiseFloorDepth);
++
++    m_rxNoiseFloorThreshold = new QSpinBox;
++    m_rxNoiseFloorThreshold->setProperty("nereusSetupId", "dsp.agcAlc.rxNoiseFloorThresholdDb");
++    m_rxNoiseFloorThreshold->setRange(RxNoiseFloor::kThresholdMinDb,
++                                      RxNoiseFloor::kThresholdMaxDb);
++    m_rxNoiseFloorThreshold->setSuffix(" dB");
++    m_rxNoiseFloorThreshold->setValue(slice->rxNoiseFloorThresholdDb());
++    m_rxNoiseFloorThreshold->setToolTip(QStringLiteral(
++        "How far above the tracked noise floor a signal must be to restore "
++        "full audio and the true display level."));
++    addLabeledSpinner(nfLay, "Threshold", m_rxNoiseFloorThreshold);
++
++    connect(m_rxNoiseFloorChk, &QCheckBox::toggled,
++            slice, &SliceModel::setRxNoiseFloorEnabled);
++    connect(slice, &SliceModel::rxNoiseFloorEnabledChanged,
++            m_rxNoiseFloorChk, [this](bool on) {
++        if (!m_rxNoiseFloorChk) { return; }
++        QSignalBlocker b(m_rxNoiseFloorChk);
++        m_rxNoiseFloorChk->setChecked(on);
++    });
++    connect(m_rxNoiseFloorDepth, QOverload<int>::of(&QSpinBox::valueChanged),
++            slice, &SliceModel::setRxNoiseFloorDepthDb);
++    connect(slice, &SliceModel::rxNoiseFloorDepthDbChanged,
++            m_rxNoiseFloorDepth, [this](int dB) {
++        if (!m_rxNoiseFloorDepth) { return; }
++        QSignalBlocker b(m_rxNoiseFloorDepth);
++        m_rxNoiseFloorDepth->setValue(dB);
++    });
++    connect(m_rxNoiseFloorThreshold, QOverload<int>::of(&QSpinBox::valueChanged),
++            slice, &SliceModel::setRxNoiseFloorThresholdDb);
++    connect(slice, &SliceModel::rxNoiseFloorThresholdDbChanged,
++            m_rxNoiseFloorThreshold, [this](int dB) {
++        if (!m_rxNoiseFloorThreshold) { return; }
++        QSignalBlocker b(m_rxNoiseFloorThreshold);
++        m_rxNoiseFloorThreshold->setValue(dB);
++    });
++
+     // ══════════════════════════════════════════════════════════════════════════
+     // ── TX Leveler ────────────────────────────────────────────────────────────
+     // ══════════════════════════════════════════════════════════════════════════
+@@ -1955,6 +2043,8 @@ void NrAnfSetupPage::rebuildForActiveSlice()
                                      QStringLiteral("dsp.nrAnf.nnrRunning")}},
              {"nnrModelsReadback", {QStringLiteral("dsp.nrAnf.nnrStandardAvailable"),
                                     QStringLiteral("dsp.nrAnf.nnrPremiumAvailable"),
@@ -370,7 +448,7 @@ index 1fa31f82a..5216a62cd 100644
                                     QStringLiteral("dsp.nrAnf.nnrActualModelSlot")}},
              {"nnrRateLatencyReadback", {QStringLiteral("dsp.nrAnf.nnrDspRateHz"),
                                          QStringLiteral("dsp.nrAnf.nnrNetworkRateHz"),
-@@ -1980,7 +2006,7 @@ void NrAnfSetupPage::rebuildForActiveSlice()
+@@ -1980,7 +2070,7 @@ void NrAnfSetupPage::rebuildForActiveSlice()
          auto [tabPage, tabLay] = makeTab(tabs, "ANF");
          Q_UNUSED(tabPage)
  
@@ -379,7 +457,7 @@ index 1fa31f82a..5216a62cd 100644
  
          // Note: NrSlot::Off means ANF is included as part of the NR selector
          // but ANF itself doesn't have a dedicated NrSlot — in Thetis ANF is a
-@@ -2754,16 +2780,19 @@ void CwSetupPage::buildTransmitGroups(RadioModel* model)
+@@ -2754,16 +2844,19 @@ void CwSetupPage::buildTransmitGroups(RadioModel* model)
  
      // ── Model to page ────────────────────────────────────────────────────────
      const auto show = [this]() { showFromModel(); };
@@ -410,7 +488,7 @@ index 1fa31f82a..5216a62cd 100644
                          &TransmitModel::cwStrictSpacingChanged,
                          &TransmitModel::cwSidetoneChanged,
 diff --git a/src/gui/setup/DspSetupPages.h b/src/gui/setup/DspSetupPages.h
-index d8c860ac2..7f49720a4 100644
+index d8c860ac2..f7504bdfe 100644
 --- a/src/gui/setup/DspSetupPages.h
 +++ b/src/gui/setup/DspSetupPages.h
 @@ -156,7 +156,7 @@ private:
@@ -430,6 +508,16 @@ index d8c860ac2..7f49720a4 100644
  
      QComboBox*  m_rxLevelerMode{nullptr};
      QSpinBox*   m_rxLevelerTarget{nullptr};
+@@ -198,6 +199,9 @@ private:
+     QSpinBox*   m_rxLevelerRelease{nullptr};
+     QSpinBox*   m_rxLevelerMaxCut{nullptr};
+     QLabel*     m_rxLevelerBoostLbl{nullptr};
++    QCheckBox*  m_rxNoiseFloorChk{nullptr};
++    QSpinBox*   m_rxNoiseFloorDepth{nullptr};
++    QSpinBox*   m_rxNoiseFloorThreshold{nullptr};
+ 
+     // ── Phase 3M-3a-i Batch 2 Task 2 (D): TX Leveler + TX ALC controls ──
+     // Wired bidirectionally to RadioModel::transmitModel() — see
 diff --git a/src/gui/setup/GeneralOptionsPage.cpp b/src/gui/setup/GeneralOptionsPage.cpp
 index a7c4dd57d..4d104fb2a 100644
 --- a/src/gui/setup/GeneralOptionsPage.cpp

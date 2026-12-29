@@ -605,8 +605,8 @@ if (-not $patches) {
     Check-Contains "overlay\patches\0015-misc-gui-and-root.patch" "Thetis dev22 grip reset" "Display divider reset in group 0015"
     # --- 2026.12.29-wd5y-r2 receive-only RX Noise Floor mode ---------------
     Check-Contains "overlay\patches\0001-version-and-packaging.patch" "RX Noise Floor" "RX Noise Floor release note in group 0001"
-    Check-Contains "overlay\patches\0007-audio-and-dsp.patch" "showNflPopup" "NFL right-click popup in group 0007"
-    Check-Contains "overlay\patches\0007-audio-and-dsp.patch" "rxNoiseFloorEnabled" "RX Noise Floor setup controls in group 0007"
+    Check-Contains "overlay\patches\0006-rx-tx-applets.patch" "showNflPopup" "NFL right-click popup in group 0006"
+    Check-Contains "overlay\patches\0011-setup-and-dialogs.patch" "rxNoiseFloorEnabled" "RX Noise Floor setup controls in group 0011"
     Check-Contains "overlay\patches\0008-chrome-and-status.patch" "setRxNoiseFloorDisplay" "Panadapter noise-floor shaping wiring in group 0008"
     Check-Contains "overlay\patches\0009-models-and-core.patch" "RxNoiseFloor" "RX Noise Floor engine in group 0009"
     Check-Contains "overlay\patches\0009-models-and-core.patch" "RxNoiseFloorDepthDb" "RX Noise Floor per-receiver settings in group 0009"

@@ -1,5 +1,5 @@
 diff --git a/tests/CMakeLists.txt b/tests/CMakeLists.txt
-index ba37a9d30..64e0b97ae 100644
+index ba37a9d30..b0482c39f 100644
 --- a/tests/CMakeLists.txt
 +++ b/tests/CMakeLists.txt
 @@ -585,6 +585,18 @@ nereus_add_test(tst_dsp_asset_store EXTRA_LABELS core)
@@ -130,7 +130,7 @@ index ba37a9d30..64e0b97ae 100644
  
  # ── Phase 3M-1b Task K.1: BandPlanGuard SSB-mode allow-list for TX ─────────
  # isModeAllowedForTx: allowed (LSB/USB/DIGL/DIGU/AM/SAM/DSB/CWL/CWU) and
-@@ -4045,6 +4084,9 @@ target_compile_definitions(tst_tx_mic_latency PRIVATE NEREUS_BUILD_TESTS)
+@@ -4045,10 +4084,15 @@ target_compile_definitions(tst_tx_mic_latency PRIVATE NEREUS_BUILD_TESTS)
  # WDSP channels: the Setup > DSP filter type reaches TXASetMP / RXASetMP as
  # Thetis sends it (Low Latency is minimum phase).
  nereus_add_test(tst_tx_latency_dsp)
@@ -140,7 +140,13 @@ index ba37a9d30..64e0b97ae 100644
  # Receive leveler (2026-11-14): the leveler and its station check on
  # synthetic voice nets (tests/RxLevelerSynth.h); the measurement the Auto
  # values came from prints with NEREUS_RXL_MATRIX=1.
-@@ -4110,8 +4152,16 @@ nereus_add_test(tst_pa_scaling)
+ nereus_add_test(tst_rx_leveler)
++# Receive-only noise-floor gate + display shaper (src/core/dsp/RxNoiseFloor).
++nereus_add_test(tst_rx_noise_floor)
+ # Leveler lane (2026-10-01): remote microphone audio (the phone's Opus, a
+ # desktop remote window's Opus or L16, the local microphone) through the real
+ # WDSP TX channel with the Leveler and PROC, offline; the measurement matrix
+@@ -4110,8 +4154,16 @@ nereus_add_test(tst_pa_scaling)
  # (computeAlexFwdPower) — RadioModel.cpp call-site migration deferred to
  # Phase 4 Agent 4A.
  nereus_add_test(tst_pa_telemetry_scaling)
@@ -157,7 +163,7 @@ index ba37a9d30..64e0b97ae 100644
  
  # ── Phase 3M-0 Task 8: SpectrumWidget "HIGH SWR" overlay state ───────────────
  # Verifies setHighSwrOverlay(active, foldback) stores state, foldback flag
-@@ -4175,6 +4225,23 @@ endif()
+@@ -4175,6 +4227,23 @@ endif()
  # and a fake spectrum: offsets, refusals, cancel and full restore.
  nereus_add_test(tst_level_calibration_run)
  
@@ -181,7 +187,7 @@ index ba37a9d30..64e0b97ae 100644
  # ── Phase 3M-1a H.3: TxApplet wiring model-layer contracts ───────────────────
  # Verifies TransmitModel::setPower/tunePowerForBand round-trips, powerChanged
  # and tunePowerByBandChanged signals, MoxController default states,
-@@ -4295,6 +4362,9 @@ nereus_add_test(tst_phone_applet_vax_toggle)
+@@ -4295,6 +4364,9 @@ nereus_add_test(tst_phone_applet_vax_toggle)
  # default values from TransmitModel, bidirectional binding (UI → model
  # and model → UI), the m_updatingFromModel echo guard, and the
  # instance() singleton pattern.
@@ -191,7 +197,7 @@ index ba37a9d30..64e0b97ae 100644
  nereus_add_test(tst_tx_eq_dialog)
  
  # R-R3-49 (parity Task 4, group A fix wave): the TX EQ arrays the TX
-@@ -4960,6 +5030,13 @@ if(TEST tst_rade_v2_link_gate)
+@@ -4960,6 +5032,13 @@ if(TEST tst_rade_v2_link_gate)
          ENVIRONMENT "${_rade_link_on_env};NEREUS_ENABLE_RADE_V2=1"
          ENVIRONMENT_MODIFICATION "QT_QPA_PLATFORM=set:offscreen"
          TIMEOUT 120 LABELS "${_rade_link_labels}")
@@ -205,7 +211,7 @@ index ba37a9d30..64e0b97ae 100644
  endif()
  
  # The immutable process switch is exercised in separate processes.
-@@ -5122,6 +5199,11 @@ nereus_add_test(tst_radio_model_dexp_routing)
+@@ -5122,6 +5201,11 @@ nereus_add_test(tst_radio_model_dexp_routing)
  # all-steps-fire, slot connectable via QObject::connect.
  nereus_add_test(tst_radio_model_mox_hardware_flip)
  target_compile_definitions(tst_radio_model_mox_hardware_flip PRIVATE NEREUS_BUILD_TESTS)
@@ -217,7 +223,7 @@ index ba37a9d30..64e0b97ae 100644
  
  # Task 33 (R-IOS-03): RadioModel::stopAllTx, ported from Thetis console.cs
  # StopAllTx. MOX, TUNE and two-tone each end with all four keying states
-@@ -5523,6 +5605,7 @@ target_compile_definitions(tst_tx_worker_rade_path_enum PRIVATE NEREUS_BUILD_TES
+@@ -5523,6 +5607,7 @@ target_compile_definitions(tst_tx_worker_rade_path_enum PRIVATE NEREUS_BUILD_TES
  # RADE branch.  Unit-tested here in isolation to pin the DSP
  # correctness contract.
  nereus_add_test(tst_rade_tx_filters)
@@ -225,7 +231,7 @@ index ba37a9d30..64e0b97ae 100644
  
  # ── Phase 3M-1c TX pump v3 — TxMicSource (Thetis Inbound/cm_main port) ──
  # Verifies the ring + semaphore primitives that source the worker's
-@@ -6402,6 +6485,8 @@ nereus_add_test(tst_system_tile)
+@@ -6402,6 +6487,8 @@ nereus_add_test(tst_system_tile)
  # reading in the warning colour, and shows this computer only (with the
  # reason) when the Core's reading is unavailable.
  nereus_add_test(tst_cpu_row_cycler)
@@ -234,7 +240,7 @@ index ba37a9d30..64e0b97ae 100644
  
  # ── Shell-Chrome Redesign sub-PR-1: StationBlock widget ───────────────────
  # 5 tests: default/setRadioName/empty-name appearance switching, click +
-@@ -7392,6 +7477,8 @@ nereus_add_test(tst_pota_client)
+@@ -7392,6 +7479,8 @@ nereus_add_test(tst_pota_client)
  # rejectsMalformedLine. Source: AetherSDR src/core/DxClusterClient.cpp
  # [@0cd4559].
  nereus_add_test(tst_dx_cluster_parser)
@@ -243,7 +249,7 @@ index ba37a9d30..64e0b97ae 100644
  
  # ── Phase 3J-2 Task B4: WsjtxClient binary protocol parser ──────────────────
  # Pins the contract that WsjtxClient parses big-endian QDataStream Status
-@@ -7985,6 +8072,18 @@ nereus_add_test(tst_spot_auto_start)
+@@ -7985,6 +8074,18 @@ nereus_add_test(tst_spot_auto_start)
  # follows freedv-gui src/pipeline/RADE{Receive,Transmit}Step.{h,cpp}
  # [@77e793a]. I1 ships skeleton bodies only; no DSP yet.
  nereus_add_test(tst_rade_channel)
@@ -262,7 +268,7 @@ index ba37a9d30..64e0b97ae 100644
  if(TEST tst_rade_channel)
      set_property(TEST tst_rade_channel APPEND PROPERTY ENVIRONMENT "NEREUS_ENABLE_RADE_V2=1")
  endif()
-@@ -8073,11 +8172,8 @@ nereus_add_test(tst_rade_channel_model_wiring)
+@@ -8073,11 +8174,8 @@ nereus_add_test(tst_rade_channel_model_wiring)
  #   wdspPathStillReachesSendTxIq      With TxPath::Wdsp the worker still
  #                                     drives the WDSP TXA chain.  RADE
  #                                     branch must be opt-in.
@@ -276,7 +282,7 @@ index ba37a9d30..64e0b97ae 100644
  nereus_add_test(tst_rade_tx_pump)
  target_compile_definitions(tst_rade_tx_pump PRIVATE NEREUS_BUILD_TESTS)
  
-@@ -8155,6 +8251,15 @@ nereus_add_test(tst_smeter_widget_context_menu)
+@@ -8155,6 +8253,15 @@ nereus_add_test(tst_smeter_widget_context_menu)
  # NereusSDR-native test; no upstream equivalent.
  nereus_add_test(tst_smeter_widget_face)
  
@@ -292,7 +298,7 @@ index ba37a9d30..64e0b97ae 100644
  # ── Phase 3P-II Phase 3 (Connection robustness) ──────────────────────────
  # Tasks 55+56: amplifierCreate frame format + flexradioPair accept/reject.
  # Wire formats from FlexRadio PowerGenius Ethernet API wiki spec (design §6.4).
-@@ -8524,6 +8629,10 @@ nereus_add_test(tst_settings_schema_v9_migration)
+@@ -8524,6 +8631,10 @@ nereus_add_test(tst_settings_schema_v9_migration)
  # at the retired -6 dB default to Thetis's 0 dB, once.
  nereus_add_test(tst_settings_schema_v10_migration)
  
@@ -303,7 +309,7 @@ index ba37a9d30..64e0b97ae 100644
  # Phase 3F Sub-Epic B Task 1: SliceConfig + DdcAssignment shared structs.
  # 2 tests: slice_config_struct_has_required_fields,
  #          ddc_assignment_struct_has_required_fields.
-@@ -10279,6 +10388,11 @@ nereus_add_test(tst_antenna_kept
+@@ -10279,6 +10390,11 @@ nereus_add_test(tst_antenna_kept
      fakes/LoopbackTransport.cpp
      EXTRA_LABELS session)
  target_compile_definitions(tst_antenna_kept PRIVATE NEREUS_BUILD_TESTS)
@@ -315,7 +321,7 @@ index ba37a9d30..64e0b97ae 100644
  nereus_add_test(tst_radio_bound_antenna_rows
      fakes/LoopbackTransport.cpp
      EXTRA_LABELS session)
-@@ -10415,12 +10529,6 @@ nereus_add_test(tst_roundtable_panel_rebuild)
+@@ -10415,12 +10531,6 @@ nereus_add_test(tst_roundtable_panel_rebuild)
  # own window stays on its own arrow), the container snaps, and a rooms
  # refresh leaves the saved workspace alone (offscreen).
  nereus_add_test(tst_roundtable_containers fakes/RemoteWindowHarness.cpp)
@@ -328,7 +334,7 @@ index ba37a9d30..64e0b97ae 100644
  # Roundtable plan Task 14: the Roundtable tags on a panadapter: where they
  # go, which fold into +N (your room and rooms that name you never do, a
  # lone neighbor moves aside, folds widen only when the tags don't fit),
-@@ -10793,18 +10901,6 @@ nereus_add_test(tst_bandstack_link
+@@ -10793,18 +10903,6 @@ nereus_add_test(tst_bandstack_link
  target_compile_definitions(tst_bandstack_link PRIVATE
      NEREUS_TEST_DATA_DIR="${CMAKE_SOURCE_DIR}/tests/data")
  
@@ -347,7 +353,7 @@ index ba37a9d30..64e0b97ae 100644
  # Band stack plan Task 7: the panel shell and its place beside the pans, both
  # looks, real MainWindow offscreen.
  nereus_add_test(tst_bandstack_panel
-@@ -11327,6 +11423,11 @@ nereus_add_test(tst_remote_spectrum_render)
+@@ -11327,6 +11425,11 @@ nereus_add_test(tst_remote_spectrum_render)
  nereus_add_test(tst_remote_media_controller
      fakes/LoopbackTransport.cpp
      fakes/FakeCaptureChild.cpp)
@@ -359,7 +365,7 @@ index ba37a9d30..64e0b97ae 100644
  # R-DISP-HOLD: the window holds the dBm range it asked the Core for, and a
  # context for the same picture blanks nothing.
  nereus_add_test(tst_remote_display_hold
-@@ -11386,31 +11487,8 @@ endif()
+@@ -11386,31 +11489,8 @@ endif()
  # the audio functions as _audio and _audio2, every other function as the
  # rest, _part2 and _part3 (the test's main() places them; the limit is not
  # raised).
@@ -392,7 +398,7 @@ index ba37a9d30..64e0b97ae 100644
  
  # iPhone app plan, desktop remote transmit (R-IOS-13, R-R3-42): the window's
  # side of the transmit verbs (copies, epochs, releases) on its own.
-@@ -12063,6 +12141,7 @@ nereus_add_test(tst_display_popup_binding)
+@@ -12063,6 +12143,7 @@ nereus_add_test(tst_display_popup_binding)
  nereus_add_test(tst_display_setup_binding)
  nereus_add_test(tst_display_setup_assembly)
  nereus_add_test(tst_display_band_edges)
@@ -400,7 +406,7 @@ index ba37a9d30..64e0b97ae 100644
  
  # ── 3D stacked-trace spectrum plan, Task 22: DisplayApplet ───────────────
  # Pins the left-panel display-controls applet: RadioModel::
-@@ -12140,13 +12219,6 @@ if(Qt6WebSockets_FOUND)
+@@ -12140,13 +12221,6 @@ if(Qt6WebSockets_FOUND)
          fakes/RemoteWindowHarness.cpp fakes/LoopbackTransport.cpp fakes/FakeCaptureChild.cpp)
      target_compile_definitions(tst_hot_key_transmit PRIVATE NEREUS_BUILD_TESTS)
      target_link_libraries(tst_hot_key_transmit PRIVATE Qt6::WebSockets)
@@ -414,7 +420,7 @@ index ba37a9d30..64e0b97ae 100644
  endif()
  nereus_add_test(tst_cw_soft_paddle)
  nereus_add_test(tst_hot_key_router fakes/RemoteWindowHarness.cpp)
-@@ -12162,13 +12234,6 @@ if(Qt6WebSockets_FOUND)
+@@ -12162,13 +12236,6 @@ if(Qt6WebSockets_FOUND)
          fakes/RemoteWindowHarness.cpp fakes/LoopbackTransport.cpp fakes/FakeCaptureChild.cpp)
      target_compile_definitions(tst_hot_key_cw PRIVATE NEREUS_BUILD_TESTS)
      target_link_libraries(tst_hot_key_cw PRIVATE Qt6::WebSockets)
@@ -428,7 +434,7 @@ index ba37a9d30..64e0b97ae 100644
  endif()
  nereus_add_test(tst_cat_settings CORE_ONLY)
  nereus_add_test(tst_cat_headless CORE_ONLY)
-@@ -12240,6 +12305,19 @@ nereus_add_test(tst_recording_store CORE_ONLY)
+@@ -12240,6 +12307,19 @@ nereus_add_test(tst_recording_store CORE_ONLY)
  # The quiet rule for "stop by itself when it goes quiet" (spec V4;
  # src/core/recordings/QuietRule.h).
  nereus_add_test(tst_recording_quiet_rule CORE_ONLY)
@@ -448,7 +454,7 @@ index ba37a9d30..64e0b97ae 100644
  # The contact recorder and the recording service: 24 kHz files, your voice
  # together or apart, start and stop from any device, start and stop by
  # themselves, a full disk, MP3 without an encoder, the taps' copy-only
-@@ -12307,6 +12385,15 @@ nereus_add_test(tst_dsr_desktop_rewind)
+@@ -12307,6 +12387,15 @@ nereus_add_test(tst_dsr_desktop_rewind)
  # disabled with the reason, and the Recordings window's whole-pan rows
  # (src/core/recordings/, src/gui/recordings/DsrSaveBox.cpp, DsrHoursMap.cpp).
  nereus_add_test(tst_dsr_save)
@@ -36151,6 +36157,256 @@ index cd3aa79e4..eb27e731e 100644
      void version_onlyToADeclaringPeer()
      {
          // coreBuildInfo is sent only when the Core knows its version.
+diff --git a/tests/tst_rx_noise_floor.cpp b/tests/tst_rx_noise_floor.cpp
+new file mode 100644
+index 000000000..2f1fb949a
+--- /dev/null
++++ b/tests/tst_rx_noise_floor.cpp
+@@ -0,0 +1,244 @@
++// tests/tst_rx_noise_floor.cpp
++//
++// no-port-check: NereusSDR-original tests for the receive-only noise-floor
++// gate and display shaper (src/core/dsp/RxNoiseFloor.*).
++//
++// Pins:
++//   - Params pack/unpack round-trips and clamps.
++//   - Off is bit-identical bypass.
++//   - Noise at the learned floor is lowered by the chosen depth.
++//   - A signal burst returns at full level and its first samples are not
++//     chopped (the 10 ms look-ahead opens the gate before audio reaches it).
++//   - The panadapter/S-meter display rule lowers the floor by the same
++//     depth, returns the true signal level above the threshold, and leaves
++//     no-reading values alone.
++//   - SliceModel clamps, signals and copies the per-receiver settings.
++
++#include <QtTest/QtTest>
++
++#include "core/dsp/RxNoiseFloor.h"
++#include "models/SliceModel.h"
++
++#include <cmath>
++#include <vector>
++
++using namespace NereusSDR;
++
++namespace {
++
++constexpr double kRate = 48000.0;
++constexpr int kLookahead = 480;  // 10 ms
++
++void fillInput(std::vector<float>& stereo, int frames)
++{
++    stereo.assign(static_cast<size_t>(frames) * 2, 0.0f);
++    const int burstStart = static_cast<int>(0.40 * kRate);
++    const int burstEnd = static_cast<int>(0.70 * kRate);
++    for (int n = 0; n < frames; ++n) {
++        const double t = n / kRate;
++        const double noise = 0.0020 * std::sin(2.0 * 3.14159265358979323846 * 400.0 * t);
++        const double signal = (n >= burstStart && n < burstEnd)
++            ? 0.20 * std::sin(2.0 * 3.14159265358979323846 * 1000.0 * t)
++            : 0.0;
++        const float v = static_cast<float>(noise + signal);
++        stereo[static_cast<size_t>(n) * 2] = v;
++        stereo[static_cast<size_t>(n) * 2 + 1] = v;
++    }
++}
++
++double rms(const std::vector<float>& stereo, int begin, int end)
++{
++    double sum = 0.0;
++    for (int n = begin; n < end; ++n) {
++        const double l = stereo[static_cast<size_t>(n) * 2];
++        const double r = stereo[static_cast<size_t>(n) * 2 + 1];
++        sum += 0.5 * (l * l + r * r);
++    }
++    return std::sqrt(sum / std::max(1, end - begin));
++}
++
++}  // namespace
++
++class TestRxNoiseFloor : public QObject {
++    Q_OBJECT
++
++private slots:
++    void paramsRoundTrip_data()
++    {
++        QTest::addColumn<int>("depth");
++        QTest::addColumn<int>("threshold");
++        QTest::addColumn<int>("reset");
++        QTest::newRow("defaults") << 18 << 6 << 0;
++        QTest::newRow("min") << 0 << 2 << 0;
++        QTest::newRow("max") << 40 << 20 << 31;
++        QTest::newRow("wild") << 999 << -99 << 77;
++    }
++
++    void paramsRoundTrip()
++    {
++        QFETCH(int, depth);
++        QFETCH(int, threshold);
++        QFETCH(int, reset);
++        RxNoiseFloorParams p;
++        p.on = true;
++        p.stationPresent = true;
++        p.depthDb = depth;
++        p.thresholdDb = threshold;
++        p.resetCount = reset;
++        const RxNoiseFloorParams back = RxNoiseFloorParams::unpack(p.pack());
++        QVERIFY(back.on);
++        QVERIFY(back.stationPresent);
++        QCOMPARE(back.depthDb, std::clamp(depth, RxNoiseFloor::kDepthMinDb,
++                                          RxNoiseFloor::kDepthMaxDb));
++        QCOMPARE(back.thresholdDb, std::clamp(threshold, RxNoiseFloor::kThresholdMinDb,
++                                              RxNoiseFloor::kThresholdMaxDb));
++        QCOMPARE(back.resetCount, reset & RxNoiseFloorParams::kResetCountMask);
++    }
++
++    void offIsBitIdentical()
++    {
++        const int frames = static_cast<int>(0.25 * kRate);
++        std::vector<float> input;
++        fillInput(input, frames);
++        std::vector<float> out = input;
++        RxNoiseFloor gate;
++        RxNoiseFloorParams p;
++        p.on = false;
++        for (int done = 0; done < frames;) {
++            const int n = std::min(256, frames - done);
++            gate.process(out.data() + done * 2, n, kRate, p);
++            done += n;
++        }
++        QVERIFY(out == input);
++        QCOMPARE(gate.gainDb(), 0.0);
++    }
++
++    void noiseLoweredSignalRestoredAndNotChopped()
++    {
++        const int frames = static_cast<int>(1.0 * kRate);
++        std::vector<float> input;
++        fillInput(input, frames);
++        std::vector<float> out = input;
++
++        RxNoiseFloor gate;
++        RxNoiseFloorParams p;
++        p.on = true;
++        p.depthDb = 20;
++        p.thresholdDb = 6;
++        for (int done = 0; done < frames;) {
++            const int n = std::min(256, frames - done);
++            gate.process(out.data() + done * 2, n, kRate, p);
++            done += n;
++        }
++
++        // The output is delayed by the look-ahead window.
++        // Just before the burst: the 120 ms release has had ~340 ms to
++        // settle after the 20 ms floor warm-up.
++        const int noiseA = static_cast<int>(0.34 * kRate) + kLookahead;
++        const int noiseB = static_cast<int>(0.39 * kRate) + kLookahead;
++        const double inNoise = rms(input, noiseA - kLookahead, noiseB - kLookahead);
++        const double outNoise = rms(out, noiseA, noiseB);
++        const double changeDb = 20.0 * std::log10(std::max(outNoise, 1e-12)
++                                                  / std::max(inNoise, 1e-12));
++        QVERIFY2(std::abs(changeDb + 20.0) < 1.5,
++                 qPrintable(QStringLiteral("noise change %1 dB").arg(changeDb)));
++
++        // Burst onset: first 5 ms at full level, not chopped. Compare the
++        // delayed raw input with the gated output over the same output time.
++        const int burst = static_cast<int>(0.40 * kRate) + kLookahead;
++        const int onsetEnd = burst + static_cast<int>(0.005 * kRate);
++        const double inOnset = rms(input, burst - kLookahead, onsetEnd - kLookahead);
++        const double outOnset = rms(out, burst, onsetEnd);
++        const double onsetDb = 20.0 * std::log10(std::max(outOnset, 1e-12)
++                                                 / std::max(inOnset, 1e-12));
++        QVERIFY2(onsetDb > -0.3,
++                 qPrintable(QStringLiteral("onset change %1 dB").arg(onsetDb)));
++
++        // Settled signal is unity gain (full normal level).
++        const int sigA = static_cast<int>(0.50 * kRate) + kLookahead;
++        const int sigB = static_cast<int>(0.65 * kRate) + kLookahead;
++        const double inSig = rms(input, sigA - kLookahead, sigB - kLookahead);
++        const double outSig = rms(out, sigA, sigB);
++        const double sigDb = 20.0 * std::log10(std::max(outSig, 1e-12)
++                                               / std::max(inSig, 1e-12));
++        QVERIFY2(std::abs(sigDb) < 0.3,
++                 qPrintable(QStringLiteral("signal change %1 dB").arg(sigDb)));
++        QVERIFY(std::abs(gate.gainDb()) < 0.1);
++    }
++
++    void rfStationPresentKeepsAudioOpen()
++    {
++        const int frames = static_cast<int>(0.50 * kRate);
++        std::vector<float> input;
++        fillInput(input, frames);
++        std::vector<float> out = input;
++        RxNoiseFloor gate;
++        RxNoiseFloorParams p;
++        p.on = true;
++        p.stationPresent = true;
++        p.depthDb = 20;
++        p.thresholdDb = 6;
++        for (int done = 0; done < frames;) {
++            const int n = std::min(256, frames - done);
++            gate.process(out.data() + done * 2, n, kRate, p);
++            done += n;
++        }
++        const int a = static_cast<int>(0.25 * kRate) + kLookahead;
++        const int b = static_cast<int>(0.35 * kRate) + kLookahead;
++        const double inRms = rms(input, a - kLookahead, b - kLookahead);
++        const double outRms = rms(out, a, b);
++        const double changeDb = 20.0 * std::log10(std::max(outRms, 1e-12)
++                                                  / std::max(inRms, 1e-12));
++        QVERIFY2(std::abs(changeDb) < 0.2,
++                 qPrintable(QStringLiteral("station-open change %1 dB").arg(changeDb)));
++        QVERIFY(std::abs(gate.gainDb()) < 0.1);
++    }
++
++    void displayShaping()
++    {
++        const double floor = -120.0;
++        QCOMPARE(RxNoiseFloor::shapedDisplayDbm(floor, floor, 6, 18), -138.0);
++        QCOMPARE(RxNoiseFloor::shapedDisplayDbm(floor + 6.0, floor, 6, 18), -132.0);
++        QCOMPARE(RxNoiseFloor::shapedDisplayDbm(floor + 9.0, floor, 6, 18),
++                 floor + 9.0);
++        QCOMPARE(RxNoiseFloor::shapedDisplayDbm(-80.0, floor, 6, 18), -80.0);
++        // Halfway across the 3 dB knee: half the depth.
++        const double mid = RxNoiseFloor::shapedDisplayDbm(floor + 7.5, floor, 6, 18);
++        QVERIFY(std::abs(mid - (floor + 7.5 - 9.0)) < 1e-9);
++        // Depth zero is a bypass; no-reading sentinels stay untouched.
++        QCOMPARE(RxNoiseFloor::shapedDisplayDbm(-100.0, floor, 6, 0), -100.0);
++        QCOMPARE(RxNoiseFloor::shapedDisplayDbm(-400.0, floor, 6, 18), -400.0);
++    }
++
++    void sliceSettingsClampAndCopy()
++    {
++        SliceModel slice(0);
++        QVERIFY(!slice.rxNoiseFloorEnabled());
++        QCOMPARE(slice.rxNoiseFloorDepthDb(), RxNoiseFloor::kDefaultDepthDb);
++        QCOMPARE(slice.rxNoiseFloorThresholdDb(), RxNoiseFloor::kDefaultThresholdDb);
++
++        QSignalSpy depthSpy(&slice, &SliceModel::rxNoiseFloorDepthDbChanged);
++        slice.setRxNoiseFloorDepthDb(999);
++        QCOMPARE(slice.rxNoiseFloorDepthDb(), RxNoiseFloor::kDepthMaxDb);
++        QCOMPARE(depthSpy.count(), 1);
++        slice.setRxNoiseFloorDepthDb(-10);
++        QCOMPARE(slice.rxNoiseFloorDepthDb(), RxNoiseFloor::kDepthMinDb);
++
++        slice.setRxNoiseFloorThresholdDb(999);
++        QCOMPARE(slice.rxNoiseFloorThresholdDb(), RxNoiseFloor::kThresholdMaxDb);
++        slice.setRxNoiseFloorThresholdDb(-10);
++        QCOMPARE(slice.rxNoiseFloorThresholdDb(), RxNoiseFloor::kThresholdMinDb);
++
++        slice.setRxNoiseFloorEnabled(true);
++        QVERIFY(slice.rxNoiseFloorEnabled());
++
++        SliceModel copy(1);
++        copy.copyReceiverSettingsFrom(slice);
++        QVERIFY(copy.rxNoiseFloorEnabled());
++        QCOMPARE(copy.rxNoiseFloorDepthDb(), slice.rxNoiseFloorDepthDb());
++        QCOMPARE(copy.rxNoiseFloorThresholdDb(), slice.rxNoiseFloorThresholdDb());
++    }
++};
++
++QTEST_APPLESS_MAIN(TestRxNoiseFloor)
++#include "tst_rx_noise_floor.moc"
 diff --git a/tests/tst_rx_section_content.cpp b/tests/tst_rx_section_content.cpp
 index f928fe3d4..dcd92a74f 100644
 --- a/tests/tst_rx_section_content.cpp

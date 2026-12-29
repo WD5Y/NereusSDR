@@ -1,5 +1,5 @@
 diff --git a/src/core/AudioEngine.cpp b/src/core/AudioEngine.cpp
-index 2672dea87..2f731edf7 100644
+index 2672dea87..9da4698b6 100644
 --- a/src/core/AudioEngine.cpp
 +++ b/src/core/AudioEngine.cpp
 @@ -424,6 +424,7 @@
@@ -84,7 +84,41 @@ index 2672dea87..2f731edf7 100644
      // for the same reason as the monitor's (no insert once the DSP thread
      // reads the map). Each reaches only the speakers sum that names it, and
      // never the anti-VOX mixer.
-@@ -941,6 +965,13 @@ void AudioEngine::preregisterSlices(int count)
+@@ -877,6 +901,33 @@ RxLevelerParams AudioEngine::sliceRxLeveler(int sliceId) const noexcept
+     return p;
+ }
+ 
++void AudioEngine::setSliceRxNoiseFloor(int sliceId,
++                                       const RxNoiseFloorParams& params) noexcept
++{
++    if (sliceId < 0 || sliceId >= kMaxSliceAudioViews) {
++        return;
++    }
++    m_sliceRxNoiseFloor[static_cast<size_t>(sliceId)].store(
++        params.pack(), std::memory_order_release);
++}
++
++double AudioEngine::sliceRxNoiseFloorGainDb(int sliceId) const noexcept
++{
++    if (sliceId < 0 || sliceId >= kMaxSliceAudioViews) {
++        return 0.0;
++    }
++    return m_rxNoiseFloors[static_cast<size_t>(sliceId)].gainDb();
++}
++
++RxNoiseFloorParams AudioEngine::sliceRxNoiseFloor(int sliceId) const noexcept
++{
++    if (sliceId < 0 || sliceId >= kMaxSliceAudioViews) {
++        return RxNoiseFloorParams{};
++    }
++    return RxNoiseFloorParams::unpack(
++        m_sliceRxNoiseFloor[static_cast<size_t>(sliceId)].load(std::memory_order_acquire));
++}
++
+ #if defined(Q_OS_LINUX)
+ void AudioEngine::rescanLinuxBackend()
+ {
+@@ -941,6 +992,13 @@ void AudioEngine::preregisterSlices(int count)
      }
  }
  
@@ -98,7 +132,7 @@ index 2672dea87..2f731edf7 100644
  void AudioEngine::setSliceStreaming(int sliceId, bool streaming)
  {
      if (!streaming) {
-@@ -1913,6 +1944,10 @@ IAudioDeviceCatalog* AudioEngine::catalogue()
+@@ -1913,6 +1971,10 @@ IAudioDeviceCatalog* AudioEngine::catalogue()
  
  bool AudioEngine::ensureCatalogue()
  {
@@ -109,7 +143,7 @@ index 2672dea87..2f731edf7 100644
      if (m_catalogue) {
          return true;
      }
-@@ -1923,6 +1958,37 @@ bool AudioEngine::ensureCatalogue()
+@@ -1923,6 +1985,37 @@ bool AudioEngine::ensureCatalogue()
          m_backends = makeSystemAudioBackends(m_backendContext);
      }
      linkAsioBackend();
@@ -147,7 +181,7 @@ index 2672dea87..2f731edf7 100644
      m_defaultEngine = defaultAudioEngine(m_backends);
      m_catalogue = std::make_unique<AudioDeviceCatalog>(m_backends);
      // The older drivers are listed, and PortAudio started, only on need.
-@@ -1976,6 +2042,27 @@ bool AudioEngine::prepareAudioDevices()
+@@ -1976,6 +2069,27 @@ bool AudioEngine::prepareAudioDevices()
      return ensureAudioDevices(DeviceStart::MicOnly);
  }
  
@@ -175,7 +209,7 @@ index 2672dea87..2f731edf7 100644
  AudioRoleStatus AudioEngine::roleStatus(AudioRole role) const
  {
      return m_streamSupervisor ? m_streamSupervisor->status(role) : AudioRoleStatus{};
-@@ -4172,43 +4259,6 @@ void AudioEngine::setOwnerMixPlayback(int slot, bool on)
+@@ -4172,43 +4286,6 @@ void AudioEngine::setOwnerMixPlayback(int slot, bool on)
      m_ownerMixes[static_cast<size_t>(slot)].playback.store(on, std::memory_order_release);
  }
  
@@ -219,7 +253,7 @@ index 2672dea87..2f731edf7 100644
  bool AudioEngine::ownerMixPlayback(int slot) const
  {
      return validOwnerMixSlot(slot)
-@@ -4303,6 +4353,43 @@ int AudioEngine::ownerMixCount() const
+@@ -4303,6 +4380,43 @@ int AudioEngine::ownerMixCount() const
      return count;
  }
  
@@ -263,7 +297,7 @@ index 2672dea87..2f731edf7 100644
  void AudioEngine::closeAndDrainSliceTap(SliceTapSlot& slot)
  {
      // As the master tap: close first, then wait for an admitted callback.
-@@ -4422,8 +4509,86 @@ void AudioEngine::skipSliceTaps(int sliceId, int frames) noexcept
+@@ -4422,8 +4536,86 @@ void AudioEngine::skipSliceTaps(int sliceId, int frames) noexcept
      }
  }
  
@@ -350,7 +384,7 @@ index 2672dea87..2f731edf7 100644
      // R-R3-45 fix wave: seq_cst on both sides of this gate (a Dekker
      // pattern: store-closed then load-count against increment then
      // load-closed), as the tap gates beside it already are. Acquire and
-@@ -4498,6 +4663,10 @@ void AudioEngine::rxBlockReady(int sliceId, const float* samples, int frames)
+@@ -4498,6 +4690,10 @@ void AudioEngine::rxBlockReady(int sliceId, const float* samples, int frames)
      // it.
      if (m_moxActive.load(std::memory_order_acquire)
          && sliceId == m_moxWithdrawnSlice.load(std::memory_order_acquire)) {
@@ -361,7 +395,15 @@ index 2672dea87..2f731edf7 100644
          // R-R3-43: a receiver tap hears nothing either, but is told how
          // many frames were withheld so its positions keep real time.
          skipSliceTaps(sliceId, frames);
-@@ -4534,10 +4703,42 @@ void AudioEngine::rxBlockReady(int sliceId, const float* samples, int frames)
+@@ -4506,6 +4702,7 @@ void AudioEngine::rxBlockReady(int sliceId, const float* samples, int frames)
+         // slice transmits, keeping the hiss it learned (cheap: a few
+         // stores, no lock).
+         m_rxLevelers[static_cast<size_t>(sliceId)].resetForTransmit();
++        m_rxNoiseFloors[static_cast<size_t>(sliceId)].resetForTransmit();
+         // Remote-window parity Task 32: nothing of this slice is queued,
+         // but while no other slice is a barrier member its call drains the
+         // mix, so MON (the transmit monitor, an opportunistic slot that
+@@ -4534,10 +4731,42 @@ void AudioEngine::rxBlockReady(int sliceId, const float* samples, int frames)
      // R-R3-45: the route rides in the same way (VAX design 6.2): the mixer
      // builds this slice into the speakers sum or the headphones sum.
      const bool toHeadphones = slice.headphones;
@@ -405,18 +447,47 @@ index 2672dea87..2f731edf7 100644
      //
      // Receive leveler (RxLeveler.h): the speakers, the remote listeners
      // (their sums are built from this same mix) and anti-VOX hear the
-@@ -4566,7 +4767,7 @@ void AudioEngine::rxBlockReady(int sliceId, const float* samples, int frames)
-     if (!leveled) {
+@@ -4558,26 +4787,43 @@ void AudioEngine::rxBlockReady(int sliceId, const float* samples, int frames)
+         rxLeveler.startOver();      // the gain lets go at its rates, no step
+         resetSeen = leveler.resetCount;
+     }
++    RxNoiseFloorParams noiseFloor = RxNoiseFloorParams::unpack(
++        m_sliceRxNoiseFloor[static_cast<size_t>(sliceId)].load(std::memory_order_acquire));
++    RxNoiseFloor& rxNoiseFloor = m_rxNoiseFloors[static_cast<size_t>(sliceId)];
+     // The scratch is sized off this thread with the mix scratch; a larger
+-    // block is leveled and queued a scratch at a time.
++    // block is processed and queued a scratch at a time.
+     const int chunkMax = std::min(m_mixScratchFrames.load(std::memory_order_seq_cst),
+                                   static_cast<int>(m_rxLevelerScratch.size() / 2));
+     const bool leveled = leveler.on && chunkMax > 0;
+-    if (!leveled) {
++    const bool gated = noiseFloor.on && noiseFloor.depthDb > 0 && chunkMax > 0;
++    const bool processed = leveled || gated;
++    if (!processed) {
          rxLeveler.process(nullptr, 0, kMasterMixSampleRateHz, RxLevelerParams{});  // resets once
++        rxNoiseFloor.process(nullptr, 0, kMasterMixSampleRateHz, RxNoiseFloorParams{});
          m_masterMix.accumulate(sliceId, samples, frames, slice.muted,
 -                               toHeadphones, slice.afGain);
 +                               toHeadphones, mixerGain);
      } else {
++        if (!leveled) {
++            rxLeveler.process(nullptr, 0, kMasterMixSampleRateHz, RxLevelerParams{});
++        }
++        if (!gated) {
++            rxNoiseFloor.process(nullptr, 0, kMasterMixSampleRateHz, RxNoiseFloorParams{});
++        }
          for (int done = 0; done < frames;) {
              const int n = std::min(chunkMax, frames - done);
-@@ -4575,9 +4776,9 @@ void AudioEngine::rxBlockReady(int sliceId, const float* samples, int frames)
+             float* copy = m_rxLevelerScratch.data();
+             std::copy(samples + static_cast<std::ptrdiff_t>(done) * 2,
                        samples + static_cast<std::ptrdiff_t>(done + n) * 2, copy);
-             rxLeveler.process(copy, n, kMasterMixSampleRateHz, leveler);
+-            rxLeveler.process(copy, n, kMasterMixSampleRateHz, leveler);
++            if (leveled) {
++                rxLeveler.process(copy, n, kMasterMixSampleRateHz, leveler);
++            }
++            if (gated) {
++                rxNoiseFloor.process(copy, n, kMasterMixSampleRateHz, noiseFloor);
++            }
              m_masterMix.accumulate(sliceId, copy, n, slice.muted,
 -                                   toHeadphones, slice.afGain);
 +                                   toHeadphones, mixerGain);
@@ -426,16 +497,21 @@ index 2672dea87..2f731edf7 100644
              done += n;
          }
      }
-@@ -4609,7 +4810,7 @@ void AudioEngine::rxBlockReady(int sliceId, const float* samples, int frames)
-     // (The leveled path above has queued anti-VOX with the leveled copy.)
-     if (!leveled) {
+@@ -4606,10 +4852,10 @@ void AudioEngine::rxBlockReady(int sliceId, const float* samples, int frames)
+     // nothing, since its audio is not in the room either.
+     //
+     // Slice control plan Task 6: at the AF level, as the speakers hear it.
+-    // (The leveled path above has queued anti-VOX with the leveled copy.)
+-    if (!leveled) {
++    // (The leveled/gated path above has queued anti-VOX with its copy.)
++    if (!processed) {
          m_antiVoxMix.accumulate(sliceId, samples, frames, slice.muted,
 -                                toHeadphones, slice.afGain);
 +                                toHeadphones, mixerGain);
      }
  
      // VAX tap receives raw demodulated audio — pre-MasterMixer gain/pan,
-@@ -4693,6 +4894,45 @@ void AudioEngine::rxBlockReady(int sliceId, const float* samples, int frames)
+@@ -4693,6 +4939,45 @@ void AudioEngine::rxBlockReady(int sliceId, const float* samples, int frames)
      drainMixes(frames);
  }
  
@@ -481,7 +557,7 @@ index 2672dea87..2f731edf7 100644
  // Remote-window parity Task 32: the drain, the taps and the output pushes,
  // split out of rxBlockReady unchanged so the MOX-gated slice's own call
  // runs them too. Called only from rxBlockReady, inside its mix region.
-@@ -4802,8 +5042,8 @@ void AudioEngine::drainMixes(int frames, bool monitorOnly)
+@@ -4802,8 +5087,8 @@ void AudioEngine::drainMixes(int frames, bool monitorOnly)
      // CW transmit (R-CW-39, D15): the computer sidetone into the monitor
      // slot, the frames this drain will take, just before it sums.
      produceCwSidetone(drainFrames);
@@ -492,7 +568,7 @@ index 2672dea87..2f731edf7 100644
      feedPlaybackSlot(kLocalPlaybackSlotId, drainFrames);
      for (int k = 0; k < ownerCount; ++k) {
          if (owners[static_cast<size_t>(k)].playbackSlot != MasterMixer::kNoPlaybackSlot) {
-@@ -4989,6 +5229,8 @@ void AudioEngine::drainMixes(int frames, bool monitorOnly)
+@@ -4989,6 +5274,8 @@ void AudioEngine::drainMixes(int frames, bool monitorOnly)
          }
      }
  
@@ -501,7 +577,7 @@ index 2672dea87..2f731edf7 100644
      // Radio codec (2026-09-30): the radio's own speaker out. Thetis hands
      // the receive audio mixer's output, every receiver and MON, to the
      // radio when the codec is the radio's (netInterface.c:1571-1575
-@@ -5219,42 +5461,46 @@ int AudioEngine::pullTxMic(float* dst, int n)
+@@ -5219,42 +5506,46 @@ int AudioEngine::pullTxMic(float* dst, int n)
          return 0;
      }
  
@@ -580,7 +656,7 @@ index 2672dea87..2f731edf7 100644
      if (gotMonoSamples > 0 && m_txMicClipTapOn.load(std::memory_order_acquire)) {
          m_txMicClipTapRateHz.store(fmt.sampleRate > 0 ? fmt.sampleRate : 48000,
                                     std::memory_order_release);
-@@ -5318,38 +5564,44 @@ int AudioEngine::pullVaxTxMicImpl(float* dst, int n, int maxBacklogFrames)
+@@ -5318,38 +5609,44 @@ int AudioEngine::pullVaxTxMicImpl(float* dst, int n, int maxBacklogFrames)
      constexpr int kVaxTxBytesPerSample  = static_cast<int>(sizeof(float));
      constexpr int kVaxTxBytesPerFrame   = kVaxTxChannels * kVaxTxBytesPerSample;
  
@@ -651,10 +727,18 @@ index 2672dea87..2f731edf7 100644
  
  void AudioEngine::setVolume(float volume)
 diff --git a/src/core/AudioEngine.h b/src/core/AudioEngine.h
-index 05fe6f626..a9ad9d263 100644
+index 05fe6f626..3bae5ae91 100644
 --- a/src/core/AudioEngine.h
 +++ b/src/core/AudioEngine.h
-@@ -466,8 +466,6 @@ enum class RemotePlaybackRefusal : int { None = 0, Unavailable = 1, Format = 2 }
+@@ -377,6 +377,7 @@
+ #include "core/NereusCoreExport.h"
+ #include "core/CwSidetone.h"
+ #include "core/dsp/RxLeveler.h"
++#include "core/dsp/RxNoiseFloor.h"
+ #include "AudioDeviceConfig.h"
+ #include "IAudioBus.h"
+ #include "audio/AsioSession.h"
+@@ -466,8 +467,6 @@ enum class RemotePlaybackRefusal : int { None = 0, Unavailable = 1, Format = 2 }
  // how you sound on air, and it goes where you want to hear it.
  enum class TxMonitorOutput : int { Speakers = 0, Headphones = 1 };
  
@@ -663,7 +747,7 @@ index 05fe6f626..a9ad9d263 100644
  class MasterMixAudioTap {
  public:
      virtual ~MasterMixAudioTap() = default;
-@@ -581,6 +579,9 @@ public:
+@@ -581,6 +580,9 @@ public:
      static constexpr int kMaxSliceAudioViews = 32;  // the VAX slice mask's width
      // Main thread only. Ids outside the range are ignored.
      void setSliceAudioView(int sliceId, const SliceAudioView& view) noexcept;
@@ -673,7 +757,21 @@ index 05fe6f626..a9ad9d263 100644
      // Any thread: one acquire load.
      SliceAudioView sliceAudioView(int sliceId) const noexcept;
  
-@@ -955,6 +956,20 @@ public:
+@@ -598,6 +600,13 @@ public:
+     // Any thread: what was last published for the slice (both words).
+     RxLevelerParams sliceRxLeveler(int sliceId) const noexcept;
+ 
++    // Receive-only noise-floor gate, per slice id (RxNoiseFloor.h). Runs
++    // after RX Leveler and before the speaker/remote mix; VAX/TCI taps
++    // still receive the plain block. Off bypasses bit-identically.
++    void setSliceRxNoiseFloor(int sliceId, const RxNoiseFloorParams& params) noexcept;
++    double sliceRxNoiseFloorGainDb(int sliceId) const noexcept;
++    RxNoiseFloorParams sliceRxNoiseFloor(int sliceId) const noexcept;
++
+     // Legacy start/stop retained for the single-entry-point symmetry the
+     // rest of the codebase expects. Speakers bus is opened lazily the
+     // first time setSpeakersConfig() runs.
+@@ -955,6 +964,20 @@ public:
      void setTxInputConfig(const AudioDeviceConfig& cfg);
      AudioDeviceConfig txInputConfig() const;
  
@@ -694,7 +792,7 @@ index 05fe6f626..a9ad9d263 100644
      // R-R3-36: PC microphone capture runs in the supervised helper process.
      // captureStatus() is the supervisor's last published status;
      // acquireCaptureDemand() returns one unit of demand (the first active
-@@ -1105,23 +1120,34 @@ public:
+@@ -1105,23 +1128,34 @@ public:
      /// Any thread; the audio thread reads it at the next drain.
      void setOwnerMixMonitor(int slot, MasterMixer::OwnerMonitor monitor);
      MasterMixer::OwnerMonitor ownerMixMonitor(int slot) const;
@@ -742,7 +840,7 @@ index 05fe6f626..a9ad9d263 100644
  
      // Slice control plan Task 6: listening. An owner mix (or the local
      // output, for the station device) hears a slice it does not control
-@@ -1324,8 +1350,27 @@ public:
+@@ -1324,8 +1358,27 @@ public:
      // Task 9 moved that tap here from RxDspWorker, where it forked slice
      // A's demod output alone; see the note at the bottom of RxDspWorker's
      // drain loop.
@@ -770,7 +868,7 @@ index 05fe6f626..a9ad9d263 100644
      /// TX-monitor block consumer. Called via Qt::DirectConnection from
      /// TxChannel::sip1OutputReady on the transmit thread (TxWorkerThread).
      /// When monitor is enabled, converts the mono block from the transmit
-@@ -1349,8 +1394,8 @@ public:
+@@ -1349,8 +1402,8 @@ public:
      void txMonitorBlockReady(const float* samples, int frames);
  
      /// The sample rate of the blocks txMonitorBlockReady receives: the
@@ -781,7 +879,7 @@ index 05fe6f626..a9ad9d263 100644
      /// at any other rate is resampled on its way in. Thetis does the same
      /// inside its mixer, where the transmitter's input is registered at
      /// the transmit channel's output rate and every input has a resampler:
-@@ -1406,19 +1451,6 @@ public:
+@@ -1406,19 +1459,6 @@ public:
      // redesign (removal of accumulator side effects).
      int pullTxMic(float* dst, int n);
  
@@ -801,7 +899,7 @@ index 05fe6f626..a9ad9d263 100644
      // Pull VAX-TX audio samples from the VAX TX shared-memory bus.
      //
      // This is the consumer side of the VAX TX route: 3rd-party apps
-@@ -1445,8 +1477,9 @@ public:
+@@ -1445,8 +1485,9 @@ public:
      // Threading: called from the WDSP audio thread (via
      // VaxTxMicSource::pullSamples → CompositeTxMicRouter dispatch).
      // Audio-thread-safe: m_vaxTxBus->pull is lock-free (POSIX shm
@@ -813,7 +911,7 @@ index 05fe6f626..a9ad9d263 100644
      int pullVaxTxMic(float* dst, int n);
  
      // As pullVaxTxMic(), for a reader that takes the audio in bursts: a
-@@ -1619,7 +1652,7 @@ public:
+@@ -1619,7 +1660,7 @@ public:
      // silent no-ops. setVaxRxGain clamps to [0.0, 1.0] before comparing
      // against the prior value; change-signals fire only when the value
      // actually changes. setVaxTxGain is storage + signal only — applying it
@@ -822,7 +920,7 @@ index 05fe6f626..a9ad9d263 100644
      void setVaxRxGain(int channel, float gain);
      void setVaxMuted(int channel, bool muted);
      void setVaxTxGain(float gain);
-@@ -1748,6 +1781,9 @@ signals:
+@@ -1748,6 +1789,9 @@ signals:
      /// resetAudioSettings, stop). A container's VAX button and Setup >
      /// Audio > VAX's channel card follow it at once.
      void vaxBusOpenChanged(int channel);
@@ -832,7 +930,7 @@ index 05fe6f626..a9ad9d263 100644
  
      // (Phase 3M-1c D.1 added a micBlockReady(const float*, int) signal
      //  that fired on every kMicBlockFrames=720-sample accumulator block.
-@@ -1915,6 +1951,19 @@ private:
+@@ -1915,6 +1959,19 @@ private:
      // Slice control plan Task 6: 64 bits, the AF level's float in the high
      // half.
      std::array<std::atomic<quint64>, kMaxSliceAudioViews> m_sliceAudioViews{};
@@ -852,10 +950,14 @@ index 05fe6f626..a9ad9d263 100644
      // Receive leveler: the packed RxLevelerParams per slice id (main thread
      // writes, audio thread reads) and the leveler itself, audio thread only
      // (its gain reading is atomic).
-@@ -1927,6 +1976,17 @@ private:
+@@ -1926,6 +1983,20 @@ private:
+     // The reset count each leveler last ran with (RxLevelerParams::
      // resetCount), audio thread only: a new count starts that leveler over.
      std::array<int, kMaxSliceAudioViews> m_rxLevelerResetSeen{};
- 
++    // Receive-only noise-floor gate: packed params and per-slice state.
++    std::array<std::atomic<std::uint64_t>, kMaxSliceAudioViews> m_sliceRxNoiseFloor{};
++    std::array<RxNoiseFloor, kMaxSliceAudioViews> m_rxNoiseFloors;
++
 +    // Post-EQ receive peak per slice: the loudest sample of the most recent
 +    // block. Written on the audio thread, read by the RX EQ level badge.
 +    std::array<std::atomic<float>, kMaxSliceAudioViews> m_sliceRxPeak{};
@@ -866,11 +968,10 @@ index 05fe6f626..a9ad9d263 100644
 +    // thread, read by the audio thread.
 +    std::array<std::atomic<float>, kMaxSliceAudioViews> m_sliceGuardGain{};
 +    std::array<std::atomic<float>, kMaxSliceAudioViews> m_slicePanelPeak{};
-+
+ 
      // Sub-Phase 12 Task 12.2 — live-reconfig safety mutex for the speakers
      // bus. setSpeakersConfig() acquires this during tear-down + rebuild.
-     // rxBlockReady() uses try_lock and drops the block if it can't acquire
-@@ -2174,6 +2234,19 @@ private:
+@@ -2174,6 +2245,19 @@ private:
      std::vector<float> m_rxLevelerScratch; // the leveled copy of one block
      std::atomic<int> m_mixScratchFrames{0};
  
@@ -890,7 +991,7 @@ index 05fe6f626..a9ad9d263 100644
      // One receive-only remote-media observer.  Its lifetime is owned by the
      // caller; set/clear establish the quiescent boundary before the raw
      // pointer changes.  Keep this separate from the mixer admission gate:
-@@ -2319,7 +2392,8 @@ private:
+@@ -2319,7 +2403,8 @@ private:
      // micSource=PC via setMicSourceLocked, and the resulting
      // micSourceChanged emit lands here as true.
      std::atomic<bool> m_micSourceWantsPc{false};
@@ -900,7 +1001,7 @@ index 05fe6f626..a9ad9d263 100644
      SpscFloatRing m_txMicClipTap{kTxMicClipTapFloats};
      std::atomic<bool> m_txMicClipTapOn{false};
      std::atomic<int> m_txMicClipTapRateHz{48000};
-@@ -2376,8 +2450,8 @@ private:
+@@ -2376,8 +2461,8 @@ private:
      std::array<float, kTxMonitorPumpFrames> m_txMonitorPumpMono{};
      std::array<float, kTxMonitorPumpFrames * 2> m_txMonitorPumpStereo{};
  
@@ -911,7 +1012,7 @@ index 05fe6f626..a9ad9d263 100644
      void feedPlaybackSlot(int slotId, int frames);
      std::atomic<RecordingPlaybackFeed*> m_playbackFeed{nullptr};
      std::atomic<unsigned> m_playbackFeedCalls{0};
-@@ -2403,7 +2477,8 @@ private:
+@@ -2403,7 +2488,8 @@ private:
      // the pre-Sub-Phase-9 passthrough behavior exactly.
      std::array<std::atomic<float>, 4> m_vaxRxGain{{1.0f, 1.0f, 1.0f, 1.0f}};
      std::array<std::atomic<bool>,  4> m_vaxMuted{};
@@ -921,7 +1022,7 @@ index 05fe6f626..a9ad9d263 100644
      // Sub-Phase 9 — the consumer that pulls from m_vaxTxBus / mic lives
      // in Phase 3M (TxChannel). Kept here so the VaxApplet tx slider has
      // a setter to bind to today.
-@@ -2418,6 +2493,8 @@ private:
+@@ -2418,6 +2504,8 @@ private:
      // part of it (it starts on first need).  In a test run makeBus supplies
      // only the test's fake devices (R-R3-21).
      bool m_deviceLayerReady{false};
