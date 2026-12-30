@@ -36159,10 +36159,10 @@ index cd3aa79e4..eb27e731e 100644
          // coreBuildInfo is sent only when the Core knows its version.
 diff --git a/tests/tst_rx_noise_floor.cpp b/tests/tst_rx_noise_floor.cpp
 new file mode 100644
-index 000000000..2f1fb949a
+index 000000000..594897a2d
 --- /dev/null
 +++ b/tests/tst_rx_noise_floor.cpp
-@@ -0,0 +1,244 @@
+@@ -0,0 +1,299 @@
 +// tests/tst_rx_noise_floor.cpp
 +//
 +// no-port-check: NereusSDR-original tests for the receive-only noise-floor
@@ -36233,10 +36233,11 @@ index 000000000..2f1fb949a
 +        QTest::addColumn<int>("depth");
 +        QTest::addColumn<int>("threshold");
 +        QTest::addColumn<int>("reset");
-+        QTest::newRow("defaults") << 18 << 6 << 0;
-+        QTest::newRow("min") << 0 << 2 << 0;
-+        QTest::newRow("max") << 40 << 20 << 31;
-+        QTest::newRow("wild") << 999 << -99 << 77;
++        QTest::addColumn<int>("band");
++        QTest::newRow("defaults") << 18 << 6 << 0 << 0;
++        QTest::newRow("min") << 0 << 2 << 0 << 3;
++        QTest::newRow("max") << 40 << 20 << 31 << 27;
++        QTest::newRow("wild") << 999 << -99 << 77 << 99;
 +    }
 +
 +    void paramsRoundTrip()
@@ -36244,12 +36245,14 @@ index 000000000..2f1fb949a
 +        QFETCH(int, depth);
 +        QFETCH(int, threshold);
 +        QFETCH(int, reset);
++        QFETCH(int, band);
 +        RxNoiseFloorParams p;
 +        p.on = true;
 +        p.stationPresent = true;
 +        p.depthDb = depth;
 +        p.thresholdDb = threshold;
 +        p.resetCount = reset;
++        p.band = band;
 +        const RxNoiseFloorParams back = RxNoiseFloorParams::unpack(p.pack());
 +        QVERIFY(back.on);
 +        QVERIFY(back.stationPresent);
@@ -36258,6 +36261,8 @@ index 000000000..2f1fb949a
 +        QCOMPARE(back.thresholdDb, std::clamp(threshold, RxNoiseFloor::kThresholdMinDb,
 +                                              RxNoiseFloor::kThresholdMaxDb));
 +        QCOMPARE(back.resetCount, reset & RxNoiseFloorParams::kResetCountMask);
++        QCOMPARE(back.band, std::clamp(band, RxNoiseFloor::kBandMin,
++                                       RxNoiseFloor::kBandMax));
 +    }
 +
 +    void offIsBitIdentical()
@@ -36357,6 +36362,56 @@ index 000000000..2f1fb949a
 +        QVERIFY2(std::abs(changeDb) < 0.2,
 +                 qPrintable(QStringLiteral("station-open change %1 dB").arg(changeDb)));
 +        QVERIFY(std::abs(gate.gainDb()) < 0.1);
++    }
++
++    void perBandFloorIsRememberedAndFollowsNoiseChange()
++    {
++        RxNoiseFloor gate;
++        RxNoiseFloorParams p;
++        p.on = true;
++        p.depthDb = 20;
++        p.thresholdDb = 6;
++        p.band = 3;   // 40 m in models/Band.h
++
++        const auto runNoise = [&](double amplitude, double seconds) {
++            const int frames = static_cast<int>(seconds * kRate);
++            std::vector<float> input(static_cast<size_t>(frames) * 2, 0.0f);
++            for (int n = 0; n < frames; ++n) {
++                const double t = n / kRate;
++                const float v = static_cast<float>(
++                    amplitude * std::sin(2.0 * 3.14159265358979323846 * 400.0 * t));
++                input[static_cast<size_t>(n) * 2] = v;
++                input[static_cast<size_t>(n) * 2 + 1] = v;
++            }
++            std::vector<float> out = input;
++            for (int done = 0; done < frames;) {
++                const int n = std::min(256, frames - done);
++                gate.process(out.data() + done * 2, n, kRate, p);
++                done += n;
++            }
++            const int a = std::max(0, frames - static_cast<int>(0.25 * kRate));
++            const double inRms = rms(input, a, frames);
++            const double outRms = rms(out, a, frames);
++            return 20.0 * std::log10(std::max(outRms, 1e-12)
++                                     / std::max(inRms, 1e-12));
++        };
++
++        // 40 m floor learned.
++        QVERIFY2(std::abs(runNoise(0.002, 0.8) + 20.0) < 1.5, "40 m floor");
++        // 20 m is 14 dB noisier: a new band learns its own floor instead of
++        // staying open against the old band's lower floor.
++        p.band = 5;
++        QVERIFY2(std::abs(runNoise(0.010, 0.8) + 20.0) < 1.5, "20 m floor");
++        // Back to 40 m: its remembered floor is restored.
++        p.band = 3;
++        QVERIFY2(std::abs(runNoise(0.002, 0.8) + 20.0) < 1.5, "40 m recalled");
++        // Same band, time-of-day/band-opening rise of 12 dB: follow it while
++        // no station is present, then gate the new floor by the full depth.
++        p.band = 5;
++        QVERIFY2(std::abs(runNoise(0.010, 0.6) + 20.0) < 1.5, "20 m baseline");
++        p.stationPresent = false;
++        QVERIFY2(std::abs(runNoise(0.040, 9.0) + 20.0) < 2.0,
++                 "noise rise tracked");
 +    }
 +
 +    void displayShaping()
@@ -37183,10 +37238,10 @@ index 303354109..d6d50857d 100644
          const SliceModel pristine;
 diff --git a/tests/tst_smeter_signal_maxbin.cpp b/tests/tst_smeter_signal_maxbin.cpp
 new file mode 100644
-index 000000000..ef5b0b2d3
+index 000000000..a2df3b4d0
 --- /dev/null
 +++ b/tests/tst_smeter_signal_maxbin.cpp
-@@ -0,0 +1,524 @@
+@@ -0,0 +1,596 @@
 +// =================================================================
 +// tests/tst_smeter_signal_maxbin.cpp  (NereusSDR / WD5Y overlay)
 +// =================================================================
@@ -37393,15 +37448,23 @@ index 000000000..ef5b0b2d3
 +    Fixture()
 +        : wi(makeWindowInfo())
 +    {
-+        w.setFrequencyRange(kDdcCentreHz, kPanSpanHz);
-+        w.setDdcCenterFrequency(kDdcCentreHz);
++        w.setFrequencyRange(centreHz, kPanSpanHz);
++        w.setDdcCenterFrequency(centreHz);
 +        w.setSampleRate(kSampleRateHz);
-+        w.setVfoFrequency(kDdcCentreHz);
++        w.setVfoFrequency(centreHz);
 +        w.setFilterOffset(-1500, 1500);
 +        w.setSpectrumDetector(SpectrumDetector::Peak);
 +        w.setSpectrumAveraging(SpectrumAveraging::None);
 +        w.setWaterfallDetector(SpectrumDetector::Peak);
 +        w.setWaterfallAveraging(SpectrumAveraging::None);
++    }
++
++    void retune(double hz)
++    {
++        centreHz = hz;
++        w.setFrequencyRange(centreHz, kPanSpanHz);
++        w.setDdcCenterFrequency(centreHz);
++        w.setVfoFrequency(centreHz);
 +    }
 +
 +    void feed(const FrameSpec& spec, qint64 nowMs)
@@ -37411,11 +37474,14 @@ index 000000000..ef5b0b2d3
 +        w.updateSpectrumLinear(0, f.bins, f.enb, f.dbmOffset);
 +    }
 +
++    double passLow() const { return centreHz - 1500.0; }
++    double passHigh() const { return centreHz + 1500.0; }
++
 +    // Raw pan reading (before RX calibration offset).
 +    double hybridRaw(qint64 nowMs)
 +    {
 +        w.setHybridPeakClockMsForTest(nowMs);
-+        return w.hybridDbmInPassband(kPassLowHz, kPassHighHz);
++        return w.hybridDbmInPassband(passLow(), passHigh());
 +    }
 +
 +    // Antenna-referred reading the caller gets after adding the RX offset.
@@ -37428,12 +37494,13 @@ index 000000000..ef5b0b2d3
 +    double maxBinAntenna(qint64 nowMs)
 +    {
 +        w.setHybridPeakClockMsForTest(nowMs);
-+        const double raw = w.peakDbmInPassband(kPassLowHz, kPassHighHz);
++        const double raw = w.peakDbmInPassband(passLow(), passHigh());
 +        return (raw > -400.0) ? raw + kCalDb : raw;
 +    }
 +
 +    WindowInfo wi;
 +    SpectrumWidget w;
++    double centreHz{kDdcCentreHz};
 +};
 +
 +} // namespace
@@ -37451,6 +37518,7 @@ index 000000000..ef5b0b2d3
 +    void burstReachesAndHoldsTruePeak();
 +    void adjacentCarrierDoesNotCompressInFilterReading();
 +    void rxNoiseFloorShapingLowersHybridAndMaxBinFloor();
++    void rxNoiseFloorBandMemoryIsSeparateAndCarrierIsCalibrated();
 +};
 +
 +void TestSMeterSignalMaxBin::trueMinus73DbmCarrierReadsS9()
@@ -37690,6 +37758,65 @@ index 000000000..ef5b0b2d3
 +    fx.feed(signal, t + 100);
 +    QVERIFY2(std::abs(fx.hybridAntenna(t + 100) - kS9Dbm) < 0.5,
 +             qPrintable(QString("carrier read %1").arg(fx.hybridAntenna(t + 100))));
++}
++
++void TestSMeterSignalMaxBin::rxNoiseFloorBandMemoryIsSeparateAndCarrierIsCalibrated()
++{
++    Fixture fx;
++    FrameSpec quiet40;
++    quiet40.noiseMeanRawDbm = -123.0 - kCalDb;
++    quiet40.seed = 11;
++    fx.feed(quiet40, 1000);
++    const double raw40 = fx.hybridAntenna(1000);
++
++    fx.w.setRxNoiseFloorDisplay(true, 18, 6);
++    fx.feed(quiet40, 1100);
++    const double shaped40 = fx.hybridAntenna(1100);
++    QVERIFY2(shaped40 < raw40 - 15.0,
++             qPrintable(QString("40m floor %1 -> %2").arg(raw40).arg(shaped40)));
++
++    // 20 m has its own noise floor (10 dB higher here). The new band must
++    // learn its own quiet floor instead of staying open on 40 m's floor.
++    FrameSpec quiet20 = quiet40;
++    quiet20.noiseMeanRawDbm = -113.0 - kCalDb;
++    Fixture rawFx;
++    rawFx.retune(14200000.0);
++    rawFx.feed(quiet20, 2000);
++    const double raw20 = rawFx.hybridAntenna(2000);
++
++    fx.retune(14200000.0);
++    fx.w.setNoiseFloorFastAttack(true);
++    fx.feed(quiet20, 2000);
++    const double shaped20 = fx.hybridAntenna(2000);
++    QVERIFY2(shaped20 < raw20 - 15.0,
++             qPrintable(QString("20m floor %1 -> %2").arg(raw20).arg(shaped20)));
++
++    // A true -73 dBm carrier above the 20 m floor still reads S9 exactly.
++    FrameSpec carrier20 = quiet20;
++    carrier20.carrierAntennaDbm = kS9Dbm;
++    carrier20.seed = 7;
++    fx.feed(carrier20, 2200);
++    QVERIFY2(std::abs(fx.hybridAntenna(2200) - kS9Dbm) < 0.5,
++             qPrintable(QString("20m carrier read %1").arg(fx.hybridAntenna(2200))));
++
++    // Back on 40 m the remembered floor shapes its noise and the same
++    // calibrated -73 dBm carrier still reads S9.
++    fx.retune(7100000.0);
++    fx.w.setNoiseFloorFastAttack(true);
++    qint64 t = 2400;
++    for (int i = 0; i < 6; ++i) {
++        fx.feed(quiet40, t);
++        t += 50;
++    }
++    const double recalled40 = fx.hybridAntenna(t - 50);
++    QVERIFY2(recalled40 < raw40 - 10.0,
++             qPrintable(QString("40m recalled floor %1").arg(recalled40)));
++    FrameSpec carrier40 = quiet40;
++    carrier40.carrierAntennaDbm = kS9Dbm;
++    carrier40.seed = 7;
++    fx.feed(carrier40, t);
++    QVERIFY2(std::abs(fx.hybridAntenna(t) - kS9Dbm) < 0.5,
++             qPrintable(QString("40m carrier read %1").arg(fx.hybridAntenna(t))));
 +}
 +
 +void TestSMeterSignalMaxBin::adjacentCarrierDoesNotCompressInFilterReading()
