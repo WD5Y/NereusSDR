@@ -204,15 +204,23 @@ public:
     Fixture()
         : wi(makeWindowInfo())
     {
-        w.setFrequencyRange(kDdcCentreHz, kPanSpanHz);
-        w.setDdcCenterFrequency(kDdcCentreHz);
+        w.setFrequencyRange(centreHz, kPanSpanHz);
+        w.setDdcCenterFrequency(centreHz);
         w.setSampleRate(kSampleRateHz);
-        w.setVfoFrequency(kDdcCentreHz);
+        w.setVfoFrequency(centreHz);
         w.setFilterOffset(-1500, 1500);
         w.setSpectrumDetector(SpectrumDetector::Peak);
         w.setSpectrumAveraging(SpectrumAveraging::None);
         w.setWaterfallDetector(SpectrumDetector::Peak);
         w.setWaterfallAveraging(SpectrumAveraging::None);
+    }
+
+    void retune(double hz)
+    {
+        centreHz = hz;
+        w.setFrequencyRange(centreHz, kPanSpanHz);
+        w.setDdcCenterFrequency(centreHz);
+        w.setVfoFrequency(centreHz);
     }
 
     void feed(const FrameSpec& spec, qint64 nowMs)
@@ -222,11 +230,14 @@ public:
         w.updateSpectrumLinear(0, f.bins, f.enb, f.dbmOffset);
     }
 
+    double passLow() const { return centreHz - 1500.0; }
+    double passHigh() const { return centreHz + 1500.0; }
+
     // Raw pan reading (before RX calibration offset).
     double hybridRaw(qint64 nowMs)
     {
         w.setHybridPeakClockMsForTest(nowMs);
-        return w.hybridDbmInPassband(kPassLowHz, kPassHighHz);
+        return w.hybridDbmInPassband(passLow(), passHigh());
     }
 
     // Antenna-referred reading the caller gets after adding the RX offset.
@@ -239,12 +250,13 @@ public:
     double maxBinAntenna(qint64 nowMs)
     {
         w.setHybridPeakClockMsForTest(nowMs);
-        const double raw = w.peakDbmInPassband(kPassLowHz, kPassHighHz);
+        const double raw = w.peakDbmInPassband(passLow(), passHigh());
         return (raw > -400.0) ? raw + kCalDb : raw;
     }
 
     WindowInfo wi;
     SpectrumWidget w;
+    double centreHz{kDdcCentreHz};
 };
 
 } // namespace
@@ -262,6 +274,7 @@ private slots:
     void burstReachesAndHoldsTruePeak();
     void adjacentCarrierDoesNotCompressInFilterReading();
     void rxNoiseFloorShapingLowersHybridAndMaxBinFloor();
+    void rxNoiseFloorBandMemoryIsSeparateAndCarrierIsCalibrated();
 };
 
 void TestSMeterSignalMaxBin::trueMinus73DbmCarrierReadsS9()
@@ -501,6 +514,65 @@ void TestSMeterSignalMaxBin::rxNoiseFloorShapingLowersHybridAndMaxBinFloor()
     fx.feed(signal, t + 100);
     QVERIFY2(std::abs(fx.hybridAntenna(t + 100) - kS9Dbm) < 0.5,
              qPrintable(QString("carrier read %1").arg(fx.hybridAntenna(t + 100))));
+}
+
+void TestSMeterSignalMaxBin::rxNoiseFloorBandMemoryIsSeparateAndCarrierIsCalibrated()
+{
+    Fixture fx;
+    FrameSpec quiet40;
+    quiet40.noiseMeanRawDbm = -123.0 - kCalDb;
+    quiet40.seed = 11;
+    fx.feed(quiet40, 1000);
+    const double raw40 = fx.hybridAntenna(1000);
+
+    fx.w.setRxNoiseFloorDisplay(true, 18, 6);
+    fx.feed(quiet40, 1100);
+    const double shaped40 = fx.hybridAntenna(1100);
+    QVERIFY2(shaped40 < raw40 - 15.0,
+             qPrintable(QString("40m floor %1 -> %2").arg(raw40).arg(shaped40)));
+
+    // 20 m has its own noise floor (10 dB higher here). The new band must
+    // learn its own quiet floor instead of staying open on 40 m's floor.
+    FrameSpec quiet20 = quiet40;
+    quiet20.noiseMeanRawDbm = -113.0 - kCalDb;
+    Fixture rawFx;
+    rawFx.retune(14200000.0);
+    rawFx.feed(quiet20, 2000);
+    const double raw20 = rawFx.hybridAntenna(2000);
+
+    fx.retune(14200000.0);
+    fx.w.setNoiseFloorFastAttack(true);
+    fx.feed(quiet20, 2000);
+    const double shaped20 = fx.hybridAntenna(2000);
+    QVERIFY2(shaped20 < raw20 - 15.0,
+             qPrintable(QString("20m floor %1 -> %2").arg(raw20).arg(shaped20)));
+
+    // A true -73 dBm carrier above the 20 m floor still reads S9 exactly.
+    FrameSpec carrier20 = quiet20;
+    carrier20.carrierAntennaDbm = kS9Dbm;
+    carrier20.seed = 7;
+    fx.feed(carrier20, 2200);
+    QVERIFY2(std::abs(fx.hybridAntenna(2200) - kS9Dbm) < 0.5,
+             qPrintable(QString("20m carrier read %1").arg(fx.hybridAntenna(2200))));
+
+    // Back on 40 m the remembered floor shapes its noise and the same
+    // calibrated -73 dBm carrier still reads S9.
+    fx.retune(7100000.0);
+    fx.w.setNoiseFloorFastAttack(true);
+    qint64 t = 2400;
+    for (int i = 0; i < 6; ++i) {
+        fx.feed(quiet40, t);
+        t += 50;
+    }
+    const double recalled40 = fx.hybridAntenna(t - 50);
+    QVERIFY2(recalled40 < raw40 - 10.0,
+             qPrintable(QString("40m recalled floor %1").arg(recalled40)));
+    FrameSpec carrier40 = quiet40;
+    carrier40.carrierAntennaDbm = kS9Dbm;
+    carrier40.seed = 7;
+    fx.feed(carrier40, t);
+    QVERIFY2(std::abs(fx.hybridAntenna(t) - kS9Dbm) < 0.5,
+             qPrintable(QString("40m carrier read %1").arg(fx.hybridAntenna(t))));
 }
 
 void TestSMeterSignalMaxBin::adjacentCarrierDoesNotCompressInFilterReading()

@@ -272,9 +272,10 @@ Check-Contains "src/models/RadioModel.cpp" "withDiscoveredWireFacts" "Anvelina w
 
 # --- 2026.12.29 release version and packaging ------------------------------
 Check-Contains "CMakeLists.txt" "VERSION 2026.12.29" "CMake project version 2026.12.29"
-Check-Contains "CMakeLists.txt" "2026.12.29-wd5y-r5" "Display version 2026.12.29-wd5y-r5"
+Check-Contains "CMakeLists.txt" "2026.12.29-wd5y-r6" "Display version 2026.12.29-wd5y-r6"
 Check-Contains "packaging/windows/build-msi.ps1" '"2026.12.29"' "MSI release version 2026.12.29"
-Check-Contains "packaging/windows/build-msi.ps1" '"1.12.29.5"' "MSI product version 1.12.29.5"
+Check-Contains "packaging/windows/build-msi.ps1" '"1.12.29.6"' "MSI product version 1.12.29.6"
+Check-Contains "packaging/windows/build-msi.ps1" "RELEASE-2026.12.29-wd5y-r6.md" "MSI docs stage 2026.12.29-wd5y-r6 release note"
 Check-Contains "packaging/windows/build-msi.ps1" "RELEASE-2026.12.29-wd5y-r5.md" "MSI docs stage 2026.12.29-wd5y-r5 release note"
 Check-Contains "packaging/windows/build-msi.ps1" "RELEASE-2026.12.29-wd5y-r4.md" "MSI docs stage 2026.12.29-wd5y-r4 release note"
 Check-Contains "packaging/windows/build-msi.ps1" "RELEASE-2026.12.29-wd5y-r3.md" "MSI docs stage 2026.12.29-wd5y-r3 release note"
@@ -312,6 +313,9 @@ Check-Contains "RELEASE-2026.12.29-wd5y-r4.md" "schema remains" "2026.12.29-wd5y
 Check-Contains "RELEASE-2026.12.29-wd5y-r5.md" "1.12.29.5" "2026.12.29-wd5y-r5 release note MSI version"
 Check-Contains "RELEASE-2026.12.29-wd5y-r5.md" "hybrid" "2026.12.29-wd5y-r5 release note Signal / Max Bin floor"
 Check-Contains "RELEASE-2026.12.29-wd5y-r5.md" "schema remains" "2026.12.29-wd5y-r5 release note schema"
+Check-Contains "RELEASE-2026.12.29-wd5y-r6.md" "1.12.29.6" "2026.12.29-wd5y-r6 release note MSI version"
+Check-Contains "RELEASE-2026.12.29-wd5y-r6.md" "per-band" "2026.12.29-wd5y-r6 release note per-band floor"
+Check-Contains "RELEASE-2026.12.29-wd5y-r6.md" "schema remains" "2026.12.29-wd5y-r6 release note schema"
 Check-Contains "RELEASE-2026.12.27-wd5y.md" "100 ms Auto-Attenuate" "2026.12.27 release note Auto-Att settle"
 Check-Contains "RELEASE-2026.12.27-wd5y.md" "0 Hz EQ" "2026.12.27 release note EQ 0 Hz guard"
 Check-Contains "RELEASE-2026.12.26-wd5y.md" "Upstream features retained" "2026.12.26 release note preserved"
@@ -468,6 +472,7 @@ if (-not $patches) {
                           "RELEASE-2026.12.29-wd5y-r3.md",
                           "RELEASE-2026.12.29-wd5y-r4.md",
                           "RELEASE-2026.12.29-wd5y-r5.md",
+                          "RELEASE-2026.12.29-wd5y-r6.md",
                           "RELEASE-2026.12.26-wd5y.md",
                           "RELEASE-2026.12.24-wd5y.md", "WDSP 2.2.0",
                           "Signal / Max Bin", "hybridDbmInPassband",
@@ -602,6 +607,8 @@ if (-not $patches) {
     Check-Contains "overlay\patches\0012-tests.patch" "tst_spot_log_profile" "Per-profile spot log test in group 0012"
     Check-Contains "overlay\patches\0008-chrome-and-status.patch" "closingCutsChildConnectionsToTheWindow" "MainWindow teardown test in group 0008"
     # --- Thetis dev21/dev22 hybrid and 2026-12-29 upstream update ------------
+    Check-Contains "overlay\patches\0001-version-and-packaging.patch" "2026.12.29-wd5y-r6" "2026.12.29-wd5y-r6 display version in group 0001"
+    Check-Contains "overlay\patches\0001-version-and-packaging.patch" "1.12.29.6" "2026.12.29-wd5y-r6 MSI version in group 0001"
     Check-Contains "overlay\patches\0001-version-and-packaging.patch" "2026.12.29-wd5y-r5" "2026.12.29-wd5y-r5 display version in group 0001"
     Check-Contains "overlay\patches\0001-version-and-packaging.patch" "1.12.29.5" "2026.12.29-wd5y-r5 MSI version in group 0001"
     Check-Contains "overlay\patches\0001-version-and-packaging.patch" "2026.12.29-wd5y-r4" "2026.12.29-wd5y-r4 display version in group 0001"
@@ -636,8 +643,16 @@ if (-not $patches) {
     # --- 2026.12.29-wd5y-r5 Signal / Max Bin S-meter floor ------------------
     Check-Contains "overlay\patches\0015-misc-gui-and-root.patch" "rawPeakDbmInPassband" "Raw pre-shaped Max Bin measurement in group 0015"
     Check-Contains "overlay\patches\0015-misc-gui-and-root.patch" "m_rxNoiseFloorRawPixels" "Raw trace copy for noise-floor measurement in group 0015"
-    Check-Contains "overlay\patches\0015-misc-gui-and-root.patch" "noiseFloorDbm" "Signal / Max Bin hybrid floor tracking in group 0015"
+    Check-Contains "overlay\patches\0015-misc-gui-and-root.patch" "m_rxNoiseFloorHybridBands" "Signal / Max Bin per-band hybrid floor tracking in group 0015"
     Check-Contains "overlay\patches\0012-tests.patch" "rxNoiseFloorShapingLowersHybridAndMaxBinFloor" "Signal / Max Bin RX Noise Floor shaping test in group 0012"
+    # --- 2026.12.29-wd5y-r6 per-band adaptive RX Noise Floor ----------------
+    Check-Contains "overlay\patches\0009-models-and-core.patch" "kBandRelearnRiseDbPerSec" "Per-band audio noise-floor relearn in group 0009"
+    Check-Contains "overlay\patches\0009-models-and-core.patch" "rxStationPresent" "Station gate protection for meter floors in group 0009"
+    Check-Contains "overlay\patches\0009-models-and-core.patch" "meterFloorKey" "Per-slice-and-band S-meter floors in group 0009"
+    Check-Contains "overlay\patches\0015-misc-gui-and-root.patch" "m_rxNoiseFloorPeakBands" "Per-band Max Bin noise floors in group 0015"
+    Check-Contains "overlay\patches\0015-misc-gui-and-root.patch" "traceFloorDbm" "Band-wide noise anchor for S-meter floors in group 0015"
+    Check-Contains "overlay\patches\0012-tests.patch" "perBandFloorIsRememberedAndFollowsNoiseChange" "Per-band audio floor test in group 0012"
+    Check-Contains "overlay\patches\0012-tests.patch" "rxNoiseFloorBandMemoryIsSeparateAndCarrierIsCalibrated" "Per-band S-meter floor and calibration test in group 0012"
 }
 
 if ($failures.Count -eq 0) {

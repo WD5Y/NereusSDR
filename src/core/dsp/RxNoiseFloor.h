@@ -42,6 +42,10 @@ struct RxNoiseFloorParams {
     int  depthDb{18};
     int  thresholdDb{6};
     int  resetCount{0};
+    // Ham/WWL band id (models/Band.h Band enum, 0..27). The gate keeps a
+    // separate learned quiet floor per band so a band change starts from that
+    // band's baseline instead of the previous band's noise.
+    int  band{0};
     static constexpr int kResetCountMask = 0x1F;
 
     bool operator==(const RxNoiseFloorParams&) const = default;
@@ -58,6 +62,14 @@ public:
     static constexpr int kThresholdMinDb = 2;
     static constexpr int kThresholdMaxDb = 20;
     static constexpr int kDefaultThresholdDb = 6;
+    static constexpr int kBandMin = 0;
+    static constexpr int kBandMax = 27;
+    static constexpr int kBandCount = kBandMax - kBandMin + 1;
+    // After a band or receiver reset, allow the restored floor to adapt to
+    // the current noise (band opening, time of day, filter width) faster
+    // while no station is present.
+    static constexpr double kBandRelearnSec = 2.5;
+    static constexpr double kBandRelearnRiseDbPerSec = 8.0;
 
     // Look-ahead and envelope constants. 10 ms is long enough to open a
     // 1 ms attack fully before the first sample of a signal leaves the
@@ -95,6 +107,15 @@ public:
 private:
     static constexpr int kRingFrames = 2048;
     static constexpr int kChunkFrames = 256;
+
+    void clearAudioState();
+    void rememberBandFloor();
+    void restoreBandFloor(int band);
+
+    std::array<double, kBandCount> m_bandFloorDb{};
+    std::array<bool, kBandCount> m_bandFloorSet{};
+    int    m_band{0};
+    double m_relearnLeft{0.0};
 
     std::array<float, kRingFrames * 2> m_ring{};
     int    m_writeFrame{0};

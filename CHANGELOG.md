@@ -1,5 +1,15 @@
 # Changelog
 
+## [2026.12.29-wd5y-r6] - 2026-12-29
+
+### WD5Y overlay
+
+- **Per-band adaptive RX Noise Floor floors.** Remember a separate learned
+  floor per receiver/band and keep adapting live for time of day, band
+  openings, mode/filter width, preamp/attenuator and antenna changes across
+  audio, panadapter display and all S-meter modes. Calibration remains
+  S9 = -73 dBm, S0 = -127 dBm. See `RELEASE-2026.12.29-wd5y-r6.md`.
+
 ## [2026.12.29-wd5y-r5] - 2026-12-29
 
 ### WD5Y overlay

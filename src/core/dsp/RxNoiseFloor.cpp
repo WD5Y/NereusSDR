@@ -38,6 +38,7 @@ std::uint64_t RxNoiseFloorParams::pack() const noexcept
     w |= field(depthDb, RxNoiseFloor::kDepthMinDb, RxNoiseFloor::kDepthMaxDb) << 8;
     w |= field(thresholdDb, RxNoiseFloor::kThresholdMinDb,
                RxNoiseFloor::kThresholdMaxDb) << 16;
+    w |= field(band, RxNoiseFloor::kBandMin, RxNoiseFloor::kBandMax) << 24;
     return w;
 }
 
@@ -50,6 +51,7 @@ RxNoiseFloorParams RxNoiseFloorParams::unpack(std::uint64_t w) noexcept
     p.depthDb = static_cast<int>((w >> 8) & 0xFFu) + RxNoiseFloor::kDepthMinDb;
     p.thresholdDb = static_cast<int>((w >> 16) & 0xFFu)
         + RxNoiseFloor::kThresholdMinDb;
+    p.band = static_cast<int>((w >> 24) & 0x1Fu) + RxNoiseFloor::kBandMin;
     return p;
 }
 
@@ -75,7 +77,7 @@ double RxNoiseFloor::shapedDisplayDbm(double dbm, double floorDbm,
     return dbm - static_cast<double>(depth) * (1.0 - t);
 }
 
-void RxNoiseFloor::reset()
+void RxNoiseFloor::clearAudioState()
 {
     m_ring.fill(0.0f);
     m_writeFrame = 0;
@@ -85,8 +87,33 @@ void RxNoiseFloor::reset()
     m_gainDb = 0.0;
     m_holdLeft = 0.0;
     m_open = false;
-    m_active = false;
+    m_relearnLeft = 0.0;
     m_publishedGain.store(0.0f, std::memory_order_relaxed);
+}
+
+void RxNoiseFloor::rememberBandFloor()
+{
+    if (m_band >= kBandMin && m_band <= kBandMax
+        && std::isfinite(m_floorDb) && m_floorDb > -190.0) {
+        m_bandFloorDb[static_cast<size_t>(m_band)] = m_floorDb;
+        m_bandFloorSet[static_cast<size_t>(m_band)] = true;
+    }
+}
+
+void RxNoiseFloor::restoreBandFloor(int band)
+{
+    m_band = std::clamp(band, kBandMin, kBandMax);
+    if (m_bandFloorSet[static_cast<size_t>(m_band)]) {
+        m_floorDb = m_bandFloorDb[static_cast<size_t>(m_band)];
+        m_warmupLeft = 0.0;
+        m_relearnLeft = kBandRelearnSec;
+    }
+}
+
+void RxNoiseFloor::reset()
+{
+    clearAudioState();
+    m_active = false;
 }
 
 void RxNoiseFloor::resetForTransmit()
@@ -111,9 +138,17 @@ void RxNoiseFloor::process(float* x, int frames, double sampleRate,
         return;
     }
     if (!m_active || params.resetCount != m_seenReset) {
-        reset();
+        if (m_active) {
+            rememberBandFloor();
+        }
+        clearAudioState();
         m_seenReset = params.resetCount & RxNoiseFloorParams::kResetCountMask;
         m_active = true;
+        restoreBandFloor(params.band);
+    } else if (params.band != m_band) {
+        rememberBandFloor();
+        clearAudioState();
+        restoreBandFloor(params.band);
     }
 
     const double sr = sampleRate;
@@ -163,10 +198,22 @@ void RxNoiseFloor::process(float* x, int frames, double sampleRate,
             } else if (audible) {
                 if (detDb < m_floorDb) {
                     m_floorDb += noiseFall * (detDb - m_floorDb);
-                } else if (detDb < m_floorDb + static_cast<double>(threshold) + 3.0) {
-                    m_floorDb = std::min(detDb,
-                        m_floorDb + kNoiseRiseDbPerSec * dt);
+                } else {
+                    const bool nearFloor = detDb
+                        < m_floorDb + static_cast<double>(threshold) + 3.0;
+                    // With no station present, keep following a slow noise
+                    // rise (band opening, time of day). A detected station
+                    // holds the floor so a carrier is never learned as noise.
+                    const bool canRise = nearFloor || !params.stationPresent;
+                    if (canRise) {
+                        const double rise = (m_relearnLeft > 0.0 && !params.stationPresent)
+                            ? kBandRelearnRiseDbPerSec : kNoiseRiseDbPerSec;
+                        m_floorDb = std::min(detDb, m_floorDb + rise * dt);
+                    }
                 }
+            }
+            if (m_relearnLeft > 0.0) {
+                m_relearnLeft = std::max(0.0, m_relearnLeft - dt);
             }
 
             const double openThreshold = m_floorDb + static_cast<double>(threshold);
@@ -212,6 +259,7 @@ void RxNoiseFloor::process(float* x, int frames, double sampleRate,
         }
         done += n;
     }
+    rememberBandFloor();
     m_publishedGain.store(static_cast<float>(m_gainDb), std::memory_order_relaxed);
 }
 

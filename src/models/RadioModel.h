@@ -5292,6 +5292,10 @@ public:
     // ADC it is on (sliceAdcIndex / adcForStream).
     double rxMeterOffsetDbForSlice(int sliceId) const;
     double rxMeterOffsetDbForStream(int stream) const;
+    // RxStationGate's verdict for a local receiver: a station shows above
+    // its quiet level. Used by RX Noise Floor floor tracking so a carrier
+    // is never learned as noise while a band noise rise is still followed.
+    bool rxStationPresent(int sliceId) const;
     // The meter cal term of the receive calibration: Setup's value
     // (RX1_MeterCalOffsetDb) or the radio's factory default.
     double rxMeterCalOffsetDb() const;

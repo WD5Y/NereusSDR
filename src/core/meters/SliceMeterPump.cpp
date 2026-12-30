@@ -211,6 +211,23 @@ void clearSliceReadings(SliceModel* slice)
     }
 }
 
+qint64 meterFloorKey(int sliceId, int band)
+{
+    const int b = std::clamp(band, RxNoiseFloor::kBandMin, RxNoiseFloor::kBandMax);
+    return (static_cast<qint64>(sliceId) << 8) | static_cast<qint64>(b);
+}
+
+void eraseSliceFloors(QHash<qint64, double>& floors, int sliceId)
+{
+    for (auto it = floors.begin(); it != floors.end();) {
+        if ((it.key() >> 8) == static_cast<qint64>(sliceId)) {
+            it = floors.erase(it);
+        } else {
+            ++it;
+        }
+    }
+}
+
 } // namespace
 
 void SliceMeterPump::poll()
@@ -417,26 +434,54 @@ void SliceMeterPump::poll()
         double averageFloorDbm = -400.0;
         if (nfActive) {
             const int id = slice->sliceIndex();
+            const int band = std::clamp(static_cast<int>(slice->band()),
+                                        RxNoiseFloor::kBandMin,
+                                        RxNoiseFloor::kBandMax);
+            const qint64 key = meterFloorKey(id, band);
+            const double bandwidthHz = std::abs(
+                static_cast<double>(slice->filterHigh() - slice->filterLow()));
+            const int lastBand = m_meterLastBand.value(id, -1);
+            const double lastBandwidthHz = m_meterLastBandwidthHz.value(id, bandwidthHz);
+            if (lastBand != band
+                || (bandwidthHz > 0.0 && lastBandwidthHz > 0.0
+                    && std::abs(bandwidthHz - lastBandwidthHz) > 1.0)) {
+                // Band, mode/filter or receiver change: let the restored
+                // per-band floor re-acquire the current noise quickly while
+                // no station is present.
+                m_meterRelearnLeftSec[id] = RxNoiseFloor::kBandRelearnSec;
+            }
+            m_meterLastBand[id] = band;
+            m_meterLastBandwidthHz[id] = bandwidthHz;
             const double dt = std::clamp(m_timer.interval() / 1000.0,
                                          0.01, 2.0);
-            const double rise = RxNoiseFloor::kNoiseRiseDbPerSec * dt;
-            const auto track = [&](QHash<int, double>& map, double reading,
+            const bool stationPresent = m_radioModel->rxStationPresent(id);
+            double& relearnLeft = m_meterRelearnLeftSec[id];
+            const bool relearn = relearnLeft > 0.0 && !stationPresent;
+            const double riseRate = relearn
+                ? RxNoiseFloor::kBandRelearnRiseDbPerSec
+                : RxNoiseFloor::kNoiseRiseDbPerSec;
+            const double rise = riseRate * dt;
+            const auto track = [&](QHash<qint64, double>& map, double reading,
                                    bool valid) -> double {
-                if (!valid) { return map.value(id, reading); }
-                auto it = map.find(id);
+                if (!valid) { return map.value(key, reading); }
+                auto it = map.find(key);
                 if (it == map.end()) {
-                    it = map.insert(id, reading);
+                    it = map.insert(key, reading);
                 } else if (reading < it.value()) {
                     it.value() += 0.3 * (reading - it.value());
-                } else if (reading
-                           < it.value() + static_cast<double>(nfThreshold) + 3.0) {
-                    it.value() = std::min(reading, it.value() + rise);
+                } else {
+                    const bool nearFloor = reading < it.value()
+                        + static_cast<double>(nfThreshold) + 3.0;
+                    if (nearFloor || !stationPresent) {
+                        it.value() = std::min(reading, it.value() + rise);
+                    }
                 }
                 return it.value();
             };
             peakFloorDbm = track(m_meterPeakFloorDbm, rawPeakDbm, rawPeakValid);
             averageFloorDbm = track(m_meterAverageFloorDbm, rawAverageDbm,
                                     rawAvgValid);
+            relearnLeft = std::max(0.0, relearnLeft - dt);
             if (rawPeakValid) {
                 signalPeakDbm = RxNoiseFloor::shapedDisplayDbm(
                     rawPeakDbm, peakFloorDbm, nfThreshold, nfDepth);
@@ -454,9 +499,13 @@ void SliceMeterPump::poll()
                 dbm = RxNoiseFloor::shapedDisplayDbm(
                     dbm, floorDbm, nfThreshold, nfDepth);
             }
-        } else if (!nfEnabled) {
-            m_meterPeakFloorDbm.remove(slice->sliceIndex());
-            m_meterAverageFloorDbm.remove(slice->sliceIndex());
+        } else {
+            const int id = slice->sliceIndex();
+            eraseSliceFloors(m_meterPeakFloorDbm, id);
+            eraseSliceFloors(m_meterAverageFloorDbm, id);
+            m_meterLastBand.remove(id);
+            m_meterLastBandwidthHz.remove(id);
+            m_meterRelearnLeftSec.remove(id);
         }
 
         slice->setSignalStrengthDbm(dbm);

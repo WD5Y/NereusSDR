@@ -1194,20 +1194,28 @@ private:
     struct HybridPeakState {
         double heldSignalDbm{-400.0};
         qint64 updatedMs{-1};
-        double noiseFloorDbm{-200.0};
-        bool noiseFloorSet{false};
     };
     struct HybridMeasurement {
         double signalDbm{-400.0};
         bool significant{false};
         bool valid{false};
     };
+    struct RxNoiseFloorBandState {
+        double floorDbm{-200.0};
+        bool   floorSet{false};
+        double traceFloorDbm{-200.0};
+        bool   traceFloorSet{false};
+        double bandwidthHz{0.0};
+    };
+    static constexpr int kRxNoiseFloorBandCount = 28;
+    int rxNoiseFloorBandFor(double loHz, double hiHz) const;
+    double rxNoiseFloorShapedDbmForBand(double dbm, int band, bool hybrid,
+                                        double widthHz) const;
     // Pure per-frame measurement of the calibrated in-filter signal power.
     HybridMeasurement measureHybridSignal(double lowHz, double highHz) const;
     // Advance one passband's peak hold to nowMs with a new measurement.
     void updateHybridPeak(const HybridMeasurement& measurement,
-                          double lowHz, double highHz, qint64 nowMs,
-                          double rawPeakDbm) const;
+                          double lowHz, double highHz, qint64 nowMs) const;
     // Frame-rate peak tracking for this pan's own slice passband.
     void updateHybridPeakForOwnPassband() const;
     qint64 hybridClockMs() const;
@@ -2296,12 +2304,6 @@ public:
     // Applies the display shaping to a trace copy using this pan's current
     // follow floor (test seam and used by updateReducedSpectrumOverlays).
     void applyRxNoiseFloorDisplayTo(QVector<float>& pixels) const;
-    // Same shaping for a single measured dBm reading (passband Max Bin /
-    // hybrid S-meter sources), using the pan's tracked floor.
-    double rxNoiseFloorShapedDbm(double dbm) const;
-    double rxNoiseFloorShapedDbmWithFloor(double dbm, bool& floorSet,
-                                          double& floorDbm,
-                                          double dtSec) const;
 
     // NF colour customisation — From Thetis display.cs:2316/2329 [v2.10.3.13]:
     //   noisefloor_color      = Color.Red     (line + box)
@@ -5393,11 +5395,14 @@ private:
     bool   m_rxNoiseFloorDisplay{false};
     int    m_rxNoiseFloorDepthDb{18};
     int    m_rxNoiseFloorThresholdDb{6};
-    // Passband Max Bin / hybrid noise peak floor (peak noise is above the
-    // trace follower's floor). Mutable because the measurement methods are
-    // const, but they run on the GUI thread like the meter poll.
-    mutable bool   m_rxNoiseFloorPeakFloorSet{false};
-    mutable double m_rxNoiseFloorPeakFloorDbm{-200.0};
+    // Per-band passband-peak and hybrid S-meter quiet floors. Each band
+    // keeps its own learned floor (seed), then keeps adapting live against
+    // the live panadapter trace floor for band openings/time of day. Mutable
+    // because the measurement methods are const on the GUI thread.
+    mutable std::array<RxNoiseFloorBandState, kRxNoiseFloorBandCount>
+        m_rxNoiseFloorPeakBands{};
+    mutable std::array<RxNoiseFloorBandState, kRxNoiseFloorBandCount>
+        m_rxNoiseFloorHybridBands{};
     // Raw trace before receive NFL display shaping, kept so measurements
     // (Max Bin, roundtable, noise floor) read the unshaped value.
     QVector<float> m_rxNoiseFloorRawPixels;

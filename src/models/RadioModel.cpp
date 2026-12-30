@@ -17617,6 +17617,8 @@ void RadioModel::publishRxLevelers()
             nf.depthDb = s->rxNoiseFloorDepthDb();
             nf.thresholdDb = s->rxNoiseFloorThresholdDb();
             nf.resetCount = p.resetCount;
+            nf.band = std::clamp(static_cast<int>(s->band()),
+                                 RxNoiseFloor::kBandMin, RxNoiseFloor::kBandMax);
             const auto track = m_rxLevelerTracks.constFind(id);
             if (track != m_rxLevelerTracks.constEnd()) {
                 p.stationPresent = track->gate.stationPresent();
@@ -17638,6 +17640,12 @@ void RadioModel::publishRxLevelers()
         m_audioEngine->setSliceRxLeveler(id, params[static_cast<size_t>(id)]);
         m_audioEngine->setSliceRxNoiseFloor(id, noiseFloor[static_cast<size_t>(id)]);
     }
+}
+
+bool RadioModel::rxStationPresent(int sliceId) const
+{
+    const auto track = m_rxLevelerTracks.constFind(sliceId);
+    return track != m_rxLevelerTracks.constEnd() && track->gate.stationPresent();
 }
 
 void RadioModel::resetRxStationGate(int sliceId)

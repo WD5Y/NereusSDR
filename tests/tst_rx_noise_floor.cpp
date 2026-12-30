@@ -68,10 +68,11 @@ private slots:
         QTest::addColumn<int>("depth");
         QTest::addColumn<int>("threshold");
         QTest::addColumn<int>("reset");
-        QTest::newRow("defaults") << 18 << 6 << 0;
-        QTest::newRow("min") << 0 << 2 << 0;
-        QTest::newRow("max") << 40 << 20 << 31;
-        QTest::newRow("wild") << 999 << -99 << 77;
+        QTest::addColumn<int>("band");
+        QTest::newRow("defaults") << 18 << 6 << 0 << 0;
+        QTest::newRow("min") << 0 << 2 << 0 << 3;
+        QTest::newRow("max") << 40 << 20 << 31 << 27;
+        QTest::newRow("wild") << 999 << -99 << 77 << 99;
     }
 
     void paramsRoundTrip()
@@ -79,12 +80,14 @@ private slots:
         QFETCH(int, depth);
         QFETCH(int, threshold);
         QFETCH(int, reset);
+        QFETCH(int, band);
         RxNoiseFloorParams p;
         p.on = true;
         p.stationPresent = true;
         p.depthDb = depth;
         p.thresholdDb = threshold;
         p.resetCount = reset;
+        p.band = band;
         const RxNoiseFloorParams back = RxNoiseFloorParams::unpack(p.pack());
         QVERIFY(back.on);
         QVERIFY(back.stationPresent);
@@ -93,6 +96,8 @@ private slots:
         QCOMPARE(back.thresholdDb, std::clamp(threshold, RxNoiseFloor::kThresholdMinDb,
                                               RxNoiseFloor::kThresholdMaxDb));
         QCOMPARE(back.resetCount, reset & RxNoiseFloorParams::kResetCountMask);
+        QCOMPARE(back.band, std::clamp(band, RxNoiseFloor::kBandMin,
+                                       RxNoiseFloor::kBandMax));
     }
 
     void offIsBitIdentical()
@@ -192,6 +197,56 @@ private slots:
         QVERIFY2(std::abs(changeDb) < 0.2,
                  qPrintable(QStringLiteral("station-open change %1 dB").arg(changeDb)));
         QVERIFY(std::abs(gate.gainDb()) < 0.1);
+    }
+
+    void perBandFloorIsRememberedAndFollowsNoiseChange()
+    {
+        RxNoiseFloor gate;
+        RxNoiseFloorParams p;
+        p.on = true;
+        p.depthDb = 20;
+        p.thresholdDb = 6;
+        p.band = 3;   // 40 m in models/Band.h
+
+        const auto runNoise = [&](double amplitude, double seconds) {
+            const int frames = static_cast<int>(seconds * kRate);
+            std::vector<float> input(static_cast<size_t>(frames) * 2, 0.0f);
+            for (int n = 0; n < frames; ++n) {
+                const double t = n / kRate;
+                const float v = static_cast<float>(
+                    amplitude * std::sin(2.0 * 3.14159265358979323846 * 400.0 * t));
+                input[static_cast<size_t>(n) * 2] = v;
+                input[static_cast<size_t>(n) * 2 + 1] = v;
+            }
+            std::vector<float> out = input;
+            for (int done = 0; done < frames;) {
+                const int n = std::min(256, frames - done);
+                gate.process(out.data() + done * 2, n, kRate, p);
+                done += n;
+            }
+            const int a = std::max(0, frames - static_cast<int>(0.25 * kRate));
+            const double inRms = rms(input, a, frames);
+            const double outRms = rms(out, a, frames);
+            return 20.0 * std::log10(std::max(outRms, 1e-12)
+                                     / std::max(inRms, 1e-12));
+        };
+
+        // 40 m floor learned.
+        QVERIFY2(std::abs(runNoise(0.002, 0.8) + 20.0) < 1.5, "40 m floor");
+        // 20 m is 14 dB noisier: a new band learns its own floor instead of
+        // staying open against the old band's lower floor.
+        p.band = 5;
+        QVERIFY2(std::abs(runNoise(0.010, 0.8) + 20.0) < 1.5, "20 m floor");
+        // Back to 40 m: its remembered floor is restored.
+        p.band = 3;
+        QVERIFY2(std::abs(runNoise(0.002, 0.8) + 20.0) < 1.5, "40 m recalled");
+        // Same band, time-of-day/band-opening rise of 12 dB: follow it while
+        // no station is present, then gate the new floor by the full depth.
+        p.band = 5;
+        QVERIFY2(std::abs(runNoise(0.010, 0.6) + 20.0) < 1.5, "20 m baseline");
+        p.stationPresent = false;
+        QVERIFY2(std::abs(runNoise(0.040, 9.0) + 20.0) < 2.0,
+                 "noise rise tracked");
     }
 
     void displayShaping()

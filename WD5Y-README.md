@@ -20,6 +20,15 @@ The Thetis work is older still, starting 2023-01-14.
 
 ---
 
+## 2026.12.29-wd5y-r6 (per-band adaptive RX Noise Floor)
+
+- Keeps per-receiver/per-band learned noise floors as a starting baseline
+  while continuing live adaptive tracking for time of day, band openings,
+  mode/filter width, preamp/attenuator and antenna changes across audio,
+  panadapter display and all S-meter modes. Calibration stays linear,
+  S9 = -73 dBm. Display `2026.12.29-wd5y-r6`, MSI `1.12.29.6`; see
+  `RELEASE-2026.12.29-wd5y-r6.md`.
+
 ## 2026.12.29-wd5y-r5 (Signal / Max Bin RX Noise Floor S-meter floor)
 
 - Tracks the Signal / Max Bin hybrid reading's own quiet floor and measures

@@ -7552,12 +7552,12 @@ void SpectrumWidget::setRxNoiseFloorDisplay(bool on, int depthDb, int thresholdD
     m_rxNoiseFloorDisplay = on;
     m_rxNoiseFloorDepthDb = depth;
     m_rxNoiseFloorThresholdDb = threshold;
-    m_rxNoiseFloorPeakFloorSet = false;
-    m_rxNoiseFloorPeakFloorDbm = -200.0;
     m_rxNoiseFloorRawPixels.clear();
-    for (auto& state : m_hybridPeakStates) {
-        state.noiseFloorSet = false;
-        state.noiseFloorDbm = -200.0;
+    for (auto& state : m_rxNoiseFloorPeakBands) {
+        state = RxNoiseFloorBandState{};
+    }
+    for (auto& state : m_rxNoiseFloorHybridBands) {
+        state = RxNoiseFloorBandState{};
     }
     markOverlayDirty();
     update();
@@ -7591,42 +7591,70 @@ void SpectrumWidget::applyRxNoiseFloorDisplayTo(QVector<float>& pixels) const
     }
 }
 
-double SpectrumWidget::rxNoiseFloorShapedDbm(double dbm) const
+int SpectrumWidget::rxNoiseFloorBandFor(double loHz, double hiHz) const
 {
-    return rxNoiseFloorShapedDbmWithFloor(
-        dbm, m_rxNoiseFloorPeakFloorSet, m_rxNoiseFloorPeakFloorDbm, 0.0);
+    const double hz = (std::isfinite(loHz) && std::isfinite(hiHz))
+        ? 0.5 * (loHz + hiHz) : m_vfoHz;
+    return std::clamp(static_cast<int>(NereusSDR::bandFromFrequency(hz)),
+                      RxNoiseFloor::kBandMin, RxNoiseFloor::kBandMax);
 }
 
-double SpectrumWidget::rxNoiseFloorShapedDbmWithFloor(double dbm,
-                                                      bool& floorSet,
-                                                      double& floorDbm,
-                                                      double dtSec) const
+double SpectrumWidget::rxNoiseFloorShapedDbmForBand(double dbm, int band,
+                                                    bool hybrid,
+                                                    double widthHz) const
 {
     if (!m_rxNoiseFloorDisplay || m_rxNoiseFloorDepthDb <= 0
         || !std::isfinite(dbm) || dbm <= -300.0) {
         return dbm;
     }
-    // Track the source's own quiet level (peak noise, passband noise and
-    // the hybrid residue all sit at different quiet levels). Slow rise,
-    // faster fall, like the core S-meter pump.
-    if (!floorSet || !std::isfinite(floorDbm) || floorDbm <= -300.0) {
-        floorDbm = dbm;
-        floorSet = true;
-    } else if (dbm < floorDbm) {
-        if (dtSec > 0.0) {
-            const double dt = std::clamp(dtSec, 0.001, 2.0);
-            const double alpha = 1.0 - std::exp(-dt / 0.05);
-            floorDbm += alpha * (dbm - floorDbm);
-        } else {
-            floorDbm += 0.3 * (dbm - floorDbm);
+    const int b = std::clamp(band, RxNoiseFloor::kBandMin,
+                             RxNoiseFloor::kBandMax);
+    auto& bands = hybrid ? m_rxNoiseFloorHybridBands : m_rxNoiseFloorPeakBands;
+    RxNoiseFloorBandState& state = bands[static_cast<size_t>(b)];
+    const bool traceOk = m_noiseFloor.seeded()
+        && std::isfinite(m_noiseFloor.lerpAverage())
+        && m_noiseFloor.lerpAverage() > -300.0f;
+    const double traceDbm = traceOk
+        ? static_cast<double>(m_noiseFloor.lerpAverage()) : -200.0;
+    if (!state.floorSet || !std::isfinite(state.floorDbm)
+        || state.floorDbm <= -300.0) {
+        state.floorDbm = dbm;
+        state.floorSet = true;
+    } else {
+        // A filter width change changes the hybrid passband noise total by
+        // 10*log10(width ratio) for a noise-like floor.
+        if (hybrid && widthHz > 0.0 && state.bandwidthHz > 0.0) {
+            const double ratio = widthHz / state.bandwidthHz;
+            if (std::abs(ratio - 1.0) > 0.02) {
+                state.floorDbm += 10.0 * std::log10(ratio);
+            }
         }
-    } else if (dbm < floorDbm + m_rxNoiseFloorThresholdDb + 3.0) {
-        const double dt = dtSec > 0.0 ? std::clamp(dtSec, 0.001, 2.0) : 0.1;
-        floorDbm = std::min(
-            dbm, floorDbm + RxNoiseFloor::kNoiseRiseDbPerSec * dt);
+        // A band-wide noise change (band opening, time of day) moves the
+        // panadapter follower. Shift this source's quiet floor by the same
+        // amount; a station in one channel does not move that follower much.
+        if (traceOk && state.traceFloorSet) {
+            const double delta = traceDbm - state.traceFloorDbm;
+            if (delta > 0.5) {
+                state.floorDbm += delta;
+            }
+        }
+        if (dbm < state.floorDbm) {
+            state.floorDbm += 0.3 * (dbm - state.floorDbm);
+        } else if (dbm < state.floorDbm + m_rxNoiseFloorThresholdDb + 3.0) {
+            state.floorDbm = std::min(
+                dbm, state.floorDbm
+                    + RxNoiseFloor::kNoiseRiseDbPerSec * 0.1);
+        }
+    }
+    if (traceOk) {
+        state.traceFloorDbm = traceDbm;
+        state.traceFloorSet = true;
+    }
+    if (hybrid && widthHz > 0.0) {
+        state.bandwidthHz = widthHz;
     }
     return RxNoiseFloor::shapedDisplayDbm(
-        dbm, floorDbm,
+        dbm, state.floorDbm,
         m_rxNoiseFloorThresholdDb, m_rxNoiseFloorDepthDb);
 }
 
@@ -8132,7 +8160,9 @@ double SpectrumWidget::peakDbmInPassband(double loHz, double hiHz) const
     // Receive-only noise-floor display shaping applies to this measured
     // passband peak too, so the Max Bin S-meter reading follows the same
     // lowered floor and full-signal level as the trace.
-    return rxNoiseFloorShapedDbm(rawPeakDbmInPassband(loHz, hiHz));
+    return rxNoiseFloorShapedDbmForBand(rawPeakDbmInPassband(loHz, hiHz),
+                                        rxNoiseFloorBandFor(loHz, hiHz),
+                                        false, hiHz - loHz);
 }
 
 double SpectrumWidget::rawPeakDbmInPassband(double loHz, double hiHz) const
@@ -8389,8 +8419,7 @@ SpectrumWidget::HybridMeasurement SpectrumWidget::measureHybridSignal(double loH
 }
 
 void SpectrumWidget::updateHybridPeak(const HybridMeasurement& measurement,
-                                      double loHz, double hiHz, qint64 nowMs,
-                                      double rawPeakDbm) const
+                                      double loHz, double hiHz, qint64 nowMs) const
 {
     if (!measurement.valid) {
         return;
@@ -8430,16 +8459,6 @@ void SpectrumWidget::updateHybridPeak(const HybridMeasurement& measurement,
     }
     state.heldSignalDbm = held;
     state.updatedMs = nowMs;
-    // The hybrid reading has its own quiet level: passband noise sum sits
-    // above the single Max Bin peak, so shaping it against the peak floor
-    // would leave noise unattenuated. Track the final raw reading instead.
-    if (m_rxNoiseFloorDisplay && m_rxNoiseFloorDepthDb > 0) {
-        const double rawHybrid = std::max(rawPeakDbm, held);
-        if (std::isfinite(rawHybrid) && rawHybrid > -300.0) {
-            rxNoiseFloorShapedDbmWithFloor(rawHybrid, state.noiseFloorSet,
-                                           state.noiseFloorDbm, dtSec);
-        }
-    }
 }
 
 void SpectrumWidget::updateHybridPeakForOwnPassband() const
@@ -8455,34 +8474,29 @@ void SpectrumWidget::updateHybridPeakForOwnPassband() const
     const double hi = origin + static_cast<double>(m_filterHighHz);
     const HybridMeasurement measurement = measureHybridSignal(lo, hi);
     if (measurement.valid) {
-        updateHybridPeak(measurement, lo, hi, hybridClockMs(),
-                         rawPeakDbmInPassband(lo, hi));
+        updateHybridPeak(measurement, lo, hi, hybridClockMs());
     }
 }
 
 double SpectrumWidget::hybridDbmInPassband(double loHz, double hiHz) const
 {
+    const double widthHz = hiHz - loHz;
+    const int band = rxNoiseFloorBandFor(loHz, hiHz);
     const double rawPeak = rawPeakDbmInPassband(loHz, hiHz);
     const HybridMeasurement measurement = measureHybridSignal(loHz, hiHz);
     if (!measurement.valid) {
-        return rxNoiseFloorShapedDbm(rawPeak);
+        return rxNoiseFloorShapedDbmForBand(rawPeak, band, false, widthHz);
     }
-    updateHybridPeak(measurement, loHz, hiHz, hybridClockMs(), rawPeak);
+    updateHybridPeak(measurement, loHz, hiHz, hybridClockMs());
     double reading = rawPeak;
     const auto it = m_hybridPeakStates.constFind(hybridPassbandKey(loHz, hiHz));
     if (it != m_hybridPeakStates.constEnd() && std::isfinite(it->heldSignalDbm)) {
         reading = std::max(reading, it->heldSignalDbm);
     }
-    if (!m_rxNoiseFloorDisplay || m_rxNoiseFloorDepthDb <= 0
-        || !std::isfinite(reading) || reading <= -300.0) {
-        return reading;
-    }
-    if (it != m_hybridPeakStates.constEnd() && it->noiseFloorSet) {
-        return RxNoiseFloor::shapedDisplayDbm(
-            reading, it->noiseFloorDbm,
-            m_rxNoiseFloorThresholdDb, m_rxNoiseFloorDepthDb);
-    }
-    return rxNoiseFloorShapedDbm(reading);
+    // The hybrid reading has its own quiet level: passband noise sum sits
+    // above the single Max Bin peak, so shape it against its own per-band
+    // tracker (with its own passband-width scaling).
+    return rxNoiseFloorShapedDbmForBand(reading, band, true, widthHz);
 }
 
 // ---------------------------------------------------------------------------
