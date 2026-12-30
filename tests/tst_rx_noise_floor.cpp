@@ -249,6 +249,38 @@ private slots:
                  "noise rise tracked");
     }
 
+    void perBandFloorSeedsAndReadsBack()
+    {
+        RxNoiseFloor gate;
+        double floor = -999.0;
+        QVERIFY(!gate.savedBandFloorDb(3, floor));
+        gate.seedBandFloorDb(3, -58.5);
+        QVERIFY(gate.savedBandFloorDb(3, floor));
+        QCOMPARE(floor, -58.5);
+        gate.seedBandFloorDb(99, -50.0);
+        QVERIFY(!gate.savedBandFloorDb(99, floor));
+
+        RxNoiseFloorParams p;
+        p.on = true;
+        p.depthDb = 20;
+        p.thresholdDb = 6;
+        p.band = 5;
+        std::vector<float> input(static_cast<size_t>(0.4 * kRate) * 2, 0.0f);
+        for (int n = 0; n < static_cast<int>(0.4 * kRate); ++n) {
+            const float v = static_cast<float>(0.002 * std::sin(
+                2.0 * 3.14159265358979323846 * 400.0 * n / kRate));
+            input[static_cast<size_t>(n) * 2] = v;
+            input[static_cast<size_t>(n) * 2 + 1] = v;
+        }
+        for (int done = 0; done < static_cast<int>(0.4 * kRate);) {
+            const int n = std::min(256, static_cast<int>(0.4 * kRate) - done);
+            gate.process(input.data() + done * 2, n, kRate, p);
+            done += n;
+        }
+        QVERIFY(gate.savedBandFloorDb(5, floor));
+        QVERIFY(floor > -190.0 && floor < -10.0);
+    }
+
     void displayShaping()
     {
         const double floor = -120.0;

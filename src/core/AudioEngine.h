@@ -606,6 +606,9 @@ public:
     void setSliceRxNoiseFloor(int sliceId, const RxNoiseFloorParams& params) noexcept;
     double sliceRxNoiseFloorGainDb(int sliceId) const noexcept;
     RxNoiseFloorParams sliceRxNoiseFloor(int sliceId) const noexcept;
+    // Persisted per-band learned floor (dBFS) seed/readback, main thread.
+    void seedSliceRxNoiseFloorBand(int sliceId, int band, double floorDb) noexcept;
+    bool sliceRxNoiseFloorBandFloor(int sliceId, int band, double& floorDb) const noexcept;
 
     // Legacy start/stop retained for the single-entry-point symmetry the
     // rest of the codebase expects. Speakers bus is opened lazily the

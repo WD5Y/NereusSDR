@@ -7539,6 +7539,11 @@ void SpectrumWidget::updateReducedSpectrumOverlays()
     }
 }
 
+void SpectrumWidget::setRxNoiseFloorPersistenceEnabled(bool on)
+{
+    m_rxNoiseFloorPersistence = on;
+}
+
 void SpectrumWidget::setRxNoiseFloorDisplay(bool on, int depthDb, int thresholdDb)
 {
     const int depth = std::clamp(depthDb, RxNoiseFloor::kDepthMinDb,
@@ -7618,8 +7623,38 @@ double SpectrumWidget::rxNoiseFloorShapedDbmForBand(double dbm, int band,
         ? static_cast<double>(m_noiseFloor.lerpAverage()) : -200.0;
     if (!state.floorSet || !std::isfinite(state.floorDbm)
         || state.floorDbm <= -300.0) {
-        state.floorDbm = dbm;
-        state.floorSet = true;
+        bool loaded = false;
+        if (m_rxNoiseFloorPersistence) {
+            auto& settings = AppSettings::instance();
+            const QString prefix = QStringLiteral(
+                "RxNoiseFloor/Pan%1/Band%2/").arg(m_panIndex).arg(b);
+            const QString field = hybrid
+                ? QStringLiteral("HybridFloorDbm") : QStringLiteral("MaxBinFloorDbm");
+            const QString skey = prefix + field;
+            if (settings.contains(skey)) {
+                bool ok = false;
+                const double saved = settings.value(skey).toDouble(&ok);
+                if (ok && std::isfinite(saved)
+                    && saved > -300.0 && saved < 100.0) {
+                    state.floorDbm = saved;
+                    state.floorSet = true;
+                    loaded = true;
+                    if (hybrid) {
+                        bool wok = false;
+                        const double savedWidth = settings.value(
+                            prefix + QStringLiteral("HybridWidthHz")).toDouble(&wok);
+                        if (wok && std::isfinite(savedWidth) && savedWidth > 0.0) {
+                            state.bandwidthHz = savedWidth;
+                        }
+                    }
+                }
+            }
+        }
+        if (!loaded) {
+            state.floorDbm = dbm;
+            state.floorSet = true;
+        }
+        state.savedMs = QDateTime::currentMSecsSinceEpoch();
     } else {
         // A filter width change changes the hybrid passband noise total by
         // 10*log10(width ratio) for a noise-like floor.
@@ -7652,6 +7687,23 @@ double SpectrumWidget::rxNoiseFloorShapedDbmForBand(double dbm, int band,
     }
     if (hybrid && widthHz > 0.0) {
         state.bandwidthHz = widthHz;
+    }
+    if (m_rxNoiseFloorPersistence) {
+        const qint64 nowMs = QDateTime::currentMSecsSinceEpoch();
+        if (nowMs - state.savedMs >= 3000) {
+            state.savedMs = nowMs;
+            auto& settings = AppSettings::instance();
+            const QString prefix = QStringLiteral(
+                "RxNoiseFloor/Pan%1/Band%2/").arg(m_panIndex).arg(b);
+            settings.setValue(
+                prefix + (hybrid ? QStringLiteral("HybridFloorDbm")
+                                 : QStringLiteral("MaxBinFloorDbm")),
+                QString::number(state.floorDbm, 'f', 2));
+            if (hybrid && state.bandwidthHz > 0.0) {
+                settings.setValue(prefix + QStringLiteral("HybridWidthHz"),
+                                  QString::number(state.bandwidthHz, 'f', 0));
+            }
+        }
     }
     return RxNoiseFloor::shapedDisplayDbm(
         dbm, state.floorDbm,

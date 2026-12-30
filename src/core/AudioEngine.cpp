@@ -928,6 +928,25 @@ RxNoiseFloorParams AudioEngine::sliceRxNoiseFloor(int sliceId) const noexcept
         m_sliceRxNoiseFloor[static_cast<size_t>(sliceId)].load(std::memory_order_acquire));
 }
 
+void AudioEngine::seedSliceRxNoiseFloorBand(int sliceId, int band,
+                                            double floorDb) noexcept
+{
+    if (sliceId < 0 || sliceId >= kMaxSliceAudioViews) {
+        return;
+    }
+    m_rxNoiseFloors[static_cast<size_t>(sliceId)].seedBandFloorDb(band, floorDb);
+}
+
+bool AudioEngine::sliceRxNoiseFloorBandFloor(int sliceId, int band,
+                                             double& floorDb) const noexcept
+{
+    if (sliceId < 0 || sliceId >= kMaxSliceAudioViews) {
+        return false;
+    }
+    return m_rxNoiseFloors[static_cast<size_t>(sliceId)]
+        .savedBandFloorDb(band, floorDb);
+}
+
 #if defined(Q_OS_LINUX)
 void AudioEngine::rescanLinuxBackend()
 {

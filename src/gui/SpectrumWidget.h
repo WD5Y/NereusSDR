@@ -1206,6 +1206,7 @@ private:
         double traceFloorDbm{-200.0};
         bool   traceFloorSet{false};
         double bandwidthHz{0.0};
+        qint64 savedMs{0};
     };
     static constexpr int kRxNoiseFloorBandCount = 28;
     int rxNoiseFloorBandFor(double loHz, double hiHz) const;
@@ -2298,6 +2299,9 @@ public:
     // signals above floor + thresholdDb. Display only; the noise-floor
     // follower still measures the raw trace.
     void setRxNoiseFloorDisplay(bool on, int depthDb, int thresholdDb);
+    // Persist/load per-band learned S-meter floors in AppSettings. On in
+    // production; tests turn it off to avoid touching the live settings file.
+    void setRxNoiseFloorPersistenceEnabled(bool on);
     bool rxNoiseFloorDisplayForTest() const { return m_rxNoiseFloorDisplay; }
     int  rxNoiseFloorDepthDbForTest() const { return m_rxNoiseFloorDepthDb; }
     int  rxNoiseFloorThresholdDbForTest() const { return m_rxNoiseFloorThresholdDb; }
@@ -5395,6 +5399,7 @@ private:
     bool   m_rxNoiseFloorDisplay{false};
     int    m_rxNoiseFloorDepthDb{18};
     int    m_rxNoiseFloorThresholdDb{6};
+    bool   m_rxNoiseFloorPersistence{true};
     // Per-band passband-peak and hybrid S-meter quiet floors. Each band
     // keeps its own learned floor (seed), then keeps adapting live against
     // the live panadapter trace floor for band openings/time of day. Mutable

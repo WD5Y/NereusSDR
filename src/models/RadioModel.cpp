@@ -17745,6 +17745,21 @@ void RadioModel::updateRxLevelers()
             resetRxStationGate(id);     // a retune or a band change
         }
         track.frequencyHz = s->frequency();
+        if (!m_rxNoiseFloorBandsSeeded.contains(id)) {
+            auto& settings = AppSettings::instance();
+            for (int band = RxNoiseFloor::kBandMin;
+                 band <= RxNoiseFloor::kBandMax; ++band) {
+                const QString key = QStringLiteral(
+                    "RxNoiseFloor/Slice%1/Band%2/AudioFloorDbfs").arg(id).arg(band);
+                if (!settings.contains(key)) { continue; }
+                bool ok = false;
+                const double saved = settings.value(key).toDouble(&ok);
+                if (ok && std::isfinite(saved) && saved > -190.0 && saved < -10.0) {
+                    m_audioEngine->seedSliceRxNoiseFloorBand(id, band, saved);
+                }
+            }
+            m_rxNoiseFloorBandsSeeded.insert(id);
+        }
         const bool levelerOn = s->rxLevelerMode() != RxLevelerMode::Off;
         const bool noiseFloorOn = s->rxNoiseFloorEnabled()
             && s->rxNoiseFloorDepthDb() > 0;
@@ -17778,7 +17793,28 @@ void RadioModel::updateRxLevelers()
         if (live.contains(it.key())) {
             ++it;
         } else {
+            m_rxNoiseFloorBandsSeeded.remove(it.key());
             it = m_rxLevelerTracks.erase(it);
+        }
+    }
+    if (!m_rxNoiseFloorSaveClock.isValid()) {
+        m_rxNoiseFloorSaveClock.start();
+    } else if (m_rxNoiseFloorSaveClock.elapsed() >= 3000) {
+        m_rxNoiseFloorSaveClock.restart();
+        auto& settings = AppSettings::instance();
+        for (const SliceModel* s : std::as_const(m_slices)) {
+            if (s == nullptr) { continue; }
+            const int id = s->sliceIndex();
+            for (int band = RxNoiseFloor::kBandMin;
+                 band <= RxNoiseFloor::kBandMax; ++band) {
+                double floorDb = 0.0;
+                if (!m_audioEngine->sliceRxNoiseFloorBandFloor(id, band, floorDb)) {
+                    continue;
+                }
+                const QString key = QStringLiteral(
+                    "RxNoiseFloor/Slice%1/Band%2/AudioFloorDbfs").arg(id).arg(band);
+                settings.setValue(key, QString::number(floorDb, 'f', 2));
+            }
         }
     }
     publishRxLevelers();
@@ -18743,6 +18779,7 @@ int RadioModel::addSliceImpl(int requestedId, const QString& initialPanId,
     // Receive leveler: a receiver made on this id, new or reused, starts
     // with nothing the last one on it learned.
     resetRxStationGate(index);
+    m_rxNoiseFloorBandsSeeded.remove(index);
     const auto currentAdded = [&] {
         return self && added && self->sliceById(index) == added.data();
     };

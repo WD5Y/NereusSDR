@@ -107,6 +107,8 @@ mw0lge@grange-lane.co.uk
 #include "models/RadioModel.h"
 #include "models/SliceModel.h"
 
+#include <QDateTime>
+
 #include <algorithm>
 #include <cmath>
 
@@ -225,6 +227,43 @@ void eraseSliceFloors(QHash<qint64, double>& floors, int sliceId)
         } else {
             ++it;
         }
+    }
+}
+
+QString meterFloorSettingKey(int sliceId, int band, const char* field)
+{
+    return QStringLiteral("RxNoiseFloor/Slice%1/Band%2/%3")
+        .arg(sliceId).arg(band).arg(QLatin1String(field));
+}
+
+void loadMeterFloor(QHash<qint64, double>& map, qint64 key,
+                    int sliceId, int band, const char* field,
+                    double& relearnLeft)
+{
+    if (map.contains(key)) { return; }
+    auto& settings = AppSettings::instance();
+    const QString skey = meterFloorSettingKey(sliceId, band, field);
+    if (!settings.contains(skey)) { return; }
+    bool ok = false;
+    const double value = settings.value(skey).toDouble(&ok);
+    if (ok && std::isfinite(value) && value > -300.0 && value < 100.0) {
+        map.insert(key, value);
+        relearnLeft = std::max(relearnLeft, RxNoiseFloor::kBandRelearnSec);
+    }
+}
+
+void persistMeterFloors(const QHash<qint64, double>& peakFloors,
+                        const QHash<qint64, double>& averageFloors,
+                        qint64 key, int sliceId, int band)
+{
+    auto& settings = AppSettings::instance();
+    if (peakFloors.contains(key)) {
+        settings.setValue(meterFloorSettingKey(sliceId, band, "PeakFloorDbm"),
+                          QString::number(peakFloors.value(key), 'f', 2));
+    }
+    if (averageFloors.contains(key)) {
+        settings.setValue(meterFloorSettingKey(sliceId, band, "AverageFloorDbm"),
+                          QString::number(averageFloors.value(key), 'f', 2));
     }
 }
 
@@ -442,6 +481,13 @@ void SliceMeterPump::poll()
                 static_cast<double>(slice->filterHigh() - slice->filterLow()));
             const int lastBand = m_meterLastBand.value(id, -1);
             const double lastBandwidthHz = m_meterLastBandwidthHz.value(id, bandwidthHz);
+            const bool bandChanged = lastBand >= 0 && lastBand != band;
+            if (bandChanged) {
+                const qint64 oldKey = meterFloorKey(id, lastBand);
+                persistMeterFloors(m_meterPeakFloorDbm, m_meterAverageFloorDbm,
+                                   oldKey, id, lastBand);
+                m_meterLastPersistMs.remove(oldKey);
+            }
             if (lastBand != band
                 || (bandwidthHz > 0.0 && lastBandwidthHz > 0.0
                     && std::abs(bandwidthHz - lastBandwidthHz) > 1.0)) {
@@ -450,12 +496,16 @@ void SliceMeterPump::poll()
                 // no station is present.
                 m_meterRelearnLeftSec[id] = RxNoiseFloor::kBandRelearnSec;
             }
+            double& relearnLeft = m_meterRelearnLeftSec[id];
+            loadMeterFloor(m_meterPeakFloorDbm, key, id, band,
+                           "PeakFloorDbm", relearnLeft);
+            loadMeterFloor(m_meterAverageFloorDbm, key, id, band,
+                           "AverageFloorDbm", relearnLeft);
             m_meterLastBand[id] = band;
             m_meterLastBandwidthHz[id] = bandwidthHz;
             const double dt = std::clamp(m_timer.interval() / 1000.0,
                                          0.01, 2.0);
             const bool stationPresent = m_radioModel->rxStationPresent(id);
-            double& relearnLeft = m_meterRelearnLeftSec[id];
             const bool relearn = relearnLeft > 0.0 && !stationPresent;
             const double riseRate = relearn
                 ? RxNoiseFloor::kBandRelearnRiseDbPerSec
@@ -482,6 +532,18 @@ void SliceMeterPump::poll()
             averageFloorDbm = track(m_meterAverageFloorDbm, rawAverageDbm,
                                     rawAvgValid);
             relearnLeft = std::max(0.0, relearnLeft - dt);
+            const qint64 nowMs = QDateTime::currentMSecsSinceEpoch();
+            const auto persistIt = m_meterLastPersistMs.constFind(key);
+            if (persistIt == m_meterLastPersistMs.constEnd()) {
+                // First tick on this band: let the floor settle before the
+                // first persisted write, so a signal present on entry cannot
+                // be saved as the baseline.
+                m_meterLastPersistMs.insert(key, nowMs);
+            } else if (nowMs - persistIt.value() >= 3000) {
+                persistMeterFloors(m_meterPeakFloorDbm, m_meterAverageFloorDbm,
+                                   key, id, band);
+                m_meterLastPersistMs.insert(key, nowMs);
+            }
             if (rawPeakValid) {
                 signalPeakDbm = RxNoiseFloor::shapedDisplayDbm(
                     rawPeakDbm, peakFloorDbm, nfThreshold, nfDepth);
@@ -506,6 +568,14 @@ void SliceMeterPump::poll()
             m_meterLastBand.remove(id);
             m_meterLastBandwidthHz.remove(id);
             m_meterRelearnLeftSec.remove(id);
+            for (auto it = m_meterLastPersistMs.begin();
+                 it != m_meterLastPersistMs.end();) {
+                if ((it.key() >> 8) == static_cast<qint64>(id)) {
+                    it = m_meterLastPersistMs.erase(it);
+                } else {
+                    ++it;
+                }
+            }
         }
 
         slice->setSignalStrengthDbm(dbm);

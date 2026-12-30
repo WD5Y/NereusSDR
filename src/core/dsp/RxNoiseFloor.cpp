@@ -91,20 +91,50 @@ void RxNoiseFloor::clearAudioState()
     m_publishedGain.store(0.0f, std::memory_order_relaxed);
 }
 
+bool RxNoiseFloor::savedBandFloorDb(int band, double& floorDb) const noexcept
+{
+    if (band < kBandMin || band > kBandMax) {
+        return false;
+    }
+    const size_t i = static_cast<size_t>(band - kBandMin);
+    if (!m_bandFloorSet[i].load(std::memory_order_acquire)) {
+        return false;
+    }
+    const double value = m_bandFloorDb[i].load(std::memory_order_acquire);
+    if (!std::isfinite(value) || value <= -190.0) {
+        return false;
+    }
+    floorDb = value;
+    return true;
+}
+
+void RxNoiseFloor::seedBandFloorDb(int band, double floorDb) noexcept
+{
+    if (band < kBandMin || band > kBandMax
+        || !std::isfinite(floorDb) || floorDb <= -190.0 || floorDb >= -10.0) {
+        return;
+    }
+    const size_t i = static_cast<size_t>(band - kBandMin);
+    m_bandFloorDb[i].store(floorDb, std::memory_order_release);
+    m_bandFloorSet[i].store(true, std::memory_order_release);
+}
+
 void RxNoiseFloor::rememberBandFloor()
 {
     if (m_band >= kBandMin && m_band <= kBandMax
         && std::isfinite(m_floorDb) && m_floorDb > -190.0) {
-        m_bandFloorDb[static_cast<size_t>(m_band)] = m_floorDb;
-        m_bandFloorSet[static_cast<size_t>(m_band)] = true;
+        const size_t i = static_cast<size_t>(m_band - kBandMin);
+        m_bandFloorDb[i].store(m_floorDb, std::memory_order_release);
+        m_bandFloorSet[i].store(true, std::memory_order_release);
     }
 }
 
 void RxNoiseFloor::restoreBandFloor(int band)
 {
     m_band = std::clamp(band, kBandMin, kBandMax);
-    if (m_bandFloorSet[static_cast<size_t>(m_band)]) {
-        m_floorDb = m_bandFloorDb[static_cast<size_t>(m_band)];
+    double saved = 0.0;
+    if (savedBandFloorDb(m_band, saved)) {
+        m_floorDb = saved;
         m_warmupLeft = 0.0;
         m_relearnLeft = kBandRelearnSec;
     }

@@ -8668,6 +8668,10 @@ private:
     // from the tracks, which go with their slice: a reused id still moves on.
     QHash<int, int> m_rxLevelerResetCounts;
     QElapsedTimer m_rxLevelerClock;
+    // Receive Noise Floor per-band audio floors persisted as additive
+    // RxNoiseFloor/Slice<N>/Band<B>/AudioFloorDbfs settings keys.
+    QSet<int> m_rxNoiseFloorBandsSeeded;
+    QElapsedTimer m_rxNoiseFloorSaveClock;
     // RADE gaps (2026-09-30): the slices in RADE mode (bit n for id n), and
     // their hand-off to the DSP worker (RxDspWorker::setRadeModeSlices).
     // Main thread; called from publishSliceAudioView, on each slice's mode

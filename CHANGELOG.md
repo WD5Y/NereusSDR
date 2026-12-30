@@ -1,5 +1,14 @@
 # Changelog
 
+## [2026.12.29-wd5y-r7] - 2026-12-29
+
+### WD5Y overlay
+
+- **Persisted per-band RX Noise Floor baselines.** Save learned per-band
+  audio and S-meter/panadapter floor baselines as additive `RxNoiseFloor/`
+  settings keys and reload them at startup, while keeping live adaptive
+  re-learning. Schema remains v11. See `RELEASE-2026.12.29-wd5y-r7.md`.
+
 ## [2026.12.29-wd5y-r6] - 2026-12-29
 
 ### WD5Y overlay

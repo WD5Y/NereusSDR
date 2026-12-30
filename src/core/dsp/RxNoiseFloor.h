@@ -104,6 +104,12 @@ public:
         return static_cast<double>(m_publishedGain.load(std::memory_order_relaxed));
     }
 
+    // Main-thread access to the per-band learned floors (atomics): seed one
+    // from persisted settings before the receiver starts, and read back the
+    // current learned floor for persistence.
+    bool savedBandFloorDb(int band, double& floorDb) const noexcept;
+    void seedBandFloorDb(int band, double floorDb) noexcept;
+
 private:
     static constexpr int kRingFrames = 2048;
     static constexpr int kChunkFrames = 256;
@@ -112,8 +118,8 @@ private:
     void rememberBandFloor();
     void restoreBandFloor(int band);
 
-    std::array<double, kBandCount> m_bandFloorDb{};
-    std::array<bool, kBandCount> m_bandFloorSet{};
+    std::array<std::atomic<double>, kBandCount> m_bandFloorDb{};
+    std::array<std::atomic<bool>, kBandCount> m_bandFloorSet{};
     int    m_band{0};
     double m_relearnLeft{0.0};
 

@@ -204,6 +204,7 @@ public:
     Fixture()
         : wi(makeWindowInfo())
     {
+        w.setRxNoiseFloorPersistenceEnabled(false);
         w.setFrequencyRange(centreHz, kPanSpanHz);
         w.setDdcCenterFrequency(centreHz);
         w.setSampleRate(kSampleRateHz);

@@ -237,6 +237,7 @@ private:
     QHash<int, int> m_meterLastBand;
     QHash<int, double> m_meterLastBandwidthHz;
     QHash<int, double> m_meterRelearnLeftSec;
+    QHash<qint64, qint64> m_meterLastPersistMs;
 };
 
 } // namespace NereusSDR

@@ -20,6 +20,14 @@ The Thetis work is older still, starting 2023-01-14.
 
 ---
 
+## 2026.12.29-wd5y-r7 (persisted per-band RX Noise Floor baselines)
+
+- Saves learned per-band audio, S-meter and panadapter floor baselines under
+  additive `RxNoiseFloor/` settings keys and reloads them at startup, with
+  live adaptive re-learning still active. Calibration stays S9 = -73 dBm.
+  Display `2026.12.29-wd5y-r7`, MSI `1.12.29.7`; see
+  `RELEASE-2026.12.29-wd5y-r7.md`.
+
 ## 2026.12.29-wd5y-r6 (per-band adaptive RX Noise Floor)
 
 - Keeps per-receiver/per-band learned noise floors as a starting baseline
