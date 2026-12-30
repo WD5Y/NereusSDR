@@ -1492,12 +1492,16 @@ double pureSignalDefaultPeakFor(const BoardCapabilities& caps,
 
 int pureSignalFeedbackTargetOffsetForModel(HPSDRModel model) noexcept
 {
-    // From Thetis PSForm.cs:1138-1146 [v2.10.3.13]:
-    //   private int FBTargetDefaultOffset
-    //     get { return (HardwareSpecific.Model == HPSDRModel.ANVELINAPRO3) ? 10 : 0; }
-    // Thetis applies the offset by scaling the feedback target:
-    //   152 * 10^(-dB/20)   (PSForm.cs:1124-1135 [v2.10.3.13])
-    return model == HPSDRModel::ANVELINAPRO3 ? 10 : 0;
+    // Stock Thetis Auto-Attenuate uses the fixed feedback target 152.293 and
+    // the fixed 181 / 128 recalibration thresholds (PSForm.cs timer2code and
+    // NeedToRecalibrate), including on Anvelina Pro 3.  The earlier WD5Y port
+    // of Yurij (EU2AV)'s Anvelina Pro 3 experiment used a 10 dB model default;
+    // that scaled the window to ~40.5..57.2, where feedback 41 at 31 dB TX ATT
+    // looked in-range and stopped Auto-Attenuate, while Thetis computes
+    // 20*log10(41/152.293) = -11 dB and steps to 20 dB.  Keep 0 for every model;
+    // the EU2AV offset remains an opt-in per-radio override in PureSignalSettings.
+    (void)model;
+    return 0;
 }
 
 int userDdcCountFor(const BoardCapabilities& caps, ProtocolVersion protocol) noexcept {

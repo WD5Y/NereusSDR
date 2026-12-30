@@ -41,8 +41,9 @@ struct PureSignalSettingsValues {
     bool dcbEnabled{false};
     double dcbCap{0.25};
     // Auto-Attenuate feedback target offset: extra attenuation in dB relative
-    // to stock target 152.293.  Per-radio override; otherwise the board
-    // default applies (10 dB on Anvelina Pro 3, 0 elsewhere).
+    // to stock target 152.293.  Per-radio opt-in override preserving the
+    // Yurij (EU2AV) Anvelina Pro 3 experiment; otherwise the stock 0 dB
+    // default applies on every model, matching Thetis.
     bool feedbackTargetOffsetOverrideEnabled{false};
     int feedbackTargetOffsetDb{0};
     // WD5Y overlay: manual/auto IMD3 tuning. Off = Manual, the operator owns

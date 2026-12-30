@@ -20,6 +20,22 @@ The Thetis work is older still, starting 2023-01-14.
 
 ---
 
+## 2026.12.29-wd5y-r8 (PureSignal Auto-Attenuate stock feedback target)
+
+- Restores stock Thetis Auto-Attenuate behavior on Anvelina Pro 3: the
+  model default feedback-target offset is now 0 dB for every model (target
+  152.293, green 129-181), instead of the EU2AV Anvelina default 10 dB that
+  made feedback 41 at 31 dB ATT look in-range and stop Auto-Attenuate.
+- Keeps the per-radio **Override feedback target** checkbox and 0-20 dB
+  offset as an opt-in fine-tune for high-gain setups; unchecked/0 dB is
+  stock Thetis behavior. Attribution to Yurij (EU2AV) and contributors for
+  the Anvelina feedback-target experiments, Richard Samphire (MW0LGE) and
+  Thetis contributors for the stock Auto-Attenuate logic, Warren Pratt
+  (NR0V)/WDSP, and J.J. Boyd (KG4VCF)/Nereus contributors is preserved.
+- Display `2026.12.29-wd5y-r8`, MSI `1.12.29.8`; see
+  `RELEASE-2026.12.29-wd5y-r8.md`. Schema remains v11; all settings,
+  earlier tags and artifacts are preserved.
+
 ## 2026.12.29-wd5y-r7 (persisted per-band RX Noise Floor baselines)
 
 - Saves learned per-band audio, S-meter and panadapter floor baselines under
@@ -204,10 +220,12 @@ The Thetis work is older still, starting 2023-01-14.
   2.2.0 `calcc.c` setters expose STBL, EMA alpha, Pin/Pin alpha, TINT mapped
   to NURBS fit resolution, Outlier enable/sigma, EQ density, DCB
   enable/cap and a reset to stock defaults in the PureSignal window. Every
-  default reproduces stock WDSP 2.2.0. A per-radio feedback-target offset
-  scales the Auto-Attenuate target (`152.293 x 10^(-dB/20)`), indicator zones
-  and single-cal range; Anvelina Pro 3 defaults to 10 dB extra attenuation
-  and other models to 0 dB. This is a WD5Y integration, not a claim over
+  default reproduces stock WDSP 2.2.0. An opt-in per-radio feedback-target
+  offset scales the Auto-Attenuate target (`152.293 x 10^(-dB/20)`), indicator
+  zones and single-cal range (0 dB for every model, matching stock Thetis;
+  Anvelina Pro 3 defaulted to 10 dB extra attenuation from 2026.12.24 until
+  corrected in r8 while keeping the 0-20 dB override). This is a WD5Y
+  integration, not a claim over
   upstream work: PureSignal 3.0 is by Warren Pratt (NR0V) and WDSP
   contributors; controls and model defaults follow Thetis by Richard Samphire
   (MW0LGE), Thetis contributors and Yurij (EU2AV)'s Anvelina Pro 3 work;

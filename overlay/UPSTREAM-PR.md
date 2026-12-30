@@ -101,12 +101,15 @@ once-per-reconcile guard.
 
 - **PureSignal 3.0 fine-tuning:** optional WDSP 2.2.0 `calcc.c` setters and
   PureSignal window controls (STBL, EMA alpha, Pin/Pin alpha, TINT, Outlier,
-  EQ density, DCB enable/cap, feedback target offset). Stock WDSP 2.2.0
-  defaults are preserved; Anvelina Pro 3 defaults to 10 dB extra feedback
-  attenuation; settings persist per radio and mirror in station links. This
-  is a WD5Y overlay integration crediting Warren Pratt (NR0V) and WDSP
-  contributors, Richard Samphire (MW0LGE) and Thetis contributors, Yurij
-  (EU2AV) and contributors, and J.J. Boyd (KG4VCF) and NereusSDR contributors.
+  EQ density, DCB enable/cap, and the opt-in per-radio **Override feedback
+  target** 0-20 dB offset). Stock WDSP 2.2.0 and stock Thetis Auto-Attenuate
+  defaults are preserved: 0 dB offset, target 152.293, green 129-181 on every
+  model; the 10 dB Anvelina Pro 3 default from the EU2AV experiment is kept
+  only as an opt-in override. Settings persist per radio and mirror in
+  station links. This is a WD5Y overlay integration crediting Warren Pratt
+  (NR0V) and WDSP contributors, Richard Samphire (MW0LGE) and Thetis
+  contributors, Yurij (EU2AV) and contributors, and J.J. Boyd (KG4VCF) and
+  NereusSDR contributors.
 - **Manual/auto Auto-tune IMD3 (two-tone bench):** persisted
   `imd3AutoTuneEnabled` checkbox, Manual safe default. Explicit Auto runs
   only on the local station with an active two-tone test, MOX, permitted

@@ -990,10 +990,10 @@ private slots:
         ps.applyBoardCapabilities(BoardCapsTable::forBoard(HPSDRHW::OrionMKII),
                                   ProtocolVersion::Protocol2,
                                   HPSDRModel::ANVELINAPRO3);
-        QCOMPARE(ps.feedbackTargetOffsetDb(), 10);
-        const double expectedScale = std::pow(10.0, -10.0 / 20.0);
-        QVERIFY(std::abs(ps.feedbackThresholdScale() - expectedScale) < 1e-12);
-        QVERIFY(std::abs(ps.feedbackTargetLevel() - 152.293 * expectedScale) < 1e-9);
+        // Stock Thetis target and thresholds on Anvelina Pro 3 as well.
+        QCOMPARE(ps.feedbackTargetOffsetDb(), 0);
+        QCOMPARE(ps.feedbackThresholdScale(), 1.0);
+        QCOMPARE(ps.feedbackTargetLevel(), 152.293);
 
         ps.applyBoardCapabilities(BoardCapsTable::forBoard(HPSDRHW::OrionMKII),
                                   ProtocolVersion::Protocol2,
@@ -1002,7 +1002,11 @@ private slots:
         QCOMPARE(ps.feedbackThresholdScale(), 1.0);
         QCOMPARE(ps.feedbackTargetLevel(), 152.293);
 
-        // A per-radio override wins over the board/model default.
+        // A per-radio override wins over the board/model default, including
+        // on Anvelina Pro 3.
+        ps.applyBoardCapabilities(BoardCapsTable::forBoard(HPSDRHW::OrionMKII),
+                                  ProtocolVersion::Protocol2,
+                                  HPSDRModel::ANVELINAPRO3);
         QVERIFY(ps.settings());
         ps.settings()->setFeedbackTargetOffsetOverrideEnabled(true);
         ps.settings()->setFeedbackTargetOffsetDb(6);
@@ -1022,6 +1026,11 @@ private slots:
         ps.applyBoardCapabilities(BoardCapsTable::forBoard(HPSDRHW::OrionMKII),
                                   ProtocolVersion::Protocol2,
                                   HPSDRModel::ANVELINAPRO3);
+        // The offset is opt-in per radio now; enable it explicitly to verify
+        // the optional scaling behavior.
+        QVERIFY(ps.settings());
+        ps.settings()->setFeedbackTargetOffsetOverrideEnabled(true);
+        ps.settings()->setFeedbackTargetOffsetDb(10);
         QCOMPARE(ps.feedbackTargetOffsetDb(), 10);
 
         // Target scale 10^(-0.5) = 0.3162: stock 128..181 becomes ~40.5..57.2.
@@ -1068,6 +1077,47 @@ private slots:
         ps.processNewInfo(info, std::numeric_limits<std::uint64_t>::max());
         ps.autoAttentionTick();
         QCOMPARE(stepAtt.attOnTxValue(), 11);
+    }
+
+    void autoAttentionTick_anvelinaDefaultMatchesThetis31To20()
+    {
+        // Regression: on Anvelina Pro 3 with the default (no override)
+        // feedback settings, feedback 41 at 31 dB TX ATT must match stock
+        // Thetis Auto-Attenuate: 20*log10(41/152.293) = -11.4 dB -> -11 dB,
+        // so 31 - 11 = 20 dB instead of treating 41 as in-range and stopping.
+        TxChannel tx(kTxChannelId);
+        StepAttenuatorController stepAtt;
+        MoxController mox;
+        PureSignal ps(nullptr, &tx, nullptr, &mox, &stepAtt, nullptr);
+        ps.setTimersEnabled(false);
+        ps.setEnabled(true);
+        ps.setAutoAttenuate(true);
+        ps.applyBoardCapabilities(BoardCapsTable::forBoard(HPSDRHW::OrionMKII),
+                                  ProtocolVersion::Protocol2,
+                                  HPSDRModel::ANVELINAPRO3);
+        QCOMPARE(ps.feedbackTargetOffsetDb(), 0);
+        QCOMPARE(ps.feedbackTargetLevel(), 152.293);
+
+        int info[16] = {};
+        info[4] = 41;
+        ps.processNewInfo(info);
+        QVERIFY(!ps.isFeedbackLevelOKRange());
+
+        stepAtt.setAttOnTxEnabled(true);
+        stepAtt.setAttOnTxValue(31);
+        mox.setMox(true);
+        info[5] = 1;
+        info[7] = 1;
+        info[14] = 1;
+        info[15] = 6; // LCALC: calibration attempt changed
+        ps.processNewInfo(info);
+        ps.autoAttentionTick(); // Monitor -> SetNewValues
+        QCOMPARE(ps.autoAttenuateState(), PureSignal::AutoAttenuateState::SetNewValues);
+
+        info[15] = 0; // LRESET acknowledged after the host reset request
+        ps.processNewInfo(info, std::numeric_limits<std::uint64_t>::max());
+        ps.autoAttentionTick(); // SetNewValues -> RestoreOperation, ATT 31 -> 20
+        QCOMPARE(stepAtt.attOnTxValue(), 20);
     }
 
     // ── Phase 3M-4 bench-fix Round 2: processNewInfo + psInfoChanged ───────

@@ -1,5 +1,19 @@
 # Changelog
 
+## [2026.12.29-wd5y-r8] - 2026-12-30
+
+### WD5Y overlay
+
+- **PureSignal Auto-Attenuate stock feedback target.** Restores stock Thetis
+  Auto-Attenuate on every model, including Anvelina Pro 3: default offset is
+  now 0 dB (target 152.293, green 129-181), so feedback 41 at 31 dB TX ATT
+  calculates `20*log10(41/152.293) = -11 dB` and steps to 20 dB instead of
+  stopping inside the old Anvelina-scaled 40.5-57.2 window. The Yurij
+  (EU2AV) Anvelina feedback-target offset remains available as an opt-in
+  per-radio **Override feedback target** checkbox with a 0-20 dB spinbox
+  (unchecked/0 dB = stock Thetis). No schema change; schema remains v11.
+  See `RELEASE-2026.12.29-wd5y-r8.md`.
+
 ## [2026.12.29-wd5y-r7] - 2026-12-29
 
 ### WD5Y overlay
@@ -200,10 +214,11 @@
   default equal to the stock WDSP 2.2.0 constant. The PureSignal window adds
   these controls and a per-radio feedback-target offset. Effective
   Auto-Attenuate target is `152.293 x 10^(-dB/20)`; indicator zones,
-  thresholds and single-cal range scale with it. Anvelina Pro 3 defaults to
-  10 dB extra feedback attenuation, overridable 0-20 dB per radio; all other
-  boards default to 0 dB. Values persist per radio and mirror over station
-  links. This is a **WD5Y overlay integration**, not a replacement of WDSP
+  thresholds and single-cal range scale with it. Anvelina Pro 3 defaulted to
+  10 dB extra feedback attenuation in this release (corrected to stock 0 dB
+  default in r8; the 0-20 dB per-radio override remains opt-in). Values
+  persist per radio and mirror over station links. This is a **WD5Y overlay
+  integration**, not a replacement of WDSP
   2.2.0 or a claim over upstream work: PureSignal 3.0 is by Warren Pratt
   (NR0V) and WDSP contributors; the control set and model defaults follow
   Thetis by Richard Samphire (MW0LGE), Thetis contributors and Yurij
@@ -250,9 +265,10 @@
   inside vendored WDSP 2.2.0 `calcc.c` (STBL, EMA alpha, Pin, Pin alpha, TINT
   mapped to NURBS fit resolution, Outlier enable/sigma, EQ density, DCB
   enable/cap, and a feedback-target offset with Auto-Attenuate/threshold
-  scaling). Defaults reproduce stock WDSP 2.2.0; Anvelina Pro 3 defaults to
-  its 10 dB extra-attenuation feedback target (0 dB elsewhere, user
-  overridable per radio). This is a **WD5Y overlay integration**, not a
+  scaling). Defaults reproduce stock WDSP 2.2.0; the Anvelina Pro 3 10 dB
+  extra-attenuation feedback target from this release became an opt-in
+  per-radio override in r8 (stock 0 dB default on every model). This is a
+  **WD5Y overlay integration**, not a
   replacement of WDSP 2.2.0 or a claim over upstream work: PureSignal 3.0 is
   by Warren Pratt (NR0V) and WDSP contributors; the control set and model
   defaults follow Thetis by Richard Samphire (MW0LGE), Thetis contributors and

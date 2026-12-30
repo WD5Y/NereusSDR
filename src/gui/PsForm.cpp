@@ -638,7 +638,7 @@ void PsForm::buildUi()
         m_btnResetTuning->setObjectName(QStringLiteral("btnPSResetTuning"));
         m_btnResetTuning->setToolTip(tr(
             "Restore the stock WDSP 2.2.0 PureSignal tuning values and the "
-            "board-default feedback target offset."));
+            "stock 0 dB feedback target offset."));
         tuningHeader->addWidget(m_btnResetTuning);
         calibrationLayout->addLayout(tuningHeader);
 
@@ -756,8 +756,8 @@ void PsForm::buildUi()
         m_chkFBTargetOverride->setObjectName(QStringLiteral("chkPSFBTargetOffsetOverride"));
         m_chkFBTargetOverride->setChecked(false);
         m_chkFBTargetOverride->setToolTip(tr(
-            "Use a per-radio feedback target offset instead of the board "
-            "default (0 dB stock; 10 dB on Anvelina Pro 3)."));
+            "Use a per-radio feedback target offset instead of the stock "
+            "0 dB default."));
         tuning->addWidget(m_chkFBTargetOverride, 6, 0);
 
         auto* lblFbOffset = new QLabel(tr("FB target offset (extra ATT dB)"), this);
@@ -768,10 +768,11 @@ void PsForm::buildUi()
         m_spinFBTargetOffset->setValue(0);
         m_spinFBTargetOffset->setSuffix(tr(" dB"));
         m_spinFBTargetOffset->setToolTip(tr(
-            "Extra attenuation in dB relative to the stock Auto-Attenuate "
-            "target (152.293): effective target = 152.293 x 10^(-dB/20). "
-            "Anvelina Pro 3 default is 10 dB; the indicator zones and "
-            "Auto-Attenuate thresholds follow it."));
+            "Optional extra attenuation in dB relative to the stock "
+            "Auto-Attenuate target (152.293): effective target = "
+            "152.293 x 10^(-dB/20). Default is 0 dB, matching Thetis; when "
+            "enabled the indicator zones and Auto-Attenuate thresholds "
+            "follow it."));
         tuning->addWidget(m_spinFBTargetOffset, 7, 1);
         tuning->setColumnStretch(2, 1);
 
@@ -1904,7 +1905,7 @@ void PsForm::onFBTargetOverrideToggled(bool on)
     auto values = m_settings->values();
     if (on) {
         // Seed the override with the offset the operator currently sees
-        // (board default when not overridden, e.g. 10 dB on Anvelina Pro 3).
+        // (stock 0 dB unless a per-radio override is already active).
         const int current = m_spinFBTargetOffset
             ? m_spinFBTargetOffset->value()
             : (m_pureSignal ? m_pureSignal->feedbackTargetOffsetDb() : 0);
@@ -1944,8 +1945,9 @@ void PsForm::showAutoTuneTestSteps()
         "the 80 m TX attenuation reloads, then keep PS-A ON.\n"
         "3. Turn on Two-tone and key MOX for 10-20 seconds.\n"
         "4. Confirm the CO badge stays yellow or green, Successful "
-        "calibrations advances, raw feedback settles near 45, and IMD3 is "
-        "about -58 to -60 dBc.\n\n"
+        "calibrations advances, raw feedback settles in the green range "
+        "(about 128-152) with TX ATT around 20-21 dB, and IMD3 is about "
+        "-58 to -60 dBc.\n\n"
         "AUTO-TUNE IMD3\n"
         "1. From that working manual baseline, unkey and tick Auto-tune IMD3 "
         "(two-tone bench).\n"

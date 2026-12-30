@@ -1,18 +1,21 @@
-# WD5Y Nereus overlay - 2026.12.29-wd5y-r7
+# WD5Y Nereus overlay - 2026.12.29-wd5y-r8
 
 This folder is the complete **WD5Y Nereus overlay**: the WD5Y delta organised
 as an ordered patch series against a clean upstream NereusSDR checkout. It is
-the WD5Y 2026.12.29-wd5y-r7 tree (receive-only RX Noise Floor mode with
-persisted per-band adaptive floors and Signal / Max Bin alignment on top of
-the 2026.12.29-wd5y hybrid): the immutable 2026.12.26-wd5y base (stable
+the WD5Y 2026.12.29-wd5y-r8 tree (stock-Thetis PureSignal Auto-Attenuate
+feedback target on every model with the Anvelina offset kept as an opt-in
+override, receive-only RX Noise Floor mode with persisted per-band adaptive
+floors and Signal / Max Bin alignment on top of the 2026.12.29-wd5y hybrid):
+the immutable 2026.12.26-wd5y base (stable
 2026.12.24-wd5y codebase with official WDSP 2.2.0, PureSignal 3.0
 fine-tuning, manual/auto Auto-tune IMD3 and the 2026-12-26 PureSignal
 updates), the verified Thetis v2.10.4 dev19/dev20 updates and dev21/dev22
 hybrid review (Richard Samphire MW0LGE / Thetis contributors), and the
 reviewed upstream main/branch updates (J.J. Boyd KG4VCF / Nereus contributors
 and named upstream authors). The old WD5Y PA Gain page and all installed
-settings remain unchanged. See `RELEASE-2026.12.29-wd5y.md`; earlier notes
-remain `RELEASE-2026.12.27-wd5y-r3.md`, `RELEASE-2026.12.27-wd5y-r2.md`,
+settings remain unchanged. See `RELEASE-2026.12.29-wd5y-r8.md`,
+`RELEASE-2026.12.29-wd5y-r7.md` and `RELEASE-2026.12.29-wd5y.md`; earlier
+notes remain `RELEASE-2026.12.27-wd5y-r3.md`, `RELEASE-2026.12.27-wd5y-r2.md`,
 `RELEASE-2026.12.27-wd5y.md`, and 2026.12.26 remains preserved at
 `wd5y-2026.12.26` and in `RELEASE-2026.12.26-wd5y.md`.
 Split into feature groups so it can be replayed onto a future upstream pull.
@@ -38,12 +41,12 @@ See `GROUPS.md`, `INVENTORY.md` and `UPSTREAM-PR.md`.
 | Upstream merged in 2026.12.19 (upstream 2026.12.2) | `main` `49005f8ae` (RADE Auto/FreeDV RADE 2.5 refresh, Roundtable chat read/clear, dock Fit to dock/tabbed applets, Blank Canvas placement fixes, Andromeda/TCI fixes) |
 | WD5Y source | `wd5y/2026.12.14` (`2d3556d01`) + 2026.12.17 merges + 2026.12.19 upstream merge + 2026-12-18 PA reading smoothing + 2026-12-19 text/box items |
 | Re-versioned tree | `wd5y/2026.12.20` (`2026.12.20-wd5y`) |
-| Current tree (2026.12.29-wd5y-r7) | `wd5y/2026.12.29` (`2026.12.29-wd5y-r7`): 2026.12.29 hybrid plus receive-only RX Noise Floor mode with persisted per-band adaptive floors and Signal / Max Bin alignment on the immutable 2026.12.26-wd5y base; keeps old WD5Y PA Gain page and all earlier tags/releases intact |
+| Current tree (2026.12.29-wd5y-r8) | `wd5y/2026.12.29` (`2026.12.29-wd5y-r8`): 2026.12.29 hybrid plus receive-only RX Noise Floor mode with persisted per-band adaptive floors and Signal / Max Bin alignment, and stock-Thetis PureSignal Auto-Attenuate feedback target on every model (Anvelina offset opt-in via **Override feedback target**), on the immutable 2026.12.26-wd5y base; keeps old WD5Y PA Gain page and all earlier tags/releases intact |
 | Published base (2026.12.26) | `wd5y/2026.12.26` (`2026.12.26-wd5y`): maintenance update on the stable 2026.12.24-wd5y baseline (PureSignal Auto-tune fresh-calibration/recovery fix, yellow adjusted-item highlight, Save tuning action); keeps old WD5Y PA Gain page, `wd5y-2026.12.25`, `wd5y-2026.12.24`, `wd5y-2026.12.21`, `wd5y-2026.12.20` and earlier tags/releases intact |
 | Published tree (2026.12.24) | `wd5y/2026.12.24` (`2026.12.24-wd5y`): PureSignal 3.0 fine-tuning and manual/auto Auto-tune IMD3 on top of 2026.12.21; published tag/branch/release kept intact |
 | WDSP upgraded in 2026.12.20 | Official WDSP 2.2.0 (release 2026-12-15, version 220) with the retained Nereus/WD5Y extensions; 2026.12.21 integrates the remaining PR #916 WDSP 2.2.0 product features and verification |
 | Post-2026.12.20 WD5Y overlay addition | **Signal / Max Bin** fifth S-meter mode (linear, peak-responding in-filter channel-power + Max Bin hybrid, true -73 dBm S9 reference, S9 = -73 dBm), carried by overlay groups `0001`, `0008`, `0009`, `0010`, `0012`, `0015` |
-| Post-2026.12.21 WD5Y overlay addition | **PureSignal 3.0 fine-tuning (WDSP 2.2.0 optional calcc controls)** plus the Anvelina Pro 3 feedback-target offset, carried by overlay groups `0007`, `0009`, `0012`, `0013`, `0014`, `0015` |
+| Post-2026.12.21 WD5Y overlay addition | **PureSignal 3.0 fine-tuning (WDSP 2.2.0 optional calcc controls)** plus the opt-in 0-20 dB feedback-target offset (**Override feedback target**; stock 0 dB default on every model since r8, preserving Yurij/EU2AV's Anvelina Pro 3 experiments as the optional shifted-target mode), carried by overlay groups `0007`, `0009`, `0012`, `0013`, `0014`, `0015` |
 | Post-2026.12.21 WD5Y overlay addition | **Manual/auto Auto-tune IMD3 (two-tone bench)** with persisted `imd3AutoTuneEnabled`, Manual safe default, local two-tone/MOX/valid-frame gating, bounded candidate sweep, baseline restore on cancel/failure, best-candidate recalibration, carried by overlay groups `0001`, `0009`, `0012`, `0014`, `0015` |
 | Patch series | `overlay/patches/0001…0015` |
 | Verification | all patches apply to `9cf603d51`; the resulting code tree matches the WD5Y tree (the `overlay/` documentation folder is the series itself and is not part of the delta) |
@@ -99,11 +102,13 @@ Attribution and provenance:
 - The control set and naming follow **Thetis** (`ramdor/Thetis`) `PSForm` and
   its custom WDSP work by **Richard Samphire, MW0LGE**, and Thetis
   contributors (STBL/EMA alpha, Pin/Pin alpha, TINT, Outlier, EQ/PSEQ and
-  DCB). The Anvelina Pro 3 feedback-target offset and advanced-control
-  experiments follow **Yurij (EU2AV)** and contributors' custom Thetis/WDSP
-  work; model defaults (`FBTargetDefaultOffset = 10` on Anvelina Pro 3, 0
-  elsewhere; `PSDefaultPeak = 0.2899`; 192 kHz feedback) are from Thetis
-  `PSForm.cs` / `clsHardwareSpecific.cs`.
+  DCB). Stock Auto-Attenuate uses fixed target 152.293 and thresholds
+  128/181 on every model. The optional 0-20 dB feedback-target offset and
+  advanced-control experiments follow **Yurij (EU2AV)** and contributors'
+  custom Anvelina Pro 3 Thetis/WDSP work; the 10 dB Anvelina default from
+  that experiment is retained only as an opt-in override, not a model
+  default. Model defaults `PSDefaultPeak = 0.2899` and 192 kHz feedback are
+  from Thetis `PSForm.cs` / `clsHardwareSpecific.cs`.
 - The host is **NereusSDR** by **J.J. Boyd, KG4VCF**, and contributors. The
   WD5Y overlay only integrates and exposes these controls in the PureSignal
   window and persists them per radio; the original WDSP, Thetis and
@@ -112,12 +117,14 @@ Attribution and provenance:
 What the overlay adds: optional WDSP 2.2.0 `calcc.c` setters and PureSignal
 window controls for STBL, EMA alpha, Pin, Pin alpha, TINT mapped to NURBS
 fit resolution, Outlier enable/sigma, EQ density, DCB enable/cap, plus the
-Auto-Attenuate feedback-target offset (effective target
-`152.293 x 10^(-dB/20)`; indicator zones, Auto-Attenuate thresholds and
-single-cal range follow it). Defaults reproduce WDSP 2.2.0; the Anvelina Pro
-3 target default is 10 dB extra attenuation. All other WDSP 2.2.0 features
-(NNR, nulling, resamplers, CFC/ALC, routing and safety state machine) remain
-untouched.
+opt-in per-radio **Override feedback target** checkbox and 0-20 dB
+feedback-target offset (effective target `152.293 x 10^(-dB/20)`; indicator
+zones, Auto-Attenuate thresholds and single-cal range follow it when enabled).
+Defaults reproduce WDSP 2.2.0 and stock Thetis Auto-Attenuate on every
+model: unchecked / 0 dB gives target 152.293 and green range 129-181, so
+feedback 41 at 31 dB ATT steps down to 20 dB as in Thetis. All other WDSP
+2.2.0 features (NNR, nulling, resamplers, CFC/ALC, routing and safety state
+machine) remain untouched.
 
 ### WD5Y overlay addition: manual/auto Auto-tune IMD3 (2026-12-24)
 

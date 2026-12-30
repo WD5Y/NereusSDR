@@ -82,10 +82,11 @@ void TstPureSignalCaps::atlasHasNoPureSignal() {
 }
 
 void TstPureSignalCaps::feedbackTargetOffsetModelDefaults() {
-    // WD5Y overlay: Thetis PSForm.cs:1138-1146 [v2.10.3.13]:
-    // FBTargetDefaultOffset is 10 dB on Anvelina Pro 3 and 0 elsewhere.
+    // Stock Thetis Auto-Attenuate uses target 152.293 and thresholds 181/128
+    // for every model, including Anvelina Pro 3.  The WD5Y offset is opt-in
+    // per radio, so the model default is 0 dB everywhere.
     QCOMPARE(BoardCapsTable::pureSignalFeedbackTargetOffsetForModel(
-                 HPSDRModel::ANVELINAPRO3), 10);
+                 HPSDRModel::ANVELINAPRO3), 0);
     QCOMPARE(BoardCapsTable::pureSignalFeedbackTargetOffsetForModel(
                  HPSDRModel::ANAN7000D), 0);
     QCOMPARE(BoardCapsTable::pureSignalFeedbackTargetOffsetForModel(

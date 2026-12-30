@@ -272,9 +272,10 @@ Check-Contains "src/models/RadioModel.cpp" "withDiscoveredWireFacts" "Anvelina w
 
 # --- 2026.12.29 release version and packaging ------------------------------
 Check-Contains "CMakeLists.txt" "VERSION 2026.12.29" "CMake project version 2026.12.29"
-Check-Contains "CMakeLists.txt" "2026.12.29-wd5y-r7" "Display version 2026.12.29-wd5y-r7"
+Check-Contains "CMakeLists.txt" "2026.12.29-wd5y-r8" "Display version 2026.12.29-wd5y-r8"
 Check-Contains "packaging/windows/build-msi.ps1" '"2026.12.29"' "MSI release version 2026.12.29"
-Check-Contains "packaging/windows/build-msi.ps1" '"1.12.29.7"' "MSI product version 1.12.29.7"
+Check-Contains "packaging/windows/build-msi.ps1" '"1.12.29.8"' "MSI product version 1.12.29.8"
+Check-Contains "packaging/windows/build-msi.ps1" "RELEASE-2026.12.29-wd5y-r8.md" "MSI docs stage 2026.12.29-wd5y-r8 release note"
 Check-Contains "packaging/windows/build-msi.ps1" "RELEASE-2026.12.29-wd5y-r7.md" "MSI docs stage 2026.12.29-wd5y-r7 release note"
 Check-Contains "packaging/windows/build-msi.ps1" "RELEASE-2026.12.29-wd5y-r6.md" "MSI docs stage 2026.12.29-wd5y-r6 release note"
 Check-Contains "packaging/windows/build-msi.ps1" "RELEASE-2026.12.29-wd5y-r5.md" "MSI docs stage 2026.12.29-wd5y-r5 release note"
@@ -320,6 +321,11 @@ Check-Contains "RELEASE-2026.12.29-wd5y-r6.md" "schema remains" "2026.12.29-wd5y
 Check-Contains "RELEASE-2026.12.29-wd5y-r7.md" "1.12.29.7" "2026.12.29-wd5y-r7 release note MSI version"
 Check-Contains "RELEASE-2026.12.29-wd5y-r7.md" "persisted" "2026.12.29-wd5y-r7 release note persisted baselines"
 Check-Contains "RELEASE-2026.12.29-wd5y-r7.md" "schema remains" "2026.12.29-wd5y-r7 release note schema"
+Check-Contains "RELEASE-2026.12.29-wd5y-r8.md" "1.12.29.8" "2026.12.29-wd5y-r8 release note MSI version"
+Check-Contains "RELEASE-2026.12.29-wd5y-r8.md" "Auto-Attenuate" "2026.12.29-wd5y-r8 release note Auto-Attenuate"
+Check-Contains "RELEASE-2026.12.29-wd5y-r8.md" "Yurij (EU2AV)" "2026.12.29-wd5y-r8 release note preserves EU2AV credit"
+Check-Contains "RELEASE-2026.12.29-wd5y-r8.md" "schema remains" "2026.12.29-wd5y-r8 release note schema"
+Check-Contains "tests/tst_puresignal_coordinator.cpp" "autoAttentionTick_anvelinaDefaultMatchesThetis31To20" "PS Anvelina default Auto-Attenuate regression test"
 Check-Contains "RELEASE-2026.12.27-wd5y.md" "100 ms Auto-Attenuate" "2026.12.27 release note Auto-Att settle"
 Check-Contains "RELEASE-2026.12.27-wd5y.md" "0 Hz EQ" "2026.12.27 release note EQ 0 Hz guard"
 Check-Contains "RELEASE-2026.12.26-wd5y.md" "Upstream features retained" "2026.12.26 release note preserved"
@@ -478,6 +484,8 @@ if (-not $patches) {
                           "RELEASE-2026.12.29-wd5y-r5.md",
                           "RELEASE-2026.12.29-wd5y-r6.md",
                           "RELEASE-2026.12.29-wd5y-r7.md",
+                          "RELEASE-2026.12.29-wd5y-r8.md",
+                          "autoAttentionTick_anvelinaDefaultMatchesThetis31To20",
                           "RELEASE-2026.12.26-wd5y.md",
                           "RELEASE-2026.12.24-wd5y.md", "WDSP 2.2.0",
                           "Signal / Max Bin", "hybridDbmInPassband",
@@ -612,6 +620,8 @@ if (-not $patches) {
     Check-Contains "overlay\patches\0012-tests.patch" "tst_spot_log_profile" "Per-profile spot log test in group 0012"
     Check-Contains "overlay\patches\0008-chrome-and-status.patch" "closingCutsChildConnectionsToTheWindow" "MainWindow teardown test in group 0008"
     # --- Thetis dev21/dev22 hybrid and 2026-12-29 upstream update ------------
+    Check-Contains "overlay\patches\0001-version-and-packaging.patch" "2026.12.29-wd5y-r8" "2026.12.29-wd5y-r8 display version in group 0001"
+    Check-Contains "overlay\patches\0001-version-and-packaging.patch" "1.12.29.8" "2026.12.29-wd5y-r8 MSI version in group 0001"
     Check-Contains "overlay\patches\0001-version-and-packaging.patch" "2026.12.29-wd5y-r7" "2026.12.29-wd5y-r7 display version in group 0001"
     Check-Contains "overlay\patches\0001-version-and-packaging.patch" "1.12.29.7" "2026.12.29-wd5y-r7 MSI version in group 0001"
     Check-Contains "overlay\patches\0001-version-and-packaging.patch" "2026.12.29-wd5y-r6" "2026.12.29-wd5y-r6 display version in group 0001"
@@ -668,6 +678,10 @@ if (-not $patches) {
     Check-Contains "overlay\patches\0015-misc-gui-and-root.patch" "HybridFloorDbm" "Persisted hybrid per-band floor key in group 0015"
     Check-Contains "overlay\patches\0015-misc-gui-and-root.patch" "setRxNoiseFloorPersistenceEnabled" "Persisted panadapter floor toggle in group 0015"
     Check-Contains "overlay\patches\0012-tests.patch" "perBandFloorSeedsAndReadsBack" "Per-band audio floor persistence accessor test in group 0012"
+    # --- 2026.12.29-wd5y-r8 stock Thetis Auto-Attenuate target ---------------
+    Check-Contains "overlay\patches\0009-models-and-core.patch" "Keep 0 for every model" "Stock 0 dB feedback target default in group 0009"
+    Check-Contains "overlay\patches\0012-tests.patch" "autoAttentionTick_anvelinaDefaultMatchesThetis31To20" "Anvelina 31-to-20 Auto-Attenuate regression test in group 0012"
+    Check-Contains "overlay\patches\0015-misc-gui-and-root.patch" "Default is 0 dB, matching Thetis" "Opt-in feedback offset tooltip in group 0015"
 }
 
 if ($failures.Count -eq 0) {

@@ -81,8 +81,10 @@ exactly one group; the series applies in order.
 - **PureSignal 3.0 fine-tuning and manual/auto Auto-tune IMD3 (post-2026.12.21
   WD5Y overlay additions):** optional WDSP 2.2.0 `calcc.c` setters and
   PureSignal window tuning controls (`0007`, `0009`, `0012`, `0013`, `0015`),
-  accepted-value persistence and mirroring (`0009`), Anvelina Pro 3 +10 dB
-  feedback target default, the persisted `imd3AutoTuneEnabled` checkbox with
+  accepted-value persistence and mirroring (`0009`), stock Thetis 0 dB
+  feedback target default on every model with the Yurij/EU2AV Anvelina
+  offset kept as an opt-in 0-20 dB **Override feedback target** (`0009`,
+  `0012`, `0015`), the persisted `imd3AutoTuneEnabled` checkbox with
   Manual safe default, local two-tone/MOX/valid-frame gating, bounded
   candidate sweep, restore-on-cancel/failure and best-candidate recalibration.
   Documentation, release note and version/packaging checks are in `0001`,

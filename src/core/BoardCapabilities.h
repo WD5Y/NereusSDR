@@ -529,9 +529,9 @@ struct BoardCapabilities {
 
     // WD5Y overlay: Auto-Attenuate feedback target offset default for the
     // connected model, in dB of extra attenuation vs stock target 152.293.
-    // Thetis PSForm.cs:1138-1146 [v2.10.3.13] uses 10 dB on Anvelina Pro 3
-    // and 0 elsewhere; applyBoardCapabilities(caps, protocol, model) fills
-    // this from BoardCapsTable::pureSignalFeedbackTargetOffsetForModel().
+    // Stock Thetis keeps 0 for every model; applyBoardCapabilities(caps,
+    // protocol, model) fills this from
+    // BoardCapsTable::pureSignalFeedbackTargetOffsetForModel().
     int psDefaultFeedbackTargetOffsetDb {0};
 
     bool hasDiversityReceiver;
@@ -677,11 +677,13 @@ namespace BoardCapsTable {
     double pureSignalDefaultPeakFor(const BoardCapabilities& caps,
                                    ProtocolVersion protocol) noexcept;
 
-    // WD5Y overlay: model-specific Auto-Attenuate feedback target offset
-    // (extra attenuation in dB).  From Thetis PSForm.cs:1138-1146
-    // [v2.10.3.13]: FBTargetDefaultOffset = 10 for ANVELINAPRO3, else 0.
-    // The value scales the stock target 152.293 by 10^(-dB/20); the user can
-    // override it per radio in PureSignalSettings.
+    // WD5Y overlay: Auto-Attenuate feedback target offset default (extra
+    // attenuation in dB).  Stock Thetis Auto-Attenuate (Richard Samphire
+    // MW0LGE / Thetis contributors) uses target 152.293 and 181 / 128
+    // thresholds for every model, so the model default is 0.  The 10 dB
+    // Anvelina Pro 3 experiment from Yurij (EU2AV) and contributors remains
+    // an opt-in per-radio offset in PureSignalSettings that scales the target
+    // by 10^(-dB/20) when the operator deliberately overrides it.
     int pureSignalFeedbackTargetOffsetForModel(HPSDRModel model) noexcept;
 
     // How many receive streams (independent DDCs) the board gives slices

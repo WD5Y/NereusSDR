@@ -332,9 +332,10 @@ public:
 
     // WD5Y overlay: Auto-Attenuate feedback target offset.  Extra attenuation
     // in dB relative to stock target 152.293; effective setting is the user's
-    // override when enabled, else the board/model default (10 dB on Anvelina
-    // Pro 3, 0 elsewhere).  From Thetis PSForm.cs:1124-1146 [v2.10.3.13]:
-    //   152 * 10^(-dB/20), and thresholds/zones/ddB derive from it.
+    // opt-in override when enabled, else the stock 0 dB default on every model
+    // (Thetis PSForm.cs timer2code / NeedToRecalibrate use 152.293 and fixed
+    // 181/128 thresholds).  When overridden: 152.293 * 10^(-dB/20), and
+    // thresholds/zones/ddB derive from it.
     int feedbackTargetOffsetDb() const noexcept;
     double feedbackTargetLevel() const noexcept;
     double feedbackThresholdScale() const noexcept;
@@ -488,8 +489,9 @@ public:
     // config.
     void applyBoardCapabilities(const BoardCapabilities& caps);
     void applyBoardCapabilities(const BoardCapabilities& caps, ProtocolVersion protocol);
-    // Model-aware overload used by RadioModel so Anvelina Pro 3 gets its
-    // +10 dB feedback target default while other OrionMkII-row models stay 0.
+    // Model-aware overload used by RadioModel so every model gets the stock
+    // 0 dB feedback target default (Thetis); an operator can still opt into a
+    // per-radio offset in PureSignalSettings.
     void applyBoardCapabilities(const BoardCapabilities& caps, ProtocolVersion protocol,
                                 HPSDRModel model);
 

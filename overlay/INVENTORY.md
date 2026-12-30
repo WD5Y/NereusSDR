@@ -1,8 +1,10 @@
-# WD5Y Nereus overlay - day one to 2026.12.29-wd5y-r7
+# WD5Y Nereus overlay - day one to 2026.12.29-wd5y-r8
 
 This is the human-readable inventory of every WD5Y addition carried by the
-2026.12.29-wd5y-r7 WD5Y Nereus overlay (receive-only RX Noise Floor mode with
-persisted per-band adaptive floors and Signal / Max Bin alignment on top of 2026.12.29-wd5y; the immutable 2026.12.26-wd5y base with
+2026.12.29-wd5y-r8 WD5Y Nereus overlay (stock-Thetis PureSignal
+Auto-Attenuate feedback target with the Anvelina offset opt-in, receive-only
+RX Noise Floor mode with persisted per-band adaptive floors and Signal / Max
+Bin alignment on top of 2026.12.29-wd5y; the immutable 2026.12.26-wd5y base with
 official WDSP 2.2.0, version 220, PureSignal 3.0 fine-tuning, manual/auto
 Auto-tune IMD3, verified Thetis v2.10.4 dev19/dev20 updates, the Thetis
 dev21/dev22 hybrid review, and reviewed upstream main/branch updates). It
@@ -27,6 +29,14 @@ history. This inventory is the feature map used by the overlay.
 
 ## Release timeline
 
+- **2026.12.29-wd5y-r8 - stock Thetis PureSignal Auto-Attenuate target.**
+  Restore stock target 152.293 and thresholds 128/181 as the default on every
+  model, including Anvelina Pro 3 (feedback 41 at 31 dB ATT now steps to
+  20 dB like Thetis); keep the Yurij/EU2AV Anvelina feedback-target offset
+  as an opt-in per-radio 0-20 dB **Override feedback target** control.
+  Display `2026.12.29-wd5y-r8`, MSI `1.12.29.8`; release note
+  `RELEASE-2026.12.29-wd5y-r8.md`; earlier notes/tags preserved. Overlay
+  groups `0001`-`0015`.
 - **2026.12.29-wd5y-r7 - persisted per-band RX Noise Floor baselines.**
   Save learned per-band audio and S-meter/panadapter floor baselines as
   additive `RxNoiseFloor/` settings keys and reload them at startup while
@@ -127,10 +137,11 @@ history. This inventory is the feature map used by the overlay.
   Optional WDSP 2.2.0 `calcc.c` setters expose STBL, EMA alpha, Pin/Pin
   alpha, TINT to NURBS fit resolution, Outlier, EQ density, DCB and
   reset-to-defaults, with stock 2.2.0 defaults and PureSignal window controls.
-  Adds per-radio feedback-target offset scaling Auto-Attenuate target,
-  indicator zones and single-cal range (Anvelina Pro 3 default 10 dB, 0 dB
-  elsewhere, 0-20 dB override). Persists per radio and mirrors in station
-  links. Adds persisted `imd3AutoTuneEnabled` checkbox (Manual safe default):
+  Adds opt-in per-radio feedback-target offset scaling Auto-Attenuate target,
+  indicator zones and single-cal range (0 dB default on every model, matching
+  stock Thetis; 0-20 dB override, preserving the EU2AV Anvelina experiment).
+  Persists per radio and mirrors in station links. Adds persisted
+  `imd3AutoTuneEnabled` checkbox (Manual safe default):
   Auto is local-only and requires active two-tone test, MOX, transmit
   permission, calibration processing and valid IMD3 frames; it sweeps
   bounded single-variable candidates, scores settled averaged

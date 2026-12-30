@@ -528,16 +528,16 @@ private slots:
         QCOMPARE(settings->dcbCap(), 0.25);
     }
 
-    void feedbackTargetOffsetDefaultsToAnvelinaPro3AndCanOverride()
+    void feedbackTargetOffsetDefaultsToStockAndCanOverride()
     {
         TxChannel tx(kTxChannelId);
         PureSignal ps(nullptr, &tx, nullptr, nullptr, nullptr, nullptr);
         ps.applyBoardCapabilities(BoardCapsTable::forBoard(HPSDRHW::OrionMKII),
                                   ProtocolVersion::Protocol2,
                                   HPSDRModel::ANVELINAPRO3);
-        QCOMPARE(ps.feedbackTargetOffsetDb(), 10);
-        // target 152.293 * 10^(-10/20) ~= 48.17; stock ratio at 0 dB is 1.
-        QVERIFY(std::abs(ps.feedbackTargetLevel() - 152.293 * std::pow(10.0, -0.5)) < 1e-6);
+        // Stock Thetis target: Anvelina Pro 3 no longer defaults to 10 dB.
+        QCOMPARE(ps.feedbackTargetOffsetDb(), 0);
+        QCOMPARE(ps.feedbackTargetLevel(), 152.293);
 
         PsForm form(nullptr, &ps);
         auto* override = form.findChild<QCheckBox*>(
@@ -545,13 +545,13 @@ private slots:
         auto* offset = form.findChild<QSpinBox*>(QStringLiteral("udPSFBTargetOffset"));
         QVERIFY(override && offset);
         QVERIFY(!override->isChecked());
-        QCOMPARE(offset->value(), 10);
+        QCOMPARE(offset->value(), 0);
         QVERIFY(!offset->isEnabled());
 
         override->setChecked(true);
         QVERIFY(ps.settings()->feedbackTargetOffsetOverrideEnabled());
-        QCOMPARE(ps.settings()->feedbackTargetOffsetDb(), 10);
-        QCOMPARE(offset->value(), 10);
+        QCOMPARE(ps.settings()->feedbackTargetOffsetDb(), 0);
+        QCOMPARE(offset->value(), 0);
         QVERIFY(offset->isEnabled());
 
         offset->setValue(4);
@@ -559,8 +559,8 @@ private slots:
         QCOMPARE(ps.feedbackTargetLevel(), 152.293 * std::pow(10.0, -4.0 / 20.0));
 
         override->setChecked(false);
-        QCOMPARE(ps.feedbackTargetOffsetDb(), 10);
-        QCOMPARE(offset->value(), 10);
+        QCOMPARE(ps.feedbackTargetOffsetDb(), 0);
+        QCOMPARE(offset->value(), 0);
         QVERIFY(!offset->isEnabled());
     }
 
