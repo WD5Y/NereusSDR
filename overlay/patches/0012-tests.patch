@@ -24792,7 +24792,7 @@ index 1917b116a..ff3fe864a 100644
      {
          // Source: ucInfoBar.cs:1085-1086 [v2.10.3.13] — "Showing level, "
 diff --git a/tests/tst_psform.cpp b/tests/tst_psform.cpp
-index 3e0d33121..4daa8b450 100644
+index 3e0d33121..235945c15 100644
 --- a/tests/tst_psform.cpp
 +++ b/tests/tst_psform.cpp
 @@ -39,6 +39,8 @@
@@ -24989,16 +24989,16 @@ index 3e0d33121..4daa8b450 100644
 +        QCOMPARE(settings->dcbCap(), 0.25);
 +    }
 +
-+    void feedbackTargetOffsetDefaultsToAnvelinaPro3AndCanOverride()
++    void feedbackTargetOffsetDefaultsToStockAndCanOverride()
 +    {
 +        TxChannel tx(kTxChannelId);
 +        PureSignal ps(nullptr, &tx, nullptr, nullptr, nullptr, nullptr);
 +        ps.applyBoardCapabilities(BoardCapsTable::forBoard(HPSDRHW::OrionMKII),
 +                                  ProtocolVersion::Protocol2,
 +                                  HPSDRModel::ANVELINAPRO3);
-+        QCOMPARE(ps.feedbackTargetOffsetDb(), 10);
-+        // target 152.293 * 10^(-10/20) ~= 48.17; stock ratio at 0 dB is 1.
-+        QVERIFY(std::abs(ps.feedbackTargetLevel() - 152.293 * std::pow(10.0, -0.5)) < 1e-6);
++        // Stock Thetis target: Anvelina Pro 3 no longer defaults to 10 dB.
++        QCOMPARE(ps.feedbackTargetOffsetDb(), 0);
++        QCOMPARE(ps.feedbackTargetLevel(), 152.293);
 +
 +        PsForm form(nullptr, &ps);
 +        auto* override = form.findChild<QCheckBox*>(
@@ -25006,13 +25006,13 @@ index 3e0d33121..4daa8b450 100644
 +        auto* offset = form.findChild<QSpinBox*>(QStringLiteral("udPSFBTargetOffset"));
 +        QVERIFY(override && offset);
 +        QVERIFY(!override->isChecked());
-+        QCOMPARE(offset->value(), 10);
++        QCOMPARE(offset->value(), 0);
 +        QVERIFY(!offset->isEnabled());
 +
 +        override->setChecked(true);
 +        QVERIFY(ps.settings()->feedbackTargetOffsetOverrideEnabled());
-+        QCOMPARE(ps.settings()->feedbackTargetOffsetDb(), 10);
-+        QCOMPARE(offset->value(), 10);
++        QCOMPARE(ps.settings()->feedbackTargetOffsetDb(), 0);
++        QCOMPARE(offset->value(), 0);
 +        QVERIFY(offset->isEnabled());
 +
 +        offset->setValue(4);
@@ -25020,8 +25020,8 @@ index 3e0d33121..4daa8b450 100644
 +        QCOMPARE(ps.feedbackTargetLevel(), 152.293 * std::pow(10.0, -4.0 / 20.0));
 +
 +        override->setChecked(false);
-+        QCOMPARE(ps.feedbackTargetOffsetDb(), 10);
-+        QCOMPARE(offset->value(), 10);
++        QCOMPARE(ps.feedbackTargetOffsetDb(), 0);
++        QCOMPARE(offset->value(), 0);
 +        QVERIFY(!offset->isEnabled());
 +    }
 +
@@ -25148,7 +25148,7 @@ index 3e0d33121..4daa8b450 100644
      {
          const QString directory = qEnvironmentVariable("NEREUS_DSP_UI_CAPTURE_DIR");
 diff --git a/tests/tst_puresignal_caps.cpp b/tests/tst_puresignal_caps.cpp
-index 0dd1a3370..cf352e529 100644
+index 0dd1a3370..5b5a5623e 100644
 --- a/tests/tst_puresignal_caps.cpp
 +++ b/tests/tst_puresignal_caps.cpp
 @@ -50,6 +50,7 @@ private slots:
@@ -25159,15 +25159,16 @@ index 0dd1a3370..cf352e529 100644
  };
  
  void TstPureSignalCaps::g2HasPureSignalAnd192kAnd0_6121Default() {
-@@ -80,5 +81,22 @@ void TstPureSignalCaps::atlasHasNoPureSignal() {
+@@ -80,5 +81,23 @@ void TstPureSignalCaps::atlasHasNoPureSignal() {
      QVERIFY(!caps.hasPureSignal);
  }
  
 +void TstPureSignalCaps::feedbackTargetOffsetModelDefaults() {
-+    // WD5Y overlay: Thetis PSForm.cs:1138-1146 [v2.10.3.13]:
-+    // FBTargetDefaultOffset is 10 dB on Anvelina Pro 3 and 0 elsewhere.
++    // Stock Thetis Auto-Attenuate uses target 152.293 and thresholds 181/128
++    // for every model, including Anvelina Pro 3.  The WD5Y offset is opt-in
++    // per radio, so the model default is 0 dB everywhere.
 +    QCOMPARE(BoardCapsTable::pureSignalFeedbackTargetOffsetForModel(
-+                 HPSDRModel::ANVELINAPRO3), 10);
++                 HPSDRModel::ANVELINAPRO3), 0);
 +    QCOMPARE(BoardCapsTable::pureSignalFeedbackTargetOffsetForModel(
 +                 HPSDRModel::ANAN7000D), 0);
 +    QCOMPARE(BoardCapsTable::pureSignalFeedbackTargetOffsetForModel(
@@ -25183,7 +25184,7 @@ index 0dd1a3370..cf352e529 100644
  QTEST_MAIN(TstPureSignalCaps)
  #include "tst_puresignal_caps.moc"
 diff --git a/tests/tst_puresignal_coordinator.cpp b/tests/tst_puresignal_coordinator.cpp
-index a8f0a4bea..0a5eac9d1 100644
+index a8f0a4bea..ba4162d2d 100644
 --- a/tests/tst_puresignal_coordinator.cpp
 +++ b/tests/tst_puresignal_coordinator.cpp
 @@ -52,6 +52,7 @@
@@ -25318,7 +25319,7 @@ index a8f0a4bea..0a5eac9d1 100644
          ps.autoAttentionTick(); // Restore calibration at the new attenuation.
          for (int tick = 0; tick < 20; ++tick) {
              ps.autoAttentionTick();
-@@ -951,6 +982,94 @@ private slots:
+@@ -951,6 +982,144 @@ private slots:
          QCOMPARE(ps.hwPeak(), 0.6121);
      }
  
@@ -25330,10 +25331,10 @@ index a8f0a4bea..0a5eac9d1 100644
 +        ps.applyBoardCapabilities(BoardCapsTable::forBoard(HPSDRHW::OrionMKII),
 +                                  ProtocolVersion::Protocol2,
 +                                  HPSDRModel::ANVELINAPRO3);
-+        QCOMPARE(ps.feedbackTargetOffsetDb(), 10);
-+        const double expectedScale = std::pow(10.0, -10.0 / 20.0);
-+        QVERIFY(std::abs(ps.feedbackThresholdScale() - expectedScale) < 1e-12);
-+        QVERIFY(std::abs(ps.feedbackTargetLevel() - 152.293 * expectedScale) < 1e-9);
++        // Stock Thetis target and thresholds on Anvelina Pro 3 as well.
++        QCOMPARE(ps.feedbackTargetOffsetDb(), 0);
++        QCOMPARE(ps.feedbackThresholdScale(), 1.0);
++        QCOMPARE(ps.feedbackTargetLevel(), 152.293);
 +
 +        ps.applyBoardCapabilities(BoardCapsTable::forBoard(HPSDRHW::OrionMKII),
 +                                  ProtocolVersion::Protocol2,
@@ -25342,7 +25343,11 @@ index a8f0a4bea..0a5eac9d1 100644
 +        QCOMPARE(ps.feedbackThresholdScale(), 1.0);
 +        QCOMPARE(ps.feedbackTargetLevel(), 152.293);
 +
-+        // A per-radio override wins over the board/model default.
++        // A per-radio override wins over the board/model default, including
++        // on Anvelina Pro 3.
++        ps.applyBoardCapabilities(BoardCapsTable::forBoard(HPSDRHW::OrionMKII),
++                                  ProtocolVersion::Protocol2,
++                                  HPSDRModel::ANVELINAPRO3);
 +        QVERIFY(ps.settings());
 +        ps.settings()->setFeedbackTargetOffsetOverrideEnabled(true);
 +        ps.settings()->setFeedbackTargetOffsetDb(6);
@@ -25362,6 +25367,11 @@ index a8f0a4bea..0a5eac9d1 100644
 +        ps.applyBoardCapabilities(BoardCapsTable::forBoard(HPSDRHW::OrionMKII),
 +                                  ProtocolVersion::Protocol2,
 +                                  HPSDRModel::ANVELINAPRO3);
++        // The offset is opt-in per radio now; enable it explicitly to verify
++        // the optional scaling behavior.
++        QVERIFY(ps.settings());
++        ps.settings()->setFeedbackTargetOffsetOverrideEnabled(true);
++        ps.settings()->setFeedbackTargetOffsetDb(10);
 +        QCOMPARE(ps.feedbackTargetOffsetDb(), 10);
 +
 +        // Target scale 10^(-0.5) = 0.3162: stock 128..181 becomes ~40.5..57.2.
@@ -25410,10 +25420,51 @@ index a8f0a4bea..0a5eac9d1 100644
 +        QCOMPARE(stepAtt.attOnTxValue(), 11);
 +    }
 +
++    void autoAttentionTick_anvelinaDefaultMatchesThetis31To20()
++    {
++        // Regression: on Anvelina Pro 3 with the default (no override)
++        // feedback settings, feedback 41 at 31 dB TX ATT must match stock
++        // Thetis Auto-Attenuate: 20*log10(41/152.293) = -11.4 dB -> -11 dB,
++        // so 31 - 11 = 20 dB instead of treating 41 as in-range and stopping.
++        TxChannel tx(kTxChannelId);
++        StepAttenuatorController stepAtt;
++        MoxController mox;
++        PureSignal ps(nullptr, &tx, nullptr, &mox, &stepAtt, nullptr);
++        ps.setTimersEnabled(false);
++        ps.setEnabled(true);
++        ps.setAutoAttenuate(true);
++        ps.applyBoardCapabilities(BoardCapsTable::forBoard(HPSDRHW::OrionMKII),
++                                  ProtocolVersion::Protocol2,
++                                  HPSDRModel::ANVELINAPRO3);
++        QCOMPARE(ps.feedbackTargetOffsetDb(), 0);
++        QCOMPARE(ps.feedbackTargetLevel(), 152.293);
++
++        int info[16] = {};
++        info[4] = 41;
++        ps.processNewInfo(info);
++        QVERIFY(!ps.isFeedbackLevelOKRange());
++
++        stepAtt.setAttOnTxEnabled(true);
++        stepAtt.setAttOnTxValue(31);
++        mox.setMox(true);
++        info[5] = 1;
++        info[7] = 1;
++        info[14] = 1;
++        info[15] = 6; // LCALC: calibration attempt changed
++        ps.processNewInfo(info);
++        ps.autoAttentionTick(); // Monitor -> SetNewValues
++        QCOMPARE(ps.autoAttenuateState(), PureSignal::AutoAttenuateState::SetNewValues);
++
++        info[15] = 0; // LRESET acknowledged after the host reset request
++        ps.processNewInfo(info, std::numeric_limits<std::uint64_t>::max());
++        ps.autoAttentionTick(); // SetNewValues -> RestoreOperation, ATT 31 -> 20
++        QCOMPARE(stepAtt.attOnTxValue(), 20);
++    }
++
      // ── Phase 3M-4 bench-fix Round 2: processNewInfo + psInfoChanged ───────
  
      void processNewInfo_emitsPsInfoChanged_whenAutoCalAndInfoChanged()
-@@ -1168,7 +1287,7 @@ private slots:
+@@ -1168,7 +1337,7 @@ private slots:
      // (clamped to minAtt=-28 in HL2 case via the existing minAttenuation
      // unification).  oldAtten=0 + deltaDb=-10 → newAtten=-10 (HL2 fix).
  
@@ -25422,7 +25473,7 @@ index a8f0a4bea..0a5eac9d1 100644
      {
          // HL2 board with fbLevel=0 (transient mid-dropout reading):
          // Thetis (and our port) computes
-@@ -1216,17 +1335,12 @@ private slots:
+@@ -1216,17 +1385,12 @@ private slots:
          info[15] = 6;       // state
          ps.processNewInfo(info);
  
@@ -25445,7 +25496,7 @@ index a8f0a4bea..0a5eac9d1 100644
      }
  
      void autoAttentionTick_hl2ClampsNanFallbackToTen()
-@@ -1290,7 +1404,7 @@ private slots:
+@@ -1290,7 +1454,7 @@ private slots:
          QCOMPARE(stepAtt.attOnTxValue(), 10);
      }
  
@@ -25454,7 +25505,7 @@ index a8f0a4bea..0a5eac9d1 100644
      {
          // Sanity: non-HL2 boards keep the legacy ±100 clamp + 31.1 NaN/
          // fallback.  fbLevel=0 → log10(0) = -Infinity → legacy clamp
-@@ -1328,16 +1442,12 @@ private slots:
+@@ -1328,16 +1492,12 @@ private slots:
          info[15] = 6;
          ps.processNewInfo(info);
  
@@ -25476,7 +25527,7 @@ index a8f0a4bea..0a5eac9d1 100644
      }
  
      // ── Fix D: split correctionsBeingAppliedChanged from correctingChanged ──
-@@ -1799,17 +1909,25 @@ private slots:
+@@ -1799,17 +1959,25 @@ private slots:
          int info[16] = {};
          ++counter;
          info[5] = counter;
@@ -25502,7 +25553,7 @@ index a8f0a4bea..0a5eac9d1 100644
          ps.processNewInfo(info);   // StayOn evaluates _performing_single_cal
      }
  
-@@ -1961,16 +2079,23 @@ private slots:
+@@ -1961,16 +2129,23 @@ private slots:
              //                 TurnOnSingleCalibrate
              ++counter;
              info[5] = counter;
@@ -25527,7 +25578,7 @@ index a8f0a4bea..0a5eac9d1 100644
              ps.processNewInfo(info);
  
              return completeSpy.count() >= 2;
-@@ -1986,6 +2111,547 @@ private slots:
+@@ -1986,6 +2161,547 @@ private slots:
                   "FB=182 must retry (fails IsFeedbackLevelOKRange's <=181)");
      }
  

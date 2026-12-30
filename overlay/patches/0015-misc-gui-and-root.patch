@@ -9514,7 +9514,7 @@ index 81ba0d664..8475e2c19 100644
      QString                                    m_activePanId;
  };
 diff --git a/src/gui/PsForm.cpp b/src/gui/PsForm.cpp
-index fa450509a..e5007f1a1 100644
+index fa450509a..6359e69c5 100644
 --- a/src/gui/PsForm.cpp
 +++ b/src/gui/PsForm.cpp
 @@ -12,6 +12,11 @@
@@ -9633,7 +9633,7 @@ index fa450509a..e5007f1a1 100644
      m_chkQuickAttenuate = new QCheckBox(tr("Quick Attenuate Response"), this);
      m_chkQuickAttenuate->setObjectName(QStringLiteral("chkQuickAttenuate"));
      m_chkQuickAttenuate->setToolTip(
-@@ -575,6 +613,203 @@ void PsForm::buildUi()
+@@ -575,6 +613,204 @@ void PsForm::buildUi()
      calibrationLayout->addWidget(section(tr("Calibration processing")));
      calibrationLayout->addLayout(processing);
  
@@ -9662,7 +9662,7 @@ index fa450509a..e5007f1a1 100644
 +        m_btnResetTuning->setObjectName(QStringLiteral("btnPSResetTuning"));
 +        m_btnResetTuning->setToolTip(tr(
 +            "Restore the stock WDSP 2.2.0 PureSignal tuning values and the "
-+            "board-default feedback target offset."));
++            "stock 0 dB feedback target offset."));
 +        tuningHeader->addWidget(m_btnResetTuning);
 +        calibrationLayout->addLayout(tuningHeader);
 +
@@ -9780,8 +9780,8 @@ index fa450509a..e5007f1a1 100644
 +        m_chkFBTargetOverride->setObjectName(QStringLiteral("chkPSFBTargetOffsetOverride"));
 +        m_chkFBTargetOverride->setChecked(false);
 +        m_chkFBTargetOverride->setToolTip(tr(
-+            "Use a per-radio feedback target offset instead of the board "
-+            "default (0 dB stock; 10 dB on Anvelina Pro 3)."));
++            "Use a per-radio feedback target offset instead of the stock "
++            "0 dB default."));
 +        tuning->addWidget(m_chkFBTargetOverride, 6, 0);
 +
 +        auto* lblFbOffset = new QLabel(tr("FB target offset (extra ATT dB)"), this);
@@ -9792,10 +9792,11 @@ index fa450509a..e5007f1a1 100644
 +        m_spinFBTargetOffset->setValue(0);
 +        m_spinFBTargetOffset->setSuffix(tr(" dB"));
 +        m_spinFBTargetOffset->setToolTip(tr(
-+            "Extra attenuation in dB relative to the stock Auto-Attenuate "
-+            "target (152.293): effective target = 152.293 x 10^(-dB/20). "
-+            "Anvelina Pro 3 default is 10 dB; the indicator zones and "
-+            "Auto-Attenuate thresholds follow it."));
++            "Optional extra attenuation in dB relative to the stock "
++            "Auto-Attenuate target (152.293): effective target = "
++            "152.293 x 10^(-dB/20). Default is 0 dB, matching Thetis; when "
++            "enabled the indicator zones and Auto-Attenuate thresholds "
++            "follow it."));
 +        tuning->addWidget(m_spinFBTargetOffset, 7, 1);
 +        tuning->setColumnStretch(2, 1);
 +
@@ -9837,7 +9838,7 @@ index fa450509a..e5007f1a1 100644
      // ── Bottom row: Loopback (left) + Always On Top (right) ───────────────
      auto* bottomRow = new QHBoxLayout();
      bottomRow->setContentsMargins(0, 0, 0, 0);
-@@ -690,6 +925,46 @@ void PsForm::buildUi()
+@@ -690,6 +926,46 @@ void PsForm::buildUi()
      connect(m_spinAmpDelay,
              QOverload<int>::of(&QSpinBox::valueChanged),
              this, &PsForm::onAmpDelayChanged);
@@ -9884,7 +9885,7 @@ index fa450509a..e5007f1a1 100644
  }
  
  // ─────────────────────────────────────────────────────────────────────────
-@@ -938,6 +1213,20 @@ void PsForm::wireToPureSignal()
+@@ -938,6 +1214,20 @@ void PsForm::wireToPureSignal()
          connect(m_settings, &PureSignalSettings::requestedTxDelayNsChanged, this, sync);
          connect(m_settings, &PureSignalSettings::hardwarePeakOverrideEnabledChanged, this, sync);
          connect(m_settings, &PureSignalSettings::hardwarePeakOverrideChanged, this, sync);
@@ -9905,7 +9906,7 @@ index fa450509a..e5007f1a1 100644
          connect(m_settings, &PureSignalSettings::editRejected, this,
                  [this](const QString& reason) {
              syncAcceptedSettings();
-@@ -947,6 +1236,16 @@ void PsForm::wireToPureSignal()
+@@ -947,6 +1237,16 @@ void PsForm::wireToPureSignal()
              }
          });
      }
@@ -9922,7 +9923,7 @@ index fa450509a..e5007f1a1 100644
  }
  
  void PsForm::syncFromPureSignal()
-@@ -980,11 +1279,42 @@ void PsForm::syncAcceptedSettings()
+@@ -980,11 +1280,42 @@ void PsForm::syncAcceptedSettings()
      m_chkQuickAttenuate->setChecked(m_settings->quickAttenuate());
      m_spinMoxDelay->setValue(m_settings->moxDelaySeconds());
      m_spinCalDelay->setValue(m_settings->loopDelaySeconds());
@@ -9966,7 +9967,7 @@ index fa450509a..e5007f1a1 100644
  }
  
  quint32 PsForm::requestAction(Ps3Action action, const QVariantMap& arguments)
-@@ -1060,6 +1390,25 @@ void PsForm::refreshFacadeStatus()
+@@ -1060,6 +1391,25 @@ void PsForm::refreshFacadeStatus()
      if (m_lblGetPSpeak) {
          m_lblGetPSpeak->setText(QString::number(status.hardwarePeak, 'f', 4));
      }
@@ -9992,7 +9993,7 @@ index fa450509a..e5007f1a1 100644
      if (m_lblNativeStatus) {
          m_lblNativeStatus->setText(tr(
              "PS %1, MOX %2; RunCal %3; IQ correction run/busy %4/%5; "
-@@ -1102,6 +1451,10 @@ void PsForm::refreshFacadeStatus()
+@@ -1102,6 +1452,10 @@ void PsForm::refreshFacadeStatus()
      gateWithReason(m_btnApplyCurrent, canArm, armingRefusal);
      // The settings a Core offering arming takes only off the air.
      const QString settingsRefusal = m_facade ? m_facade->settingsRefusal() : QString();
@@ -10003,7 +10004,7 @@ index fa450509a..e5007f1a1 100644
      for (QWidget* control : {static_cast<QWidget*>(m_chkAutoAttenuate),
                               static_cast<QWidget*>(m_chkQuickAttenuate),
                               static_cast<QWidget*>(m_chkAutoCalEnabled),
-@@ -1111,12 +1464,31 @@ void PsForm::refreshFacadeStatus()
+@@ -1111,12 +1465,31 @@ void PsForm::refreshFacadeStatus()
                               static_cast<QWidget*>(m_btnDefaultPeaks),
                               static_cast<QWidget*>(m_spinMoxDelay),
                               static_cast<QWidget*>(m_spinCalDelay),
@@ -10038,7 +10039,7 @@ index fa450509a..e5007f1a1 100644
      if (m_btnTwoTone) {
          const QSignalBlocker blocker(m_btnTwoTone);
          m_btnTwoTone->setChecked(m_facade && m_facade->twoToneOn());
-@@ -1153,6 +1525,7 @@ void PsForm::refreshFacadeStatus()
+@@ -1153,6 +1526,7 @@ void PsForm::refreshFacadeStatus()
          }
      }
      refreshSaveRestoreButtons();
@@ -10046,7 +10047,7 @@ index fa450509a..e5007f1a1 100644
  }
  
  // ─────────────────────────────────────────────────────────────────────────
-@@ -1250,6 +1623,11 @@ void PsForm::onResetClicked()
+@@ -1250,6 +1624,11 @@ void PsForm::onResetClicked()
      }
  }
  
@@ -10058,7 +10059,7 @@ index fa450509a..e5007f1a1 100644
  void PsForm::onAmpViewClicked()
  {
      // From Thetis PSForm.cs:454-464 btnPSAmpView_Click [v2.10.3.13]:
-@@ -1264,7 +1642,8 @@ void PsForm::onAmpViewClicked()
+@@ -1264,7 +1643,8 @@ void PsForm::onAmpViewClicked()
      // the dialog alive (hide-on-close) — matches the TxEqDialog +
      // PsForm singleton pattern.
      if (!m_ampView) {
@@ -10068,7 +10069,7 @@ index fa450509a..e5007f1a1 100644
      }
      m_ampView->show();
      m_ampView->raise();
-@@ -1278,6 +1657,20 @@ void PsForm::onAmpViewClicked()
+@@ -1278,6 +1658,20 @@ void PsForm::onAmpViewClicked()
      }
  }
  
@@ -10089,7 +10090,7 @@ index fa450509a..e5007f1a1 100644
  void PsForm::onDefaultPeaksClicked()
  {
      // From Thetis PSForm.cs:547-550 SetDefaultPeaks [v2.10.3.13]:
-@@ -1432,6 +1825,256 @@ void PsForm::onAmpDelayChanged(int v)
+@@ -1432,6 +1826,257 @@ void PsForm::onAmpDelayChanged(int v)
      syncAcceptedSettings();
  }
  
@@ -10172,7 +10173,7 @@ index fa450509a..e5007f1a1 100644
 +    auto values = m_settings->values();
 +    if (on) {
 +        // Seed the override with the offset the operator currently sees
-+        // (board default when not overridden, e.g. 10 dB on Anvelina Pro 3).
++        // (stock 0 dB unless a per-radio override is already active).
 +        const int current = m_spinFBTargetOffset
 +            ? m_spinFBTargetOffset->value()
 +            : (m_pureSignal ? m_pureSignal->feedbackTargetOffsetDb() : 0);
@@ -10212,8 +10213,9 @@ index fa450509a..e5007f1a1 100644
 +        "the 80 m TX attenuation reloads, then keep PS-A ON.\n"
 +        "3. Turn on Two-tone and key MOX for 10-20 seconds.\n"
 +        "4. Confirm the CO badge stays yellow or green, Successful "
-+        "calibrations advances, raw feedback settles near 45, and IMD3 is "
-+        "about -58 to -60 dBc.\n\n"
++        "calibrations advances, raw feedback settles in the green range "
++        "(about 128-152) with TX ATT around 20-21 dB, and IMD3 is about "
++        "-58 to -60 dBc.\n\n"
 +        "AUTO-TUNE IMD3\n"
 +        "1. From that working manual baseline, unkey and tick Auto-tune IMD3 "
 +        "(two-tone bench).\n"
@@ -10346,7 +10348,7 @@ index fa450509a..e5007f1a1 100644
  // ─────────────────────────────────────────────────────────────────────────
  // PureSignal -> UI sync slots
  // ─────────────────────────────────────────────────────────────────────────
-@@ -1546,12 +2189,15 @@ void PsForm::setAdvancedMode(bool collapsed)
+@@ -1546,12 +2191,15 @@ void PsForm::setAdvancedMode(bool collapsed)
      // Adjust the dialog size so the layout reflows.  Thetis hardcodes
      // ClientSize 560x60 (collapsed) / 560x300 (expanded); we let Qt
      // recompute from the visible widgets via adjustSize() so DPI scaling
@@ -10364,7 +10366,7 @@ index fa450509a..e5007f1a1 100644
      AppSettings::instance().setValue(
          QLatin1String(kAdvancedCollapsedSettingsKey),
          m_advancedCollapsed ? QStringLiteral("True") : QStringLiteral("False"));
-@@ -1605,12 +2251,23 @@ void PsForm::resizeEvent(QResizeEvent* event)
+@@ -1605,12 +2253,23 @@ void PsForm::resizeEvent(QResizeEvent* event)
      }
  }
  
