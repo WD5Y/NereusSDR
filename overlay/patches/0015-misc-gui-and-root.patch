@@ -8683,10 +8683,45 @@ index c26b984b6..981a7700b 100644
  
  // no-port-check: NereusSDR-original IMD-overlay class implementing the
 diff --git a/src/gui/MoxDisplayController.cpp b/src/gui/MoxDisplayController.cpp
-index 898f4b826..5bacd08b8 100644
+index 898f4b826..91b16fd24 100644
 --- a/src/gui/MoxDisplayController.cpp
 +++ b/src/gui/MoxDisplayController.cpp
-@@ -363,6 +363,28 @@ void MoxDisplayController::setKeyed(bool keyed, int txSliceId)
+@@ -79,8 +79,11 @@ MoxDisplayController::MoxDisplayController(PanadapterStack* pans, RadioModel* mo
+     , m_pans(pans)
+     , m_model(model)
+ {
+-    m_showIMDMeasurements = AppSettings::instance().value(
+-        QStringLiteral("puresignal/showTwoToneMeasurements"), false).toBool();
++    // WD5Y overlay: the two-tone IMD3/IMD5 measurement chrome is a session
++    // toggle, not a startup preference.  A previous session's saved value
++    // must not leave the panadapter rail visible while the PureSignal/IMD3
++    // buttons come back unselected.  Both start off and stay in lockstep.
++    m_showIMDMeasurements = false;
+     if (pans != nullptr) {
+         connect(pans, &PanadapterStack::countChanged, this,
+                 &MoxDisplayController::applyMeasurementGates);
+@@ -131,14 +134,12 @@ void MoxDisplayController::bindMeasurementCoordinator(PureSignal* coordinator)
+         m_measurementsConnection = connect(coordinator, &PureSignal::show2ToneMeasurementsChanged,
+                                            this, &MoxDisplayController::setShowIMDMeasurements);
+     }
+-    // PsForm owns this window-local saved preference. The legacy coordinator
+-    // getter is an unpersisted mirror, so its startup false cannot reset a
+-    // saved true (and a saved false also wins). Use the snapshot only when
+-    // there is no saved preference; keep future explicit legacy signals.
+-    const QString key = QStringLiteral("puresignal/showTwoToneMeasurements");
+-    AppSettings& settings = AppSettings::instance();
+-    setShowIMDMeasurements(settings.contains(key) ? settings.value(key).toBool()
+-        : coordinator != nullptr && coordinator->show2ToneMeasurements());
++    // WD5Y overlay: seed from the coordinator's live session state only.
++    // The coordinator's show2ToneMeasurements flag starts false on every
++    // launch, so the measurement rail never appears before the operator
++    // selects IMD3, and later button changes still drive it normally.
++    setShowIMDMeasurements(coordinator != nullptr
++                           && coordinator->show2ToneMeasurements());
+ }
+ 
+ void MoxDisplayController::setShowIMDMeasurements(bool on)
+@@ -363,6 +364,28 @@ void MoxDisplayController::setKeyed(bool keyed, int txSliceId)
      emit keyedOwnerCommitted(m_panId);
  }
  
@@ -9571,7 +9606,7 @@ index 81ba0d664..8475e2c19 100644
      QString                                    m_activePanId;
  };
 diff --git a/src/gui/PsForm.cpp b/src/gui/PsForm.cpp
-index fa450509a..fc7777fc9 100644
+index fa450509a..da43a1c54 100644
 --- a/src/gui/PsForm.cpp
 +++ b/src/gui/PsForm.cpp
 @@ -12,6 +12,11 @@
@@ -10014,11 +10049,13 @@ index fa450509a..fc7777fc9 100644
          connect(m_settings, &PureSignalSettings::editRejected, this,
                  [this](const QString& reason) {
              syncAcceptedSettings();
-@@ -947,6 +1260,16 @@ void PsForm::wireToPureSignal()
+@@ -947,23 +1260,33 @@ void PsForm::wireToPureSignal()
              }
          });
      }
 +    if (m_pureSignal) {
++        connect(m_pureSignal, &PureSignal::show2ToneMeasurementsChanged,
++                this, &PsForm::setShowTwoToneMeasurements);
 +        connect(m_pureSignal, &PureSignal::imd3AutoTuneStateChanged,
 +                this, &PsForm::refreshFacadeStatus);
 +        connect(m_pureSignal, &PureSignal::feedbackError,
@@ -10031,6 +10068,29 @@ index fa450509a..fc7777fc9 100644
  }
  
  void PsForm::syncFromPureSignal()
+ {
+     syncAcceptedSettings();
+-    if (m_pureSignal && !m_radioModel) {
+-        const QSignalBlocker loopbackBlocker(m_chkLoopback);
+-        const QSignalBlocker measurementsBlocker(m_chkShow2ToneMeasurements);
+-        m_chkLoopback->setChecked(m_pureSignal->loopback());
+-        m_chkShow2ToneMeasurements->setChecked(m_pureSignal->show2ToneMeasurements());
+-    } else {
++    // WD5Y overlay: follow the coordinator's live session flag, never the
++    // previous session's saved preference.  That keeps the Bench checkbox
++    // consistent with the applet/TxApplet buttons and measurement rail.
++    {
+         const QSignalBlocker loopbackBlocker(m_chkLoopback);
+         const QSignalBlocker measurementsBlocker(m_chkShow2ToneMeasurements);
+         m_chkLoopback->setChecked(AppSettings::instance()
+             .value(QLatin1String(kLoopbackSettingsKey), false).toBool());
+-        m_chkShow2ToneMeasurements->setChecked(AppSettings::instance()
+-            .value(QLatin1String(kShowTwoToneSettingsKey), false).toBool());
++        m_chkShow2ToneMeasurements->setChecked(
++            m_pureSignal && m_pureSignal->show2ToneMeasurements());
+     }
+     refreshFacadeStatus();
+ }
 @@ -976,15 +1299,47 @@ void PsForm::syncAcceptedSettings()
      m_updatingFromModel = true;
      m_chkAutoCalEnabled->setChecked(m_settings->autoCalEnabled());
@@ -10859,7 +10919,7 @@ index 75eb357d2..9871720b6 100644
  };
  
 diff --git a/src/gui/PureSignalInstruments.h b/src/gui/PureSignalInstruments.h
-index 2f61155b5..d8cea5e5f 100644
+index 2f61155b5..d395dd611 100644
 --- a/src/gui/PureSignalInstruments.h
 +++ b/src/gui/PureSignalInstruments.h
 @@ -7,6 +7,11 @@
@@ -10975,7 +11035,23 @@ index 2f61155b5..d8cea5e5f 100644
          if (!compact) {
              root->addSpacing(12);
              root->addLayout(correctionRow);
-@@ -208,6 +215,18 @@ public:
+@@ -193,6 +200,15 @@ public:
+         m_quality->setToolTip(QStringLiteral("The existing isCorrecting getter means feedback >90. "
+             "It does not identify an engine calculation stage."));
+         root->addWidget(m_quality);
++        // WD5Y overlay: compact Auto-Attenuate / TX ATT readout.  The applet
++        // shows it only while PureSignal is engaged so an idle applet stays
++        // uncluttered.
++        m_txAtt = label("AutoAtt", 11);
++        m_txAtt->setToolTip(tr("Auto-Attenuate setting and current TX step attenuation "
++            "(ATT on TX, Setup > Transmit > Power). Auto-Attenuate steps TX ATT toward "
++            "the feedback target (%1, green range 129-181).").arg(QStringLiteral("152.293")));
++        m_txAtt->hide();
++        root->addWidget(m_txAtt);
+         m_activity = label("Activity", 12);
+         root->addWidget(m_activity);
+         m_successes = label("SuccessfulCalibrations", 12);
+@@ -208,6 +224,39 @@ public:
              .arg(objectName(), PureSignalViewStyle::background(this).name(), PureSignalViewStyle::border().name(), PureSignalViewStyle::text().name()));
          setStatus({}, false);
      }
@@ -10991,10 +11067,31 @@ index 2f61155b5..d8cea5e5f 100644
 +        m_feedback->setWordWrap(!compact);
 +        m_meter->setMinimumWidth(compact ? 165 : 0);
 +    }
++    // WD5Y overlay: one compact line for the PureSignal applet, shown only
++    // while PureSignal is engaged.  `attEnabled` is the ATT on TX checkbox;
++    // `attDb` is the current TX step attenuation value Auto-Attenuate moves.
++    void setTxAttStatus(bool visible, bool autoAttenuate, bool attEnabled, int attDb)
++    {
++        if (!m_txAtt) {
++            return;
++        }
++        if ((visible && m_txAtt->isHidden()) || (!visible && !m_txAtt->isHidden())) {
++            m_txAtt->setVisible(visible);
++        }
++        if (!visible) {
++            return;
++        }
++        const QString text = QStringLiteral("Auto-ATT: %1  \u00b7  TX ATT: %2")
++            .arg(autoAttenuate ? tr("ON") : tr("OFF"),
++                 attEnabled ? QStringLiteral("%1 dB").arg(attDb) : tr("off"));
++        if (m_txAtt->text() != text) {
++            m_txAtt->setText(text);
++        }
++    }
      void setStatus(const Ps3StatusSnapshot& status, bool available)
      {
          // From Thetis PSForm.cs:1100-1108 [v2.10.3.15] — applied and feedback predicates are distinct.
-@@ -244,9 +263,17 @@ public:
+@@ -244,9 +293,17 @@ public:
          // Engine stage is calcc state; the separate correctionBusy IQC update
          // flag remains in PsForm's raw/native diagnostics (PureSignal.cpp:1260;
          // vendored WDSP iqc.c:551-560 [@b02d5bac]).
@@ -11014,14 +11111,17 @@ index 2f61155b5..d8cea5e5f 100644
          m_successes->setText(QStringLiteral("Successful calibrations  %1").arg(available ? QString::number(status.successfulCalibrations) : QStringLiteral("–")));
          m_attempts->setText(QStringLiteral("Calibration attempts  %1").arg(available ? QString::number(status.attemptedCalibrations) : QStringLiteral("–")));
          if (m_legacyInfo13) { m_legacyInfo13->setText(QStringLiteral("Legacy info[13]  %1").arg(available ? QString::number(status.dogCount) : QStringLiteral("–"))); }
-@@ -255,6 +282,7 @@ private:
+@@ -255,8 +312,10 @@ private:
      bool m_compact{false};
      QLabel* m_correction;
      QLabel* m_classification;
 +    QBoxLayout* m_feedbackRow;
      QLabel* m_feedback;
      QLabel* m_quality;
++    QLabel* m_txAtt{nullptr};
      QLabel* m_activity;
+     QLabel* m_successes;
+     QLabel* m_attempts;
 diff --git a/src/gui/RadeAnalogMonitor.h b/src/gui/RadeAnalogMonitor.h
 new file mode 100644
 index 000000000..d0fff188c
@@ -17074,7 +17174,7 @@ index 93aa95b5f..d2345b08f 100644
      // A remote window: whether the Core sends the readings now; disables
      // the applet with the reason otherwise.
 diff --git a/src/gui/applets/PureSignalApplet.cpp b/src/gui/applets/PureSignalApplet.cpp
-index d614e53cd..f11a16466 100644
+index d614e53cd..b0dbe137d 100644
 --- a/src/gui/applets/PureSignalApplet.cpp
 +++ b/src/gui/applets/PureSignalApplet.cpp
 @@ -7,6 +7,7 @@
@@ -17085,15 +17185,29 @@ index d614e53cd..f11a16466 100644
  //   2026-10-13 — Compact sourced feedback/correction instruments, preserving
  //                 facade actions; J.J. Boyd (KG4VCF), assisted by OpenAI Codex.
  //   2026-10-04 - Include the coordinator type for Qt 6.4 typed connections;
-@@ -85,6 +86,7 @@ mw0lge@grange-lane.co.uk
+@@ -85,6 +86,8 @@ mw0lge@grange-lane.co.uk
  #include "PureSignalApplet.h"
  
  #include "core/PureSignal.h"
 +#include "core/AppSettings.h"
++#include "core/StepAttenuatorFacade.h"
  #include "core/session/PureSignalSessionFacade.h"
  #include "gui/DspAssetDialog.h"
  #include "gui/PureSignalInstruments.h"
-@@ -149,12 +151,20 @@ PureSignalApplet::PureSignalApplet(RadioModel* model, QWidget* parent)
+@@ -141,6 +144,12 @@ PureSignalApplet::PureSignalApplet(RadioModel* model, QWidget* parent)
+     if (m_model) {
+         m_facade = m_model->pureSignalFacade();
+         wireFacade();
++        if (StepAttenuatorFacade* stepAtt = m_model->stepAttFacade()) {
++            connect(stepAtt, &StepAttenuatorFacade::attOnTxValueChanged,
++                    this, &PureSignalApplet::refreshFromFacade);
++            connect(stepAtt, &StepAttenuatorFacade::attOnTxEnabledChanged,
++                    this, &PureSignalApplet::refreshFromFacade);
++        }
+         connect(m_model, &RadioModel::pureSignalCoordinatorReady, this,
+                 &PureSignalApplet::setPureSignal);
+     }
+@@ -149,12 +158,24 @@ PureSignalApplet::PureSignalApplet(RadioModel* model, QWidget* parent)
  
  void PureSignalApplet::setPureSignal(PureSignal* coordinator)
  {
@@ -17101,6 +17215,10 @@ index d614e53cd..f11a16466 100644
      if (m_facade) {
          m_facade->setCoordinator(coordinator);
      }
++    if (coordinator) {
++        connect(coordinator, &PureSignal::show2ToneMeasurementsChanged,
++                this, &PureSignalApplet::refreshFromFacade, Qt::UniqueConnection);
++    }
      refreshFromFacade();
  }
  
@@ -17114,7 +17232,7 @@ index d614e53cd..f11a16466 100644
  void PureSignalApplet::buildUI()
  {
      auto* root = new QVBoxLayout(this);
-@@ -170,24 +180,38 @@ void PureSignalApplet::buildUI()
+@@ -170,24 +191,38 @@ void PureSignalApplet::buildUI()
      setFont(readable);
      m_instruments = new PureSignalInstruments(QStringLiteral("PsApplet"), true, this);
      root->addWidget(m_instruments);
@@ -17157,7 +17275,7 @@ index d614e53cd..f11a16466 100644
      files->setSpacing(5);
      m_saveBtn = styledButton(QStringLiteral("Save"));
      m_restoreBtn = styledButton(QStringLiteral("Restore…"));
-@@ -202,7 +226,17 @@ void PureSignalApplet::buildUI()
+@@ -202,7 +237,17 @@ void PureSignalApplet::buildUI()
      details->setObjectName(QStringLiteral("PsAppletDetailsBtn"));
      connect(details, &QPushButton::clicked, this, &PureSignalApplet::openPureSignalDialogRequested);
      files->addWidget(details);
@@ -17176,7 +17294,7 @@ index d614e53cd..f11a16466 100644
      m_status = new QLabel(this);
      m_status->setObjectName(QStringLiteral("PsAppletStatusLabel"));
      m_status->setWordWrap(true);
-@@ -237,6 +271,7 @@ void PureSignalApplet::wireRightClicks()
+@@ -237,6 +282,7 @@ void PureSignalApplet::wireRightClicks()
      setupRightClick(m_saveBtn);
      setupRightClick(m_restoreBtn);
      setupRightClick(m_twoToneBtn);
@@ -17184,7 +17302,7 @@ index d614e53cd..f11a16466 100644
      setupRightClick(m_instruments);
      for (QWidget* widget : m_instruments->findChildren<QWidget*>()) {
          setupRightClick(widget);
-@@ -252,6 +287,18 @@ void PureSignalApplet::wireRightClicks()
+@@ -252,6 +298,18 @@ void PureSignalApplet::wireRightClicks()
          requestAction(Ps3Action::SetTwoTone,
                        {{QStringLiteral("enabled"), on}});
      });
@@ -17203,7 +17321,16 @@ index d614e53cd..f11a16466 100644
      connect(m_saveBtn, &QPushButton::clicked, this, [this]() {
          if (!m_facade) {
              return;
-@@ -333,6 +380,11 @@ void PureSignalApplet::refreshFromFacade()
+@@ -285,6 +343,8 @@ void PureSignalApplet::wireFacade()
+     if (PureSignalSettings* settings = m_facade->settings()) {
+         connect(settings, &PureSignalSettings::autoCalEnabledChanged,
+                 this, &PureSignalApplet::refreshFromFacade);
++        connect(settings, &PureSignalSettings::autoAttenuateChanged,
++                this, &PureSignalApplet::refreshFromFacade);
+     }
+ }
+ 
+@@ -333,6 +393,11 @@ void PureSignalApplet::refreshFromFacade()
          const QSignalBlocker blocker(m_twoToneBtn);
          m_twoToneBtn->setChecked(m_facade && m_facade->twoToneOn());
      }
@@ -17215,6 +17342,25 @@ index d614e53cd..f11a16466 100644
  
      // R-R3-49 (parity Task 7): arming keys nothing and follows canArm; the
      // two-tone test keys the radio and stays on canActuate.
+@@ -352,6 +417,18 @@ void PureSignalApplet::refreshFromFacade()
+                           && !status.savePending && !status.restorePending);
+ 
+     m_instruments->setStatus(status, available);
++    if (m_instruments) {
++        const PureSignalSettings* settings = m_facade ? m_facade->settings() : nullptr;
++        const StepAttenuatorFacade* stepAtt = m_model ? m_model->stepAttFacade() : nullptr;
++        const bool engaged = available
++            && (automaticIntent || status.psEnabled || status.correctionsApplied
++                || status.engineState != 0);
++        m_instruments->setTxAttStatus(
++            engaged,
++            settings && settings->autoAttenuate(),
++            stepAtt && stepAtt->attOnTxEnabled(),
++            stepAtt ? stepAtt->attOnTxValue() : 0);
++    }
+     m_status->setText(m_facade && !m_facade->lastActionError().isEmpty()
+         ? m_facade->lastActionError() : QString());
+     m_status->setVisible(!m_status->text().isEmpty());
 diff --git a/src/gui/applets/PureSignalApplet.h b/src/gui/applets/PureSignalApplet.h
 index 99b957f44..523cec2c0 100644
 --- a/src/gui/applets/PureSignalApplet.h

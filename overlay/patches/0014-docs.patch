@@ -4004,12 +4004,15 @@ index 8ccc79580..d7178abef 100644
  
  Open **File > Settings... > PA > PA Gain** when a supported internal PA profile is available. The profile selector identifies the active profile. **New** creates an empty profile seeded from the connected radio's factory gain row; **Copy** duplicates the selected profile under a new name; **Delete** removes the selected profile but is disabled for the last remaining profile; **Reset Defaults** asks for confirmation and reseeds the active profile from factory values, clearing its drive-step adjustments and max-power columns. A warning appears when the active table differs from factory defaults. These profile lifecycle controls are disabled while the radio is transmitting.
 diff --git a/docs/manual/18-puresignal-diversity.md b/docs/manual/18-puresignal-diversity.md
-index b3b6a3ccd..d53158063 100644
+index b3b6a3ccd..671ee3630 100644
 --- a/docs/manual/18-puresignal-diversity.md
 +++ b/docs/manual/18-puresignal-diversity.md
-@@ -36,7 +36,7 @@ The Bench's **Calibration** tab has the first four groups below; the last two co
+@@ -34,9 +34,9 @@ Once a single calibration and its readbacks are stable, use **Start Auto** if co
  
- - **Feedback control**: **Auto-Attenuate** permits automatic feedback attenuation adjustment. **Quick Attenuate Response** applies those changes at a faster interval.
+ The Bench's **Calibration** tab has the first four groups below; the last two controls are elsewhere on the Bench:
+ 
+-- **Feedback control**: **Auto-Attenuate** permits automatic feedback attenuation adjustment. **Quick Attenuate Response** applies those changes at a faster interval.
++- **Feedback control**: **Auto-Attenuate** permits automatic feedback attenuation adjustment. **Quick Attenuate Response** applies those changes at a faster interval. While PureSignal is engaged, the PureSignal applet shows a compact `Auto-ATT: ON/OFF · TX ATT: n dB` readout of the Auto-Attenuate setting and current TX step attenuation (Setup > Transmit > Power); it refreshes when PS-A starts without changing the stored value.
  - **Timing**: **MOX Wait (sec)**, 0.1 to 1.0 seconds (0.2 by default), is settling time from MOX assertion to feedback collection. **CAL Wait (sec)**, 0–100 seconds, controls the wait between calculating correction solutions. Zero is the fastest response. **AMP Delay (ns)**, 0 to 25,000,000 ns in steps of 20 (150 by default), compensates for analog PA-chain delay. Use a value established for this particular chain; do not copy a value from another station.
 -- **Calibration processing**: **Automatic desired** remembers whether automatic calibration should resume when the station becomes ready. It records intent; it does not override a capability, ownership or readiness gate. **Run calibration processing** controls whether calibration processing runs. **Override hardware peak** enables the hardware peak override.
 +- **Calibration processing**: **Automatic desired** remembers whether automatic calibration should resume when the station becomes ready. It records intent; it does not override a capability, ownership or readiness gate. **Run calibration processing** controls whether calibration processing runs. **Recalibrate only when needed (PS-A demand)** is off by default and preserves stock continuous PS-A; when on, it keeps the applied correction and runs a Single-Cal measurement only if correction is missing, TX step attenuation or TX band changes, or a calibration-affecting setting changes. **Override hardware peak** enables the hardware peak override.

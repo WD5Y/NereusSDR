@@ -53,7 +53,7 @@ index 61250a3f0..ed1885501 100644
  
      auto* cardRow = new QHBoxLayout();
 diff --git a/src/gui/MainWindow.cpp b/src/gui/MainWindow.cpp
-index 163cbf185..5c51e1ebc 100644
+index 163cbf185..96b16a9fa 100644
 --- a/src/gui/MainWindow.cpp
 +++ b/src/gui/MainWindow.cpp
 @@ -11,6 +11,73 @@
@@ -5925,11 +5925,10 @@ index 163cbf185..5c51e1ebc 100644
      state.rxLowHz = slice->filterLow();
      state.rxHighHz = slice->filterHigh();
      state.txLowHz = tx.filterLow();
-@@ -18095,39 +20271,19 @@ void MainWindow::presentMiniFrame(int sliceId, const QVector<float>& traceDbm,
-         // matching preset (50 Hz per edge), else the width.
+@@ -18096,38 +20272,18 @@ void MainWindow::presentMiniFrame(int sliceId, const QVector<float>& traceDbm,
          const int widthHz = std::abs(slice->filterHigh() - slice->filterLow());
          state.filterName = widthHz >= 1000
--            ? QStringLiteral("%1k").arg(widthHz / 1000.0, 0, 'f', widthHz % 1000 == 0 ? 0 : 1)
+             ? QStringLiteral("%1k").arg(widthHz / 1000.0, 0, 'f', widthHz % 1000 == 0 ? 0 : 1)
 -            : QString::number(widthHz);
 -        if (FilterPresetStore* store = m_radioModel->filterPresetStore()) {
 -            for (const FilterPreset& preset : store->presetsForMode(slice->dspMode())) {
@@ -5957,7 +5956,6 @@ index 163cbf185..5c51e1ebc 100644
 -            producer.sampleRate = slice->sampleRateHz();
 -            producer.dspMode = slice->dspMode();
 -            producer.filterCached = true;
-+            ? QStringLiteral("%1k").arg(widthHz / 1000.0, 0, 'f', widthHz % 1000 == 0 ? 0 : 1)
 +            : QString::number(widthHz);
 +        if (FilterPresetStore* store = m_radioModel->filterPresetStore()) {
 +            const QList<FilterPreset> presets = store->presetsForMode(slice->dspMode());
@@ -6799,18 +6797,25 @@ index 163cbf185..5c51e1ebc 100644
                  }
              });
          }
-@@ -22364,8 +24635,8 @@ void MainWindow::setImdMeasurementsShown(bool shown)
+@@ -22364,8 +24635,15 @@ void MainWindow::setImdMeasurementsShown(bool shown)
      AppSettings::instance().setValue(
          QStringLiteral("puresignal/showTwoToneMeasurements"),
          shown ? QStringLiteral("True") : QStringLiteral("False"));
 -    if (m_psForm != nullptr) {
 -        m_psForm->setShowTwoToneMeasurements(shown);
++    // WD5Y overlay: keep the coordinator's live session flag authoritative so
++    // every IMD3 control (applet, TxApplet, Bench checkbox and measurement
++    // rail) follows a toggle made from any of them.  The saved key above is
++    // only historical and is deliberately not restored at startup.
++    if (PureSignal* pureSignal = m_radioModel ? m_radioModel->pureSignal() : nullptr) {
++        pureSignal->setShow2ToneMeasurements(shown);
++    }
 +    for (PsForm* form : allPsForms()) {
 +        form->setShowTwoToneMeasurements(shown);
      }
      if (m_moxDisplay != nullptr) {
          m_moxDisplay->setShowIMDMeasurements(shown);
-@@ -22413,9 +24684,18 @@ void MainWindow::onImdPureSignalStatusChanged()
+@@ -22413,9 +24691,18 @@ void MainWindow::onImdPureSignalStatusChanged()
      if (owner) { owner->queueImdCorrectionEdge(applied); }
  }
  
@@ -6830,7 +6835,7 @@ index 163cbf185..5c51e1ebc 100644
      ImdMeasurementFrame frame;
      if (m_moxDisplay) {
          frame.context.measurementsEnabled = m_moxDisplay->showIMDMeasurements();
-@@ -22430,7 +24710,18 @@ void MainWindow::refreshImdMeasurementForwarding()
+@@ -22430,7 +24717,18 @@ void MainWindow::refreshImdMeasurementForwarding()
          SpectrumWidget* owner = m_panStack ? m_panStack->spectrum(m_moxDisplay->keyedPanId()) : nullptr;
          if (owner) { frame = owner->imdMeasurementFrame(); }
      }
@@ -6850,7 +6855,7 @@ index 163cbf185..5c51e1ebc 100644
  }
  
  // Phase 3J-2 H1: open the modeless SpotHubDialog.
-@@ -22531,7 +24822,10 @@ void MainWindow::openSpotHub()
+@@ -22531,7 +24829,10 @@ void MainWindow::openSpotHub()
          // NereusSDR shape lives on the widget so the test seam is local
          // (see tst_spothub_display_knobs).
          connect(m_spotHubDialog.data(), &SpotHubDialog::settingsChanged,
@@ -6862,7 +6867,7 @@ index 163cbf185..5c51e1ebc 100644
          // Defensive re-seed.  The primary seed runs at MainWindow startup
          // (see the QTimer::singleShot(0, ...) lambda earlier in this file
          // that pairs loadSpotDisplaySettings + restoreSpotClientAutoStartState),
-@@ -22563,7 +24857,7 @@ void MainWindow::openSpotHub()
+@@ -22563,7 +24864,7 @@ void MainWindow::openSpotHub()
          // 2026-05-12 bench fix: wire the remaining 10 SpotHubDialog
          // lifecycle signals to their respective client methods.  Without
          // these connects the per-tab Connect / Start / Stop buttons in
@@ -6871,7 +6876,7 @@ index 163cbf185..5c51e1ebc 100644
          // above was wired but DX Cluster, RBN, WSJT-X, SpotCollector,
          // and POTA buttons all silently no-op'd.
          //
-@@ -22626,7 +24920,7 @@ void MainWindow::openSpotHub()
+@@ -22626,7 +24927,7 @@ void MainWindow::openSpotHub()
                      }
                  });
  
@@ -6880,7 +6885,7 @@ index 163cbf185..5c51e1ebc 100644
          // Bidirectional: panadapter hover highlights the Spot List row,
          // Spot List hover paints a halo on the matching panadapter
          // label.  Lazy-wired here because both widgets are needed; the
-@@ -22668,6 +24962,13 @@ void MainWindow::openFreeDVReporter()
+@@ -22668,6 +24969,13 @@ void MainWindow::openFreeDVReporter()
              m_radioModel->freeDvReporter(),
              this);
          m_freeDVReporterDialog->setQrzLookup([this](const QString& call) { showQrzLookup(call); });
@@ -6894,7 +6899,7 @@ index 163cbf185..5c51e1ebc 100644
          // QSY: dialog -> reporter client -> network broadcast.
          // iPhone plan Task 22 / parity Task 20 (R-IOS-26): in a remote
          // window the list is the Core's, so the request names the row's
-@@ -22745,16 +25046,16 @@ void MainWindow::openFreeDVReporter()
+@@ -22745,16 +25053,16 @@ void MainWindow::openFreeDVReporter()
  // showPanMenu() was replaced by PanLayoutDialog's thumbnail grid
  // (Task B3), and its two per-pan actions moved to each pan's own
  // right-click menu so they carry that pan's own id instead of routing
@@ -6914,7 +6919,7 @@ index 163cbf185..5c51e1ebc 100644
      static const QHash<QString, int> kPanCount = {
          {QStringLiteral("1"),   1},
          {QStringLiteral("2v"),  2},
-@@ -22926,7 +25227,7 @@ void MainWindow::applyPanLayout(const QString& layoutId)
+@@ -22926,7 +25234,7 @@ void MainWindow::applyPanLayout(const QString& layoutId)
  }
  
  // ---------------------------------------------------------------------------
@@ -6923,7 +6928,7 @@ index 163cbf185..5c51e1ebc 100644
  //
  // A pan with no slice has no VfoWidget, no RX applet entry, and no stream
  // feeding it: it renders as an empty box with a 0.0000 flag.
-@@ -23111,8 +25412,54 @@ void MainWindow::showAudioDiagnoseDialog()
+@@ -23111,8 +25419,54 @@ void MainWindow::showAudioDiagnoseDialog()
  #endif
  }
  
@@ -6978,7 +6983,7 @@ index 163cbf185..5c51e1ebc 100644
      // Phase 3Q-8: forward state to the spectrum widgets for the disconnect
      // overlay.
      //
-@@ -23131,7 +25478,19 @@ void MainWindow::onConnectionStateChanged()
+@@ -23131,7 +25485,19 @@ void MainWindow::onConnectionStateChanged()
      updateAddPanButtonState();
  
      if (m_radioModel->isConnected()) {
@@ -6999,7 +7004,7 @@ index 163cbf185..5c51e1ebc 100644
          //
          // Before this branch, RadioModel::isConnected() was `m_connection &&
          // m_connection->isConnected()`, so the `if` above had ALSO tested
-@@ -23150,23 +25509,27 @@ void MainWindow::onConnectionStateChanged()
+@@ -23150,23 +25516,27 @@ void MainWindow::onConnectionStateChanged()
          // has always tested it this way.
          RadioConnection* const conn = m_radioModel->connection();
  
@@ -7033,7 +7038,7 @@ index 163cbf185..5c51e1ebc 100644
              // The second row's text (and hence StationBlock's sizeHint)
              // just changed (Task A8 fix round 1 finding 4).
              if (m_chromeBar && m_chromeBarWidget) {
-@@ -23176,9 +25539,9 @@ void MainWindow::onConnectionStateChanged()
+@@ -23176,9 +25546,9 @@ void MainWindow::onConnectionStateChanged()
              }
          }
  
@@ -7045,7 +7050,7 @@ index 163cbf185..5c51e1ebc 100644
          // block in the constructor).
  
          // RxDashboard follows the ACTIVE slice (Task A5's rebindDashboard
-@@ -23214,7 +25577,7 @@ void MainWindow::onConnectionStateChanged()
+@@ -23214,7 +25584,7 @@ void MainWindow::onConnectionStateChanged()
                  m_stepAttController->setMaxAttenuation(
                      BoardCapsTable::stepAttMaxDb(modelCaps.board, modelCaps.hasAlexFilters));
              }
@@ -7054,7 +7059,7 @@ index 163cbf185..5c51e1ebc 100644
              // MOX rather than per-band TX ATT (Thetis console.cs:29548 [v2.10.3.13]:
              //   if (HardwareSpecific.Model == HPSDRModel.HPSDR) { ... }).
              m_stepAttController->setIsHpsdrBoard(
-@@ -23229,7 +25592,7 @@ void MainWindow::onConnectionStateChanged()
+@@ -23229,7 +25599,7 @@ void MainWindow::onConnectionStateChanged()
              if (m_txApplet) {
                  m_txApplet->setBoardCapabilities(caps);
              }
@@ -7063,7 +7068,7 @@ index 163cbf185..5c51e1ebc 100644
              // calibration support.  Must be set BEFORE loadSettings() so a
              // persisted "Adaptive" string is clamped to Classic when the
              // connected board lacks the feature.
-@@ -23270,7 +25633,12 @@ void MainWindow::onConnectionStateChanged()
+@@ -23270,7 +25640,12 @@ void MainWindow::onConnectionStateChanged()
          // block. Checked both directions rather than assumed.
          updatePsaIndicatorVisibility();
  
@@ -7077,7 +7082,7 @@ index 163cbf185..5c51e1ebc 100644
          // Fires on transitions TO Connected only (not on repeated Connected emits).
          if (m_connectionPanel && m_connectionPanel->isVisible()) {
              QTimer::singleShot(1000, this, [this]() {
-@@ -23509,19 +25877,19 @@ void MainWindow::onConnectionStateChanged()
+@@ -23509,19 +25884,19 @@ void MainWindow::onConnectionStateChanged()
              m_txApplet->setBoardCapabilities(m_radioModel->boardCapabilities());
          }
  
@@ -7102,7 +7107,7 @@ index 163cbf185..5c51e1ebc 100644
          // the radio-name check below handles that case.
          // The panel itself is non-modal (show/raise), matching the current pattern.
          // R-R3-16: local models only. A remote window opens Connections on
-@@ -23535,9 +25903,10 @@ void MainWindow::onConnectionStateChanged()
+@@ -23535,9 +25910,10 @@ void MainWindow::onConnectionStateChanged()
              && !m_autoReconnectInProgress && !m_shuttingDown
              && m_radioModel->ownsLocalDsp()) {
              // Only open if we were previously connected (transition from Connected,
@@ -7116,7 +7121,7 @@ index 163cbf185..5c51e1ebc 100644
                  showConnectionPanel();
              }
          }
-@@ -23549,11 +25918,11 @@ void MainWindow::onConnectionStateChanged()
+@@ -23549,11 +25925,11 @@ void MainWindow::onConnectionStateChanged()
      // the only way to pick a different radio.
      //
      // Use the model's authoritative connectionState (3Q-1) rather than
@@ -7130,7 +7135,7 @@ index 163cbf185..5c51e1ebc 100644
      if (m_actConnect && m_actDisconnect && m_actProtocolInfo) {
          const bool connected =
              (m_radioModel->connectionState() == ConnectionState::Connected);
-@@ -23586,17 +25955,17 @@ bool MainWindow::localDisconnectAvailable() const
+@@ -23586,17 +25962,17 @@ bool MainWindow::localDisconnectAvailable() const
          || m_radioModel->isRadioLinkDown();
  }
  
@@ -7153,7 +7158,7 @@ index 163cbf185..5c51e1ebc 100644
  //      2026-10-22). A MAC already listed connects at once; otherwise the wait
  //      joins the running startup scan (or runs a Fast-profile one) and listens
  //      for radioDiscovered and radioUpdated until that scan ends. If the scan
-@@ -23606,27 +25975,182 @@ bool MainWindow::localDisconnectAvailable() const
+@@ -23606,27 +25982,182 @@ bool MainWindow::localDisconnectAvailable() const
  //      fixed 3 s timer gave up mid-scan and stopped it.  RadioModel's
  //      m_autoConnectInProgress flag ensures
  //      the RadioConnection::connectFailed signal (if the radio replies but fails)
@@ -7342,7 +7347,7 @@ index 163cbf185..5c51e1ebc 100644
          // there's no auto-connect target, surface the radio list so the
          // user has a one-click path to either connect (saved radio shown)
          // or add one (empty list). Non-modal so the app remains usable
-@@ -23638,23 +26162,22 @@ void MainWindow::tryAutoReconnect()
+@@ -23638,23 +26169,22 @@ void MainWindow::tryAutoReconnect()
      }
  
      // --- Step 2: Pick the target MAC (most-recently-connected wins) ---
@@ -7369,7 +7374,7 @@ index 163cbf185..5c51e1ebc 100644
      }
  
      qCInfo(lcConnection) << "Auto-reconnect: attempting" << chosenMac
-@@ -23663,7 +26186,7 @@ void MainWindow::tryAutoReconnect()
+@@ -23663,7 +26193,7 @@ void MainWindow::tryAutoReconnect()
  
      if (saved->pinToMac) {
          RadioDiscovery* disc = m_radioModel->discovery();
@@ -7378,7 +7383,7 @@ index 163cbf185..5c51e1ebc 100644
          // that the user's manual Start Discovery uses. Only for a scan the
          // wait starts itself: a running scan (the startup scan) keeps the
          // timing it started with, and the wait joins it.
-@@ -23695,10 +26218,10 @@ void MainWindow::tryAutoReconnect()
+@@ -23695,10 +26225,10 @@ void MainWindow::tryAutoReconnect()
                  m_radioModel->setAutoConnectInProgress(false);
                  return;
              }
@@ -7391,7 +7396,7 @@ index 163cbf185..5c51e1ebc 100644
              // connectToRadio runs asynchronously and we want connectFailed to
              // still be forwarded if the handshake itself fails. RadioModel's
              // onConnectionStateChanged(Connected) disarms on success;
-@@ -23720,7 +26243,7 @@ void MainWindow::tryAutoReconnect()
+@@ -23720,7 +26250,7 @@ void MainWindow::tryAutoReconnect()
              }
              qCInfo(lcConnection) << "Auto-reconnect: the scan ended without the radio";
              m_autoReconnectInProgress = false;
@@ -7400,7 +7405,7 @@ index 163cbf185..5c51e1ebc 100644
              // (not via connectFailed, which only fires after a reply is received).
              m_radioModel->setAutoConnectInProgress(false);
              // Restore SafeDefault profile so the user's next manual scan uses
-@@ -23728,14 +26251,24 @@ void MainWindow::tryAutoReconnect()
+@@ -23728,14 +26258,24 @@ void MainWindow::tryAutoReconnect()
              if (setFast) {
                  m_radioModel->discovery()->setProfile(DiscoveryProfile::SafeDefault);
              }
@@ -7428,7 +7433,7 @@ index 163cbf185..5c51e1ebc 100644
                  m_connectionPanel->highlightMac(chosenMac);
              }
              showToast(
-@@ -23747,24 +26280,57 @@ void MainWindow::tryAutoReconnect()
+@@ -23747,24 +26287,57 @@ void MainWindow::tryAutoReconnect()
  
          wait->start();
      } else {
@@ -7498,7 +7503,7 @@ index 163cbf185..5c51e1ebc 100644
  // =============================================================================
  //
  // Called once from the constructor via QTimer::singleShot(0, ...). Decides
-@@ -23813,13 +26379,20 @@ void MainWindow::checkVaxFirstRun()
+@@ -23813,13 +26386,20 @@ void MainWindow::checkVaxFirstRun()
  void MainWindow::showVaxFirstRunDialog(AudioEngine* vaxEngine, FirstRunScenario scenario,
                                         const QVector<DetectedCable>& payload)
  {
@@ -7520,7 +7525,7 @@ index 163cbf185..5c51e1ebc 100644
      // recommended bindings. Log-but-ignore any AudioEngine wiring failure;
      // the design interview explicitly settled that we still mark the
      // first-run complete so the user isn't re-ambushed on next launch.
-@@ -23841,7 +26414,7 @@ void MainWindow::showVaxFirstRunDialog(AudioEngine* vaxEngine, FirstRunScenario
+@@ -23841,7 +26421,7 @@ void MainWindow::showVaxFirstRunDialog(AudioEngine* vaxEngine, FirstRunScenario
          // at VAX 1 regardless of scenario, with an explicit comment
          // that MainWindow is responsible for skipping slots the user
          // has already assigned. Applying the dialog's channel numbers
@@ -7529,7 +7534,7 @@ index 163cbf185..5c51e1ebc 100644
          // ..N mappings under FirstRunScenario::RescanNewCables. We
          // apply the same rule unconditionally since it is a no-op for
          // WindowsCablesFound (all four DeviceName keys are empty on a
-@@ -23891,8 +26464,8 @@ void MainWindow::showVaxFirstRunDialog(AudioEngine* vaxEngine, FirstRunScenario
+@@ -23891,8 +26471,8 @@ void MainWindow::showVaxFirstRunDialog(AudioEngine* vaxEngine, FirstRunScenario
          }
      });
  
@@ -7540,7 +7545,7 @@ index 163cbf185..5c51e1ebc 100644
      connect(dlg, &VaxFirstRunDialog::openSetupAudioPage, this,
              [this](const QString& pageLabel) {
          auto* dialog = createSetupDialog();
-@@ -23909,7 +26482,7 @@ void MainWindow::showVaxFirstRunDialog(AudioEngine* vaxEngine, FirstRunScenario
+@@ -23909,7 +26489,7 @@ void MainWindow::showVaxFirstRunDialog(AudioEngine* vaxEngine, FirstRunScenario
      });
  
      // Persist audio/FirstRunComplete on Accepted only (Apply / Skip /
@@ -7549,7 +7554,7 @@ index 163cbf185..5c51e1ebc 100644
      // of those should silence the dialog on next launch.
      connect(dlg, &QDialog::finished, this, [](int result) {
          if (result == QDialog::Accepted) {
-@@ -23941,7 +26514,8 @@ void MainWindow::closeEvent(QCloseEvent* event)
+@@ -23941,7 +26521,8 @@ void MainWindow::closeEvent(QCloseEvent* event)
      // exist and before the final AppSettings flush. QObject destruction is
      // later than that flush, so destructor-only geometry saves miss shutdown.
      for (auto* dialog : findChildren<AmpViewWindow*>()) {
@@ -7559,7 +7564,7 @@ index 163cbf185..5c51e1ebc 100644
      }
      for (auto* dialog : findChildren<DspAssetDialog*>()) {
          dialog->close();
-@@ -23970,6 +26544,9 @@ void MainWindow::closeEvent(QCloseEvent* event)
+@@ -23970,6 +26551,9 @@ void MainWindow::closeEvent(QCloseEvent* event)
      // teardown run below.  primaryFftEngine() safely returns nullptr once
      // this pointer is cleared, and every remaining call site already
      // null-guards it.
@@ -7569,7 +7574,7 @@ index 163cbf185..5c51e1ebc 100644
      m_radioModel->setFftEnginePool(nullptr);
      delete m_fftEnginePool;
      m_fftEnginePool = nullptr;
-@@ -24006,7 +26583,7 @@ void MainWindow::closeEvent(QCloseEvent* event)
+@@ -24006,7 +26590,7 @@ void MainWindow::closeEvent(QCloseEvent* event)
      }
      m_closeSavesDone = true;
  
@@ -7578,7 +7583,7 @@ index 163cbf185..5c51e1ebc 100644
      // state. Captured BEFORE close so the saved blob reflects the
      // user-visible state, not Qt's mid-teardown geometry.
      saveMainWindowGeometry();
-@@ -24016,7 +26593,7 @@ void MainWindow::closeEvent(QCloseEvent* event)
+@@ -24016,7 +26600,7 @@ void MainWindow::closeEvent(QCloseEvent* event)
  
      // Ask Qt for an orderly exit from the event loop. Previously called
      // std::exit(0) which runs C++ static destructors before Qt's thread
@@ -7587,7 +7592,7 @@ index 163cbf185..5c51e1ebc 100644
      // against a destructed QRegularExpression in the PII-redaction message
      // handler, segfaulting every close (~100 diagnostic reports in one day).
      if (!m_retiringSession) { QCoreApplication::quit(); }
-@@ -24175,7 +26752,7 @@ void MainWindow::showFeatureRequestDialogImpl()
+@@ -24175,7 +26759,7 @@ void MainWindow::showFeatureRequestDialogImpl()
      header->setWordWrap(true);
      vbox->addWidget(header);
  
@@ -7596,7 +7601,7 @@ index 163cbf185..5c51e1ebc 100644
      auto* statusLabel = new QLabel;
      statusLabel->setStyleSheet(QStringLiteral(
          "QLabel { color: #20c060; font-size: 11px; font-weight: bold; }"));
-@@ -24260,4 +26837,400 @@ void MainWindow::showFeatureRequestDialogImpl()
+@@ -24260,4 +26844,400 @@ void MainWindow::showFeatureRequestDialogImpl()
      dlg->show();
  }
  

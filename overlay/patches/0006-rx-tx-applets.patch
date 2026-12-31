@@ -1585,7 +1585,7 @@ index 0efddc14a..037ec0525 100644
      bool         m_autoAgcActive{false};
      float        m_noiseFloorDbm{-200.0f};
 diff --git a/src/gui/applets/TxApplet.cpp b/src/gui/applets/TxApplet.cpp
-index 70079b8f5..43db01c33 100644
+index 70079b8f5..559e697f9 100644
 --- a/src/gui/applets/TxApplet.cpp
 +++ b/src/gui/applets/TxApplet.cpp
 @@ -12,6 +12,7 @@
@@ -2690,7 +2690,7 @@ index 70079b8f5..43db01c33 100644
          // Desktop remote transmit: a remote window asks the Core.
          if (m_model && m_model->remoteTransmitRouted()) {
              m_model->setTwoTone(on);
-@@ -3658,6 +4455,47 @@ void TxApplet::wireProcessingSection(TxProcessingSection* s)
+@@ -3658,6 +4455,44 @@ void TxApplet::wireProcessingSection(TxProcessingSection* s)
          m_twoToneCtrl->setActive(on);
      });
  
@@ -2720,12 +2720,9 @@ index 70079b8f5..43db01c33 100644
 +                const QSignalBlocker block(s->imd3Button());
 +                s->imd3Button()->setChecked(on);
 +            });
-+            const bool saved = AppSettings::instance()
-+                .value(QStringLiteral("puresignal/showTwoToneMeasurements"))
-+                .toString().compare(QStringLiteral("True"), Qt::CaseInsensitive) == 0;
-+            if (saved && !localPs->show2ToneMeasurements()) {
-+                localPs->setShow2ToneMeasurements(true);
-+            }
++            // WD5Y overlay: each launch starts with IMD3 measurements off.
++            // Ignore the previous session's saved value so the TxApplet
++            // button, PureSignal applet button and panadapter rail agree.
 +            const QSignalBlocker block(s->imd3Button());
 +            s->imd3Button()->setChecked(localPs->show2ToneMeasurements());
 +            if (s->imd3Button()->isChecked() && s->dupButton()
@@ -2738,7 +2735,7 @@ index 70079b8f5..43db01c33 100644
  
      // ── Phase 3M-4 / WDSP 2.10: PS-A button wiring ──────────────────────────
      // Source-first port of Thetis chkFWCATUBypass:
-@@ -3753,6 +4591,58 @@ void TxApplet::wireKeyingSection(TxKeyingSection* s)
+@@ -3753,6 +4588,58 @@ void TxApplet::wireKeyingSection(TxKeyingSection* s)
          m_updatingFromModel = false;
      });
  

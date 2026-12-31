@@ -9886,6 +9886,67 @@ index bcfd571ae..3a4f8af62 100644
          if (m_holdActive && m_holdSession == sessionId) {
              endHold();
              m_connection->stop();
+diff --git a/src/core/StepAttenuatorController.cpp b/src/core/StepAttenuatorController.cpp
+index e3ce0b559..f140f1a98 100644
+--- a/src/core/StepAttenuatorController.cpp
++++ b/src/core/StepAttenuatorController.cpp
+@@ -1050,6 +1050,28 @@ void StepAttenuatorController::restoreRxPreampMode()
+ //   _forceATTwhenPSAoff        ≡  m_forceAttWhenPsOff
+ //   isPsOff                    ≡  !m_psActive  (passed by caller)
+ 
++void StepAttenuatorController::setPsActive(bool on)
++{
++    if (m_psActive == on) {
++        return;
++    }
++    m_psActive = on;
++    if (!on) {
++        return;
++    }
++    // WD5Y overlay: PS-A start refresh.  The "Force ATT on TX to 31 when
++    // PS-A is off" gate can leave the TX ATT readout showing the forced
++    // 31 dB after startup.  Re-publish the controller's current TX ATT
++    // readback so the Setup spinbox, mirrored facade and PureSignal applet
++    // resync when PS-A engages.  This is readback-only: it never changes
++    // the stored value, never pushes attenuation to the radio and never
++    // changes the force-31 safety gate; normal keyed Auto-Attenuate still
++    // performs any actual step adjustment.
++    emit attOnTxEnabledChanged(m_attOnTxEnabled);
++    emit attOnTxValueChanged(attOnTxValue());
++    emit forceAttWhenPsOffChanged(m_forceAttWhenPsOff);
++}
++
+ bool StepAttenuatorController::shouldForce31Db(DSPMode dspMode, bool isPsOff) const
+ {
+     // From Thetis console.cs:29612 [v2.10.3.15]:
+@@ -1294,6 +1316,14 @@ void StepAttenuatorController::onMoxHardwareFlipped(bool isTx)
+             sendRx1Attenuation(m_attDb);
+             applyPreampDrive();
+         }
++        // WD5Y overlay: persist the settled per-band TX ATT after the TX
++        // window closes.  Auto-Attenuate writes while keyed, when
++        // scheduleSave() deliberately holds off, so without this an
++        // auto-attenuated value (for example 31 -> 0 dB) was not on disk
++        // and the next launch reloaded the older value.  m_isMox is already
++        // false here; this only saves the controller's current values and
++        // sends nothing to the radio.
++        scheduleSave();
+         // R-R3-46 / R-R3-11: an ADC whose attenuator moved while keyed
+         // (setAdcRouting holds its sends through MOX, when attenuatorDb()
+         // may hold the TX value) takes its receive value now.
+diff --git a/src/core/StepAttenuatorController.h b/src/core/StepAttenuatorController.h
+index a63a7457d..c4f087873 100644
+--- a/src/core/StepAttenuatorController.h
++++ b/src/core/StepAttenuatorController.h
+@@ -512,7 +512,7 @@ public:
+     // Set by RadioModel when the PS state changes.
+     // shouldForce31Db uses !m_psActive as the "PS off" input
+     // (equivalent to !chkFWCATUBypass.Checked in Thetis).
+-    void setPsActive(bool on) { m_psActive = on; }
++    void setPsActive(bool on);
+     bool psActive() const noexcept { return m_psActive; }
+ 
+     // Current TX DSP mode (set by RadioModel from SliceModel::dspMode).
 diff --git a/src/core/SupportBundle.cpp b/src/core/SupportBundle.cpp
 index 42a5f061b..15dc10902 100644
 --- a/src/core/SupportBundle.cpp

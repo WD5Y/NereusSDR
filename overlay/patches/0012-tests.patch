@@ -9434,7 +9434,7 @@ index 000000000..abf83bfd8
 +QTEST_MAIN(TestAndromedaPanel)
 +#include "tst_andromeda_panel.moc"
 diff --git a/tests/tst_applet_ps_wiring.cpp b/tests/tst_applet_ps_wiring.cpp
-index c84663597..b8749ef06 100644
+index c84663597..d68fdf6a7 100644
 --- a/tests/tst_applet_ps_wiring.cpp
 +++ b/tests/tst_applet_ps_wiring.cpp
 @@ -105,7 +105,10 @@ private slots:
@@ -9449,7 +9449,7 @@ index c84663597..b8749ef06 100644
          QCOMPARE(harness.requests.size(), 1);
          QCOMPARE(harness.requests.last().action, Ps3Action::Single);
  
-@@ -161,6 +164,24 @@ private slots:
+@@ -161,6 +164,56 @@ private slots:
          QCOMPARE(applet.findChild<QLabel*>("PsAppletCorrectionState")->text(), QStringLiteral("Unavailable"));
      }
  
@@ -9469,6 +9469,38 @@ index c84663597..b8749ef06 100644
 +            QCOMPARE(activity->text().contains(QStringLiteral("Low TX peaks")), (bits & 4) != 0);
 +        }
 +        QVERIFY(harness.requests.isEmpty());
++    }
++
++    void pureSignalApplet_autoAttReadoutFollowsEngagementAndSettings()
++    {
++        RemotePs3Harness harness;
++        PureSignalApplet applet(&harness.radio);
++        auto* label = applet.findChild<QLabel*>(QStringLiteral("PsAppletAutoAtt"));
++        QVERIFY(label);
++        QVERIFY(!label->isVisibleTo(&applet));
++
++        const QString engaged = statusJson([](QJsonObject& object) {
++            object["psEnabled"] = true;
++            object["correctionsApplied"] = true;
++            object["engineState"] = 8;
++        });
++        QVERIFY(harness.facade->applyRemoteProperty("statusJson", engaged));
++        QVERIFY(label->isVisibleTo(&applet));
++        QVERIFY(label->text().contains(QStringLiteral("Auto-ATT: ON")));
++        QVERIFY(label->text().contains(QStringLiteral("TX ATT: 0 dB")));
++
++        harness.radio.pureSignalSettings()->setAutoAttenuate(false);
++        QVERIFY(label->text().contains(QStringLiteral("Auto-ATT: OFF")));
++        harness.radio.pureSignalSettings()->setAutoAttenuate(true);
++        QVERIFY(label->text().contains(QStringLiteral("Auto-ATT: ON")));
++
++        const QString idle = statusJson([](QJsonObject& object) {
++            object["psEnabled"] = false;
++            object["correctionsApplied"] = false;
++            object["engineState"] = 0;
++        });
++        QVERIFY(harness.facade->applyRemoteProperty("statusJson", idle));
++        QVERIFY(!label->isVisibleTo(&applet));
 +    }
 +
      void pureSignalApplet_consumesPs3StatusSemantics()
@@ -18464,6 +18496,38 @@ index 5858aa909..fe078e8d8 100644
          const QImage gpu = spectrum->grabFramebuffer();
          QVERIFY(!gpu.isNull());
          if (condition == 0) { for (int index : {0, 2, 4}) { QVERIFY(inkPixels(gpu, PureSignalViewStyle::product(index)) > 8); } }
+diff --git a/tests/tst_imd_rail_controls.cpp b/tests/tst_imd_rail_controls.cpp
+index 63b7ec23f..e06fe80ef 100644
+--- a/tests/tst_imd_rail_controls.cpp
++++ b/tests/tst_imd_rail_controls.cpp
+@@ -167,6 +167,27 @@ private slots:
+         QCOMPARE(twoTone.count(), 0);
+     }
+ 
++    void savedMeasurementsPreferenceIsNotRestoredAtStartup()
++    {
++        // WD5Y overlay: a previous session's saved True must not leave the
++        // panadapter IMD3 header visible while the IMD3 buttons start off.
++        AppSettings::instance().setValue(QLatin1String(kMeasurementsKey),
++                                         QStringLiteral("True"));
++        MainWindow window(RemoteStationOptions{}, nullptr,
++                          MainWindow::ConnectionStartup::Deferred);
++        MoxDisplayController* controller =
++            window.findChild<MoxDisplayController*>();
++        PanadapterApplet* pan = window.findChild<PanadapterApplet*>();
++        QVERIFY(controller != nullptr);
++        QVERIFY(pan != nullptr);
++        QVERIFY(!controller->showIMDMeasurements());
++        QVERIFY(!pan->spectrumWidget()->imdMeasurementFrame()
++                     .context.measurementsEnabled);
++        QVERIFY(!pan->imdRail()->isVisibleTo(pan));
++        AppSettings::instance().setValue(QLatin1String(kMeasurementsKey),
++                                         QStringLiteral("False"));
++    }
++
+     void enableDuplexUsesWindowSettingAndExistingAction()
+     {
+         AppSettings::instance().setValue(QStringLiteral("DisplayDuplex"),
 diff --git a/tests/tst_imd_waterfall_annotations.cpp b/tests/tst_imd_waterfall_annotations.cpp
 index 3a7b14c51..0bb7615ff 100644
 --- a/tests/tst_imd_waterfall_annotations.cpp
@@ -22138,6 +22202,63 @@ index 83692654e..b0cef60e1 100644
      void defaultState_isRx()
      {
          MoxController ctrl;
+diff --git a/tests/tst_mox_display_controller.cpp b/tests/tst_mox_display_controller.cpp
+index 312ced970..e99c43dc7 100644
+--- a/tests/tst_mox_display_controller.cpp
++++ b/tests/tst_mox_display_controller.cpp
+@@ -557,14 +557,14 @@ private slots:
+         AppSettings::instance().clear();
+     }
+ 
+-    void savedMeasurementPreferenceWinsLateCoordinator_data()
++    void savedMeasurementPreferenceDoesNotRestoreAtStartup_data()
+     {
+         QTest::addColumn<bool>("saved");
+-        QTest::newRow("saved-true-default-false") << true;
+-        QTest::newRow("saved-false-current-true") << false;
++        QTest::newRow("saved-true") << true;
++        QTest::newRow("saved-false") << false;
+     }
+ 
+-    void savedMeasurementPreferenceWinsLateCoordinator()
++    void savedMeasurementPreferenceDoesNotRestoreAtStartup()
+     {
+         QFETCH(bool, saved);
+         const MeasurementPreferenceGuard restorePreference;
+@@ -574,13 +574,17 @@ private slots:
+         MeasurementCoordinator coordinator;
+         coordinator.setShow2ToneMeasurements(!saved);
+         emit window.radio.pureSignalCoordinatorReady(&coordinator);
+-        QCOMPARE(window.pan(QStringLiteral("two"))->m_showIMDMeasurements, saved);
++        // WD5Y overlay: startup ignores a previous session's saved value.
++        // Only the coordinator's live session flag seeds the pan, so the
++        // measurement rail and the IMD3 button cannot disagree.
++        QCOMPARE(window.pan(QStringLiteral("two"))->m_showIMDMeasurements, !saved);
+         MeasurementCoordinator replacement;
+         replacement.setShow2ToneMeasurements(!saved);
+         emit window.radio.pureSignalCoordinatorReady(&replacement);
+-        QCOMPARE(window.pan(QStringLiteral("two"))->m_showIMDMeasurements, saved);
++        QCOMPARE(window.pan(QStringLiteral("two"))->m_showIMDMeasurements, !saved);
+         QCOMPARE(AppSettings::instance().value(key).toBool(), saved);
+         replacement.setShow2ToneMeasurements(saved);
++        QCOMPARE(window.pan(QStringLiteral("two"))->m_showIMDMeasurements, saved);
+         replacement.setShow2ToneMeasurements(!saved);
+         QCOMPARE(window.pan(QStringLiteral("two"))->m_showIMDMeasurements, !saved);
+         QCOMPARE(AppSettings::instance().value(key).toBool(), saved);
+@@ -675,10 +679,11 @@ private slots:
+         QVERIFY(radio.pureSignalFacade()->applyRemoteProperty("twoToneOn", true));
+         MoxDisplayController controller(&stack, &radio, nullptr);
+         QVERIFY2(before->m_testingIMD, "Already-active remote two-tone state must seed existing pans");
+-        QVERIFY2(before->m_showIMDMeasurements, "A remote window with no local coordinator keeps its saved Show preference");
++        QVERIFY2(!before->m_showIMDMeasurements,
++                 "A fresh window starts with Show Measurements off even when a previous session saved True");
+         SpectrumWidget* after = stack.addPanadapter(QStringLiteral("after"))->spectrumWidget();
+         QVERIFY(after->m_testingIMD);
+-        QVERIFY(after->m_showIMDMeasurements);
++        QVERIFY(!after->m_showIMDMeasurements);
+         QVERIFY(radio.pureSignalFacade()->applyRemoteProperty("twoToneOn", false));
+         QVERIFY(!before->m_testingIMD);
+         QVERIFY(!after->m_testingIMD);
 diff --git a/tests/tst_new_slice_band_notice.cpp b/tests/tst_new_slice_band_notice.cpp
 new file mode 100644
 index 000000000..d9c4642f7
