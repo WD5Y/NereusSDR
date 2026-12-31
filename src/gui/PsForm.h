@@ -228,6 +228,7 @@ private slots:
     void onQuickAttenuateToggled(bool on);
     void onAutoCalEnabledToggled(bool on);
     void onRunCalibrationProcessingToggled(bool on);
+    void onRecalOnlyWhenNeededToggled(bool on);
     void onHardwarePeakOverrideToggled(bool on);
     void onLoopbackToggled(bool on);
     void onShow2ToneMeasurementsToggled(bool on);
@@ -318,6 +319,7 @@ private:
     // Status row
     QLabel*    m_lblFb{nullptr};                   // PSForm.designer.cs:297-307 lblPSInfoFB (badge)
     QLabel*    m_lblCo{nullptr};                   // PSForm.designer.cs:309-319 lblPSInfoCO (badge)
+    QLabel*    m_lblFitStatus{nullptr};            // WD5Y overlay: Fit WAITING/PASS/FAIL
     QCheckBox* m_chkShow2ToneMeasurements{nullptr};// PSForm.designer.cs:846-857 chkShow2ToneMeasurements
     QLabel*    m_lblWarningSetPk{nullptr};         // PSForm.designer.cs:835-844 pbWarningSetPk
     QLabel*    m_lblActionStatus{nullptr};
@@ -329,6 +331,7 @@ private:
     QCheckBox* m_chkQuickAttenuate{nullptr}; // PSForm.designer.cs:808-820 chkQuickAttenuate
     QCheckBox* m_chkAutoCalEnabled{nullptr};
     QCheckBox* m_chkRunCalibrationProcessing{nullptr};
+    QCheckBox* m_chkRecalOnlyWhenNeeded{nullptr};
     QCheckBox* m_chkHardwarePeakOverride{nullptr};
 
     // Timing

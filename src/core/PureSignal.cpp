@@ -285,6 +285,8 @@ void PureSignal::setSettings(PureSignalSettings* settings)
     invalidateCorrectionSummary();
     if (m_settings) disconnect(m_settings, nullptr, this, nullptr);
     m_settings = replacement;
+    m_demandAutoOn = false;
+    m_demandCalibrationFailed = false;
     m_operationalSettingsApplied = false;
     bindSettingsSignals();
 }
@@ -407,7 +409,10 @@ void PureSignal::bindSettingsSignals()
     connect(m_settings, &PureSignalSettings::moxDelaySecondsChanged,
             this, [this](double value) {
         if (m_operationalSettingsApplied && m_tx
-            && m_settingsHydrationDepth == 0) m_tx->setPSMoxDelay(value);
+            && m_settingsHydrationDepth == 0) {
+            m_tx->setPSMoxDelay(value);
+            noteDemandSettingsChanged();
+        }
         emit moxDelayChanged(value);
     });
     connect(m_settings, &PureSignalSettings::loopDelaySecondsChanged,
@@ -421,12 +426,16 @@ void PureSignal::bindSettingsSignals()
         if (m_operationalSettingsApplied && m_tx
             && m_settingsHydrationDepth == 0) {
             applyTxDelaySeconds(value * 1.0e-9);
+            noteDemandSettingsChanged();
         }
         emit ampDelayChanged(static_cast<int>(std::lround(value)));
     });
     const auto applyPeak = [this] {
         if (m_operationalSettingsApplied && m_tx
-            && m_settingsHydrationDepth == 0) m_tx->setPSHWPeak(hwPeak());
+            && m_settingsHydrationDepth == 0) {
+            m_tx->setPSHWPeak(hwPeak());
+            noteDemandSettingsChanged();
+        }
         emit hwPeakChanged(hwPeak());
     };
     connect(m_settings, &PureSignalSettings::hardwarePeakOverrideEnabledChanged,
@@ -442,6 +451,7 @@ void PureSignal::bindSettingsSignals()
         if (m_operationalSettingsApplied && m_tx
             && m_settingsHydrationDepth == 0) {
             applyTuningSettingsToEngine();
+            noteDemandSettingsChanged();
         }
     };
     connect(m_settings, &PureSignalSettings::stabilizeChanged,
@@ -471,6 +481,20 @@ void PureSignal::bindSettingsSignals()
     m_autoTuneArmed = m_settings && m_settings->imd3AutoTuneEnabled();
     connect(m_settings, &PureSignalSettings::imd3AutoTuneEnabledChanged,
             this, &PureSignal::onImd3AutoTunePreferenceChanged);
+    connect(m_settings, &PureSignalSettings::feedbackTargetOffsetOverrideEnabledChanged,
+            this, [this](bool) { noteDemandSettingsChanged(); });
+    connect(m_settings, &PureSignalSettings::feedbackTargetOffsetDbChanged,
+            this, [this](int) { noteDemandSettingsChanged(); });
+    connect(m_settings, &PureSignalSettings::recalibrateOnlyWhenNeededChanged,
+            this, [this](bool on) {
+        if (!m_operationalSettingsApplied || m_settingsHydrationDepth > 0) return;
+        if (isAutoCalEnabled()) {
+            startAutomaticCalibration();
+        } else if (!on) {
+            m_demandAutoOn = false;
+            m_demandCalibrationFailed = false;
+        }
+    });
     if (m_autoTunePhase == AutoTunePhase::Idle) {
         setImd3AutoTuneStatus(
             m_settings->imd3AutoTuneEnabled()
@@ -509,6 +533,99 @@ bool PureSignal::resumeAutomaticCalibrationPreference()
     return true;
 }
 
+// WD5Y overlay: PS-A demand mode.  The PS-A button remains on and the
+// current correction stays applied; instead of WDSP continuous automode,
+// the existing Single-Cal command path runs once per deterministic trigger.
+// Triggers are: missing applied correction, TX step attenuation change, TX
+// band change, or a calibration-affecting setting change.  A failed attempt
+// waits for the next trigger change rather than retrying endlessly.
+bool PureSignal::demandModeRequested() const noexcept
+{
+    return m_settings && m_settings->recalibrateOnlyWhenNeeded()
+        && isAutoCalEnabled() && runCalibrationProcessing() && canActuate();
+}
+
+bool PureSignal::hasAppliedCorrection() const
+{
+    if (m_correctionsApplied.load()) return true;
+    if (!m_tx) return false;
+    const auto state = m_tx->psCorrectionState();
+    return state && state->run;
+}
+
+void PureSignal::noteDemandSettingsChanged()
+{
+    ++m_demandSettingsRevision;
+}
+
+void PureSignal::captureDemandTriggerSnapshot()
+{
+    m_demandLastAttOnTx = m_stepAtt ? m_stepAtt->attOnTxValue() : 0;
+    m_demandLastTxBand = m_stepAtt ? static_cast<int>(m_stepAtt->txBand()) : 0;
+    m_demandAppliedSettingsRevision = m_demandSettingsRevision;
+}
+
+void PureSignal::requestDemandCalibration(const QString& reason)
+{
+    if (!m_demandAutoOn || !demandModeRequested() || !m_tx) return;
+    if (m_cmdState == CommandState::TurnOnSingleCalibrate
+        || m_cmdState == CommandState::SingleCalibrate
+        || m_singleCalON) {
+        return;
+    }
+    m_singleCalON = true;
+    m_performingSingleCal = true;
+    m_performingSingleCalRetries = 0;
+    m_singleAttempted = false;
+    m_OFF = false;
+    m_autoON = false;
+    m_demandCalibrationFailed = false;
+    if (m_cmdState == CommandState::AutoCalibrate
+        || m_cmdState == CommandState::TurnOnAutoCalibrate) {
+        m_tx->setPSControl(/*reset=*/0, /*mancal=*/0,
+                           /*automode=*/0, /*turnon=*/0);
+        m_cmdState = CommandState::TurnOnSingleCalibrate;
+    }
+    qCInfo(lcDsp).nospace() << "PureSignal demand: requested calibration: " << reason;
+    emit calibrationStarted();
+}
+
+void PureSignal::pollDemandCalibrationTriggers()
+{
+    if (!m_demandAutoOn) return;
+    if (!m_settings || !m_settings->recalibrateOnlyWhenNeeded()
+        || !isAutoCalEnabled() || !runCalibrationProcessing()) {
+        m_demandAutoOn = false;
+        m_demandCalibrationFailed = false;
+        return;
+    }
+    if (!canActuate()) return;
+    if (m_cmdState == CommandState::TurnOnSingleCalibrate
+        || m_cmdState == CommandState::SingleCalibrate
+        || m_cmdState == CommandState::TurnOnAutoCalibrate
+        || m_cmdState == CommandState::AutoCalibrate
+        || m_cmdState == CommandState::InitiateRestoredCorrection
+        || m_cmdState == CommandState::TurnOff) {
+        return;
+    }
+    const int currentAtt = m_stepAtt ? m_stepAtt->attOnTxValue() : 0;
+    const int currentBand = m_stepAtt ? static_cast<int>(m_stepAtt->txBand()) : 0;
+    QString reason;
+    if (currentAtt != m_demandLastAttOnTx) {
+        reason = QStringLiteral("TX step attenuation changed");
+    } else if (currentBand != m_demandLastTxBand) {
+        reason = QStringLiteral("TX band changed");
+    } else if (m_demandSettingsRevision != m_demandAppliedSettingsRevision) {
+        reason = QStringLiteral("calibration settings changed");
+    } else if (!m_correctionsApplied.load() && !hasAppliedCorrection()
+               && !m_demandCalibrationFailed) {
+        reason = QStringLiteral("no applied correction");
+    }
+    if (reason.isEmpty()) return;
+    captureDemandTriggerSnapshot();
+    requestDemandCalibration(reason);
+}
+
 void PureSignal::startAutomaticCalibration()
 {
     if (!canActuate() || !runCalibrationProcessing()) {
@@ -522,6 +639,24 @@ void PureSignal::startAutomaticCalibration()
     m_singleCalON = false;
     m_performingSingleCal = false;
     m_performingSingleCalRetries = 0;
+    if (demandModeRequested()) {
+        m_autoON = false;
+        m_OFF = false;
+        m_demandAutoOn = true;
+        m_demandCalibrationFailed = false;
+        m_aaLastSeenAttemptCount = m_calAttempts.load();
+        if (m_tx && (m_cmdState == CommandState::TurnOnAutoCalibrate
+                     || m_cmdState == CommandState::AutoCalibrate)) {
+            m_tx->setPSControl(/*reset=*/0, /*mancal=*/0,
+                               /*automode=*/0, /*turnon=*/0);
+            m_cmdState = CommandState::StayOn;
+        }
+        captureDemandTriggerSnapshot();
+        pollDemandCalibrationTriggers();
+        return;
+    }
+    m_demandAutoOn = false;
+    m_demandCalibrationFailed = false;
     if (m_cmdState == CommandState::TurnOnSingleCalibrate) {
         m_cmdState = CommandState::TurnOnAutoCalibrate;
     }
@@ -539,6 +674,8 @@ void PureSignal::requestOperationalStop()
     cancelAutoAttenuation();
     invalidateCorrectionSummary();
     m_autoON = false;
+    m_demandAutoOn = false;
+    m_demandCalibrationFailed = false;
     m_OFF = true;
     m_aaCancelPending = false;
     if (m_tx) {
@@ -598,6 +735,8 @@ void PureSignal::requestNativeCorrectionStop()
 void PureSignal::clearTransientOperationsForOff()
 {
     m_autoON = false;
+    m_demandAutoOn = false;
+    m_demandCalibrationFailed = false;
     m_singleCalON = false;
     m_restoreON = false;
     m_performingSingleCal = false;
@@ -687,6 +826,8 @@ bool PureSignal::applyCurrentCorrection()
     forceAutoCalDisable();
     endSettingsHydration();
     m_autoON = false;
+    m_demandAutoOn = false;
+    m_demandCalibrationFailed = false;
     m_OFF = false;
     m_restoreON = false;
     m_performingSingleCal = false;
@@ -2079,16 +2220,28 @@ void PureSignal::processNewInfo(const int newInfo[16], std::uint64_t controlSeri
                 if (newCorrApplied
                     && engineStateRaw == static_cast<int>(EngineState::LSTAYON)) {
                     m_cmdState = CommandState::StayOn;
+                    if (m_demandAutoOn) {
+                        m_demandCalibrationFailed = false;
+                        captureDemandTriggerSnapshot();
+                    }
                     emit calibrationComplete(true);
                 } else if (engineStateRaw == static_cast<int>(EngineState::LRESET)) {
                     m_singleAttempted = false;
                     emit feedbackError(QStringLiteral("PureSignal: calibration failed."));
                     emit calibrationComplete(false);
-                    beginSettingsHydration();
-                    forceAutoCalDisable();
-                    endSettingsHydration();
-                    requestOperationalStop();
-                    m_cmdState = CommandState::TurnOff;
+                    if (m_demandAutoOn) {
+                        m_demandCalibrationFailed = true;
+                        m_performingSingleCal = false;
+                        m_performingSingleCalRetries = 0;
+                        captureDemandTriggerSnapshot();
+                        m_cmdState = CommandState::StayOn;
+                    } else {
+                        beginSettingsHydration();
+                        forceAutoCalDisable();
+                        endSettingsHydration();
+                        requestOperationalStop();
+                        m_cmdState = CommandState::TurnOff;
+                    }
                 }
             }
         }
@@ -2241,6 +2394,7 @@ void PureSignal::processNewInfo(const int newInfo[16], std::uint64_t controlSeri
     // PSForm.cs:1079-1081 [v2.10.3.13].
     std::memcpy(m_oldInfo, newInfo, sizeof(m_oldInfo));
     std::memcpy(m_info, newInfo, sizeof(m_info));
+    pollDemandCalibrationTriggers();
 }
 
 // ── Auto-attention tick (timer2code port) ─────────────────────────────────

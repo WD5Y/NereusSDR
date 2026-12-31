@@ -272,9 +272,10 @@ Check-Contains "src/models/RadioModel.cpp" "withDiscoveredWireFacts" "Anvelina w
 
 # --- 2026.12.29 release version and packaging ------------------------------
 Check-Contains "CMakeLists.txt" "VERSION 2026.12.29" "CMake project version 2026.12.29"
-Check-Contains "CMakeLists.txt" "2026.12.29-wd5y-r8" "Display version 2026.12.29-wd5y-r8"
+Check-Contains "CMakeLists.txt" "2026.12.29-wd5y-r9" "Display version 2026.12.29-wd5y-r9"
 Check-Contains "packaging/windows/build-msi.ps1" '"2026.12.29"' "MSI release version 2026.12.29"
-Check-Contains "packaging/windows/build-msi.ps1" '"1.12.29.8"' "MSI product version 1.12.29.8"
+Check-Contains "packaging/windows/build-msi.ps1" '"1.12.29.9"' "MSI product version 1.12.29.9"
+Check-Contains "packaging/windows/build-msi.ps1" "RELEASE-2026.12.29-wd5y-r9.md" "MSI docs stage 2026.12.29-wd5y-r9 release note"
 Check-Contains "packaging/windows/build-msi.ps1" "RELEASE-2026.12.29-wd5y-r8.md" "MSI docs stage 2026.12.29-wd5y-r8 release note"
 Check-Contains "packaging/windows/build-msi.ps1" "RELEASE-2026.12.29-wd5y-r7.md" "MSI docs stage 2026.12.29-wd5y-r7 release note"
 Check-Contains "packaging/windows/build-msi.ps1" "RELEASE-2026.12.29-wd5y-r6.md" "MSI docs stage 2026.12.29-wd5y-r6 release note"
@@ -325,6 +326,24 @@ Check-Contains "RELEASE-2026.12.29-wd5y-r8.md" "1.12.29.8" "2026.12.29-wd5y-r8 r
 Check-Contains "RELEASE-2026.12.29-wd5y-r8.md" "Auto-Attenuate" "2026.12.29-wd5y-r8 release note Auto-Attenuate"
 Check-Contains "RELEASE-2026.12.29-wd5y-r8.md" "Yurij (EU2AV)" "2026.12.29-wd5y-r8 release note preserves EU2AV credit"
 Check-Contains "RELEASE-2026.12.29-wd5y-r8.md" "schema remains" "2026.12.29-wd5y-r8 release note schema"
+Check-Contains "RELEASE-2026.12.29-wd5y-r9.md" "1.12.29.9" "2026.12.29-wd5y-r9 release note MSI version"
+Check-Contains "RELEASE-2026.12.29-wd5y-r9.md" "Fit: PASS" "2026.12.29-wd5y-r9 release note Fit PASS flag"
+Check-Contains "RELEASE-2026.12.29-wd5y-r9.md" "publish_display_failure" "2026.12.29-wd5y-r9 release note failed display copy"
+Check-Contains "RELEASE-2026.12.29-wd5y-r9.md" "schema remains" "2026.12.29-wd5y-r9 release note schema"
+Check-Contains "RELEASE-2026.12.29-wd5y-r9.md" "Recalibrate only when needed" "2026.12.29-wd5y-r9 release note demand mode"
+Check-Contains "third_party/wdsp/src/calcc.c" "publish_display_failure" "WD5Y PS failed-calculation display publication"
+Check-Contains "third_party/wdsp/src/calcc.c" "display_published" "WD5Y PS success/failure display branch"
+Check-Contains "src/core/dsp/Ps3Snapshot.h" "calibrationPassed" "PS fit pass/fail summary"
+Check-Contains "src/gui/AmpViewWindow.cpp" "Fit: FAIL" "AmpView fit failure flag"
+Check-Contains "src/gui/AmpViewWindow.cpp" "Fit: PASS" "AmpView fit pass flag"
+Check-Contains "src/gui/PsForm.cpp" "lblPSFitStatus" "Main PureSignal Bench fit flag"
+Check-Contains "src/gui/PsForm.cpp" "Fit: PASS" "Main PureSignal Bench fit pass flag"
+Check-Contains "src/models/PureSignalSettings.h" "recalibrateOnlyWhenNeeded" "PS-A demand-mode setting"
+Check-Contains "src/gui/PsForm.cpp" "chkPSRecalOnlyWhenNeeded" "PS-A demand-mode checkbox"
+Check-Contains "src/core/PureSignal.cpp" "requestDemandCalibration" "PS-A demand-mode coordinator trigger"
+Check-Contains "tests/tst_puresignal_coordinator.cpp" "demandMode_holdsCorrectionUntilDeterministicTrigger" "PS-A demand-mode coordinator test"
+Check-Contains "tests/tst_ps3_lifecycle.cpp" "realWdspFailedCalculationPublishesAmpViewSamples" "WDSP failed display copy regression test"
+Check-Contains "tests/tst_ampview_window.cpp" "displayStatusShowsFitPassFailFromNativeInfo" "AmpView pass/fail flag regression test"
 Check-Contains "tests/tst_puresignal_coordinator.cpp" "autoAttentionTick_anvelinaDefaultMatchesThetis31To20" "PS Anvelina default Auto-Attenuate regression test"
 Check-Contains "RELEASE-2026.12.27-wd5y.md" "100 ms Auto-Attenuate" "2026.12.27 release note Auto-Att settle"
 Check-Contains "RELEASE-2026.12.27-wd5y.md" "0 Hz EQ" "2026.12.27 release note EQ 0 Hz guard"
@@ -485,6 +504,14 @@ if (-not $patches) {
                           "RELEASE-2026.12.29-wd5y-r6.md",
                           "RELEASE-2026.12.29-wd5y-r7.md",
                           "RELEASE-2026.12.29-wd5y-r8.md",
+                          "RELEASE-2026.12.29-wd5y-r9.md",
+                          "publish_display_failure", "display_published",
+                          "calibrationPassed", "Fit: PASS", "Fit: FAIL",
+                          "lblPSFitStatus", "recalibrateOnlyWhenNeeded",
+                          "chkPSRecalOnlyWhenNeeded", "requestDemandCalibration",
+                          "demandMode_holdsCorrectionUntilDeterministicTrigger",
+                          "realWdspFailedCalculationPublishesAmpViewSamples",
+                          "displayStatusShowsFitPassFailFromNativeInfo",
                           "autoAttentionTick_anvelinaDefaultMatchesThetis31To20",
                           "RELEASE-2026.12.26-wd5y.md",
                           "RELEASE-2026.12.24-wd5y.md", "WDSP 2.2.0",
@@ -682,6 +709,20 @@ if (-not $patches) {
     Check-Contains "overlay\patches\0009-models-and-core.patch" "Keep 0 for every model" "Stock 0 dB feedback target default in group 0009"
     Check-Contains "overlay\patches\0012-tests.patch" "autoAttentionTick_anvelinaDefaultMatchesThetis31To20" "Anvelina 31-to-20 Auto-Attenuate regression test in group 0012"
     Check-Contains "overlay\patches\0015-misc-gui-and-root.patch" "Default is 0 dB, matching Thetis" "Opt-in feedback offset tooltip in group 0015"
+    # --- 2026.12.29-wd5y-r9 AmpView failure visibility ----------------------
+    Check-Contains "overlay\patches\0001-version-and-packaging.patch" "2026.12.29-wd5y-r9" "2026.12.29-wd5y-r9 display version in group 0001"
+    Check-Contains "overlay\patches\0001-version-and-packaging.patch" "1.12.29.9" "2026.12.29-wd5y-r9 MSI version in group 0001"
+    Check-Contains "overlay\patches\0001-version-and-packaging.patch" "RELEASE-2026.12.29-wd5y-r9.md" "2026.12.29-wd5y-r9 release note in group 0001"
+    Check-Contains "overlay\patches\0009-models-and-core.patch" "calibrationPassed" "PS fit pass/fail summary in group 0009"
+    Check-Contains "overlay\patches\0009-models-and-core.patch" "recalibrateOnlyWhenNeeded" "PS-A demand-mode setting in group 0009"
+    Check-Contains "overlay\patches\0009-models-and-core.patch" "requestDemandCalibration" "PS-A demand-mode trigger in group 0009"
+    Check-Contains "overlay\patches\0015-misc-gui-and-root.patch" "chkPSRecalOnlyWhenNeeded" "PS-A demand-mode checkbox in group 0015"
+    Check-Contains "overlay\patches\0012-tests.patch" "realWdspFailedCalculationPublishesAmpViewSamples" "WDSP failed display regression test in group 0012"
+    Check-Contains "overlay\patches\0012-tests.patch" "displayStatusShowsFitPassFailFromNativeInfo" "AmpView pass/fail flag test in group 0012"
+    Check-Contains "overlay\patches\0012-tests.patch" "demandMode_holdsCorrectionUntilDeterministicTrigger" "PS-A demand-mode test in group 0012"
+    Check-Contains "overlay\patches\0013-third-party.patch" "publish_display_failure" "WD5Y failed-calculation display publication in group 0013"
+    Check-Contains "overlay\patches\0015-misc-gui-and-root.patch" "Fit: FAIL" "AmpView fit failure flag in group 0015"
+    Check-Contains "overlay\patches\0015-misc-gui-and-root.patch" "lblPSFitStatus" "Main PureSignal Bench fit flag in group 0015"
 }
 
 if ($failures.Count -eq 0) {

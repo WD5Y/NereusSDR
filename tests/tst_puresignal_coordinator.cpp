@@ -2702,6 +2702,79 @@ private slots:
         ps.clearImd3AutoTuneTestOverrides();
     }
 
+    void demandMode_holdsCorrectionUntilDeterministicTrigger()
+    {
+        TxChannel tx(kTxChannelId);
+        StepAttenuatorController stepAtt;
+        PureSignal ps(nullptr, &tx, nullptr, nullptr, &stepAtt, nullptr);
+        ps.setTimersEnabled(false);
+        PureSignalSettings* settings = ps.settings();
+        QVERIFY(settings);
+
+        QSignalSpy started(&ps, &PureSignal::calibrationStarted);
+        QSignalSpy complete(&ps, &PureSignal::calibrationComplete);
+        settings->setRecalibrateOnlyWhenNeeded(true);
+        settings->setAutoCalEnabled(true);
+
+        // No correction yet: demand PS-A arms one Single-Cal measurement.
+        QCOMPARE(started.count(), 1);
+        int info[16] = {};
+        ps.processNewInfo(info); // Off -> TurnOnSingleCalibrate
+        ps.processNewInfo(info); // TurnOnSingleCalibrate -> SingleCalibrate
+        info[4] = 152;
+        info[5] = 1;
+        info[7] = 1;
+        info[14] = 1;
+        info[15] = 8; // LSTAYON after fresh accepted attempt
+        ps.processNewInfo(info); // -> StayOn, correction held
+        QCOMPARE(complete.count(), 1);
+        QCOMPARE(complete.takeFirst().at(0).toBool(), true);
+        for (int i = 0; i < 5; ++i) ps.processNewInfo(info);
+        QCOMPARE(started.count(), 1); // no continuous PS-A recalculation
+
+        // TX step attenuation change triggers exactly one new measurement.
+        stepAtt.setAttOnTxValue(20);
+        ps.processNewInfo(info);
+        QCOMPARE(started.count(), 2);
+        ps.processNewInfo(info); // StayOn -> TurnOnSingleCalibrate
+        ps.processNewInfo(info); // -> SingleCalibrate
+        info[5] = 2;
+        info[7] = 2;
+        info[14] = 1;
+        info[15] = 8;
+        ps.processNewInfo(info);
+        QCOMPARE(complete.count(), 1);
+        QCOMPARE(complete.takeFirst().at(0).toBool(), true);
+        ps.processNewInfo(info);
+        QCOMPARE(started.count(), 2);
+
+        // TX band change triggers one new measurement.
+        stepAtt.setTxBand(Band::Band40m);
+        ps.processNewInfo(info);
+        QCOMPARE(started.count(), 3);
+        ps.processNewInfo(info);
+        ps.processNewInfo(info);
+        info[5] = 3;
+        info[7] = 3;
+        info[15] = 8;
+        ps.processNewInfo(info);
+        QCOMPARE(complete.count(), 1);
+        complete.clear();
+
+        // Calibration-affecting setting change triggers one new measurement.
+        settings->setMoxDelaySeconds(0.3);
+        ps.processNewInfo(info);
+        QCOMPARE(started.count(), 4);
+        ps.processNewInfo(info);
+        ps.processNewInfo(info);
+        info[5] = 4;
+        info[7] = 4;
+        info[15] = 8;
+        ps.processNewInfo(info);
+        QCOMPARE(complete.count(), 1);
+        QCOMPARE(complete.takeFirst().at(0).toBool(), true);
+    }
+
 };
 
 // QTEST_GUILESS_MAIN constructs a QCoreApplication so the internal QTimers

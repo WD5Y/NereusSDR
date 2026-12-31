@@ -1,4 +1,4 @@
-{
+﻿{
     "capabilities": [
         {
             "kind": "utf8",
@@ -7028,10 +7028,16 @@
                     "ordinal": 21
                 },
                 {
+                    "direction": "bidirectional",
+                    "kind": "bool",
+                    "name": "recalibrateOnlyWhenNeeded",
+                    "ordinal": 22
+                },
+                {
                     "direction": "outbound",
                     "kind": "utf8",
                     "name": "lastLoadError",
-                    "ordinal": 22
+                    "ordinal": 23
                 }
             ]
         },

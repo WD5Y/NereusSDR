@@ -1,5 +1,22 @@
 # Changelog
 
+## [2026.12.29-wd5y-r9] - 2026-12-31
+
+### WD5Y overlay
+
+- **PureSignal AmpView failure visibility.** Failed `calcc.c` calculation
+  passes now publish the current raw measured samples with a flat identity
+  correction instead of leaving the previous AmpView snapshot frozen; the
+  rejection and correction behavior are unchanged. AmpView and the main
+  PureSignal Bench show **Fit: WAITING / PASS / FAIL** from the native fit
+  and solution status words.
+- **Opt-in PS-A demand mode.** A per-radio **Recalibrate only when needed**
+  checkbox keeps the applied correction and runs a Single-Cal measurement
+  only when correction is missing, TX step attenuation or TX band changes, or
+  a calibration-affecting setting changes. Off remains stock continuous
+  PS-A. Display `2026.12.29-wd5y-r9`, MSI `1.12.29.9`; schema remains v11.
+  See `RELEASE-2026.12.29-wd5y-r9.md`.
+
 ## [2026.12.29-wd5y-r8] - 2026-12-30
 
 ### WD5Y overlay

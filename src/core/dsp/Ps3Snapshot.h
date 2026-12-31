@@ -102,6 +102,20 @@ struct Ps3StatusSnapshot {
     bool saveFailed{false};           // info[12] bit 0
     bool restoreFailed{false};        // info[12] bit 1
 
+    // WD5Y overlay: readable summary of the latest native calc() result.
+    // calcc.c copies info[0..3] and info[6] quality bits from binfo on every
+    // completed calculation; any nonzero bit is a rejected/failed solution.
+    bool calibrationAttempted() const
+    {
+        return attemptedCalibrations > 0;
+    }
+    bool calibrationPassed() const
+    {
+        return calibrationAttempted()
+            && raw[0] == 0 && raw[1] == 0 && raw[2] == 0 && raw[3] == 0
+            && solutionStatusBits == 0;
+    }
+
     double requestedTxDelayNs{0.0};
     double appliedTxDelayNs{0.0};
     double hardwarePeak{0.0};

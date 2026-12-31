@@ -465,6 +465,14 @@ void PsForm::buildUi()
         "Green: correction applied and calibration feedback >90; yellow: applied with feedback ≤90"));
     statusRow->addWidget(lblCoText);
 
+    statusRow->addSpacing(20);
+
+    m_lblFitStatus = new QLabel(tr("Fit: WAITING"), this);
+    m_lblFitStatus->setObjectName(QStringLiteral("lblPSFitStatus"));
+    m_lblFitStatus->setToolTip(tr(
+        "Latest PureSignal calculation result from the native fit and solution status words."));
+    statusRow->addWidget(m_lblFitStatus);
+
     statusRow->addStretch();
 
     // From PSForm.designer.cs:835-844 pbWarningSetPk [v2.10.3.13] — hidden
@@ -573,6 +581,17 @@ void PsForm::buildUi()
     m_chkRunCalibrationProcessing->setObjectName(
         QStringLiteral("chkPSRunCalibrationProcessing"));
     processing->addWidget(m_chkRunCalibrationProcessing);
+
+    m_chkRecalOnlyWhenNeeded = new QCheckBox(
+        tr("Recalibrate only when needed (PS-A demand)"), this);
+    m_chkRecalOnlyWhenNeeded->setObjectName(
+        QStringLiteral("chkPSRecalOnlyWhenNeeded"));
+    m_chkRecalOnlyWhenNeeded->setToolTip(tr(
+        "Opt-in PS-A demand mode. Keep the applied correction and only run a "
+        "Single-Cal measurement when correction is missing, TX step attenuation "
+        "or TX band changes, or calibration settings change. Off = stock "
+        "continuous PS-A."));
+    processing->addWidget(m_chkRecalOnlyWhenNeeded);
 
     // Row 2: AMP Delay + Quick Attenuate Response
     auto* lblAmp = new QLabel(tr("AMP Delay (ns)"), this);
@@ -909,6 +928,8 @@ void PsForm::buildUi()
             this, &PsForm::onAutoCalEnabledToggled);
     connect(m_chkRunCalibrationProcessing, &QCheckBox::toggled,
             this, &PsForm::onRunCalibrationProcessingToggled);
+    connect(m_chkRecalOnlyWhenNeeded, &QCheckBox::toggled,
+            this, &PsForm::onRecalOnlyWhenNeededToggled);
     connect(m_chkHardwarePeakOverride, &QCheckBox::toggled,
             this, &PsForm::onHardwarePeakOverrideToggled);
     connect(m_chkLoopback,             &QCheckBox::toggled,
@@ -1207,6 +1228,8 @@ void PsForm::wireToPureSignal()
         const auto sync = [this]() { syncAcceptedSettings(); };
         connect(m_settings, &PureSignalSettings::autoCalEnabledChanged, this, sync);
         connect(m_settings, &PureSignalSettings::runCalibrationProcessingChanged, this, sync);
+        connect(m_settings, &PureSignalSettings::recalibrateOnlyWhenNeededChanged,
+                this, sync);
         connect(m_settings, &PureSignalSettings::autoAttenuateChanged, this, sync);
         connect(m_settings, &PureSignalSettings::quickAttenuateChanged, this, sync);
         connect(m_settings, &PureSignalSettings::moxDelaySecondsChanged, this, sync);
@@ -1276,6 +1299,7 @@ void PsForm::syncAcceptedSettings()
     m_updatingFromModel = true;
     m_chkAutoCalEnabled->setChecked(m_settings->autoCalEnabled());
     m_chkRunCalibrationProcessing->setChecked(m_settings->runCalibrationProcessing());
+    m_chkRecalOnlyWhenNeeded->setChecked(m_settings->recalibrateOnlyWhenNeeded());
     m_chkAutoAttenuate->setChecked(m_settings->autoAttenuate());
     m_chkQuickAttenuate->setChecked(m_settings->quickAttenuate());
     m_spinMoxDelay->setValue(m_settings->moxDelaySeconds());
@@ -1395,6 +1419,35 @@ void PsForm::refreshFacadeStatus()
         m_lblAppliedDelay->setText(tr("Applied %1 ns")
             .arg(status.appliedTxDelayNs, 0, 'f', 2));
     }
+    if (m_lblFitStatus) {
+        const bool overdrive = status.overdriveOrBucketFillFailure;
+        const bool topBucket = status.insufficientPeakDrive();
+        QString fitText;
+        if (!status.calibrationAttempted()) {
+            fitText = tr("Fit: WAITING");
+        } else if (status.calibrationPassed()) {
+            fitText = tr("Fit: PASS");
+        } else if (topBucket) {
+            fitText = tr("Fit: FAIL (top bucket)");
+        } else if (overdrive) {
+            fitText = tr("Fit: FAIL (overdrive)");
+        } else {
+            fitText = tr("Fit: FAIL");
+        }
+        if (m_lblFitStatus->text() != fitText) {
+            m_lblFitStatus->setText(fitText);
+        }
+        const QString tip = tr(
+            "Latest PureSignal calculation: attempts %1, successes %2; "
+            "fit status info[0..3]=%3,%4,%5,%6, solution info[6]=%7")
+            .arg(status.attemptedCalibrations)
+            .arg(status.successfulCalibrations)
+            .arg(status.raw[0]).arg(status.raw[1]).arg(status.raw[2]).arg(status.raw[3])
+            .arg(status.raw[6]);
+        if (m_lblFitStatus->toolTip() != tip) {
+            m_lblFitStatus->setToolTip(tip);
+        }
+    }
     if (auto* info6 = m_rawInfoLabels[6]) {
         const bool overdrive = status.overdriveOrBucketFillFailure;
         const bool topBucket = status.insufficientPeakDrive();
@@ -1460,6 +1513,7 @@ void PsForm::refreshFacadeStatus()
                              static_cast<QWidget*>(m_chkQuickAttenuate),
                              static_cast<QWidget*>(m_chkAutoCalEnabled),
                              static_cast<QWidget*>(m_chkRunCalibrationProcessing),
+                             static_cast<QWidget*>(m_chkRecalOnlyWhenNeeded),
                              static_cast<QWidget*>(m_chkHardwarePeakOverride),
                              static_cast<QWidget*>(m_txtPSpeak),
                              static_cast<QWidget*>(m_btnDefaultPeaks),
@@ -1775,6 +1829,13 @@ void PsForm::onRunCalibrationProcessingToggled(bool on)
 {
     if (m_updatingFromModel || !m_settings) { return; }
     m_settings->setRunCalibrationProcessing(on);
+    syncAcceptedSettings();
+}
+
+void PsForm::onRecalOnlyWhenNeededToggled(bool on)
+{
+    if (m_updatingFromModel || !m_settings) { return; }
+    m_settings->setRecalibrateOnlyWhenNeeded(on);
     syncAcceptedSettings();
 }
 

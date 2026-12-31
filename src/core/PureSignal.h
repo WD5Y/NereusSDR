@@ -683,6 +683,14 @@ private:
     bool imd3AutoTuneGatesOk(QString* reason = nullptr) const;
     qint64 imd3AutoTuneNowMs() const;
     void startAutomaticCalibration();
+    // WD5Y overlay: opt-in PS-A demand mode keeps the applied correction and
+    // only runs a Single-Cal measurement when a deterministic trigger changes.
+    bool demandModeRequested() const noexcept;
+    bool hasAppliedCorrection() const;
+    void requestDemandCalibration(const QString& reason);
+    void captureDemandTriggerSnapshot();
+    void pollDemandCalibrationTriggers();
+    void noteDemandSettingsChanged();
     void requestOperationalStop();
     void requestNativeCorrectionStop();
     void cancelAutoAttenuation();
@@ -726,6 +734,13 @@ private:
     bool m_singleCalON{false};
     bool m_restoreON{false};
     bool m_OFF{true};
+    // WD5Y overlay: PS-A demand-mode state and deterministic trigger snapshot.
+    bool m_demandAutoOn{false};
+    bool m_demandCalibrationFailed{false};
+    int m_demandLastAttOnTx{0};
+    int m_demandLastTxBand{0};
+    quint64 m_demandSettingsRevision{0};
+    quint64 m_demandAppliedSettingsRevision{0};
     CommandState m_cmdState{CommandState::Off};
     AutoAttenuateState m_aaState{AutoAttenuateState::Monitor};
 

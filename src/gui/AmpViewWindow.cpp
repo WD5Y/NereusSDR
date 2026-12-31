@@ -574,24 +574,52 @@ void AmpViewWindow::updateFreshnessLabel()
 {
     if (!m_facade) {
         m_displayStatus->setText(tr("PureSignal display unsupported."));
+        m_displayStatus->setToolTip(QString());
         return;
     }
     if (!m_facade->available()) {
         m_displayStatus->setText(tr("PureSignal display unavailable."));
+        m_displayStatus->setToolTip(QString());
         return;
     }
+    const Ps3StatusSnapshot status = m_facade->statusSnapshot();
+    const auto fitFlag = [this, &status]() {
+        if (!status.calibrationAttempted()) {
+            return tr("Fit: WAITING");
+        }
+        if (status.calibrationPassed()) {
+            return tr("Fit: PASS");
+        }
+        if (status.insufficientPeakDrive()) {
+            return tr("Fit: FAIL (top bucket)");
+        }
+        if (status.overdriveOrBucketFillFailure) {
+            return tr("Fit: FAIL (overdrive)");
+        }
+        return tr("Fit: FAIL");
+    }();
+    m_displayStatus->setToolTip(tr(
+        "Latest PureSignal calculation: attempts %1, successes %2; "
+        "fit status info[0..3]=%3,%4,%5,%6, solution info[6]=%7")
+        .arg(status.attemptedCalibrations)
+        .arg(status.successfulCalibrations)
+        .arg(status.raw[0]).arg(status.raw[1]).arg(status.raw[2]).arg(status.raw[3])
+        .arg(status.raw[6]));
     if (m_lastCaptureMs <= 0) {
-        m_displayStatus->setText(tr("Waiting for PureSignal display data…"));
+        m_displayStatus->setText(
+            tr("Waiting for PureSignal display data… | %1").arg(fitFlag));
         return;
     }
     const qint64 age = std::max<qint64>(
         0, QDateTime::currentMSecsSinceEpoch() - m_lastCaptureMs);
     const bool current = age <= kStaleAfterMs && m_lastCaptureWhileMox
-        && m_facade->statusSnapshot().mox;
+        && status.mox;
     if (!current) {
-        m_displayStatus->setText(tr("Retained PureSignal curve • %1 ms old").arg(age));
+        m_displayStatus->setText(
+            tr("Retained PureSignal curve • %1 ms old | %2").arg(age).arg(fitFlag));
     } else {
-        m_displayStatus->setText(tr("Current PureSignal curve • %1 ms old").arg(age));
+        m_displayStatus->setText(
+            tr("Current PureSignal curve • %1 ms old | %2").arg(age).arg(fitFlag));
     }
 }
 

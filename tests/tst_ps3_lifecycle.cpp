@@ -14,11 +14,17 @@
 
 #ifdef HAVE_WDSP
 extern "C" void pscc(int channel, int size, double* tx, double* rx);
+extern "C" void NereusPsSetForceDisplayFailureForTest(int channel, int force);
 #endif
 
+#include <QScopeGuard>
 #include <QTemporaryDir>
 #include <QFile>
 #include <QElapsedTimer>
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <vector>
 
 using namespace NereusSDR;
 
@@ -102,6 +108,7 @@ private slots:
     void realTxHydrationPersistsIntentWithoutActuation();
     void retiredSingleDoesNotReplayWhenRunCalIsLaterEnabled();
     void realWdspRepeatedCreateDestroyKeepsPsAbiValid();
+    void realWdspFailedCalculationPublishesAmpViewSamples();
 };
 
 void TestPs3Lifecycle::hydrationBypassesEditGateWithoutDirtyingOrActuating()
@@ -603,6 +610,114 @@ void TestPs3Lifecycle::retiredSingleDoesNotReplayWhenRunCalIsLaterEnabled()
 
     coordinator.setTxChannel(nullptr);
     engine.destroyTxChannel(WdspEngine::kTxChannelId);
+#endif
+}
+
+void TestPs3Lifecycle::realWdspFailedCalculationPublishesAmpViewSamples()
+{
+#ifndef HAVE_WDSP
+    QSKIP("requires wdsp_static");
+#else
+    QTemporaryDir directory;
+    QVERIFY(directory.isValid());
+    WdspEngine engine;
+    engine.setSynchronousInitForTest(true);
+    QVERIFY(engine.initialize(directory.path() + QLatin1Char('/')));
+    TxAnalyzer analyzer;
+    analyzer.setFftSize(4096);
+    analyzer.setBlockSize(WdspEngine::kTxDspBufferSize);
+    analyzer.start();
+    analyzer.stop();
+    constexpr int kChannel = WdspEngine::kTxChannelId;
+    constexpr int kInputFrames = 64;
+    constexpr int kRate = 48000;
+    TxChannel* tx = engine.createTxChannel(kChannel, kInputFrames,
+        WdspEngine::kTxDspBufferSize, kRate,
+        WdspEngine::kTxDspSampleRate, kRate);
+    QVERIFY(tx);
+    const auto cleanup = qScopeGuard([&] {
+        NereusPsSetForceDisplayFailureForTest(kChannel, 0);
+        ::SetPSMox(kChannel, 0);
+        ::SetPSRunCal(kChannel, 0);
+        engine.destroyTxChannel(kChannel);
+    });
+    tx->setPSHWPeak(1.0);
+    tx->setPSMoxDelay(0.0);
+    tx->setPSLoopDelay(0.0);
+    tx->setPSTXDelay(0.0);
+    tx->setPSRunCal(1);
+    tx->setPSMox(true);
+    tx->setPSControl(1, 0, 1, 0);
+
+    // A smooth 16-bucket input with a realistic gain/phase curve gets
+    // collection to LCALC; the test probe forces the cleanup failure path
+    // after the raw display arrays are built, like a rejected NURBS fit.
+    std::vector<double> txSamples(8192);
+    std::vector<double> rxSamples(8192);
+    for (int bucket = 0; bucket < 16; ++bucket) {
+        const double bottom = std::max(0.04, static_cast<double>(bucket) / 16.0);
+        const double top = static_cast<double>(bucket + 1) / 16.0;
+        for (int sample = 0; sample < 256; ++sample) {
+            const int index = 2 * (256 * bucket + sample);
+            const double amplitude =
+                bottom + (top - bottom) * (sample + 0.5) / 256.0;
+            const double gain = 0.6 * (1.0 - 0.08 * amplitude * amplitude);
+            const double phase = 0.02 * amplitude * amplitude;
+            txSamples[index] = amplitude;
+            rxSamples[index] = amplitude * gain * std::cos(phase);
+            rxSamples[index + 1] = amplitude * gain * std::sin(phase);
+        }
+    }
+
+    NereusPsSetForceDisplayFailureForTest(kChannel, 1);
+    int info[16] = {};
+    QElapsedTimer elapsed;
+    elapsed.start();
+    while (elapsed.elapsed() < 3000) {
+        ::pscc(kChannel, 4096, txSamples.data(), rxSamples.data());
+        ::GetPSInfo(kChannel, info);
+        if (info[7] > 0) {
+            break;
+        }
+        QTest::qWait(1);
+    }
+    QVERIFY2(info[7] > 0, "forced-failure calculation never completed");
+    QVERIFY2((info[1] & 0x01) != 0,
+             "forced failure did not set the expected magnitude-fit error bit");
+
+    // Old 2.2.0 behavior left GetPSDisp nsamps at 0 because every failure
+    // goto cleanup skipped the display copy.  The WD5Y overlay publishes the
+    // raw measured curve with a flat identity correction on that path.
+    constexpr int kMaxSamples = 4096;
+    constexpr int kCorrectionPoints = 512;
+    std::array<double, kMaxSamples> x{};
+    std::array<double, kMaxSamples> ym{};
+    std::array<double, kMaxSamples> yc{};
+    std::array<double, kMaxSamples> ys{};
+    std::array<double, kCorrectionPoints> xmCor{};
+    std::array<double, kCorrectionPoints> ymCor{};
+    std::array<double, kCorrectionPoints> xaCor{};
+    std::array<double, kCorrectionPoints> yaCor{};
+    int sampleCount = 0;
+    int correctionCount = 0;
+    double phaseReference = -1.0;
+    ::GetPSDisp(kChannel, x.data(), ym.data(), yc.data(), ys.data(),
+                xmCor.data(), ymCor.data(), xaCor.data(), yaCor.data(),
+                &sampleCount, &correctionCount, &phaseReference);
+    QVERIFY2(sampleCount > 0, "failed calculation did not publish raw samples");
+    QCOMPARE(correctionCount, kCorrectionPoints);
+    QVERIFY(std::isfinite(phaseReference));
+    QCOMPARE(phaseReference, 0.0);
+    for (int i = 0; i < sampleCount; ++i) {
+        QVERIFY(std::isfinite(x[i]) && std::isfinite(ym[i])
+                && std::isfinite(yc[i]) && std::isfinite(ys[i]));
+    }
+    for (int i = 0; i < correctionCount; ++i) {
+        QVERIFY(std::isfinite(xmCor[i]) && std::isfinite(ymCor[i])
+                && std::isfinite(xaCor[i]) && std::isfinite(yaCor[i]));
+        QCOMPARE(ymCor[i], 1.0);
+        QCOMPARE(yaCor[i], 0.0);
+    }
 #endif
 }
 

@@ -8,6 +8,7 @@
 #include <QGuiApplication>
 #include <QLabel>
 #include <QImage>
+#include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QPainter>
@@ -284,6 +285,63 @@ private slots:
             QString::fromUtf8(QJsonDocument(status).toJson(QJsonDocument::Compact))));
         QCoreApplication::processEvents();
         QVERIFY(captureIfRequested(window, QStringLiteral("ampview-populated")));
+    }
+
+    void displayStatusShowsFitPassFailFromNativeInfo()
+    {
+        RadioModel radio(RadioModel::Role::Remote);
+        auto* facade = radio.pureSignalFacade();
+        QVERIFY(facade);
+        facade->setRemoteCapabilities(true, false);
+        QVERIFY(facade->applyRemoteProperty("available", true));
+        RadioModel source;
+        source.installPureSignalForTest(nullptr);
+        const QJsonObject base = QJsonDocument::fromJson(
+            source.pureSignalFacade()->statusJson().toUtf8()).object();
+        const auto applyStatus = [&facade](QJsonObject status) {
+            return facade->applyRemoteProperty(
+                "statusJson",
+                QString::fromUtf8(QJsonDocument(status).toJson(QJsonDocument::Compact)));
+        };
+
+        AmpViewWindow window(&radio);
+        window.show();
+        QCoreApplication::processEvents();
+        auto* statusLabel =
+            window.findChild<QLabel*>(QStringLiteral("ampViewDisplayStatus"));
+        QVERIFY(statusLabel);
+        QVERIFY(statusLabel->text().contains(QStringLiteral("Fit: WAITING")));
+
+        QJsonObject passed = base;
+        passed["attemptedCalibrations"] = 1;
+        passed["successfulCalibrations"] = 1;
+        QJsonArray raw = passed["raw"].toArray();
+        for (int i = 0; i < raw.size(); ++i) raw[i] = 0;
+        passed["raw"] = raw;
+        QVERIFY(applyStatus(passed));
+        QCoreApplication::processEvents();
+        QVERIFY(statusLabel->text().contains(QStringLiteral("Fit: PASS")));
+
+        QJsonObject failed = passed;
+        failed["attemptedCalibrations"] = 2;
+        raw = failed["raw"].toArray();
+        raw[1] = 2; // NF_FIT_BAD on the magnitude fit.
+        failed["raw"] = raw;
+        QVERIFY(applyStatus(failed));
+        QCoreApplication::processEvents();
+        QVERIFY(statusLabel->text().contains(QStringLiteral("Fit: FAIL")));
+        QVERIFY(!statusLabel->text().contains(QStringLiteral("Fit: PASS")));
+
+        QJsonObject topBucket = passed;
+        topBucket["attemptedCalibrations"] = 3;
+        topBucket["solutionStatusBits"] = 4; // info[6] top-bucket-out-of-reach bit.
+        raw = topBucket["raw"].toArray();
+        raw[6] = 4;
+        topBucket["raw"] = raw;
+        QVERIFY(applyStatus(topBucket));
+        QCoreApplication::processEvents();
+        QVERIFY(statusLabel->text().contains(
+            QStringLiteral("Fit: FAIL (top bucket)")));
     }
 
     void sessionInvalidationClearsOldPlot()

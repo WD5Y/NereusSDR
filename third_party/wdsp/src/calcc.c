@@ -235,6 +235,9 @@ typedef struct _calcc
 	double coll_ztop;					// largest |iqc output|
 	double coll_obspk;					// largest reference magnitude received (|tx| * hw_scale)
 	int    coll_grow;					// ctrl.count when coll_xtop or coll_ztop last grew;  pscc ()'s, under cs_update
+#ifdef NEREUS_WDSP_PS_TEST_ACCESS
+	int    test_force_display_failure;	// no-port-check: test-only failure injection
+#endif
 } calcc, * CALCC;
 
 static void __cdecl doPSCorrChange(void* arg);
@@ -1215,6 +1218,9 @@ CALCC create_calcc (int channel, int runcal, int size, int rate, double hw_scale
 	a->ctrl.waitcount = 0;
 	a->ctrl.running = 0;
 	a->ctrl.current_state = 0;
+#ifdef NEREUS_WDSP_PS_TEST_ACCESS
+	a->test_force_display_failure = 0;
+#endif
 	ps_advanced_defaults(a);
 	InitializeCriticalSectionAndSpinCount (&txa[a->channel].calcc.cs_update, 2500);
 	a->rxdelay = create_delay (
@@ -1307,9 +1313,45 @@ void flush_calcc (CALCC a)
 	flush_delay (a->txdelay);
 }
 
+/* WD5Y overlay: publish the measured raw samples when a calculation pass
+   fails, matching WDSP 1.29's unconditional display copy at the end of
+   calc() (1.29 zeroed correction buffers on !scOK).  WDSP 2.2.0 moved the
+   display copy behind every NURBS fit/acceptance gate, so an early failure
+   left the old AmpView snapshot frozen.  This updates display observability
+   only: the engine still rejects the failed solution and no correction is
+   applied or changed. */
+static void publish_display_failure (CALCC a)
+{
+	EnterCriticalSection (&a->disp.cs_disp);
+	a->disp.nsamps = a->nsamps;
+	memcpy(a->disp.x,  a->x,  a->nsamps * sizeof (double));
+	memcpy(a->disp.ym, a->ym, a->nsamps * sizeof (double));
+	memcpy(a->disp.yc, a->yc, a->nsamps * sizeof (double));
+	memcpy(a->disp.ys, a->ys, a->nsamps * sizeof (double));
+	for (int k = 0; k < DISP_PTS; k++)
+	{
+		const double cx = (double)k / (double)(DISP_PTS - 1);
+		a->disp.xm_cor[k] = cx;
+		a->disp.ym_cor[k] = 1.0;
+		a->disp.xc_cor[k] = cx;
+		a->disp.yc_cor[k] = 1.0;
+		a->disp.xs_cor[k] = cx;
+		a->disp.ys_cor[k] = 0.0;
+		a->disp.xa_cor[k] = cx;
+		a->disp.ya_cor[k] = 0.0;
+	}
+	a->disp.m_prev_y = 1.0;
+	a->disp.c_prev_y = 1.0;
+	a->disp.s_prev_y = 0.0;
+	a->disp.phs_ref_deg = 0.0;
+	LeaveCriticalSection (&a->disp.cs_disp);
+}
+
 static void calc (CALCC a)
 {
 	PSCOLLECTION b = a->ps_colct;
+	int raw_ready = 0;
+	int display_published = 0;
 
 	/* WD5Y overlay: apply live tuning to the CurveEMA state before any
 	   blend/update this pass.  With stock settings this is 0.30/0.30, the
@@ -1370,6 +1412,14 @@ static void calc (CALCC a)
 		a->ys[i] = (- b->smps[i].tx.I * b->smps[i].rx.Q
 			        + b->smps[i].tx.Q * b->smps[i].rx.I) / norm;
 	}
+	raw_ready = 1;
+#ifdef NEREUS_WDSP_PS_TEST_ACCESS
+	if (a->test_force_display_failure)
+	{
+		a->binfo[1] |= 0b0001;
+		goto cleanup;
+	}
+#endif
 
 	if (a->ps_dcb_enable)
 	{
@@ -1969,6 +2019,7 @@ static void calc (CALCC a)
 	for (int k = 0; k < DISP_PTS; k++)
 		a->disp.ya_cor[k] += angle_offset;
 	LeaveCriticalSection (&a->disp.cs_disp);
+	display_published = 1;
 
 cleanup:
 	nf_curve_free(a->m_nurb);  a->m_nurb = NULL;
@@ -1982,6 +2033,8 @@ cleanup:
 		ns_free(a->m_spline); a->m_spline = NULL;
 		ns_free(a->c_spline); a->c_spline = NULL;
 		ns_free(a->s_spline); a->s_spline = NULL;
+		if (raw_ready && !display_published)
+			publish_display_failure(a);
 	}
 	else
 		a->binfo[5]++;
@@ -2630,6 +2683,20 @@ int CancelPSFileOperation (int channel, int kind)
 }
 
 #ifdef NEREUS_WDSP_PS_TEST_ACCESS
+// Probe helper for tst_ps3_lifecycle: force the real calc() cleanup failure
+// path without changing production behavior, so the display-failure tests
+// exercise the same cleanup branch a NURBS rejection takes.
+void NereusPsSetForceDisplayFailureForTest (int channel, int force)
+{
+	CALCC a;
+	if (channel < 0 || channel >= MAX_CHANNELS) return;
+	a = txa[channel].calcc.p;
+	if (a == 0) return;
+	EnterCriticalSection (&txa[channel].calcc.cs_update);
+	a->test_force_display_failure = force ? 1 : 0;
+	LeaveCriticalSection (&txa[channel].calcc.cs_update);
+}
+
 // no-port-check: read-only native test observability. Compiled only when
 // the test target opts in; no calibration, timing or ownership is changed.
 int GetPSCalculationStateForTest(int channel, int* running, int* done,

@@ -111,9 +111,12 @@ private slots:
         QVERIFY(form.findChild<QPushButton*>(QStringLiteral("btnPSAutomatic")));
         QVERIFY(form.findChild<QPushButton*>(QStringLiteral("btnPSApplyCurrent")));
 
-        // Status row (2 badges)
+        // Status row (2 badges + Fit PASS/FAIL flag)
         QVERIFY(form.findChild<QLabel*>(QStringLiteral("lblPSInfoFB")));
         QVERIFY(form.findChild<QLabel*>(QStringLiteral("lblPSInfoCO")));
+        auto* fitStatus = form.findChild<QLabel*>(QStringLiteral("lblPSFitStatus"));
+        QVERIFY(fitStatus);
+        QVERIFY(fitStatus->text().contains(QStringLiteral("Fit: WAITING")));
 
         // Calibration option checkboxes
         QVERIFY(form.findChild<QCheckBox*>(QStringLiteral("chkPSAutoAttenuate")));
@@ -121,6 +124,7 @@ private slots:
         QVERIFY(form.findChild<QCheckBox*>(QStringLiteral("chkPSAutoCalEnabled")));
         QVERIFY(form.findChild<QCheckBox*>(QStringLiteral("chkPSRunCalibrationProcessing")));
         QVERIFY(form.findChild<QCheckBox*>(QStringLiteral("chkPSHardwarePeakOverride")));
+        QVERIFY(form.findChild<QCheckBox*>(QStringLiteral("chkPSRecalOnlyWhenNeeded")));
 
         // Timing controls
         QVERIFY(form.findChild<QDoubleSpinBox*>(QStringLiteral("udPSMoxDelay")));

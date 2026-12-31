@@ -49,6 +49,11 @@ struct PureSignalSettingsValues {
     // WD5Y overlay: manual/auto IMD3 tuning. Off = Manual, the operator owns
     // every tuning control. On = optional two-tone bench auto-tune sweep.
     bool imd3AutoTuneEnabled{false};
+    // WD5Y overlay: opt-in PS-A demand mode.  When on, PS-A keeps the
+    // applied correction and only runs a Single-Cal measurement when a
+    // deterministic trigger changes (missing correction, TX band, TX step
+    // attenuation, or calibration settings).  Default false = stock PS-A.
+    bool recalibrateOnlyWhenNeeded{false};
 
     bool isValid(QString* reason = nullptr) const;
     bool operator==(const PureSignalSettingsValues&) const = default;
@@ -95,6 +100,8 @@ class NEREUS_CORE_EXPORT PureSignalSettings final : public QObject {
                WRITE setFeedbackTargetOffsetDb NOTIFY feedbackTargetOffsetDbChanged)
     Q_PROPERTY(bool imd3AutoTuneEnabled READ imd3AutoTuneEnabled
                WRITE setImd3AutoTuneEnabled NOTIFY imd3AutoTuneEnabledChanged)
+    Q_PROPERTY(bool recalibrateOnlyWhenNeeded READ recalibrateOnlyWhenNeeded
+               WRITE setRecalibrateOnlyWhenNeeded NOTIFY recalibrateOnlyWhenNeededChanged)
     Q_PROPERTY(QString lastLoadError READ lastLoadError NOTIFY lastLoadErrorChanged)
 
 public:
@@ -135,6 +142,9 @@ public:
     }
     int feedbackTargetOffsetDb() const noexcept { return m_values.feedbackTargetOffsetDb; }
     bool imd3AutoTuneEnabled() const noexcept { return m_values.imd3AutoTuneEnabled; }
+    bool recalibrateOnlyWhenNeeded() const noexcept {
+        return m_values.recalibrateOnlyWhenNeeded;
+    }
 
     void setAutoCalEnabled(bool value);
     void setRunCalibrationProcessing(bool value);
@@ -158,6 +168,7 @@ public:
     void setFeedbackTargetOffsetOverrideEnabled(bool value);
     void setFeedbackTargetOffsetDb(int value);
     void setImd3AutoTuneEnabled(bool value);
+    void setRecalibrateOnlyWhenNeeded(bool value);
 
     void setRadioIdentity(const QString& mac);
     QString radioIdentity() const { return m_radioIdentity; }
@@ -191,6 +202,7 @@ signals:
     void feedbackTargetOffsetOverrideEnabledChanged(bool);
     void feedbackTargetOffsetDbChanged(int);
     void imd3AutoTuneEnabledChanged(bool);
+    void recalibrateOnlyWhenNeededChanged(bool);
     void configurationChanged();
     void editRejected(const QString& reason);
     void lastLoadErrorChanged(const QString& error);

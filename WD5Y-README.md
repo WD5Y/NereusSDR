@@ -20,6 +20,23 @@ The Thetis work is older still, starting 2023-01-14.
 
 ---
 
+## 2026.12.29-wd5y-r9 (PureSignal AmpView failure visibility)
+
+- Failed `calcc.c` calculation passes publish the current raw measured
+  samples with a flat identity correction, matching WDSP 1.29's diagnostic
+  display copy intent without changing the 2.2.0 NURBS engine or correction
+  behavior.
+- AmpView and the main PureSignal Bench show **Fit: WAITING / PASS / FAIL**
+  from the native `info[0..3]` and `info[6]` fit/solution status words, with
+  a tooltip carrying the raw words and attempt/success counts.
+- Opt-in per-radio **Recalibrate only when needed (PS-A demand)** keeps the
+  applied correction and runs a Single-Cal measurement only when correction
+  is missing, TX step attenuation or TX band changes, or a
+  calibration-affecting setting changes. Default off preserves stock PS-A.
+- Display `2026.12.29-wd5y-r9`, MSI `1.12.29.9`; see
+  `RELEASE-2026.12.29-wd5y-r9.md`. Schema remains v11; all settings,
+  earlier tags and artifacts are preserved.
+
 ## 2026.12.29-wd5y-r8 (PureSignal Auto-Attenuate stock feedback target)
 
 - Restores stock Thetis Auto-Attenuate behavior on Anvelina Pro 3: the

@@ -9,7 +9,7 @@ PureSignal Auto-tune reliability fix, adjusted-item yellow highlight and Save
 tuning action; 2026.12.27 adds verified Thetis v2.10.4 dev19 PureSignal and
 audio host updates by Richard Samphire (MW0LGE) and Thetis contributors.
 
-- Current release: `2026.12.27-wd5y` (base `2026.12.26-wd5y`)
+- Current release: `2026.12.29-wd5y-r9` (base `2026.12.26-wd5y`; r9 adds PureSignal AmpView failure visibility and Fit PASS/FAIL flag)
 - Previous releases kept intact: `2026.12.25-wd5y`, `2026.12.24-wd5y`
   (`wd5y-2026.12.25`, `wd5y-2026.12.24` tags), `2026.12.21-wd5y` and
   `2026.12.20-wd5y`
