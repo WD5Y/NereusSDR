@@ -6588,7 +6588,7 @@ index f5c44045a..75ac90c9b 100644
      bool         m_savedOffline{false};
  };
 diff --git a/src/gui/AmpViewWindow.cpp b/src/gui/AmpViewWindow.cpp
-index 97a015ca4..bbdc27e8c 100644
+index 97a015ca4..317ff5baa 100644
 --- a/src/gui/AmpViewWindow.cpp
 +++ b/src/gui/AmpViewWindow.cpp
 @@ -67,6 +67,8 @@ mw0lge@grange-lane.co.uk
@@ -6799,7 +6799,64 @@ index 97a015ca4..bbdc27e8c 100644
      }
  }
  
-@@ -509,9 +611,98 @@ void AmpViewWindow::updateReadout()
+@@ -472,24 +574,52 @@ void AmpViewWindow::updateFreshnessLabel()
+ {
+     if (!m_facade) {
+         m_displayStatus->setText(tr("PureSignal display unsupported."));
++        m_displayStatus->setToolTip(QString());
+         return;
+     }
+     if (!m_facade->available()) {
+         m_displayStatus->setText(tr("PureSignal display unavailable."));
++        m_displayStatus->setToolTip(QString());
+         return;
+     }
++    const Ps3StatusSnapshot status = m_facade->statusSnapshot();
++    const auto fitFlag = [this, &status]() {
++        if (!status.calibrationAttempted()) {
++            return tr("Fit: WAITING");
++        }
++        if (status.calibrationPassed()) {
++            return tr("Fit: PASS");
++        }
++        if (status.insufficientPeakDrive()) {
++            return tr("Fit: FAIL (top bucket)");
++        }
++        if (status.overdriveOrBucketFillFailure) {
++            return tr("Fit: FAIL (overdrive)");
++        }
++        return tr("Fit: FAIL");
++    }();
++    m_displayStatus->setToolTip(tr(
++        "Latest PureSignal calculation: attempts %1, successes %2; "
++        "fit status info[0..3]=%3,%4,%5,%6, solution info[6]=%7")
++        .arg(status.attemptedCalibrations)
++        .arg(status.successfulCalibrations)
++        .arg(status.raw[0]).arg(status.raw[1]).arg(status.raw[2]).arg(status.raw[3])
++        .arg(status.raw[6]));
+     if (m_lastCaptureMs <= 0) {
+-        m_displayStatus->setText(tr("Waiting for PureSignal display data…"));
++        m_displayStatus->setText(
++            tr("Waiting for PureSignal display data… | %1").arg(fitFlag));
+         return;
+     }
+     const qint64 age = std::max<qint64>(
+         0, QDateTime::currentMSecsSinceEpoch() - m_lastCaptureMs);
+     const bool current = age <= kStaleAfterMs && m_lastCaptureWhileMox
+-        && m_facade->statusSnapshot().mox;
++        && status.mox;
+     if (!current) {
+-        m_displayStatus->setText(tr("Retained PureSignal curve • %1 ms old").arg(age));
++        m_displayStatus->setText(
++            tr("Retained PureSignal curve • %1 ms old | %2").arg(age).arg(fitFlag));
+     } else {
+-        m_displayStatus->setText(tr("Current PureSignal curve • %1 ms old").arg(age));
++        m_displayStatus->setText(
++            tr("Current PureSignal curve • %1 ms old | %2").arg(age).arg(fitFlag));
+     }
+ }
+ 
+@@ -509,9 +639,98 @@ void AmpViewWindow::updateReadout()
                   formatted(values.phaseAmp, 1), formatted(values.phaseCorrection, 1)));
  }
  
@@ -6898,7 +6955,7 @@ index 97a015ca4..bbdc27e8c 100644
      setSubscribed(false);
      event->ignore();
      hide();
-@@ -530,7 +721,11 @@ void AmpViewWindow::showEvent(QShowEvent* event)
+@@ -530,7 +749,11 @@ void AmpViewWindow::showEvent(QShowEvent* event)
  {
      applyPresentationStyle();
      QDialog::showEvent(event);
@@ -9514,7 +9571,7 @@ index 81ba0d664..8475e2c19 100644
      QString                                    m_activePanId;
  };
 diff --git a/src/gui/PsForm.cpp b/src/gui/PsForm.cpp
-index fa450509a..6359e69c5 100644
+index fa450509a..fc7777fc9 100644
 --- a/src/gui/PsForm.cpp
 +++ b/src/gui/PsForm.cpp
 @@ -12,6 +12,11 @@
@@ -9606,7 +9663,40 @@ index fa450509a..6359e69c5 100644
      restoreAdvancedMode();
  
      const QByteArray savedGeometry = QByteArray::fromBase64(
-@@ -551,15 +581,23 @@ void PsForm::buildUi()
+@@ -435,6 +465,14 @@ void PsForm::buildUi()
+         "Green: correction applied and calibration feedback >90; yellow: applied with feedback ≤90"));
+     statusRow->addWidget(lblCoText);
+ 
++    statusRow->addSpacing(20);
++
++    m_lblFitStatus = new QLabel(tr("Fit: WAITING"), this);
++    m_lblFitStatus->setObjectName(QStringLiteral("lblPSFitStatus"));
++    m_lblFitStatus->setToolTip(tr(
++        "Latest PureSignal calculation result from the native fit and solution status words."));
++    statusRow->addWidget(m_lblFitStatus);
++
+     statusRow->addStretch();
+ 
+     // From PSForm.designer.cs:835-844 pbWarningSetPk [v2.10.3.13] — hidden
+@@ -544,6 +582,17 @@ void PsForm::buildUi()
+         QStringLiteral("chkPSRunCalibrationProcessing"));
+     processing->addWidget(m_chkRunCalibrationProcessing);
+ 
++    m_chkRecalOnlyWhenNeeded = new QCheckBox(
++        tr("Recalibrate only when needed (PS-A demand)"), this);
++    m_chkRecalOnlyWhenNeeded->setObjectName(
++        QStringLiteral("chkPSRecalOnlyWhenNeeded"));
++    m_chkRecalOnlyWhenNeeded->setToolTip(tr(
++        "Opt-in PS-A demand mode. Keep the applied correction and only run a "
++        "Single-Cal measurement when correction is missing, TX step attenuation "
++        "or TX band changes, or calibration settings change. Off = stock "
++        "continuous PS-A."));
++    processing->addWidget(m_chkRecalOnlyWhenNeeded);
++
+     // Row 2: AMP Delay + Quick Attenuate Response
+     auto* lblAmp = new QLabel(tr("AMP Delay (ns)"), this);
+     lblAmp->setObjectName(QStringLiteral("labelTS2"));
+@@ -551,15 +600,23 @@ void PsForm::buildUi()
  
      m_spinAmpDelay = new QSpinBox(this);
      m_spinAmpDelay->setObjectName(QStringLiteral("udPSPhnum"));
@@ -9633,7 +9723,7 @@ index fa450509a..6359e69c5 100644
      m_chkQuickAttenuate = new QCheckBox(tr("Quick Attenuate Response"), this);
      m_chkQuickAttenuate->setObjectName(QStringLiteral("chkQuickAttenuate"));
      m_chkQuickAttenuate->setToolTip(
-@@ -575,6 +613,204 @@ void PsForm::buildUi()
+@@ -575,6 +632,204 @@ void PsForm::buildUi()
      calibrationLayout->addWidget(section(tr("Calibration processing")));
      calibrationLayout->addLayout(processing);
  
@@ -9838,7 +9928,16 @@ index fa450509a..6359e69c5 100644
      // ── Bottom row: Loopback (left) + Always On Top (right) ───────────────
      auto* bottomRow = new QHBoxLayout();
      bottomRow->setContentsMargins(0, 0, 0, 0);
-@@ -690,6 +926,46 @@ void PsForm::buildUi()
+@@ -673,6 +928,8 @@ void PsForm::buildUi()
+             this, &PsForm::onAutoCalEnabledToggled);
+     connect(m_chkRunCalibrationProcessing, &QCheckBox::toggled,
+             this, &PsForm::onRunCalibrationProcessingToggled);
++    connect(m_chkRecalOnlyWhenNeeded, &QCheckBox::toggled,
++            this, &PsForm::onRecalOnlyWhenNeededToggled);
+     connect(m_chkHardwarePeakOverride, &QCheckBox::toggled,
+             this, &PsForm::onHardwarePeakOverrideToggled);
+     connect(m_chkLoopback,             &QCheckBox::toggled,
+@@ -690,6 +947,46 @@ void PsForm::buildUi()
      connect(m_spinAmpDelay,
              QOverload<int>::of(&QSpinBox::valueChanged),
              this, &PsForm::onAmpDelayChanged);
@@ -9885,7 +9984,16 @@ index fa450509a..6359e69c5 100644
  }
  
  // ─────────────────────────────────────────────────────────────────────────
-@@ -938,6 +1214,20 @@ void PsForm::wireToPureSignal()
+@@ -931,6 +1228,8 @@ void PsForm::wireToPureSignal()
+         const auto sync = [this]() { syncAcceptedSettings(); };
+         connect(m_settings, &PureSignalSettings::autoCalEnabledChanged, this, sync);
+         connect(m_settings, &PureSignalSettings::runCalibrationProcessingChanged, this, sync);
++        connect(m_settings, &PureSignalSettings::recalibrateOnlyWhenNeededChanged,
++                this, sync);
+         connect(m_settings, &PureSignalSettings::autoAttenuateChanged, this, sync);
+         connect(m_settings, &PureSignalSettings::quickAttenuateChanged, this, sync);
+         connect(m_settings, &PureSignalSettings::moxDelaySecondsChanged, this, sync);
+@@ -938,6 +1237,20 @@ void PsForm::wireToPureSignal()
          connect(m_settings, &PureSignalSettings::requestedTxDelayNsChanged, this, sync);
          connect(m_settings, &PureSignalSettings::hardwarePeakOverrideEnabledChanged, this, sync);
          connect(m_settings, &PureSignalSettings::hardwarePeakOverrideChanged, this, sync);
@@ -9906,7 +10014,7 @@ index fa450509a..6359e69c5 100644
          connect(m_settings, &PureSignalSettings::editRejected, this,
                  [this](const QString& reason) {
              syncAcceptedSettings();
-@@ -947,6 +1237,16 @@ void PsForm::wireToPureSignal()
+@@ -947,6 +1260,16 @@ void PsForm::wireToPureSignal()
              }
          });
      }
@@ -9923,7 +10031,12 @@ index fa450509a..6359e69c5 100644
  }
  
  void PsForm::syncFromPureSignal()
-@@ -980,11 +1280,42 @@ void PsForm::syncAcceptedSettings()
+@@ -976,15 +1299,47 @@ void PsForm::syncAcceptedSettings()
+     m_updatingFromModel = true;
+     m_chkAutoCalEnabled->setChecked(m_settings->autoCalEnabled());
+     m_chkRunCalibrationProcessing->setChecked(m_settings->runCalibrationProcessing());
++    m_chkRecalOnlyWhenNeeded->setChecked(m_settings->recalibrateOnlyWhenNeeded());
+     m_chkAutoAttenuate->setChecked(m_settings->autoAttenuate());
      m_chkQuickAttenuate->setChecked(m_settings->quickAttenuate());
      m_spinMoxDelay->setValue(m_settings->moxDelaySeconds());
      m_spinCalDelay->setValue(m_settings->loopDelaySeconds());
@@ -9967,13 +10080,42 @@ index fa450509a..6359e69c5 100644
  }
  
  quint32 PsForm::requestAction(Ps3Action action, const QVariantMap& arguments)
-@@ -1060,6 +1391,25 @@ void PsForm::refreshFacadeStatus()
+@@ -1060,6 +1415,54 @@ void PsForm::refreshFacadeStatus()
      if (m_lblGetPSpeak) {
          m_lblGetPSpeak->setText(QString::number(status.hardwarePeak, 'f', 4));
      }
 +    if (m_lblAppliedDelay) {
 +        m_lblAppliedDelay->setText(tr("Applied %1 ns")
 +            .arg(status.appliedTxDelayNs, 0, 'f', 2));
++    }
++    if (m_lblFitStatus) {
++        const bool overdrive = status.overdriveOrBucketFillFailure;
++        const bool topBucket = status.insufficientPeakDrive();
++        QString fitText;
++        if (!status.calibrationAttempted()) {
++            fitText = tr("Fit: WAITING");
++        } else if (status.calibrationPassed()) {
++            fitText = tr("Fit: PASS");
++        } else if (topBucket) {
++            fitText = tr("Fit: FAIL (top bucket)");
++        } else if (overdrive) {
++            fitText = tr("Fit: FAIL (overdrive)");
++        } else {
++            fitText = tr("Fit: FAIL");
++        }
++        if (m_lblFitStatus->text() != fitText) {
++            m_lblFitStatus->setText(fitText);
++        }
++        const QString tip = tr(
++            "Latest PureSignal calculation: attempts %1, successes %2; "
++            "fit status info[0..3]=%3,%4,%5,%6, solution info[6]=%7")
++            .arg(status.attemptedCalibrations)
++            .arg(status.successfulCalibrations)
++            .arg(status.raw[0]).arg(status.raw[1]).arg(status.raw[2]).arg(status.raw[3])
++            .arg(status.raw[6]);
++        if (m_lblFitStatus->toolTip() != tip) {
++            m_lblFitStatus->setToolTip(tip);
++        }
 +    }
 +    if (auto* info6 = m_rawInfoLabels[6]) {
 +        const bool overdrive = status.overdriveOrBucketFillFailure;
@@ -9993,7 +10135,7 @@ index fa450509a..6359e69c5 100644
      if (m_lblNativeStatus) {
          m_lblNativeStatus->setText(tr(
              "PS %1, MOX %2; RunCal %3; IQ correction run/busy %4/%5; "
-@@ -1102,6 +1452,10 @@ void PsForm::refreshFacadeStatus()
+@@ -1102,21 +1505,45 @@ void PsForm::refreshFacadeStatus()
      gateWithReason(m_btnApplyCurrent, canArm, armingRefusal);
      // The settings a Core offering arming takes only off the air.
      const QString settingsRefusal = m_facade ? m_facade->settingsRefusal() : QString();
@@ -10004,7 +10146,10 @@ index fa450509a..6359e69c5 100644
      for (QWidget* control : {static_cast<QWidget*>(m_chkAutoAttenuate),
                               static_cast<QWidget*>(m_chkQuickAttenuate),
                               static_cast<QWidget*>(m_chkAutoCalEnabled),
-@@ -1111,12 +1465,31 @@ void PsForm::refreshFacadeStatus()
+                              static_cast<QWidget*>(m_chkRunCalibrationProcessing),
++                             static_cast<QWidget*>(m_chkRecalOnlyWhenNeeded),
+                              static_cast<QWidget*>(m_chkHardwarePeakOverride),
+                              static_cast<QWidget*>(m_txtPSpeak),
                               static_cast<QWidget*>(m_btnDefaultPeaks),
                               static_cast<QWidget*>(m_spinMoxDelay),
                               static_cast<QWidget*>(m_spinCalDelay),
@@ -10039,7 +10184,7 @@ index fa450509a..6359e69c5 100644
      if (m_btnTwoTone) {
          const QSignalBlocker blocker(m_btnTwoTone);
          m_btnTwoTone->setChecked(m_facade && m_facade->twoToneOn());
-@@ -1153,6 +1526,7 @@ void PsForm::refreshFacadeStatus()
+@@ -1153,6 +1580,7 @@ void PsForm::refreshFacadeStatus()
          }
      }
      refreshSaveRestoreButtons();
@@ -10047,7 +10192,7 @@ index fa450509a..6359e69c5 100644
  }
  
  // ─────────────────────────────────────────────────────────────────────────
-@@ -1250,6 +1624,11 @@ void PsForm::onResetClicked()
+@@ -1250,6 +1678,11 @@ void PsForm::onResetClicked()
      }
  }
  
@@ -10059,7 +10204,7 @@ index fa450509a..6359e69c5 100644
  void PsForm::onAmpViewClicked()
  {
      // From Thetis PSForm.cs:454-464 btnPSAmpView_Click [v2.10.3.13]:
-@@ -1264,7 +1643,8 @@ void PsForm::onAmpViewClicked()
+@@ -1264,7 +1697,8 @@ void PsForm::onAmpViewClicked()
      // the dialog alive (hide-on-close) — matches the TxEqDialog +
      // PsForm singleton pattern.
      if (!m_ampView) {
@@ -10069,7 +10214,7 @@ index fa450509a..6359e69c5 100644
      }
      m_ampView->show();
      m_ampView->raise();
-@@ -1278,6 +1658,20 @@ void PsForm::onAmpViewClicked()
+@@ -1278,6 +1712,20 @@ void PsForm::onAmpViewClicked()
      }
  }
  
@@ -10090,7 +10235,21 @@ index fa450509a..6359e69c5 100644
  void PsForm::onDefaultPeaksClicked()
  {
      // From Thetis PSForm.cs:547-550 SetDefaultPeaks [v2.10.3.13]:
-@@ -1432,6 +1826,257 @@ void PsForm::onAmpDelayChanged(int v)
+@@ -1384,6 +1832,13 @@ void PsForm::onRunCalibrationProcessingToggled(bool on)
+     syncAcceptedSettings();
+ }
+ 
++void PsForm::onRecalOnlyWhenNeededToggled(bool on)
++{
++    if (m_updatingFromModel || !m_settings) { return; }
++    m_settings->setRecalibrateOnlyWhenNeeded(on);
++    syncAcceptedSettings();
++}
++
+ void PsForm::onHardwarePeakOverrideToggled(bool on)
+ {
+     if (m_updatingFromModel || !m_settings) { return; }
+@@ -1432,6 +1887,257 @@ void PsForm::onAmpDelayChanged(int v)
      syncAcceptedSettings();
  }
  
@@ -10348,7 +10507,7 @@ index fa450509a..6359e69c5 100644
  // ─────────────────────────────────────────────────────────────────────────
  // PureSignal -> UI sync slots
  // ─────────────────────────────────────────────────────────────────────────
-@@ -1546,12 +2191,15 @@ void PsForm::setAdvancedMode(bool collapsed)
+@@ -1546,12 +2252,15 @@ void PsForm::setAdvancedMode(bool collapsed)
      // Adjust the dialog size so the layout reflows.  Thetis hardcodes
      // ClientSize 560x60 (collapsed) / 560x300 (expanded); we let Qt
      // recompute from the visible widgets via adjustSize() so DPI scaling
@@ -10366,7 +10525,7 @@ index fa450509a..6359e69c5 100644
      AppSettings::instance().setValue(
          QLatin1String(kAdvancedCollapsedSettingsKey),
          m_advancedCollapsed ? QStringLiteral("True") : QStringLiteral("False"));
-@@ -1605,12 +2253,23 @@ void PsForm::resizeEvent(QResizeEvent* event)
+@@ -1605,12 +2314,23 @@ void PsForm::resizeEvent(QResizeEvent* event)
      }
  }
  
@@ -10391,7 +10550,7 @@ index fa450509a..6359e69c5 100644
          QLatin1String(kGeometrySettingsKey),
          QString::fromLatin1(saveGeometry().toBase64()));
 diff --git a/src/gui/PsForm.h b/src/gui/PsForm.h
-index 1fe2ea077..8fb5a238d 100644
+index 1fe2ea077..337f865a3 100644
 --- a/src/gui/PsForm.h
 +++ b/src/gui/PsForm.h
 @@ -26,6 +26,11 @@
@@ -10466,7 +10625,15 @@ index 1fe2ea077..8fb5a238d 100644
  
  signals:
      // GUI-local display preference. MainWindow owns the SpectrumWidget and
-@@ -211,6 +237,24 @@ private slots:
+@@ -202,6 +228,7 @@ private slots:
+     void onQuickAttenuateToggled(bool on);
+     void onAutoCalEnabledToggled(bool on);
+     void onRunCalibrationProcessingToggled(bool on);
++    void onRecalOnlyWhenNeededToggled(bool on);
+     void onHardwarePeakOverrideToggled(bool on);
+     void onLoopbackToggled(bool on);
+     void onShow2ToneMeasurementsToggled(bool on);
+@@ -211,6 +238,24 @@ private slots:
      void onCalDelayChanged(double v);
      void onAmpDelayChanged(int v);
  
@@ -10491,7 +10658,7 @@ index 1fe2ea077..8fb5a238d 100644
      // PureSignal -> UI sync
      void onFeedbackLevelChanged(int level);
      // Codex Fix D: CO badge follows BOTH predicates per Thetis PSForm.cs:
-@@ -225,11 +269,14 @@ private slots:
+@@ -225,11 +270,14 @@ private slots:
      // depends on the removed PS2 TINT geometry control.
      void refreshSaveRestoreButtons();
      void refreshFacadeStatus();
@@ -10506,7 +10673,22 @@ index 1fe2ea077..8fb5a238d 100644
      ImdMeasurementFrame m_imdMeasurementFrame;
      class PureSignalInstruments* m_instruments{nullptr};
      class ImdMeasurementPanel* m_imdPanel{nullptr};
-@@ -288,6 +335,27 @@ private:
+@@ -271,6 +319,7 @@ private:
+     // Status row
+     QLabel*    m_lblFb{nullptr};                   // PSForm.designer.cs:297-307 lblPSInfoFB (badge)
+     QLabel*    m_lblCo{nullptr};                   // PSForm.designer.cs:309-319 lblPSInfoCO (badge)
++    QLabel*    m_lblFitStatus{nullptr};            // WD5Y overlay: Fit WAITING/PASS/FAIL
+     QCheckBox* m_chkShow2ToneMeasurements{nullptr};// PSForm.designer.cs:846-857 chkShow2ToneMeasurements
+     QLabel*    m_lblWarningSetPk{nullptr};         // PSForm.designer.cs:835-844 pbWarningSetPk
+     QLabel*    m_lblActionStatus{nullptr};
+@@ -282,12 +331,34 @@ private:
+     QCheckBox* m_chkQuickAttenuate{nullptr}; // PSForm.designer.cs:808-820 chkQuickAttenuate
+     QCheckBox* m_chkAutoCalEnabled{nullptr};
+     QCheckBox* m_chkRunCalibrationProcessing{nullptr};
++    QCheckBox* m_chkRecalOnlyWhenNeeded{nullptr};
+     QCheckBox* m_chkHardwarePeakOverride{nullptr};
+ 
+     // Timing
      QDoubleSpinBox* m_spinMoxDelay{nullptr}; // PSForm.designer.cs:344-373 udPSMoxDelay
      QDoubleSpinBox* m_spinCalDelay{nullptr}; // PSForm.designer.cs:776-806 udPSCalWait
      QSpinBox*       m_spinAmpDelay{nullptr}; // PSForm.designer.cs:386-414 udPSPhnum
@@ -10534,7 +10716,7 @@ index 1fe2ea077..8fb5a238d 100644
  
      // Bottom row
      QCheckBox* m_chkLoopback{nullptr};   // PSForm.designer.cs:466-479 checkLoopback
-@@ -327,6 +395,7 @@ private:
+@@ -327,6 +398,7 @@ private:
      // cycles.  Mirrors Thetis PSForm.cs:454-464 btnPSAmpView_Click +
      // PSForm.cs FixAmpViewOnTop pattern [v2.10.3.13].
      AmpViewWindow* m_ampView{nullptr};

@@ -2,13 +2,13 @@
 
 Base: `9cf603d51`
 WD5Y tree: `HEAD`
-Generated: 2026-12-30 11:40
+Generated: 2026-12-31 12:05
 
 Apply in filename order with `git apply --3way` (or `overlay/apply.ps1`).
 
 | # | Patch | Group | Files |
 |---|---|---|---:|
-| 1 | `0001-version-and-packaging.patch` | 0001 `version-and-packaging` | 89 |
+| 1 | `0001-version-and-packaging.patch` | 0001 `version-and-packaging` | 90 |
 | 2 | `0002-containers-and-workspace.patch` | 0002 `containers-and-workspace` | 87 |
 | 3 | `0003-wavenode.patch` | 0003 `wavenode` | 19 |
 | 4 | `0004-hf-auto.patch` | 0004 `hf-auto` | 12 |
@@ -19,7 +19,7 @@ Apply in filename order with `git apply --3way` (or `overlay/apply.ps1`).
 | 9 | `0009-models-and-core.patch` | 0009 `models-and-core` | 257 |
 | 10 | `0010-meters-and-presets.patch` | 0010 `meters-and-presets` | 41 |
 | 11 | `0011-setup-and-dialogs.patch` | 0011 `setup-and-dialogs` | 39 |
-| 12 | `0012-tests.patch` | 0012 `tests` | 440 |
+| 12 | `0012-tests.patch` | 0012 `tests` | 442 |
 | 13 | `0013-third-party.patch` | 0013 `third-party` | 214 |
 | 14 | `0014-docs.patch` | 0014 `docs` | 58 |
 | 15 | `0015-misc-gui-and-root.patch` | 0015 `misc-gui-and-root` | 322 |
