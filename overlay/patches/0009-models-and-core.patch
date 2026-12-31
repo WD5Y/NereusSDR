@@ -4085,7 +4085,7 @@ index 0ee0826a2..08f44f645 100644
  
  // From AetherSDR src/core/PotaClient.cpp:37-59 [@0cd4559]
 diff --git a/src/core/PureSignal.cpp b/src/core/PureSignal.cpp
-index 5f140279e..1611e1c07 100644
+index 5f140279e..32817d3c7 100644
 --- a/src/core/PureSignal.cpp
 +++ b/src/core/PureSignal.cpp
 @@ -12,6 +12,16 @@
@@ -4295,7 +4295,7 @@ index 5f140279e..1611e1c07 100644
  }
  
  void PureSignal::initializeAutoCalPreference(bool enabled)
-@@ -397,6 +533,99 @@ bool PureSignal::resumeAutomaticCalibrationPreference()
+@@ -397,6 +533,102 @@ bool PureSignal::resumeAutomaticCalibrationPreference()
      return true;
  }
  
@@ -4313,10 +4313,13 @@ index 5f140279e..1611e1c07 100644
 +
 +bool PureSignal::hasAppliedCorrection() const
 +{
-+    if (m_correctionsApplied.load()) return true;
-+    if (!m_tx) return false;
-+    const auto state = m_tx->psCorrectionState();
-+    return state && state->run;
++    // WD5Y overlay: the applied-correction flag reported by the calibration
++    // engine (info[14]) is authoritative.  The native IQC run bit can stay
++    // set across an unkey after the engine has reset, which made demand mode
++    // believe a correction was still applied and refuse to re-arm on the
++    // next key.  Using info[14] keeps demand mode's missing-correction
++    // trigger aligned with the Correction Applied status shown in the UI.
++    return m_correctionsApplied.load();
 +}
 +
 +void PureSignal::noteDemandSettingsChanged()
@@ -4395,7 +4398,7 @@ index 5f140279e..1611e1c07 100644
  void PureSignal::startAutomaticCalibration()
  {
      if (!canActuate() || !runCalibrationProcessing()) {
-@@ -410,6 +639,24 @@ void PureSignal::startAutomaticCalibration()
+@@ -410,6 +642,24 @@ void PureSignal::startAutomaticCalibration()
      m_singleCalON = false;
      m_performingSingleCal = false;
      m_performingSingleCalRetries = 0;
@@ -4420,7 +4423,7 @@ index 5f140279e..1611e1c07 100644
      if (m_cmdState == CommandState::TurnOnSingleCalibrate) {
          m_cmdState = CommandState::TurnOnAutoCalibrate;
      }
-@@ -427,6 +674,8 @@ void PureSignal::requestOperationalStop()
+@@ -427,6 +677,8 @@ void PureSignal::requestOperationalStop()
      cancelAutoAttenuation();
      invalidateCorrectionSummary();
      m_autoON = false;
@@ -4429,7 +4432,7 @@ index 5f140279e..1611e1c07 100644
      m_OFF = true;
      m_aaCancelPending = false;
      if (m_tx) {
-@@ -436,6 +685,11 @@ void PureSignal::requestOperationalStop()
+@@ -436,6 +688,11 @@ void PureSignal::requestOperationalStop()
  
  void PureSignal::cancelAutoAttenuation()
  {
@@ -4441,7 +4444,7 @@ index 5f140279e..1611e1c07 100644
      if (m_aaState == AutoAttenuateState::Monitor || m_aaCancelPending) {
          return;
      }
-@@ -481,13 +735,21 @@ void PureSignal::requestNativeCorrectionStop()
+@@ -481,13 +738,21 @@ void PureSignal::requestNativeCorrectionStop()
  void PureSignal::clearTransientOperationsForOff()
  {
      m_autoON = false;
@@ -4463,7 +4466,7 @@ index 5f140279e..1611e1c07 100644
      m_aaState = AutoAttenuateState::Monitor;
      m_aaCancelPending = false;
      m_OFF = true;
-@@ -517,16 +779,44 @@ bool PureSignal::applyAcceptedSettingsToEngine()
+@@ -517,16 +782,44 @@ bool PureSignal::applyAcceptedSettingsToEngine()
      m_tx->setPSLoopDelay(m_settings->loopDelaySeconds());
      applyTxDelaySeconds(m_settings->requestedTxDelayNs() * 1.0e-9);
      m_tx->setPSHWPeak(peak);
@@ -4508,7 +4511,7 @@ index 5f140279e..1611e1c07 100644
      retirePendingRestoreOperation();
      const auto available = m_tx->psCorrectionAvailable();
      if (!available || !*available || !m_tx->applyPsCorrection()) {
-@@ -536,6 +826,8 @@ bool PureSignal::applyCurrentCorrection()
+@@ -536,6 +829,8 @@ bool PureSignal::applyCurrentCorrection()
      forceAutoCalDisable();
      endSettingsHydration();
      m_autoON = false;
@@ -4517,7 +4520,7 @@ index 5f140279e..1611e1c07 100644
      m_OFF = false;
      m_restoreON = false;
      m_performingSingleCal = false;
-@@ -548,6 +840,10 @@ bool PureSignal::applyCurrentCorrection()
+@@ -548,6 +843,10 @@ bool PureSignal::applyCurrentCorrection()
  
  void PureSignal::retireSessionOperations()
  {
@@ -4528,7 +4531,7 @@ index 5f140279e..1611e1c07 100644
      invalidateCorrectionSummary();
      retirePendingFileOperation();
      clearTransientOperationsForOff();
-@@ -567,6 +863,13 @@ void PureSignal::retireSessionOperations()
+@@ -567,6 +866,13 @@ void PureSignal::retireSessionOperations()
  
  void PureSignal::singleCalibrate()
  {
@@ -4542,7 +4545,7 @@ index 5f140279e..1611e1c07 100644
      cancelAutoAttenuation();
      if (!canActuate() || !runCalibrationProcessing()) {
          return;
-@@ -583,10 +886,6 @@ void PureSignal::singleCalibrate()
+@@ -583,10 +889,6 @@ void PureSignal::singleCalibrate()
      //   public void SingleCalrun() { btnPSCalibrate_Click(...); }
      // — same body, exposed for CAT clients.  We collapse both into this
      // entry point since NereusSDR's CAT layer reaches PureSignal directly.
@@ -4553,7 +4556,7 @@ index 5f140279e..1611e1c07 100644
      beginSettingsHydration();
      forceAutoCalDisable();
      endSettingsHydration();
-@@ -638,6 +937,10 @@ void PureSignal::setEnabled(bool enabled)
+@@ -638,6 +940,10 @@ void PureSignal::setEnabled(bool enabled)
          return;
      }
      if (!enabled) {
@@ -4564,7 +4567,7 @@ index 5f140279e..1611e1c07 100644
          invalidateCorrectionSummary();
          retirePendingFileOperation();
          beginSettingsHydration();
-@@ -712,6 +1015,10 @@ void PureSignal::forcePS()
+@@ -712,6 +1018,10 @@ void PureSignal::forcePS()
  
  void PureSignal::reset()
  {
@@ -4575,7 +4578,7 @@ index 5f140279e..1611e1c07 100644
      invalidateCorrectionSummary();
      // From Thetis PSForm.cs:486-491 btnPSReset_Click [v2.10.3.13]:
      //   console.ForcePureSignalAutoCalDisable();
-@@ -795,6 +1102,11 @@ std::optional<Ps3FileOperationToken> PureSignal::beginSaveCorrections(
+@@ -795,6 +1105,11 @@ std::optional<Ps3FileOperationToken> PureSignal::beginSaveCorrections(
      if (!m_tx || m_pendingFileOperation) {
          return std::nullopt;
      }
@@ -4587,7 +4590,7 @@ index 5f140279e..1611e1c07 100644
      const auto completion = m_tx->psSaveCorr(filename);
      if (!completion) {
          return std::nullopt;
-@@ -802,6 +1114,7 @@ std::optional<Ps3FileOperationToken> PureSignal::beginSaveCorrections(
+@@ -802,6 +1117,7 @@ std::optional<Ps3FileOperationToken> PureSignal::beginSaveCorrections(
      Ps3FileOperationToken token{Ps3FileOperationKind::Save,
                                  m_sessionGeneration, *completion};
      m_pendingFileOperation = token;
@@ -4595,7 +4598,7 @@ index 5f140279e..1611e1c07 100644
      emit fileOperationAccepted(static_cast<int>(token.kind),
                                 token.sessionGeneration,
                                 token.nativeCompletionGeneration);
-@@ -818,6 +1131,26 @@ std::optional<Ps3FileOperationToken> PureSignal::beginRestoreCorrections(
+@@ -818,6 +1134,26 @@ std::optional<Ps3FileOperationToken> PureSignal::beginRestoreCorrections(
          || m_aaState != AutoAttenuateState::Monitor || m_aaCancelPending) {
          return std::nullopt;
      }
@@ -4622,7 +4625,7 @@ index 5f140279e..1611e1c07 100644
      const auto completion = m_tx->psRestoreCorr(filename);
      if (!completion) {
          return std::nullopt;
-@@ -826,6 +1159,7 @@ std::optional<Ps3FileOperationToken> PureSignal::beginRestoreCorrections(
+@@ -826,6 +1162,7 @@ std::optional<Ps3FileOperationToken> PureSignal::beginRestoreCorrections(
      Ps3FileOperationToken token{Ps3FileOperationKind::Restore,
                                  m_sessionGeneration, *completion};
      m_pendingFileOperation = token;
@@ -4630,7 +4633,7 @@ index 5f140279e..1611e1c07 100644
      emit fileOperationAccepted(static_cast<int>(token.kind),
                                 token.sessionGeneration,
                                 token.nativeCompletionGeneration);
-@@ -842,6 +1176,7 @@ void PureSignal::retirePendingFileOperation()
+@@ -842,6 +1179,7 @@ void PureSignal::retirePendingFileOperation()
          m_tx->cancelPsFileOperation(token.kind);
      }
      m_pendingFileOperation.reset();
@@ -4638,7 +4641,7 @@ index 5f140279e..1611e1c07 100644
      emit fileOperationRetired(static_cast<int>(token.kind),
                                token.sessionGeneration,
                                token.nativeCompletionGeneration);
-@@ -866,6 +1201,22 @@ void PureSignal::pollFileOperation()
+@@ -866,6 +1204,22 @@ void PureSignal::pollFileOperation()
          return;
      }
      const auto status = m_tx->psFileOperationStatus(token.kind);
@@ -4661,7 +4664,7 @@ index 5f140279e..1611e1c07 100644
      if (!status || status->pending) {
          return;
      }
-@@ -880,6 +1231,7 @@ void PureSignal::pollFileOperation()
+@@ -880,6 +1234,7 @@ void PureSignal::pollFileOperation()
          invalidateCorrectionSummary();
      }
      m_pendingFileOperation.reset();
@@ -4669,7 +4672,7 @@ index 5f140279e..1611e1c07 100644
      emit fileOperationCompleted(static_cast<int>(token.kind),
                                  static_cast<int>(status->result),
                                  token.sessionGeneration,
-@@ -914,6 +1266,41 @@ void PureSignal::setTwoToneOn(bool on)
+@@ -914,6 +1269,41 @@ void PureSignal::setTwoToneOn(bool on)
  
  // ── Status reads ──────────────────────────────────────────────────────────
  
@@ -4711,7 +4714,7 @@ index 5f140279e..1611e1c07 100644
  QColor PureSignal::feedbackColour() const
  {
      return computeFeedbackColour(m_feedbackLevel.load());
-@@ -937,16 +1324,20 @@ QColor PureSignal::computeFeedbackColour(int level) const
+@@ -937,16 +1327,20 @@ QColor PureSignal::computeFeedbackColour(int level) const
      //   Lime       = #00FF00
      //   Yellow     = #FFFF00
      //   Red        = #FF0000
@@ -4735,7 +4738,7 @@ index 5f140279e..1611e1c07 100644
          return QColor(0xFF, 0xFF, 0x00); // Yellow
      }
      if (m_invertRedBlue) {
-@@ -1051,6 +1442,15 @@ void PureSignal::applyBoardCapabilities(const BoardCapabilities& caps)
+@@ -1051,6 +1445,15 @@ void PureSignal::applyBoardCapabilities(const BoardCapabilities& caps)
      applyBoardCapabilities(caps, caps.protocol);
  }
  
@@ -4751,7 +4754,7 @@ index 5f140279e..1611e1c07 100644
  void PureSignal::applyBoardCapabilities(const BoardCapabilities& caps, ProtocolVersion protocol)
  {
      m_caps = caps;
-@@ -1174,6 +1574,9 @@ void PureSignal::setTimersEnabled(bool on)
+@@ -1174,6 +1577,9 @@ void PureSignal::setTimersEnabled(bool on)
  void PureSignal::onMoxChanged(bool mox)
  {
      m_lastMox = mox;
@@ -4761,7 +4764,29 @@ index 5f140279e..1611e1c07 100644
      // From Thetis design — calcc enters its TX-aware state on MOX up and
      // transitions to LSTAYON / LWAIT on MOX down.  SetPSMox is the only
      // MOX-event signal needed.  PSEnabled fan-out (cmaster routing-bit
-@@ -1224,6 +1627,11 @@ bool PureSignal::hasInfoChanged(const int* current16) const
+@@ -1184,6 +1590,21 @@ void PureSignal::onMoxChanged(bool mox)
+     if (m_tx && (!mox || canActuate())) {
+         m_tx->setPSMox(mox);
+     }
++    // WD5Y overlay: demand mode keeps the engine calibrated across a keyed
++    // period, but WDSP resets calibration when the TX window closes.  Re-arm
++    // one Single-Cal measurement on each key-down so the engine is enabled
++    // and a correction is applied again; while keyed, the deterministic
++    // demand triggers continue to govern any further recalibration.
++    if (mox && m_demandAutoOn && demandModeRequested()
++        && m_cmdState != CommandState::TurnOnSingleCalibrate
++        && m_cmdState != CommandState::SingleCalibrate
++        && m_cmdState != CommandState::TurnOnAutoCalibrate
++        && m_cmdState != CommandState::AutoCalibrate
++        && m_cmdState != CommandState::InitiateRestoredCorrection
++        && m_cmdState != CommandState::TurnOff) {
++        captureDemandTriggerSnapshot();
++        requestDemandCalibration(QStringLiteral("MOX keyed"));
++    }
+     if (!mox) {
+         cancelAutoAttenuation();
+     }
+@@ -1224,6 +1645,11 @@ bool PureSignal::hasInfoChanged(const int* current16) const
  
  void PureSignal::pollTimerTick()
  {
@@ -4773,7 +4798,7 @@ index 5f140279e..1611e1c07 100644
      // Phase 3M-4 bench-fix Round 2: thin wrapper.  Reads the info[]
      // vector from WDSP via TxChannel::getPSInfo, then dispatches to
      // processNewInfo() which holds change detection, signal emission,
-@@ -1373,6 +1781,23 @@ void PureSignal::processNewInfo(const int newInfo[16], std::uint64_t controlSeri
+@@ -1373,6 +1799,23 @@ void PureSignal::processNewInfo(const int newInfo[16], std::uint64_t controlSeri
  
      const bool changed = hasInfoChanged(newInfo);
  
@@ -4797,7 +4822,7 @@ index 5f140279e..1611e1c07 100644
      // BENCH DIAGNOSTIC (Phase 3M-4 Task 17): sample info[] every ~10 ticks
      // (~1 sec) so the bench can see whether calcc is progressing. The line
      // is written only when a value it reports differs from the last line
-@@ -1558,6 +1983,57 @@ void PureSignal::processNewInfo(const int newInfo[16], std::uint64_t controlSeri
+@@ -1558,6 +2001,57 @@ void PureSignal::processNewInfo(const int newInfo[16], std::uint64_t controlSeri
          return;
      }
  
@@ -4855,7 +4880,7 @@ index 5f140279e..1611e1c07 100644
      if (!canActuate()
          && m_cmdState != CommandState::Off
          && m_cmdState != CommandState::TurnOff) {
-@@ -1689,7 +2165,12 @@ void PureSignal::processNewInfo(const int newInfo[16], std::uint64_t controlSeri
+@@ -1689,7 +2183,12 @@ void PureSignal::processNewInfo(const int newInfo[16], std::uint64_t controlSeri
          //   _performing_single_cal = true;
          // Marks the entry into the retry-tracked window.  The flag is read
          // by the StayOn branch below to decide whether to re-arm m_singleCalON.
@@ -4869,7 +4894,7 @@ index 5f140279e..1611e1c07 100644
          m_tx->setPSControl(/*reset=*/1, /*mancal=*/1,
                             /*automode=*/0, /*turnon=*/0);
          m_tx->setPSRunCal(1);
-@@ -1717,9 +2198,52 @@ void PureSignal::processNewInfo(const int newInfo[16], std::uint64_t controlSeri
+@@ -1717,9 +2216,56 @@ void PureSignal::processNewInfo(const int newInfo[16], std::uint64_t controlSeri
              m_cmdState = CommandState::InitiateRestoredCorrection;
          } else if (m_autoON) {
              m_cmdState = CommandState::TurnOnAutoCalibrate;
@@ -4900,6 +4925,9 @@ index 5f140279e..1611e1c07 100644
 +                    m_cmdState = CommandState::StayOn;
 +                    if (m_demandAutoOn) {
 +                        m_demandCalibrationFailed = false;
++                        m_performingSingleCal = false;
++                        m_singleCalON = false;
++                        m_performingSingleCalRetries = 0;
 +                        captureDemandTriggerSnapshot();
 +                    }
 +                    emit calibrationComplete(true);
@@ -4910,6 +4938,7 @@ index 5f140279e..1611e1c07 100644
 +                    if (m_demandAutoOn) {
 +                        m_demandCalibrationFailed = true;
 +                        m_performingSingleCal = false;
++                        m_singleCalON = false;
 +                        m_performingSingleCalRetries = 0;
 +                        captureDemandTriggerSnapshot();
 +                        m_cmdState = CommandState::StayOn;
@@ -4925,7 +4954,7 @@ index 5f140279e..1611e1c07 100644
          }
          break;
  
-@@ -1870,6 +2394,7 @@ void PureSignal::processNewInfo(const int newInfo[16], std::uint64_t controlSeri
+@@ -1870,6 +2416,7 @@ void PureSignal::processNewInfo(const int newInfo[16], std::uint64_t controlSeri
      // PSForm.cs:1079-1081 [v2.10.3.13].
      std::memcpy(m_oldInfo, newInfo, sizeof(m_oldInfo));
      std::memcpy(m_info, newInfo, sizeof(m_info));
@@ -4933,7 +4962,7 @@ index 5f140279e..1611e1c07 100644
  }
  
  // ── Auto-attention tick (timer2code port) ─────────────────────────────────
-@@ -1964,6 +2489,19 @@ void PureSignal::autoAttentionTick()
+@@ -1964,6 +2511,19 @@ void PureSignal::autoAttentionTick()
          if (m_info[0] != 0) {
              return;
          }
@@ -4953,7 +4982,7 @@ index 5f140279e..1611e1c07 100644
  
          const int currentAttOnTx = m_stepAtt->attOnTxValue();
          const int fbLevel = m_feedbackLevel.load();
-@@ -1984,8 +2522,11 @@ void PureSignal::autoAttentionTick()
+@@ -1984,8 +2544,11 @@ void PureSignal::autoAttentionTick()
          // `currentAttOnTx > minAttenuation()` is the byte-for-byte port of
          // both Thetis branches without an explicit board check.
          const int minAtt = m_stepAtt->minAttenuation();
@@ -4967,7 +4996,7 @@ index 5f140279e..1611e1c07 100644
          if (!needRecal) {
              return;
          }
-@@ -2063,6 +2604,7 @@ void PureSignal::autoAttentionTick()
+@@ -2063,6 +2626,7 @@ void PureSignal::autoAttentionTick()
          //   //MI0BOT             [originals from mi0bot PSForm.cs:758-760, 766]
          const bool isHl2 = (m_caps.board == HPSDRHW::HermesLite
                              || m_caps.board == HPSDRHW::HermesLiteRxOnly);
@@ -4975,7 +5004,7 @@ index 5f140279e..1611e1c07 100644
          double ddB;
          if (fbLevel <= 256) {
              // Thetis casts the int through double directly:
-@@ -2075,7 +2617,7 @@ void PureSignal::autoAttentionTick()
+@@ -2075,7 +2639,7 @@ void PureSignal::autoAttentionTick()
              // mask the -inf path and prevent the HL2 -10 clamp from ever
              // firing on real fbLevel=0 readings (a documented HL2 mode
              // when calcc is mid-dropout).
@@ -4984,7 +5013,7 @@ index 5f140279e..1611e1c07 100644
              if (!isHl2) {
                  if (std::isnan(ddB)) {
                      ddB = 31.1;
-@@ -2184,19 +2726,42 @@ void PureSignal::autoAttentionTick()
+@@ -2184,19 +2748,42 @@ void PureSignal::autoAttentionTick()
                  << "PureSignal: AutoAtt setAttOnTx " << oldAtten
                  << " → " << newAtten << " dB (deltaDb=" << m_deltaDb << ")";
              m_stepAtt->setAttOnTxValue(newAtten);
@@ -5030,7 +5059,7 @@ index 5f140279e..1611e1c07 100644
          if (m_tx) {
              m_tx->setPSControl(/*reset=*/0,
                                 /*mancal=*/m_saveSingleCalOn,
-@@ -2208,4 +2773,714 @@ void PureSignal::autoAttentionTick()
+@@ -2208,4 +2795,714 @@ void PureSignal::autoAttentionTick()
      }
  }
  

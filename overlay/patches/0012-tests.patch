@@ -25556,7 +25556,7 @@ index 0dd1a3370..5b5a5623e 100644
  QTEST_MAIN(TstPureSignalCaps)
  #include "tst_puresignal_caps.moc"
 diff --git a/tests/tst_puresignal_coordinator.cpp b/tests/tst_puresignal_coordinator.cpp
-index a8f0a4bea..535d54f07 100644
+index a8f0a4bea..46cb838b3 100644
 --- a/tests/tst_puresignal_coordinator.cpp
 +++ b/tests/tst_puresignal_coordinator.cpp
 @@ -52,6 +52,7 @@
@@ -25950,7 +25950,7 @@ index a8f0a4bea..535d54f07 100644
              ps.processNewInfo(info);
  
              return completeSpy.count() >= 2;
-@@ -1986,6 +2161,620 @@ private slots:
+@@ -1986,6 +2161,651 @@ private slots:
                   "FB=182 must retry (fails IsFeedbackLevelOKRange's <=181)");
      }
  
@@ -26493,6 +26493,37 @@ index a8f0a4bea..535d54f07 100644
 +        ps.processNewInfo(info);
 +        QVERIFY(ps.isPsEnabled());
 +        ps.clearImd3AutoTuneTestOverrides();
++    }
++
++    void demandMode_rearmsAfterUnkeyReset()
++    {
++        TxChannel tx(kTxChannelId);
++        StepAttenuatorController stepAtt;
++        PureSignal ps(nullptr, &tx, nullptr, nullptr, &stepAtt, nullptr);
++        ps.setTimersEnabled(false);
++        PureSignalSettings* settings = ps.settings();
++        QVERIFY(settings);
++        QSignalSpy started(&ps, &PureSignal::calibrationStarted);
++        settings->setRecalibrateOnlyWhenNeeded(true);
++        settings->setAutoCalEnabled(true);
++        QCOMPARE(started.count(), 1);
++
++        int info[16] = {};
++        ps.processNewInfo(info);
++        ps.processNewInfo(info);
++        info[4] = 152; info[5] = 1; info[7] = 1; info[14] = 1; info[15] = 8;
++        ps.processNewInfo(info); // success -> StayOn
++        QCOMPARE(started.count(), 1);
++
++        // WDSP resets the applied-correction flag when the TX window closes.
++        // Demand mode must notice the loss and re-arm one measurement, not
++        // sit with the engine off (the real-radio unkey regression).
++        int resetInfo[16] = {};
++        ps.processNewInfo(resetInfo);
++        QCOMPARE(started.count(), 2);
++        ps.processNewInfo(resetInfo);
++        ps.processNewInfo(resetInfo);
++        QCOMPARE(started.count(), 2); // one request, no retry loop
 +    }
 +
 +    void demandMode_holdsCorrectionUntilDeterministicTrigger()
