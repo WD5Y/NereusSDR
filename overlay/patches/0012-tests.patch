@@ -1371,15 +1371,9 @@ index 78b653cc5..5a6cbbb2f 100644
          {"from": "station", "message": {"class": "RadioModel", "fields": "$any", "type": "schema"}},
          {"from": "station", "message": {"class": "PureSignalSettings", "fields": "$any", "type": "schema"}},
 diff --git a/tests/data/link/v1/sessions/connect-connectable.json b/tests/data/link/v1/sessions/connect-connectable.json
-index 3da055a45..b1002c7ff 100644
+index 3da055a45..6c49e98d5 100644
 --- a/tests/data/link/v1/sessions/connect-connectable.json
 +++ b/tests/data/link/v1/sessions/connect-connectable.json
-@@ -1,4 +1,4 @@
--{
-+﻿{
-     "runs": ["station", "app"],
-     "stationSetup": {"radio": "connectable", "slices": 1},
-     "steps": [
 @@ -6,28 +6,28 @@
          {"from": "client", "role": "behaviour", "message": {"type": "hello", "major": 1, "minor": 11, "settingsSchema": "$int", "peer": "$string", "majors": "$majors", "features": "$object"}},
          {"from": "client", "role": "behaviour", "message": {"type": "auth.request", "token": "$ref:token"}},
@@ -3910,15 +3904,9 @@ index 000000000..b7be03905
 +    ]
 +}
 diff --git a/tests/data/link/v1/surface.json b/tests/data/link/v1/surface.json
-index 33757d6f2..3e3b4f3b4 100644
+index 33757d6f2..0e9db4911 100644
 --- a/tests/data/link/v1/surface.json
 +++ b/tests/data/link/v1/surface.json
-@@ -1,4 +1,4 @@
--{
-+﻿{
-     "capabilities": [
-         {
-             "kind": "utf8",
 @@ -103,7 +103,7 @@
          {
              "kind": "i64",

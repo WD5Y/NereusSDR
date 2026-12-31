@@ -20373,7 +20373,7 @@ index 40c80157c..f84f3f143 100644
              message = message.mid(at.capturedLength());
          }
 diff --git a/src/core/session/MirrorPolicy.cpp b/src/core/session/MirrorPolicy.cpp
-index 3c2dfddc9..2ad050bff 100644
+index 3c2dfddc9..631c287ba 100644
 --- a/src/core/session/MirrorPolicy.cpp
 +++ b/src/core/session/MirrorPolicy.cpp
 @@ -317,7 +317,7 @@ namespace {
@@ -20431,7 +20431,7 @@ index 3c2dfddc9..2ad050bff 100644
      { "TransmitModel", "txLevelerOn", MirrorDirection::Bidirectional },
      { "TransmitModel", "txEqEnabled", MirrorDirection::Bidirectional },
      { "TransmitModel", "cfcEnabled", MirrorDirection::Bidirectional },
-@@ -1280,6 +1291,21 @@ const MirrorPolicy::Entry kEntries[] = {
+@@ -1280,6 +1291,23 @@ const MirrorPolicy::Entry kEntries[] = {
      { "PureSignalSettings", "requestedTxDelayNs", MirrorDirection::Bidirectional },
      { "PureSignalSettings", "hardwarePeakOverrideEnabled", MirrorDirection::Bidirectional },
      { "PureSignalSettings", "hardwarePeakOverride", MirrorDirection::Bidirectional },
@@ -20450,10 +20450,12 @@ index 3c2dfddc9..2ad050bff 100644
 +    { "PureSignalSettings", "feedbackTargetOffsetDb", MirrorDirection::Bidirectional },
 +    // WD5Y overlay: manual/auto IMD3 auto-tune preference (manual default).
 +    { "PureSignalSettings", "imd3AutoTuneEnabled", MirrorDirection::Bidirectional },
++    // WD5Y overlay: opt-in PS-A demand mode (continuous default).
++    { "PureSignalSettings", "recalibrateOnlyWhenNeeded", MirrorDirection::Bidirectional },
      { "PureSignalSettings", "lastLoadError", MirrorDirection::Outbound },
  
      // ---- RadioModel (49 entries) ----
-@@ -1475,6 +1501,9 @@ const QList<MirrorPolicy::FeatureGate>& MirrorPolicy::featureGates()
+@@ -1475,6 +1503,9 @@ const QList<MirrorPolicy::FeatureGate>& MirrorPolicy::featureGates()
          // (StationServer::fitPeerOnlyProperties).
          {"SliceModel", "radeSynced", "radeStatus", 1},
          {"SliceModel", "radeFreqOffsetHz", "radeStatus", 1},
