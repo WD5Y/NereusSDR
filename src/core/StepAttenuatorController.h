@@ -512,7 +512,7 @@ public:
     // Set by RadioModel when the PS state changes.
     // shouldForce31Db uses !m_psActive as the "PS off" input
     // (equivalent to !chkFWCATUBypass.Checked in Thetis).
-    void setPsActive(bool on) { m_psActive = on; }
+    void setPsActive(bool on);
     bool psActive() const noexcept { return m_psActive; }
 
     // Current TX DSP mode (set by RadioModel from SliceModel::dspMode).

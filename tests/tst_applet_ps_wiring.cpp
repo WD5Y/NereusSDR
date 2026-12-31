@@ -182,6 +182,38 @@ private slots:
         QVERIFY(harness.requests.isEmpty());
     }
 
+    void pureSignalApplet_autoAttReadoutFollowsEngagementAndSettings()
+    {
+        RemotePs3Harness harness;
+        PureSignalApplet applet(&harness.radio);
+        auto* label = applet.findChild<QLabel*>(QStringLiteral("PsAppletAutoAtt"));
+        QVERIFY(label);
+        QVERIFY(!label->isVisibleTo(&applet));
+
+        const QString engaged = statusJson([](QJsonObject& object) {
+            object["psEnabled"] = true;
+            object["correctionsApplied"] = true;
+            object["engineState"] = 8;
+        });
+        QVERIFY(harness.facade->applyRemoteProperty("statusJson", engaged));
+        QVERIFY(label->isVisibleTo(&applet));
+        QVERIFY(label->text().contains(QStringLiteral("Auto-ATT: ON")));
+        QVERIFY(label->text().contains(QStringLiteral("TX ATT: 0 dB")));
+
+        harness.radio.pureSignalSettings()->setAutoAttenuate(false);
+        QVERIFY(label->text().contains(QStringLiteral("Auto-ATT: OFF")));
+        harness.radio.pureSignalSettings()->setAutoAttenuate(true);
+        QVERIFY(label->text().contains(QStringLiteral("Auto-ATT: ON")));
+
+        const QString idle = statusJson([](QJsonObject& object) {
+            object["psEnabled"] = false;
+            object["correctionsApplied"] = false;
+            object["engineState"] = 0;
+        });
+        QVERIFY(harness.facade->applyRemoteProperty("statusJson", idle));
+        QVERIFY(!label->isVisibleTo(&applet));
+    }
+
     void pureSignalApplet_consumesPs3StatusSemantics()
     {
         RemotePs3Harness harness;

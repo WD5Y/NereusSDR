@@ -200,6 +200,15 @@ public:
         m_quality->setToolTip(QStringLiteral("The existing isCorrecting getter means feedback >90. "
             "It does not identify an engine calculation stage."));
         root->addWidget(m_quality);
+        // WD5Y overlay: compact Auto-Attenuate / TX ATT readout.  The applet
+        // shows it only while PureSignal is engaged so an idle applet stays
+        // uncluttered.
+        m_txAtt = label("AutoAtt", 11);
+        m_txAtt->setToolTip(tr("Auto-Attenuate setting and current TX step attenuation "
+            "(ATT on TX, Setup > Transmit > Power). Auto-Attenuate steps TX ATT toward "
+            "the feedback target (%1, green range 129-181).").arg(QStringLiteral("152.293")));
+        m_txAtt->hide();
+        root->addWidget(m_txAtt);
         m_activity = label("Activity", 12);
         root->addWidget(m_activity);
         m_successes = label("SuccessfulCalibrations", 12);
@@ -226,6 +235,27 @@ public:
         m_feedbackRow->setDirection(compact ? QBoxLayout::LeftToRight : QBoxLayout::TopToBottom);
         m_feedback->setWordWrap(!compact);
         m_meter->setMinimumWidth(compact ? 165 : 0);
+    }
+    // WD5Y overlay: one compact line for the PureSignal applet, shown only
+    // while PureSignal is engaged.  `attEnabled` is the ATT on TX checkbox;
+    // `attDb` is the current TX step attenuation value Auto-Attenuate moves.
+    void setTxAttStatus(bool visible, bool autoAttenuate, bool attEnabled, int attDb)
+    {
+        if (!m_txAtt) {
+            return;
+        }
+        if ((visible && m_txAtt->isHidden()) || (!visible && !m_txAtt->isHidden())) {
+            m_txAtt->setVisible(visible);
+        }
+        if (!visible) {
+            return;
+        }
+        const QString text = QStringLiteral("Auto-ATT: %1  \u00b7  TX ATT: %2")
+            .arg(autoAttenuate ? tr("ON") : tr("OFF"),
+                 attEnabled ? QStringLiteral("%1 dB").arg(attDb) : tr("off"));
+        if (m_txAtt->text() != text) {
+            m_txAtt->setText(text);
+        }
     }
     void setStatus(const Ps3StatusSnapshot& status, bool available)
     {
@@ -285,6 +315,7 @@ private:
     QBoxLayout* m_feedbackRow;
     QLabel* m_feedback;
     QLabel* m_quality;
+    QLabel* m_txAtt{nullptr};
     QLabel* m_activity;
     QLabel* m_successes;
     QLabel* m_attempts;

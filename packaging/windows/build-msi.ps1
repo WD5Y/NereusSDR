@@ -18,7 +18,7 @@ param(
 [string]$Version = "2026.12.29",
     # MSI ProductVersion must have major/minor < 256; the year-based release
     # version is shown through the DisplayVersion property instead.
-[string]$MsiVersion = "1.12.29.9",
+[string]$MsiVersion = "1.12.29.10",
     [string]$DeployDir = "",
     [string]$OutFile = "",
     # The name the desktop/Start-menu shortcuts carry (the revision date).
@@ -165,7 +165,7 @@ if (Test-Path $containerFiles) {
 # and licence texts ship in a docs folder beside the app.
 $docsDest = Join-Path $DeployDir "docs"
 New-Item -ItemType Directory -Path $docsDest -Force | Out-Null
-foreach ($doc in @("README.md", "WD5Y-README.md", "RELEASE-2026.12.29-wd5y-r9.md", "RELEASE-2026.12.29-wd5y-r8.md", "RELEASE-2026.12.29-wd5y-r7.md", "RELEASE-2026.12.29-wd5y-r6.md", "RELEASE-2026.12.29-wd5y-r5.md", "RELEASE-2026.12.29-wd5y-r4.md", "RELEASE-2026.12.29-wd5y-r3.md", "RELEASE-2026.12.29-wd5y-r2.md", "RELEASE-2026.12.29-wd5y.md", "RELEASE-2026.12.27-wd5y-r3.md", "RELEASE-2026.12.27-wd5y-r2.md", "RELEASE-2026.12.27-wd5y.md", "RELEASE-2026.12.26-wd5y.md", "RELEASE-2026.12.24-wd5y.md", "RELEASE-2026.12.21-wd5y.md", "RELEASE-2026.12.20-wd5y.md", "RELEASE-2026.12.19-wd5y.md", "RELEASE-2026.12.17-wd5y.md", "RELEASE-2026.12.14-wd5y.md", "RELEASE-2026.12.13-wd5y.md", "RELEASE-2026.12.11-wd5y.md",
+foreach ($doc in @("README.md", "WD5Y-README.md", "RELEASE-2026.12.29-wd5y-r10.md", "RELEASE-2026.12.29-wd5y-r9.md", "RELEASE-2026.12.29-wd5y-r8.md", "RELEASE-2026.12.29-wd5y-r7.md", "RELEASE-2026.12.29-wd5y-r6.md", "RELEASE-2026.12.29-wd5y-r5.md", "RELEASE-2026.12.29-wd5y-r4.md", "RELEASE-2026.12.29-wd5y-r3.md", "RELEASE-2026.12.29-wd5y-r2.md", "RELEASE-2026.12.29-wd5y.md", "RELEASE-2026.12.27-wd5y-r3.md", "RELEASE-2026.12.27-wd5y-r2.md", "RELEASE-2026.12.27-wd5y.md", "RELEASE-2026.12.26-wd5y.md", "RELEASE-2026.12.24-wd5y.md", "RELEASE-2026.12.21-wd5y.md", "RELEASE-2026.12.20-wd5y.md", "RELEASE-2026.12.19-wd5y.md", "RELEASE-2026.12.17-wd5y.md", "RELEASE-2026.12.14-wd5y.md", "RELEASE-2026.12.13-wd5y.md", "RELEASE-2026.12.11-wd5y.md",
                    "CHANGELOG.md", "Third_Party_Notices.md", "LICENSE",
                    "LICENSE-NOTICE", "LICENSE-DUAL-LICENSING")) {
     $source = Join-Path $root $doc

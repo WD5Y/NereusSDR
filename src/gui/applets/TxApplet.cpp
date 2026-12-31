@@ -4481,12 +4481,9 @@ void TxApplet::wireProcessingSection(TxProcessingSection* s)
                 const QSignalBlocker block(s->imd3Button());
                 s->imd3Button()->setChecked(on);
             });
-            const bool saved = AppSettings::instance()
-                .value(QStringLiteral("puresignal/showTwoToneMeasurements"))
-                .toString().compare(QStringLiteral("True"), Qt::CaseInsensitive) == 0;
-            if (saved && !localPs->show2ToneMeasurements()) {
-                localPs->setShow2ToneMeasurements(true);
-            }
+            // WD5Y overlay: each launch starts with IMD3 measurements off.
+            // Ignore the previous session's saved value so the TxApplet
+            // button, PureSignal applet button and panadapter rail agree.
             const QSignalBlocker block(s->imd3Button());
             s->imd3Button()->setChecked(localPs->show2ToneMeasurements());
             if (s->imd3Button()->isChecked() && s->dupButton()

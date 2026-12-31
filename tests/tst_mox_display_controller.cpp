@@ -557,14 +557,14 @@ private slots:
         AppSettings::instance().clear();
     }
 
-    void savedMeasurementPreferenceWinsLateCoordinator_data()
+    void savedMeasurementPreferenceDoesNotRestoreAtStartup_data()
     {
         QTest::addColumn<bool>("saved");
-        QTest::newRow("saved-true-default-false") << true;
-        QTest::newRow("saved-false-current-true") << false;
+        QTest::newRow("saved-true") << true;
+        QTest::newRow("saved-false") << false;
     }
 
-    void savedMeasurementPreferenceWinsLateCoordinator()
+    void savedMeasurementPreferenceDoesNotRestoreAtStartup()
     {
         QFETCH(bool, saved);
         const MeasurementPreferenceGuard restorePreference;
@@ -574,13 +574,17 @@ private slots:
         MeasurementCoordinator coordinator;
         coordinator.setShow2ToneMeasurements(!saved);
         emit window.radio.pureSignalCoordinatorReady(&coordinator);
-        QCOMPARE(window.pan(QStringLiteral("two"))->m_showIMDMeasurements, saved);
+        // WD5Y overlay: startup ignores a previous session's saved value.
+        // Only the coordinator's live session flag seeds the pan, so the
+        // measurement rail and the IMD3 button cannot disagree.
+        QCOMPARE(window.pan(QStringLiteral("two"))->m_showIMDMeasurements, !saved);
         MeasurementCoordinator replacement;
         replacement.setShow2ToneMeasurements(!saved);
         emit window.radio.pureSignalCoordinatorReady(&replacement);
-        QCOMPARE(window.pan(QStringLiteral("two"))->m_showIMDMeasurements, saved);
+        QCOMPARE(window.pan(QStringLiteral("two"))->m_showIMDMeasurements, !saved);
         QCOMPARE(AppSettings::instance().value(key).toBool(), saved);
         replacement.setShow2ToneMeasurements(saved);
+        QCOMPARE(window.pan(QStringLiteral("two"))->m_showIMDMeasurements, saved);
         replacement.setShow2ToneMeasurements(!saved);
         QCOMPARE(window.pan(QStringLiteral("two"))->m_showIMDMeasurements, !saved);
         QCOMPARE(AppSettings::instance().value(key).toBool(), saved);
@@ -675,10 +679,11 @@ private slots:
         QVERIFY(radio.pureSignalFacade()->applyRemoteProperty("twoToneOn", true));
         MoxDisplayController controller(&stack, &radio, nullptr);
         QVERIFY2(before->m_testingIMD, "Already-active remote two-tone state must seed existing pans");
-        QVERIFY2(before->m_showIMDMeasurements, "A remote window with no local coordinator keeps its saved Show preference");
+        QVERIFY2(!before->m_showIMDMeasurements,
+                 "A fresh window starts with Show Measurements off even when a previous session saved True");
         SpectrumWidget* after = stack.addPanadapter(QStringLiteral("after"))->spectrumWidget();
         QVERIFY(after->m_testingIMD);
-        QVERIFY(after->m_showIMDMeasurements);
+        QVERIFY(!after->m_showIMDMeasurements);
         QVERIFY(radio.pureSignalFacade()->applyRemoteProperty("twoToneOn", false));
         QVERIFY(!before->m_testingIMD);
         QVERIFY(!after->m_testingIMD);

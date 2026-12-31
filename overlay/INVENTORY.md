@@ -1,9 +1,11 @@
-# WD5Y Nereus overlay - day one to 2026.12.29-wd5y-r9
+# WD5Y Nereus overlay - day one to 2026.12.29-wd5y-r10
 
 This is the human-readable inventory of every WD5Y addition carried by the
-2026.12.29-wd5y-r9 WD5Y Nereus overlay (stock-Thetis PureSignal
+2026.12.29-wd5y-r10 WD5Y Nereus overlay (stock-Thetis PureSignal
 Auto-Attenuate feedback target with the Anvelina offset opt-in, PureSignal
 AmpView failed-calculation display publication with Fit PASS/FAIL flag,
+PureSignal applet Auto-ATT/TX ATT readout with safe TX ATT refresh,
+IMD3 startup-off consistency,
 receive-only RX Noise Floor mode with persisted per-band adaptive floors and
 Signal / Max Bin alignment on top of 2026.12.29-wd5y; the immutable
 2026.12.26-wd5y base with
@@ -31,6 +33,15 @@ history. This inventory is the feature map used by the overlay.
 
 ## Release timeline
 
+- **2026.12.29-wd5y-r10 - IMD3 startup consistency and TX ATT readout.** IMD3
+  measurements start off every launch across the panadapter header rail,
+  spectrum overlay, PureSignal applet, TxApplet and Bench; the PureSignal
+  applet shows a compact `Auto-ATT: ON · TX ATT: 0 dB` line only while
+  engaged; PS-A start refreshes the TX ATT readback safely (readback-only)
+  and the settled per-band TX ATT is saved after unkey. Display
+  `2026.12.29-wd5y-r10`, MSI `1.12.29.10`; release note
+  `RELEASE-2026.12.29-wd5y-r10.md`; earlier notes/tags preserved. Overlay
+  groups `0001`-`0015`.
 - **2026.12.29-wd5y-r9 - PureSignal AmpView failure visibility.** Publish raw
   measured samples with flat identity correction on a failed `calcc.c`
   calculation clean-up path (matching WDSP 1.29's diagnostic display intent

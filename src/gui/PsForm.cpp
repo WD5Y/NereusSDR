@@ -1261,6 +1261,8 @@ void PsForm::wireToPureSignal()
         });
     }
     if (m_pureSignal) {
+        connect(m_pureSignal, &PureSignal::show2ToneMeasurementsChanged,
+                this, &PsForm::setShowTwoToneMeasurements);
         connect(m_pureSignal, &PureSignal::imd3AutoTuneStateChanged,
                 this, &PsForm::refreshFacadeStatus);
         connect(m_pureSignal, &PureSignal::feedbackError,
@@ -1275,18 +1277,16 @@ void PsForm::wireToPureSignal()
 void PsForm::syncFromPureSignal()
 {
     syncAcceptedSettings();
-    if (m_pureSignal && !m_radioModel) {
-        const QSignalBlocker loopbackBlocker(m_chkLoopback);
-        const QSignalBlocker measurementsBlocker(m_chkShow2ToneMeasurements);
-        m_chkLoopback->setChecked(m_pureSignal->loopback());
-        m_chkShow2ToneMeasurements->setChecked(m_pureSignal->show2ToneMeasurements());
-    } else {
+    // WD5Y overlay: follow the coordinator's live session flag, never the
+    // previous session's saved preference.  That keeps the Bench checkbox
+    // consistent with the applet/TxApplet buttons and measurement rail.
+    {
         const QSignalBlocker loopbackBlocker(m_chkLoopback);
         const QSignalBlocker measurementsBlocker(m_chkShow2ToneMeasurements);
         m_chkLoopback->setChecked(AppSettings::instance()
             .value(QLatin1String(kLoopbackSettingsKey), false).toBool());
-        m_chkShow2ToneMeasurements->setChecked(AppSettings::instance()
-            .value(QLatin1String(kShowTwoToneSettingsKey), false).toBool());
+        m_chkShow2ToneMeasurements->setChecked(
+            m_pureSignal && m_pureSignal->show2ToneMeasurements());
     }
     refreshFacadeStatus();
 }

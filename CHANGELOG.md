@@ -1,5 +1,24 @@
 # Changelog
 
+## [2026.12.29-wd5y-r10] - 2026-12-31
+
+### WD5Y overlay
+
+- **IMD3 measurements start off consistently.** The panadapter IMD3/IMD5
+  header rail, spectrum overlay, PureSignal applet button, TxApplet button
+  and PureSignal Bench checkbox now all start off on every launch and stay in
+  sync. A previous session's saved True no longer leaves the header visible
+  with the IMD3 button unselected.
+- **PureSignal applet TX ATT readout.** While PureSignal is engaged the applet
+  shows one compact line: `Auto-ATT: ON · TX ATT: 0 dB`, updating from the
+  mirrored TX step attenuation and hiding again when idle.
+- **Safe TX ATT refresh.** PS-A start refreshes the TX ATT readback (without
+  changing the stored value, radio attenuation or force-31 safety gate) and
+  the settled per-band TX ATT is saved after unkey so an Auto-Attenuate
+  31 to 0 dB result is not lost on the next launch. Display
+  `2026.12.29-wd5y-r10`, MSI `1.12.29.10`; schema remains v11. See
+  `RELEASE-2026.12.29-wd5y-r10.md`.
+
 ## [2026.12.29-wd5y-r9] - 2026-12-31
 
 ### WD5Y overlay

@@ -24635,6 +24635,13 @@ void MainWindow::setImdMeasurementsShown(bool shown)
     AppSettings::instance().setValue(
         QStringLiteral("puresignal/showTwoToneMeasurements"),
         shown ? QStringLiteral("True") : QStringLiteral("False"));
+    // WD5Y overlay: keep the coordinator's live session flag authoritative so
+    // every IMD3 control (applet, TxApplet, Bench checkbox and measurement
+    // rail) follows a toggle made from any of them.  The saved key above is
+    // only historical and is deliberately not restored at startup.
+    if (PureSignal* pureSignal = m_radioModel ? m_radioModel->pureSignal() : nullptr) {
+        pureSignal->setShow2ToneMeasurements(shown);
+    }
     for (PsForm* form : allPsForms()) {
         form->setShowTwoToneMeasurements(shown);
     }

@@ -272,9 +272,10 @@ Check-Contains "src/models/RadioModel.cpp" "withDiscoveredWireFacts" "Anvelina w
 
 # --- 2026.12.29 release version and packaging ------------------------------
 Check-Contains "CMakeLists.txt" "VERSION 2026.12.29" "CMake project version 2026.12.29"
-Check-Contains "CMakeLists.txt" "2026.12.29-wd5y-r9" "Display version 2026.12.29-wd5y-r9"
+Check-Contains "CMakeLists.txt" "2026.12.29-wd5y-r10" "Display version 2026.12.29-wd5y-r10"
 Check-Contains "packaging/windows/build-msi.ps1" '"2026.12.29"' "MSI release version 2026.12.29"
-Check-Contains "packaging/windows/build-msi.ps1" '"1.12.29.9"' "MSI product version 1.12.29.9"
+Check-Contains "packaging/windows/build-msi.ps1" '"1.12.29.10"' "MSI product version 1.12.29.10"
+Check-Contains "packaging/windows/build-msi.ps1" "RELEASE-2026.12.29-wd5y-r10.md" "MSI docs stage 2026.12.29-wd5y-r10 release note"
 Check-Contains "packaging/windows/build-msi.ps1" "RELEASE-2026.12.29-wd5y-r9.md" "MSI docs stage 2026.12.29-wd5y-r9 release note"
 Check-Contains "packaging/windows/build-msi.ps1" "RELEASE-2026.12.29-wd5y-r8.md" "MSI docs stage 2026.12.29-wd5y-r8 release note"
 Check-Contains "packaging/windows/build-msi.ps1" "RELEASE-2026.12.29-wd5y-r7.md" "MSI docs stage 2026.12.29-wd5y-r7 release note"
@@ -331,6 +332,17 @@ Check-Contains "RELEASE-2026.12.29-wd5y-r9.md" "Fit: PASS" "2026.12.29-wd5y-r9 r
 Check-Contains "RELEASE-2026.12.29-wd5y-r9.md" "publish_display_failure" "2026.12.29-wd5y-r9 release note failed display copy"
 Check-Contains "RELEASE-2026.12.29-wd5y-r9.md" "schema remains" "2026.12.29-wd5y-r9 release note schema"
 Check-Contains "RELEASE-2026.12.29-wd5y-r9.md" "Recalibrate only when needed" "2026.12.29-wd5y-r9 release note demand mode"
+Check-Contains "RELEASE-2026.12.29-wd5y-r10.md" "1.12.29.10" "2026.12.29-wd5y-r10 release note MSI version"
+Check-Contains "RELEASE-2026.12.29-wd5y-r10.md" "Auto-ATT: ON" "2026.12.29-wd5y-r10 release note applet TX ATT readout"
+Check-Contains "RELEASE-2026.12.29-wd5y-r10.md" "readback-only" "2026.12.29-wd5y-r10 release note safe TX ATT refresh"
+Check-Contains "RELEASE-2026.12.29-wd5y-r10.md" "schema remains" "2026.12.29-wd5y-r10 release note schema"
+Check-Contains "src/gui/PureSignalInstruments.h" "setTxAttStatus" "PureSignal applet TX ATT readout method"
+Check-Contains "src/gui/applets/PureSignalApplet.cpp" "setTxAttStatus" "PureSignal applet TX ATT readout wiring"
+Check-Contains "src/gui/MoxDisplayController.cpp" "m_showIMDMeasurements = false" "IMD3 measurement startup-off state"
+Check-Contains "tests/tst_applet_ps_wiring.cpp" "pureSignalApplet_autoAttReadoutFollowsEngagementAndSettings" "Applet TX ATT readout regression test"
+Check-Contains "tests/tst_imd_rail_controls.cpp" "savedMeasurementsPreferenceIsNotRestoredAtStartup" "IMD3 startup-off regression test"
+Check-Contains "src/core/StepAttenuatorController.cpp" "PS-A start refresh" "Safe TX ATT readback refresh at PS-A start"
+Check-Contains "src/core/StepAttenuatorController.cpp" "persist the settled per-band TX ATT" "Settled TX ATT save after unkey"
 Check-Contains "third_party/wdsp/src/calcc.c" "publish_display_failure" "WD5Y PS failed-calculation display publication"
 Check-Contains "third_party/wdsp/src/calcc.c" "display_published" "WD5Y PS success/failure display branch"
 Check-Contains "src/core/dsp/Ps3Snapshot.h" "calibrationPassed" "PS fit pass/fail summary"
@@ -505,11 +517,16 @@ if (-not $patches) {
                           "RELEASE-2026.12.29-wd5y-r7.md",
                           "RELEASE-2026.12.29-wd5y-r8.md",
                           "RELEASE-2026.12.29-wd5y-r9.md",
+                          "RELEASE-2026.12.29-wd5y-r10.md",
                           "publish_display_failure", "display_published",
                           "calibrationPassed", "Fit: PASS", "Fit: FAIL",
                           "lblPSFitStatus", "recalibrateOnlyWhenNeeded",
                           "chkPSRecalOnlyWhenNeeded", "requestDemandCalibration",
                           "demandMode_holdsCorrectionUntilDeterministicTrigger",
+                          "setTxAttStatus", "m_showIMDMeasurements = false",
+                          "pureSignalApplet_autoAttReadoutFollowsEngagementAndSettings",
+                          "savedMeasurementsPreferenceIsNotRestoredAtStartup",
+                          "PS-A start refresh", "persist the settled per-band TX ATT",
                           "realWdspFailedCalculationPublishesAmpViewSamples",
                           "displayStatusShowsFitPassFailFromNativeInfo",
                           "autoAttentionTick_anvelinaDefaultMatchesThetis31To20",
@@ -723,6 +740,16 @@ if (-not $patches) {
     Check-Contains "overlay\patches\0013-third-party.patch" "publish_display_failure" "WD5Y failed-calculation display publication in group 0013"
     Check-Contains "overlay\patches\0015-misc-gui-and-root.patch" "Fit: FAIL" "AmpView fit failure flag in group 0015"
     Check-Contains "overlay\patches\0015-misc-gui-and-root.patch" "lblPSFitStatus" "Main PureSignal Bench fit flag in group 0015"
+    # --- 2026.12.29-wd5y-r10 TX ATT readout and IMD3 startup consistency ----
+    Check-Contains "overlay\patches\0001-version-and-packaging.patch" "2026.12.29-wd5y-r10" "2026.12.29-wd5y-r10 display version in group 0001"
+    Check-Contains "overlay\patches\0001-version-and-packaging.patch" "1.12.29.10" "2026.12.29-wd5y-r10 MSI version in group 0001"
+    Check-Contains "overlay\patches\0001-version-and-packaging.patch" "RELEASE-2026.12.29-wd5y-r10.md" "2026.12.29-wd5y-r10 release note in group 0001"
+    Check-Contains "overlay\patches\0009-models-and-core.patch" "PS-A start refresh" "Safe TX ATT readback refresh in group 0009"
+    Check-Contains "overlay\patches\0009-models-and-core.patch" "persist the settled per-band TX ATT" "Settled TX ATT save in group 0009"
+    Check-Contains "overlay\patches\0012-tests.patch" "pureSignalApplet_autoAttReadoutFollowsEngagementAndSettings" "Applet TX ATT readout test in group 0012"
+    Check-Contains "overlay\patches\0012-tests.patch" "savedMeasurementsPreferenceIsNotRestoredAtStartup" "IMD3 startup-off test in group 0012"
+    Check-Contains "overlay\patches\0015-misc-gui-and-root.patch" "setTxAttStatus" "Applet TX ATT readout in group 0015"
+    Check-Contains "overlay\patches\0015-misc-gui-and-root.patch" "m_showIMDMeasurements = false" "IMD3 startup-off controller in group 0015"
 }
 
 if ($failures.Count -eq 0) {

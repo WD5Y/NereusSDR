@@ -20,6 +20,23 @@ The Thetis work is older still, starting 2023-01-14.
 
 ---
 
+## 2026.12.29-wd5y-r10 (IMD3 startup consistency and TX ATT readout)
+
+- IMD3/IMD5 measurement starts off on every launch: the panadapter header
+  rail, spectrum overlay, PureSignal applet button, TxApplet button and
+  PureSignal Bench checkbox all follow one live coordinator flag; a previous
+  session's saved True no longer opens the header while the button is off.
+- The PureSignal applet shows one compact line while PureSignal is engaged:
+  `Auto-ATT: ON · TX ATT: 0 dB` (Auto-Attenuate setting plus current TX step
+  attenuation, hidden when idle).
+- Safe TX ATT refresh: PS-A start refreshes the TX ATT readback only (no
+  stored-value, radio or force-31 gate change), and the settled per-band TX
+  ATT is saved after unkey so an Auto-Attenuate 31 to 0 dB result persists to
+  the next launch.
+- Display `2026.12.29-wd5y-r10`, MSI `1.12.29.10`; see
+  `RELEASE-2026.12.29-wd5y-r10.md`. Schema remains v11; all settings,
+  earlier tags and artifacts are preserved.
+
 ## 2026.12.29-wd5y-r9 (PureSignal AmpView failure visibility)
 
 - Failed `calcc.c` calculation passes publish the current raw measured

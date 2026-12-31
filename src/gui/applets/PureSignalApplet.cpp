@@ -87,6 +87,7 @@ mw0lge@grange-lane.co.uk
 
 #include "core/PureSignal.h"
 #include "core/AppSettings.h"
+#include "core/StepAttenuatorFacade.h"
 #include "core/session/PureSignalSessionFacade.h"
 #include "gui/DspAssetDialog.h"
 #include "gui/PureSignalInstruments.h"
@@ -143,6 +144,12 @@ PureSignalApplet::PureSignalApplet(RadioModel* model, QWidget* parent)
     if (m_model) {
         m_facade = m_model->pureSignalFacade();
         wireFacade();
+        if (StepAttenuatorFacade* stepAtt = m_model->stepAttFacade()) {
+            connect(stepAtt, &StepAttenuatorFacade::attOnTxValueChanged,
+                    this, &PureSignalApplet::refreshFromFacade);
+            connect(stepAtt, &StepAttenuatorFacade::attOnTxEnabledChanged,
+                    this, &PureSignalApplet::refreshFromFacade);
+        }
         connect(m_model, &RadioModel::pureSignalCoordinatorReady, this,
                 &PureSignalApplet::setPureSignal);
     }
@@ -154,6 +161,10 @@ void PureSignalApplet::setPureSignal(PureSignal* coordinator)
     m_coordinator = coordinator;
     if (m_facade) {
         m_facade->setCoordinator(coordinator);
+    }
+    if (coordinator) {
+        connect(coordinator, &PureSignal::show2ToneMeasurementsChanged,
+                this, &PureSignalApplet::refreshFromFacade, Qt::UniqueConnection);
     }
     refreshFromFacade();
 }
@@ -332,6 +343,8 @@ void PureSignalApplet::wireFacade()
     if (PureSignalSettings* settings = m_facade->settings()) {
         connect(settings, &PureSignalSettings::autoCalEnabledChanged,
                 this, &PureSignalApplet::refreshFromFacade);
+        connect(settings, &PureSignalSettings::autoAttenuateChanged,
+                this, &PureSignalApplet::refreshFromFacade);
     }
 }
 
@@ -404,6 +417,18 @@ void PureSignalApplet::refreshFromFacade()
                           && !status.savePending && !status.restorePending);
 
     m_instruments->setStatus(status, available);
+    if (m_instruments) {
+        const PureSignalSettings* settings = m_facade ? m_facade->settings() : nullptr;
+        const StepAttenuatorFacade* stepAtt = m_model ? m_model->stepAttFacade() : nullptr;
+        const bool engaged = available
+            && (automaticIntent || status.psEnabled || status.correctionsApplied
+                || status.engineState != 0);
+        m_instruments->setTxAttStatus(
+            engaged,
+            settings && settings->autoAttenuate(),
+            stepAtt && stepAtt->attOnTxEnabled(),
+            stepAtt ? stepAtt->attOnTxValue() : 0);
+    }
     m_status->setText(m_facade && !m_facade->lastActionError().isEmpty()
         ? m_facade->lastActionError() : QString());
     m_status->setVisible(!m_status->text().isEmpty());

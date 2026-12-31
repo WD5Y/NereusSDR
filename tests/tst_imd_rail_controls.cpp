@@ -167,6 +167,27 @@ private slots:
         QCOMPARE(twoTone.count(), 0);
     }
 
+    void savedMeasurementsPreferenceIsNotRestoredAtStartup()
+    {
+        // WD5Y overlay: a previous session's saved True must not leave the
+        // panadapter IMD3 header visible while the IMD3 buttons start off.
+        AppSettings::instance().setValue(QLatin1String(kMeasurementsKey),
+                                         QStringLiteral("True"));
+        MainWindow window(RemoteStationOptions{}, nullptr,
+                          MainWindow::ConnectionStartup::Deferred);
+        MoxDisplayController* controller =
+            window.findChild<MoxDisplayController*>();
+        PanadapterApplet* pan = window.findChild<PanadapterApplet*>();
+        QVERIFY(controller != nullptr);
+        QVERIFY(pan != nullptr);
+        QVERIFY(!controller->showIMDMeasurements());
+        QVERIFY(!pan->spectrumWidget()->imdMeasurementFrame()
+                     .context.measurementsEnabled);
+        QVERIFY(!pan->imdRail()->isVisibleTo(pan));
+        AppSettings::instance().setValue(QLatin1String(kMeasurementsKey),
+                                         QStringLiteral("False"));
+    }
+
     void enableDuplexUsesWindowSettingAndExistingAction()
     {
         AppSettings::instance().setValue(QStringLiteral("DisplayDuplex"),

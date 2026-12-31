@@ -79,8 +79,11 @@ MoxDisplayController::MoxDisplayController(PanadapterStack* pans, RadioModel* mo
     , m_pans(pans)
     , m_model(model)
 {
-    m_showIMDMeasurements = AppSettings::instance().value(
-        QStringLiteral("puresignal/showTwoToneMeasurements"), false).toBool();
+    // WD5Y overlay: the two-tone IMD3/IMD5 measurement chrome is a session
+    // toggle, not a startup preference.  A previous session's saved value
+    // must not leave the panadapter rail visible while the PureSignal/IMD3
+    // buttons come back unselected.  Both start off and stay in lockstep.
+    m_showIMDMeasurements = false;
     if (pans != nullptr) {
         connect(pans, &PanadapterStack::countChanged, this,
                 &MoxDisplayController::applyMeasurementGates);
@@ -131,14 +134,12 @@ void MoxDisplayController::bindMeasurementCoordinator(PureSignal* coordinator)
         m_measurementsConnection = connect(coordinator, &PureSignal::show2ToneMeasurementsChanged,
                                            this, &MoxDisplayController::setShowIMDMeasurements);
     }
-    // PsForm owns this window-local saved preference. The legacy coordinator
-    // getter is an unpersisted mirror, so its startup false cannot reset a
-    // saved true (and a saved false also wins). Use the snapshot only when
-    // there is no saved preference; keep future explicit legacy signals.
-    const QString key = QStringLiteral("puresignal/showTwoToneMeasurements");
-    AppSettings& settings = AppSettings::instance();
-    setShowIMDMeasurements(settings.contains(key) ? settings.value(key).toBool()
-        : coordinator != nullptr && coordinator->show2ToneMeasurements());
+    // WD5Y overlay: seed from the coordinator's live session state only.
+    // The coordinator's show2ToneMeasurements flag starts false on every
+    // launch, so the measurement rail never appears before the operator
+    // selects IMD3, and later button changes still drive it normally.
+    setShowIMDMeasurements(coordinator != nullptr
+                           && coordinator->show2ToneMeasurements());
 }
 
 void MoxDisplayController::setShowIMDMeasurements(bool on)
