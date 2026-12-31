@@ -1,4 +1,4 @@
-﻿{
+{
     "runs": ["station", "app"],
     "stationSetup": {"radio": "connectable", "slices": 1},
     "steps": [
