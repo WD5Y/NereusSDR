@@ -2702,6 +2702,37 @@ private slots:
         ps.clearImd3AutoTuneTestOverrides();
     }
 
+    void demandMode_rearmsAfterUnkeyReset()
+    {
+        TxChannel tx(kTxChannelId);
+        StepAttenuatorController stepAtt;
+        PureSignal ps(nullptr, &tx, nullptr, nullptr, &stepAtt, nullptr);
+        ps.setTimersEnabled(false);
+        PureSignalSettings* settings = ps.settings();
+        QVERIFY(settings);
+        QSignalSpy started(&ps, &PureSignal::calibrationStarted);
+        settings->setRecalibrateOnlyWhenNeeded(true);
+        settings->setAutoCalEnabled(true);
+        QCOMPARE(started.count(), 1);
+
+        int info[16] = {};
+        ps.processNewInfo(info);
+        ps.processNewInfo(info);
+        info[4] = 152; info[5] = 1; info[7] = 1; info[14] = 1; info[15] = 8;
+        ps.processNewInfo(info); // success -> StayOn
+        QCOMPARE(started.count(), 1);
+
+        // WDSP resets the applied-correction flag when the TX window closes.
+        // Demand mode must notice the loss and re-arm one measurement, not
+        // sit with the engine off (the real-radio unkey regression).
+        int resetInfo[16] = {};
+        ps.processNewInfo(resetInfo);
+        QCOMPARE(started.count(), 2);
+        ps.processNewInfo(resetInfo);
+        ps.processNewInfo(resetInfo);
+        QCOMPARE(started.count(), 2); // one request, no retry loop
+    }
+
     void demandMode_holdsCorrectionUntilDeterministicTrigger()
     {
         TxChannel tx(kTxChannelId);

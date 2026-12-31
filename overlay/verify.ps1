@@ -272,9 +272,10 @@ Check-Contains "src/models/RadioModel.cpp" "withDiscoveredWireFacts" "Anvelina w
 
 # --- 2026.12.29 release version and packaging ------------------------------
 Check-Contains "CMakeLists.txt" "VERSION 2026.12.29" "CMake project version 2026.12.29"
-Check-Contains "CMakeLists.txt" "2026.12.29-wd5y-r10" "Display version 2026.12.29-wd5y-r10"
+Check-Contains "CMakeLists.txt" "2026.12.29-wd5y-r11" "Display version 2026.12.29-wd5y-r11"
 Check-Contains "packaging/windows/build-msi.ps1" '"2026.12.29"' "MSI release version 2026.12.29"
-Check-Contains "packaging/windows/build-msi.ps1" '"1.12.29.10"' "MSI product version 1.12.29.10"
+Check-Contains "packaging/windows/build-msi.ps1" '"1.12.29.11"' "MSI product version 1.12.29.11"
+Check-Contains "packaging/windows/build-msi.ps1" "RELEASE-2026.12.29-wd5y-r11.md" "MSI docs stage 2026.12.29-wd5y-r11 release note"
 Check-Contains "packaging/windows/build-msi.ps1" "RELEASE-2026.12.29-wd5y-r10.md" "MSI docs stage 2026.12.29-wd5y-r10 release note"
 Check-Contains "packaging/windows/build-msi.ps1" "RELEASE-2026.12.29-wd5y-r9.md" "MSI docs stage 2026.12.29-wd5y-r9 release note"
 Check-Contains "packaging/windows/build-msi.ps1" "RELEASE-2026.12.29-wd5y-r8.md" "MSI docs stage 2026.12.29-wd5y-r8 release note"
@@ -336,6 +337,11 @@ Check-Contains "RELEASE-2026.12.29-wd5y-r10.md" "1.12.29.10" "2026.12.29-wd5y-r1
 Check-Contains "RELEASE-2026.12.29-wd5y-r10.md" "Auto-ATT: ON" "2026.12.29-wd5y-r10 release note applet TX ATT readout"
 Check-Contains "RELEASE-2026.12.29-wd5y-r10.md" "readback-only" "2026.12.29-wd5y-r10 release note safe TX ATT refresh"
 Check-Contains "RELEASE-2026.12.29-wd5y-r10.md" "schema remains" "2026.12.29-wd5y-r10 release note schema"
+Check-Contains "RELEASE-2026.12.29-wd5y-r11.md" "1.12.29.11" "2026.12.29-wd5y-r11 release note MSI version"
+Check-Contains "RELEASE-2026.12.29-wd5y-r11.md" "demand mode" "2026.12.29-wd5y-r11 release note demand mode fix"
+Check-Contains "RELEASE-2026.12.29-wd5y-r11.md" "schema remains" "2026.12.29-wd5y-r11 release note schema"
+Check-Contains "tests/tst_puresignal_coordinator.cpp" "demandMode_rearmsAfterUnkeyReset" "PS-A demand re-arm regression test"
+Check-Contains "src/core/PureSignal.cpp" "MOX keyed" "PS-A demand key-down re-arm"
 Check-Contains "src/gui/PureSignalInstruments.h" "setTxAttStatus" "PureSignal applet TX ATT readout method"
 Check-Contains "src/gui/applets/PureSignalApplet.cpp" "setTxAttStatus" "PureSignal applet TX ATT readout wiring"
 Check-Contains "src/gui/MoxDisplayController.cpp" "m_showIMDMeasurements = false" "IMD3 measurement startup-off state"
@@ -527,6 +533,8 @@ if (-not $patches) {
                           "pureSignalApplet_autoAttReadoutFollowsEngagementAndSettings",
                           "savedMeasurementsPreferenceIsNotRestoredAtStartup",
                           "PS-A start refresh", "persist the settled per-band TX ATT",
+                          "RELEASE-2026.12.29-wd5y-r11.md",
+                          "demandMode_rearmsAfterUnkeyReset", "MOX keyed",
                           "realWdspFailedCalculationPublishesAmpViewSamples",
                           "displayStatusShowsFitPassFailFromNativeInfo",
                           "autoAttentionTick_anvelinaDefaultMatchesThetis31To20",
@@ -750,6 +758,12 @@ if (-not $patches) {
     Check-Contains "overlay\patches\0012-tests.patch" "savedMeasurementsPreferenceIsNotRestoredAtStartup" "IMD3 startup-off test in group 0012"
     Check-Contains "overlay\patches\0015-misc-gui-and-root.patch" "setTxAttStatus" "Applet TX ATT readout in group 0015"
     Check-Contains "overlay\patches\0015-misc-gui-and-root.patch" "m_showIMDMeasurements = false" "IMD3 startup-off controller in group 0015"
+    # --- 2026.12.29-wd5y-r11 PS-A demand mode re-arm fix --------------------
+    Check-Contains "overlay\patches\0001-version-and-packaging.patch" "2026.12.29-wd5y-r11" "2026.12.29-wd5y-r11 display version in group 0001"
+    Check-Contains "overlay\patches\0001-version-and-packaging.patch" "1.12.29.11" "2026.12.29-wd5y-r11 MSI version in group 0001"
+    Check-Contains "overlay\patches\0001-version-and-packaging.patch" "RELEASE-2026.12.29-wd5y-r11.md" "2026.12.29-wd5y-r11 release note in group 0001"
+    Check-Contains "overlay\patches\0009-models-and-core.patch" "MOX keyed" "Demand mode key-down re-arm in group 0009"
+    Check-Contains "overlay\patches\0012-tests.patch" "demandMode_rearmsAfterUnkeyReset" "Demand mode re-arm test in group 0012"
 }
 
 if ($failures.Count -eq 0) {

@@ -20,6 +20,18 @@ The Thetis work is older still, starting 2023-01-14.
 
 ---
 
+## 2026.12.29-wd5y-r11 (PS-A demand mode re-arm fix)
+
+- With **Recalibrate only when needed (PS-A demand)** enabled, the first
+  key-up reset the WDSP engine and later keys stayed off with correction
+  Off, Calibration stage Reset, feedback 1 and TX ATT at 31 dB. Demand mode
+  now re-arms one Single-Cal on every MOX key-down and uses the engine's
+  `info[14]` applied-correction flag, so correction is applied again after
+  each unkey.
+- Display `2026.12.29-wd5y-r11`, MSI `1.12.29.11`; see
+  `RELEASE-2026.12.29-wd5y-r11.md`. Schema remains v11; all settings,
+  earlier tags and artifacts are preserved.
+
 ## 2026.12.29-wd5y-r10 (IMD3 startup consistency and TX ATT readout)
 
 - IMD3/IMD5 measurement starts off on every launch: the panadapter header

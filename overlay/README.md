@@ -1,12 +1,13 @@
-# WD5Y Nereus overlay - 2026.12.29-wd5y-r10
+# WD5Y Nereus overlay - 2026.12.29-wd5y-r11
 
 This folder is the complete **WD5Y Nereus overlay**: the WD5Y delta organised
 as an ordered patch series against a clean upstream NereusSDR checkout. It is
-the WD5Y 2026.12.29-wd5y-r10 tree (stock-Thetis PureSignal Auto-Attenuate
+the WD5Y 2026.12.29-wd5y-r11 tree (stock-Thetis PureSignal Auto-Attenuate
 feedback target on every model with the Anvelina offset kept as an opt-in
 override, PureSignal AmpView failed-calculation display publication and
-Fit PASS/FAIL flag, opt-in PS-A demand mode, PureSignal applet Auto-ATT/TX
-ATT readout with safe TX ATT refresh and IMD3 startup-off consistency,
+Fit PASS/FAIL flag, opt-in PS-A demand mode with key-down re-arm fix,
+PureSignal applet Auto-ATT/TX ATT readout with safe TX ATT refresh and IMD3
+startup-off consistency,
 receive-only RX Noise Floor mode with persisted per-band adaptive floors and
 Signal / Max Bin alignment on top of the 2026.12.29-wd5y hybrid):
 the immutable 2026.12.26-wd5y base (stable
@@ -16,7 +17,8 @@ updates), the verified Thetis v2.10.4 dev19/dev20 updates and dev21/dev22
 hybrid review (Richard Samphire MW0LGE / Thetis contributors), and the
 reviewed upstream main/branch updates (J.J. Boyd KG4VCF / Nereus contributors
 and named upstream authors). The old WD5Y PA Gain page and all installed
-settings remain unchanged. See `RELEASE-2026.12.29-wd5y-r10.md`,
+settings remain unchanged. See `RELEASE-2026.12.29-wd5y-r11.md`,
+`RELEASE-2026.12.29-wd5y-r10.md`,
 `RELEASE-2026.12.29-wd5y-r9.md`,
 `RELEASE-2026.12.29-wd5y-r8.md`, `RELEASE-2026.12.29-wd5y-r7.md` and
 `RELEASE-2026.12.29-wd5y.md`; earlier

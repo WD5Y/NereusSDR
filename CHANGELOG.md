@@ -1,5 +1,17 @@
 # Changelog
 
+## [2026.12.29-wd5y-r11] - 2026-12-31
+
+### WD5Y overlay
+
+- **PS-A demand mode re-arm fix.** Demand mode no longer goes idle after the
+  first key-up. The applied-correction check uses the engine's `info[14]`
+  flag, a successful demand calibration clears Single-Cal retry flags, and
+  one Single-Cal request is issued on each MOX key-down so the engine is
+  enabled and a correction is applied again; keyed demand triggers remain
+  unchanged. Display `2026.12.29-wd5y-r11`, MSI `1.12.29.11`; schema remains
+  v11. See `RELEASE-2026.12.29-wd5y-r11.md`.
+
 ## [2026.12.29-wd5y-r10] - 2026-12-31
 
 ### WD5Y overlay

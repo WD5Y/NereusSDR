@@ -547,10 +547,13 @@ bool PureSignal::demandModeRequested() const noexcept
 
 bool PureSignal::hasAppliedCorrection() const
 {
-    if (m_correctionsApplied.load()) return true;
-    if (!m_tx) return false;
-    const auto state = m_tx->psCorrectionState();
-    return state && state->run;
+    // WD5Y overlay: the applied-correction flag reported by the calibration
+    // engine (info[14]) is authoritative.  The native IQC run bit can stay
+    // set across an unkey after the engine has reset, which made demand mode
+    // believe a correction was still applied and refuse to re-arm on the
+    // next key.  Using info[14] keeps demand mode's missing-correction
+    // trigger aligned with the Correction Applied status shown in the UI.
+    return m_correctionsApplied.load();
 }
 
 void PureSignal::noteDemandSettingsChanged()
@@ -1587,6 +1590,21 @@ void PureSignal::onMoxChanged(bool mox)
     if (m_tx && (!mox || canActuate())) {
         m_tx->setPSMox(mox);
     }
+    // WD5Y overlay: demand mode keeps the engine calibrated across a keyed
+    // period, but WDSP resets calibration when the TX window closes.  Re-arm
+    // one Single-Cal measurement on each key-down so the engine is enabled
+    // and a correction is applied again; while keyed, the deterministic
+    // demand triggers continue to govern any further recalibration.
+    if (mox && m_demandAutoOn && demandModeRequested()
+        && m_cmdState != CommandState::TurnOnSingleCalibrate
+        && m_cmdState != CommandState::SingleCalibrate
+        && m_cmdState != CommandState::TurnOnAutoCalibrate
+        && m_cmdState != CommandState::AutoCalibrate
+        && m_cmdState != CommandState::InitiateRestoredCorrection
+        && m_cmdState != CommandState::TurnOff) {
+        captureDemandTriggerSnapshot();
+        requestDemandCalibration(QStringLiteral("MOX keyed"));
+    }
     if (!mox) {
         cancelAutoAttenuation();
     }
@@ -2222,6 +2240,9 @@ void PureSignal::processNewInfo(const int newInfo[16], std::uint64_t controlSeri
                     m_cmdState = CommandState::StayOn;
                     if (m_demandAutoOn) {
                         m_demandCalibrationFailed = false;
+                        m_performingSingleCal = false;
+                        m_singleCalON = false;
+                        m_performingSingleCalRetries = 0;
                         captureDemandTriggerSnapshot();
                     }
                     emit calibrationComplete(true);
@@ -2232,6 +2253,7 @@ void PureSignal::processNewInfo(const int newInfo[16], std::uint64_t controlSeri
                     if (m_demandAutoOn) {
                         m_demandCalibrationFailed = true;
                         m_performingSingleCal = false;
+                        m_singleCalON = false;
                         m_performingSingleCalRetries = 0;
                         captureDemandTriggerSnapshot();
                         m_cmdState = CommandState::StayOn;

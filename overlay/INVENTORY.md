@@ -1,4 +1,4 @@
-# WD5Y Nereus overlay - day one to 2026.12.29-wd5y-r10
+# WD5Y Nereus overlay - day one to 2026.12.29-wd5y-r11
 
 This is the human-readable inventory of every WD5Y addition carried by the
 2026.12.29-wd5y-r10 WD5Y Nereus overlay (stock-Thetis PureSignal
@@ -33,6 +33,13 @@ history. This inventory is the feature map used by the overlay.
 
 ## Release timeline
 
+- **2026.12.29-wd5y-r11 - PS-A demand mode key-down re-arm fix.** Demand mode
+  re-arms one Single-Cal on each MOX key-down and uses `info[14]` for the
+  applied-correction check, fixing the post-unkey stuck-off state (Correction
+  Off, stage Reset, feedback 1, TX ATT stuck at 31 dB). Display
+  `2026.12.29-wd5y-r11`, MSI `1.12.29.11`; release note
+  `RELEASE-2026.12.29-wd5y-r11.md`; earlier notes/tags preserved. Overlay
+  groups `0001`-`0015`.
 - **2026.12.29-wd5y-r10 - IMD3 startup consistency and TX ATT readout.** IMD3
   measurements start off every launch across the panadapter header rail,
   spectrum overlay, PureSignal applet, TxApplet and Bench; the PureSignal
