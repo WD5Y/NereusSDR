@@ -391,7 +391,6 @@ void AgcAlcSetupPage::rebuildForActiveSlice()
     m_rxNoiseFloorChk = nullptr;
     m_rxNoiseFloorDepth = nullptr;
     m_rxNoiseFloorThreshold = nullptr;
-    m_rxNoiseFloorZeroAtS0 = nullptr;
     RadioModel* model = this->model();
     SliceModel* slice = selectedSlice();
     if (!slice) {
@@ -750,17 +749,6 @@ void AgcAlcSetupPage::rebuildForActiveSlice()
         "full audio and the true display level."));
     addLabeledSpinner(nfLay, "Threshold", m_rxNoiseFloorThreshold);
 
-    m_rxNoiseFloorZeroAtS0 = new QCheckBox("Zero floor at S0 (calibrated signals)");
-    m_rxNoiseFloorZeroAtS0->setProperty("nereusSetupId", "dsp.agcAlc.rxNoiseFloorZeroAtS0");
-    m_rxNoiseFloorZeroAtS0->setChecked(slice->rxNoiseFloorZeroAtS0());
-    m_rxNoiseFloorZeroAtS0->setToolTip(QStringLiteral(
-        "Pins each S-meter source's tracked noise floor to S0 (-127 dBm) and "
-        "holds the panadapter bottom at S0 minus 3 dB so the floor line stays "
-        "visible. Signals above the threshold return to their true calibrated "
-        "level; the audio gate depth is unchanged. Works with Depth 0 for a "
-        "display/S-meter-only calibration."));
-    nfLay->addWidget(m_rxNoiseFloorZeroAtS0);
-
     connect(m_rxNoiseFloorChk, &QCheckBox::toggled,
             slice, &SliceModel::setRxNoiseFloorEnabled);
     connect(slice, &SliceModel::rxNoiseFloorEnabledChanged,
@@ -785,14 +773,8 @@ void AgcAlcSetupPage::rebuildForActiveSlice()
         QSignalBlocker b(m_rxNoiseFloorThreshold);
         m_rxNoiseFloorThreshold->setValue(dB);
     });
-    connect(m_rxNoiseFloorZeroAtS0, &QCheckBox::toggled,
-            slice, &SliceModel::setRxNoiseFloorZeroAtS0);
-    connect(slice, &SliceModel::rxNoiseFloorZeroAtS0Changed,
-            m_rxNoiseFloorZeroAtS0, [this](bool on) {
-        if (!m_rxNoiseFloorZeroAtS0) { return; }
-        QSignalBlocker b(m_rxNoiseFloorZeroAtS0);
-        m_rxNoiseFloorZeroAtS0->setChecked(on);
-    });
+
+
 
     // ══════════════════════════════════════════════════════════════════════════
     // ── TX Leveler ────────────────────────────────────────────────────────────

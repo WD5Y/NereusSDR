@@ -33,6 +33,14 @@ history. This inventory is the feature map used by the overlay.
 
 ## Release timeline
 
+- **2027.01.01-wd5y-r3 - NFL RX ATT tracking and S-meter floor alignment.**
+  With NFL engaged, step ATT moves the panadapter noise floor and every
+  S-meter source together; all meter modes align their quiet floor to the
+  displayed panadapter noise floor while calibrated signals stay true.
+  Removed forced Zero-floor-at-S0/range override. Display
+  `2027.01.01-wd5y-r3`, MSI `2.1.1.3`; release note
+  `RELEASE-2027.01.01-wd5y-r3.md`; earlier notes/tags preserved. Overlay
+  groups `0001`-`0015`.
 - **2027.01.01-wd5y-r2 - calibrated noise floor at S0 and S-meter alignment.**
   Added opt-in **Zero floor at S0 (calibrated signals)** in RX Noise Floor:
   per-source tracked floors map to S0 (-127 dBm), panadapter/waterfall and

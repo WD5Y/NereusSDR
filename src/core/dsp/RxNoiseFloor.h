@@ -17,13 +17,7 @@
 //     panadapter and S-meter: readings at the noise floor are shown
 //     `depthDb` lower, rising smoothly to the true value once a signal
 //     is above the floor + threshold.
-//   * `shapedDisplayDbmToFloor` is the opt-in calibrated-floor variant:
-//     each source's learned floor is mapped to a target display level
-//     (S0, -127 dBm) while signals above floor + threshold return
-//     smoothly to their true, calibrated dBm. The audio expander is
-//     unaffected. `shapedDisplayDbm` is the special case whose target is
-//     `floorDbm - depthDb`.
-//
+
 // The expander delays its output by the look-ahead window (10 ms at
 // 48 kHz). The detector reads the incoming (future) audio, so the gate
 // is already open before the first sample of a signal reaches the
@@ -31,8 +25,6 @@
 // smooth, and attenuation is capped by `depthDb` so a weak signal is
 // never fully removed.
 // =================================================================
-
-#include "core/ControlRanges.h"
 
 #include <array>
 #include <atomic>
@@ -94,17 +86,13 @@ public:
     static constexpr double kNoiseRiseDbPerSec = 1.5;
     static constexpr double kKneeDb = 3.0;
 
-    // S0 is the bottom of the IARU S scale; the noise-floor-zeroing mode
-    // pins each source's quiet floor here without moving calibrated signals.
-    static constexpr double kS0Dbm =
-        static_cast<double>(NereusSDR::ControlRanges::kSMeterS0Dbm);
-
     // Display shaping for panadapter pixels and S-meter readings.
     static double shapedDisplayDbm(double dbm, double floorDbm,
                                    int thresholdDb, int depthDb) noexcept;
-    // Maps noise at `floorDbm` to `targetFloorDbm` and returns to the true
-    // dBm above floor + threshold. Used by the opt-in "zero noise floor
-    // at S0" mode. Signals at or above the knee are unmodified.
+    // Maps noise at `floorDbm` to `targetFloorDbm` and returns smoothly to
+    // the true dBm above floor + threshold. Used to align every S-meter
+    // source's quiet floor with the displayed panadapter noise floor while
+    // signals above the threshold stay calibrated.
     static double shapedDisplayDbmToFloor(double dbm, double floorDbm,
                                           int thresholdDb,
                                           double targetFloorDbm) noexcept;

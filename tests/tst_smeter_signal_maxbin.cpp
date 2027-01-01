@@ -276,7 +276,7 @@ private slots:
     void adjacentCarrierDoesNotCompressInFilterReading();
     void rxNoiseFloorShapingLowersHybridAndMaxBinFloor();
     void rxNoiseFloorBandMemoryIsSeparateAndCarrierIsCalibrated();
-    void rxNoiseFloorZeroAtS0PinsFloorAndKeepsSignalsCalibrated();
+    void rxNoiseFloorAlignsMetersToPanFloorAndFollowsAtt();
 };
 
 void TestSMeterSignalMaxBin::trueMinus73DbmCarrierReadsS9()
@@ -577,7 +577,7 @@ void TestSMeterSignalMaxBin::rxNoiseFloorBandMemoryIsSeparateAndCarrierIsCalibra
              qPrintable(QString("40m carrier read %1").arg(fx.hybridAntenna(t))));
 }
 
-void TestSMeterSignalMaxBin::rxNoiseFloorZeroAtS0PinsFloorAndKeepsSignalsCalibrated()
+void TestSMeterSignalMaxBin::rxNoiseFloorAlignsMetersToPanFloorAndFollowsAtt()
 {
     Fixture fx;
     fx.w.setStationCalOffsetDb(kCalDb);
@@ -590,49 +590,55 @@ void TestSMeterSignalMaxBin::rxNoiseFloorZeroAtS0PinsFloorAndKeepsSignalsCalibra
     quiet.seed = 21;
     qint64 t = 3000;
     fx.feed(quiet, t);
+    QVERIFY(fx.w.nfLerpAverageForTest() > -300.0f);
 
-    // Enabling the calibrated-floor mode pins the receive bottom at S0 - 3
-    // dB so the floor line stays visible, while keeping the top of the grid.
-    fx.w.setRxNoiseFloorDisplay(true, 10, 6, true);
-    QVERIFY(fx.w.rxNoiseFloorZeroAtS0ForTest());
-    QCOMPARE(fx.w.gridMin(), -130);
+    // NFL does not force the display bottom or map everything to a fixed S0.
+    fx.w.setRxNoiseFloorDisplay(true, 10, 6);
+    fx.w.setRxStepAttOffsetDb(12.0f);
+    QCOMPARE(fx.w.gridMin(), -120);
     QCOMPARE(qRound(fx.w.refLevel()), -40);
 
+    // With NFL on, the step-attenuator term leaves the display calibration
+    // so increasing ATT lowers the panadapter floor.
+    QVERIFY(std::abs(fx.w.displayCalOffsetDb() - (kCalDb - 12.0)) < 1.0e-3);
+
     fx.feed(quiet, t + 100);
-    const double quietMax = fx.maxBinAntenna(t + 100);
-    const double quietHybrid = fx.hybridAntenna(t + 100);
-    QVERIFY2(std::abs(quietMax - kS0Dbm) < 0.6,
-             qPrintable(QString("zeroed Max Bin floor %1 dBm").arg(quietMax, 0, 'f', 2)));
-    QVERIFY2(std::abs(quietHybrid - kS0Dbm) < 0.6,
-             qPrintable(QString("zeroed hybrid floor %1 dBm").arg(quietHybrid, 0, 'f', 2)));
+    const double panFloor = fx.w.rxNoiseFloorDisplayFloorDbmForMeter();
+    QVERIFY(std::isfinite(panFloor));
+    const double meterOffset = kCalDb - 12.0;
+    // Pan-derived S-meter sources land on that same displayed floor.
+    const double maxBinMeter = fx.maxBinAntenna(t + 100) - kCalDb + meterOffset;
+    const double hybridMeter = fx.hybridRaw(t + 100) + meterOffset;
+    QVERIFY2(std::abs(maxBinMeter - panFloor) < 0.6,
+             qPrintable(QString("Max Bin floor %1 vs pan %2")
+                            .arg(maxBinMeter, 0, 'f', 2).arg(panFloor, 0, 'f', 2)));
+    QVERIFY2(std::abs(hybridMeter - panFloor) < 0.6,
+             qPrintable(QString("hybrid floor %1 vs pan %2")
+                            .arg(hybridMeter, 0, 'f', 2).arg(panFloor, 0, 'f', 2)));
 
-    // The drawn trace uses the same S0 target in the raw pixel domain.
-    const float traceFloorRaw = fx.w.nfLerpAverageForTest();
-    if (traceFloorRaw > -300.0f) {
-        QVector<float> pixels{traceFloorRaw};
-        fx.w.applyRxNoiseFloorDisplayTo(pixels);
-        const double traceCalibrated = static_cast<double>(pixels.at(0)) + kCalDb;
-        QVERIFY2(std::abs(traceCalibrated - kS0Dbm) < 0.1,
-                 qPrintable(QString("zeroed trace floor %1 dBm").arg(traceCalibrated, 0, 'f', 2)));
-    }
+    // Changing ATT moves the panadapter/S-meter floor; the meter stays
+    // aligned with the displayed pan floor (12 dB lower at 12 dB more ATT).
+    const double panFloorAtt12 = panFloor;
+    fx.w.setRxStepAttOffsetDb(0.0f);
+    const double panFloorAtt0 = fx.w.rxNoiseFloorDisplayFloorDbmForMeter();
+    QVERIFY2(std::abs((panFloorAtt0 - panFloorAtt12) - 12.0) < 0.2,
+             qPrintable(QString("ATT floor delta %1 dB")
+                            .arg(panFloorAtt0 - panFloorAtt12, 0, 'f', 2)));
 
-    // A true -73 dBm (S9) carrier above the threshold still reads S9.
+    // A true S9 carrier above the threshold tracks ATT too rather than being
+    // clamped by the old forced-S0 mapping.
+    fx.w.setRxStepAttOffsetDb(12.0f);
     FrameSpec signal = quiet;
     signal.carrierAntennaDbm = kS9Dbm;
     signal.seed = 7;
     fx.feed(signal, t + 200);
-    QVERIFY2(std::abs(fx.maxBinAntenna(t + 200) - kS9Dbm) < 0.5,
-             qPrintable(QString("zeroed-mode Max Bin carrier %1 dBm")
-                            .arg(fx.maxBinAntenna(t + 200), 0, 'f', 2)));
-    QVERIFY2(std::abs(fx.hybridAntenna(t + 200) - kS9Dbm) < 0.5,
-             qPrintable(QString("zeroed-mode hybrid carrier %1 dBm")
-                            .arg(fx.hybridAntenna(t + 200), 0, 'f', 2)));
+    const double att12Carrier = fx.hybridRaw(t + 200) + meterOffset;
+    QVERIFY2(std::abs(att12Carrier - (kS9Dbm - 12.0)) < 0.5,
+             qPrintable(QString("ATT 12 carrier %1 dBm").arg(att12Carrier, 0, 'f', 2)));
 
-    // Releasing the mode restores the caller's receive range.
-    fx.w.setRxNoiseFloorDisplay(false, 10, 6, false);
-    QVERIFY(!fx.w.rxNoiseFloorZeroAtS0ForTest());
-    QCOMPARE(fx.w.gridMin(), -120);
-    QCOMPARE(qRound(fx.w.refLevel()), -40);
+    // NFL off restores normal step-ATT compensation.
+    fx.w.setRxNoiseFloorDisplay(false, 10, 6);
+    QVERIFY(std::abs(fx.w.displayCalOffsetDb() - kCalDb) < 1.0e-3);
 }
 
 void TestSMeterSignalMaxBin::adjacentCarrierDoesNotCompressInFilterReading()

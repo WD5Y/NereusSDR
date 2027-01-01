@@ -1,5 +1,17 @@
 # Changelog
 
+## [2027.01.01-wd5y-r3] - 2027-01-01
+
+### WD5Y overlay
+
+- **NFL RX ATT tracking and S-meter floor alignment.** While RX Noise Floor
+  is engaged, RX step ATT moves the panadapter noise floor and every S-meter
+  source (Signal, Sig Avg, Signal Peak, Max Bin, Signal / Max Bin) together;
+  all sources align their quiet floor to the displayed panadapter noise floor
+  while signals above threshold stay calibrated. Removed the r2 forced
+  Zero-floor-at-S0 mode and range override. Display `2027.01.01-wd5y-r3`,
+  MSI `2.1.1.3`; schema remains v11. See `RELEASE-2027.01.01-wd5y-r3.md`.
+
 ## [2027.01.01-wd5y-r2] - 2027-01-01
 
 ### WD5Y overlay

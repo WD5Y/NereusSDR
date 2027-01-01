@@ -20,6 +20,18 @@ The Thetis work is older still, starting 2023-01-14.
 
 ---
 
+## 2027.01.01-wd5y-r3 (NFL RX ATT tracking and S-meter floor alignment)
+
+- While **NFL** is engaged, RX step ATT moves the panadapter noise floor and
+  every S-meter source together; all S-meter modes (Signal, Sig Avg, Signal
+  Peak, Max Bin, Signal / Max Bin) align their quiet floor to the displayed
+  panadapter noise floor, with calibrated signals above threshold restored.
+- Removed the r2 forced Zero-floor-at-S0 mode and display-range override; the
+  standard S0 reference remains -127 dBm on the HF panadapter scale.
+- Display `2027.01.01-wd5y-r3`, MSI `2.1.1.3`; see
+  `RELEASE-2027.01.01-wd5y-r3.md`. Schema remains v11; all settings, earlier
+  tags and artifacts preserved.
+
 ## 2027.01.01-wd5y-r2 (calibrated noise floor at S0 and S-meter alignment)
 
 - Added opt-in **Zero floor at S0 (calibrated signals)** inside RX Noise

@@ -272,9 +272,10 @@ Check-Contains "src/models/RadioModel.cpp" "withDiscoveredWireFacts" "Anvelina w
 
 # --- 2027.01.01 release version and packaging ------------------------------
 Check-Contains "CMakeLists.txt" "VERSION 2027.01.01" "CMake project version 2027.01.01"
-Check-Contains "CMakeLists.txt" "2027.01.01-wd5y-r2" "Display version 2027.01.01-wd5y-r2"
+Check-Contains "CMakeLists.txt" "2027.01.01-wd5y-r3" "Display version 2027.01.01-wd5y-r3"
 Check-Contains "packaging/windows/build-msi.ps1" '"2027.01.01"' "MSI release version 2027.01.01"
-Check-Contains "packaging/windows/build-msi.ps1" '"2.1.1.2"' "MSI product version 2.1.1.2"
+Check-Contains "packaging/windows/build-msi.ps1" '"2.1.1.3"' "MSI product version 2.1.1.3"
+Check-Contains "packaging/windows/build-msi.ps1" "RELEASE-2027.01.01-wd5y-r3.md" "MSI docs stage 2027.01.01-wd5y-r3 release note"
 Check-Contains "packaging/windows/build-msi.ps1" "RELEASE-2027.01.01-wd5y-r2.md" "MSI docs stage 2027.01.01-wd5y-r2 release note"
 Check-Contains "packaging/windows/build-msi.ps1" "RELEASE-2027.01.01-wd5y-r1.md" "MSI docs stage 2027.01.01-wd5y-r1 release note"
 Check-Contains "packaging/windows/build-msi.ps1" "RELEASE-2027.01.01-wd5y.md" "MSI docs stage 2027.01.01-wd5y release note"
@@ -357,16 +358,20 @@ Check-Contains "RELEASE-2027.01.01-wd5y-r1.md" "schema remains" "2027.01.01-wd5y
 Check-Contains "RELEASE-2027.01.01-wd5y-r2.md" "2.1.1.2" "2027.01.01-wd5y-r2 release note MSI version"
 Check-Contains "RELEASE-2027.01.01-wd5y-r2.md" "Zero floor at S0" "2027.01.01-wd5y-r2 release note S0 floor mode"
 Check-Contains "RELEASE-2027.01.01-wd5y-r2.md" "schema remains" "2027.01.01-wd5y-r2 release note schema"
-Check-Contains "src/core/dsp/RxNoiseFloor.h" "shapedDisplayDbmToFloor" "Calibrated floor-to-S0 shaper"
-Check-Contains "src/core/dsp/RxNoiseFloor.h" "kS0Dbm" "S0 target constant"
-Check-Contains "src/models/SliceModel.h" "rxNoiseFloorZeroAtS0" "Per-receiver zero-at-S0 setting"
-Check-Contains "src/models/SliceModel.cpp" "RxNoiseFloorZeroAtS0" "Zero-at-S0 settings key"
-Check-Contains "src/gui/SpectrumWidget.cpp" "applyRxNoiseFloorForcedRange" "Receive bottom S0-minus-3 view guard"
-Check-Contains "src/gui/SpectrumWidget.cpp" "zeroRawAnchor" "Noise-floor line drawn at S0 in zero mode"
-Check-Contains "src/gui/MainWindow.cpp" "rxNoiseFloorZeroAtS0Changed" "Zero-at-S0 panadapter wiring"
-Check-Contains "src/gui/setup/DspSetupPages.cpp" "dsp.agcAlc.rxNoiseFloorZeroAtS0" "Zero-at-S0 setup control"
-Check-Contains "src/gui/applets/RxApplet.cpp" "Zero floor at S0 (calibrated signals)" "Zero-at-S0 NFL popup control"
-Check-Contains "src/core/meters/SliceMeterPump.cpp" "nfZero" "Zero-at-S0 S-meter shaping"
+Check-Contains "RELEASE-2027.01.01-wd5y-r3.md" "2.1.1.3" "2027.01.01-wd5y-r3 release note MSI version"
+Check-Contains "RELEASE-2027.01.01-wd5y-r3.md" "NFL now follows RX step ATT" "2027.01.01-wd5y-r3 release note ATT tracking"
+Check-Contains "RELEASE-2027.01.01-wd5y-r3.md" "removed" "2027.01.01-wd5y-r3 release note forced mode removal"
+Check-Contains "RELEASE-2027.01.01-wd5y-r3.md" "schema remains" "2027.01.01-wd5y-r3 release note schema"
+Check-Contains "src/models/RadioModel.cpp" "rxStepAttOffsetDbForSlice" "Step-ATT offset per slice"
+Check-Contains "src/models/RadioModel.cpp" "rxStepAttOffsetDbForStream" "Step-ATT offset per stream"
+Check-Contains "src/gui/SpectrumWidget.cpp" "m_rxStepAttOffsetDb" "Panadapter step-ATT follow"
+Check-Contains "src/gui/SpectrumWidget.cpp" "rxNoiseFloorDisplayFloorDbmForMeter" "Displayed pan floor for S-meter alignment"
+Check-Contains "src/core/meters/SliceMeterPump.cpp" "setDisplayFloorSource" "S-meter display-floor source"
+Check-Contains "src/core/meters/SliceMeterPump.cpp" "shapedDisplayDbmToFloor" "S-meter floor alignment shaper"
+Check-Contains "src/gui/MainWindow.cpp" "setDisplayFloorSource" "Panadapter floor to S-meter pump wiring"
+Check-Contains "src/gui/MainWindow.cpp" "setRxStepAttOffsetDb" "Panadapter step-ATT wiring"
+Check-Contains "tests/tst_rx_noise_floor.cpp" "floorAlignmentShaping" "Floor alignment shaper test"
+Check-Contains "tests/tst_smeter_signal_maxbin.cpp" "rxNoiseFloorAlignsMetersToPanFloorAndFollowsAtt" "Pan-floor/ATT S-meter alignment test"
 Check-Contains "src/gui/RemoteMediaController.cpp" "askAgainForViewsNowCovered" "Remote pan refused-redraw fix"
 Check-Contains "src/core/session/StationClient.cpp" "coreReceiverOf" "Core receiver readback for remote pan fix"
 Check-Contains "src/gui/roundtable/RoundtableWindow.cpp" "RoundtableWire::bandOf" "Roundtable frequency band grouping"
@@ -567,8 +572,11 @@ if (-not $patches) {
                           "RELEASE-2027.01.01-wd5y.md",
                           "RELEASE-2027.01.01-wd5y-r1.md",
                           "RELEASE-2027.01.01-wd5y-r2.md",
-                          "shapedDisplayDbmToFloor", "rxNoiseFloorZeroAtS0",
-                          "applyRxNoiseFloorForcedRange", "nfZero",
+                          "RELEASE-2027.01.01-wd5y-r3.md",
+                          "floorAlignmentShaping",
+                          "rxNoiseFloorAlignsMetersToPanFloorAndFollowsAtt",
+                          "rxStepAttOffsetDbForSlice", "setDisplayFloorSource",
+                          "rxNoiseFloorDisplayFloorDbmForMeter",
                           "demandMode_rearmsAfterUnkeyReset", "MOX keyed",
                           "askAgainForViewsNowCovered", "coreReceiverOf",
                           "RoundtableWire::bandOf",
@@ -809,14 +817,16 @@ if (-not $patches) {
     Check-Contains "overlay\patches\0001-version-and-packaging.patch" "2.1.1.1" "2027.01.01-wd5y-r1 MSI version in group 0001"
     Check-Contains "overlay\patches\0001-version-and-packaging.patch" "RELEASE-2027.01.01-wd5y-r2.md" "2027.01.01-wd5y-r2 release note in group 0001"
     Check-Contains "overlay\patches\0001-version-and-packaging.patch" "2.1.1.2" "2027.01.01-wd5y-r2 MSI version in group 0001"
-    Check-Contains "overlay\patches\0006-rx-tx-applets.patch" "Zero floor at S0" "Zero-at-S0 NFL popup in group 0006"
-    Check-Contains "overlay\patches\0009-models-and-core.patch" "shapedDisplayDbmToFloor" "Calibrated floor-to-S0 shaper in group 0009"
-    Check-Contains "overlay\patches\0009-models-and-core.patch" "RxNoiseFloorZeroAtS0" "Zero-at-S0 settings in group 0009"
-    Check-Contains "overlay\patches\0011-setup-and-dialogs.patch" "rxNoiseFloorZeroAtS0" "Zero-at-S0 setup control in group 0011"
-    Check-Contains "overlay\patches\0012-tests.patch" "zeroAtS0Shaping" "Zero-at-S0 shaper test in group 0012"
-    Check-Contains "overlay\patches\0012-tests.patch" "rxNoiseFloorZeroAtS0PinsFloorAndKeepsSignalsCalibrated" "Zero-at-S0 panadapter test in group 0012"
-    Check-Contains "overlay\patches\0015-misc-gui-and-root.patch" "applyRxNoiseFloorForcedRange" "Zero-at-S0 S0-minus-3 view guard in group 0015"
-    Check-Contains "overlay\patches\0015-misc-gui-and-root.patch" "zeroRawAnchor" "Zero-at-S0 noise-floor line in group 0015"
+    Check-Contains "overlay\patches\0001-version-and-packaging.patch" "RELEASE-2027.01.01-wd5y-r3.md" "2027.01.01-wd5y-r3 release note in group 0001"
+    Check-Contains "overlay\patches\0001-version-and-packaging.patch" "2.1.1.3" "2027.01.01-wd5y-r3 MSI version in group 0001"
+    Check-Contains "overlay\patches\0009-models-and-core.patch" "rxStepAttOffsetDbForSlice" "Step-ATT offset per slice in group 0009"
+    Check-Contains "overlay\patches\0009-models-and-core.patch" "setDisplayFloorSource" "S-meter display-floor source in group 0009"
+    Check-Contains "overlay\patches\0009-models-and-core.patch" "shapedDisplayDbmToFloor" "S-meter floor alignment shaper in group 0009"
+    Check-Contains "overlay\patches\0008-chrome-and-status.patch" "setRxStepAttOffsetDb" "Window panadapter step-ATT wiring in group 0008"
+    Check-Contains "overlay\patches\0008-chrome-and-status.patch" "setDisplayFloorSource" "Window S-meter floor wiring in group 0008"
+    Check-Contains "overlay\patches\0012-tests.patch" "floorAlignmentShaping" "Floor alignment shaper test in group 0012"
+    Check-Contains "overlay\patches\0012-tests.patch" "rxNoiseFloorAlignsMetersToPanFloorAndFollowsAtt" "Pan-floor/ATT S-meter alignment test in group 0012"
+    Check-Contains "overlay\patches\0015-misc-gui-and-root.patch" "rxNoiseFloorDisplayFloorDbmForMeter" "Panadapter displayed floor helper in group 0015"
     Check-Contains "overlay\patches\0009-models-and-core.patch" "coreReceiverOf" "Remote pan core receiver readback in group 0009"
     Check-Contains "overlay\patches\0015-misc-gui-and-root.patch" "askAgainForViewsNowCovered" "Remote pan refused-redraw fix in group 0015"
     Check-Contains "overlay\patches\0015-misc-gui-and-root.patch" "RoundtableWire::bandOf" "Roundtable frequency band grouping in group 0015"

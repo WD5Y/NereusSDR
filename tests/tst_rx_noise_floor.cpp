@@ -297,34 +297,31 @@ private slots:
         QCOMPARE(RxNoiseFloor::shapedDisplayDbm(-400.0, floor, 6, 18), -400.0);
     }
 
-    void zeroAtS0Shaping()
+    void floorAlignmentShaping()
     {
         const double floor = -100.0;
-        const double s0 = RxNoiseFloor::kS0Dbm;
-        QCOMPARE(s0, -127.0);
-        // Quiet noise at the tracked floor lands exactly on S0.
-        QCOMPARE(RxNoiseFloor::shapedDisplayDbmToFloor(floor, floor, 6, s0), s0);
+        const double target = -135.0;
+        // Quiet noise at the tracked floor maps to the displayed pan floor.
+        QCOMPARE(RxNoiseFloor::shapedDisplayDbmToFloor(floor, floor, 6, target),
+                 target);
         // Signal threshold and the 3 dB knee still exist above the floor.
-        QCOMPARE(RxNoiseFloor::shapedDisplayDbmToFloor(floor + 6.0, floor, 6, s0),
-                 s0 + 6.0);
-        QCOMPARE(RxNoiseFloor::shapedDisplayDbmToFloor(floor + 9.0, floor, 6, s0),
+        QCOMPARE(RxNoiseFloor::shapedDisplayDbmToFloor(floor + 6.0, floor, 6, target),
+                 target + 6.0);
+        QCOMPARE(RxNoiseFloor::shapedDisplayDbmToFloor(floor + 9.0, floor, 6, target),
                  floor + 9.0);
         // A calibrated S9 signal far above the knee is untouched.
-        QCOMPARE(RxNoiseFloor::shapedDisplayDbmToFloor(-73.0, floor, 6, s0), -73.0);
-        // A floor below S0 is lifted to S0 and weak signals still return to
-        // their true level above the knee.
-        const double lowFloor = -140.0;
-        QCOMPARE(RxNoiseFloor::shapedDisplayDbmToFloor(lowFloor, lowFloor, 6, s0),
-                 s0);
-        QCOMPARE(RxNoiseFloor::shapedDisplayDbmToFloor(lowFloor + 9.0, lowFloor,
-                                                       6, s0), lowFloor + 9.0);
-        QCOMPARE(RxNoiseFloor::shapedDisplayDbmToFloor(-73.0, lowFloor, 6, s0),
-                 -73.0);
+        QCOMPARE(RxNoiseFloor::shapedDisplayDbmToFloor(-73.0, floor, 6, target), -73.0);
+        // A floor above the target maps down to it and signals return true.
+        const double highFloor = -80.0;
+        QCOMPARE(RxNoiseFloor::shapedDisplayDbmToFloor(highFloor, highFloor, 6,
+                                                       target), target);
+        QCOMPARE(RxNoiseFloor::shapedDisplayDbmToFloor(highFloor + 9.0, highFloor,
+                                                       6, target), highFloor + 9.0);
         // Sentinels and non-finite input stay untouched.
-        QCOMPARE(RxNoiseFloor::shapedDisplayDbmToFloor(-400.0, floor, 6, s0),
+        QCOMPARE(RxNoiseFloor::shapedDisplayDbmToFloor(-400.0, floor, 6, target),
                  -400.0);
         QVERIFY(qIsNaN(RxNoiseFloor::shapedDisplayDbmToFloor(
-            qQNaN(), floor, 6, s0)));
+            qQNaN(), floor, 6, target)));
     }
 
     void sliceSettingsClampAndCopy()
@@ -333,7 +330,6 @@ private slots:
         QVERIFY(!slice.rxNoiseFloorEnabled());
         QCOMPARE(slice.rxNoiseFloorDepthDb(), RxNoiseFloor::kDefaultDepthDb);
         QCOMPARE(slice.rxNoiseFloorThresholdDb(), RxNoiseFloor::kDefaultThresholdDb);
-        QVERIFY(!slice.rxNoiseFloorZeroAtS0());
 
         QSignalSpy depthSpy(&slice, &SliceModel::rxNoiseFloorDepthDbChanged);
         slice.setRxNoiseFloorDepthDb(999);
@@ -349,19 +345,12 @@ private slots:
 
         slice.setRxNoiseFloorEnabled(true);
         QVERIFY(slice.rxNoiseFloorEnabled());
-        QSignalSpy zeroSpy(&slice, &SliceModel::rxNoiseFloorZeroAtS0Changed);
-        slice.setRxNoiseFloorZeroAtS0(true);
-        QVERIFY(slice.rxNoiseFloorZeroAtS0());
-        QCOMPARE(zeroSpy.count(), 1);
-        slice.setRxNoiseFloorZeroAtS0(true);
-        QCOMPARE(zeroSpy.count(), 1);
 
         SliceModel copy(1);
         copy.copyReceiverSettingsFrom(slice);
         QVERIFY(copy.rxNoiseFloorEnabled());
         QCOMPARE(copy.rxNoiseFloorDepthDb(), slice.rxNoiseFloorDepthDb());
         QCOMPARE(copy.rxNoiseFloorThresholdDb(), slice.rxNoiseFloorThresholdDb());
-        QVERIFY(copy.rxNoiseFloorZeroAtS0());
     }
 };
 

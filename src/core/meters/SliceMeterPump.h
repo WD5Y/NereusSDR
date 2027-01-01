@@ -184,6 +184,12 @@ public:
     // floor removed, never below the strongest bin, before the receive offset.
     void setHybridSource(std::function<double(const SliceModel*)> source);
 
+    // RX Noise Floor: the displayed panadapter noise-floor level (dBm) for
+    // each slice's pan, or NaN when not shaping. Every S-meter source maps
+    // its tracked quiet floor to this target so all meter modes agree with
+    // the panadapter noise floor; signals above the threshold stay calibrated.
+    void setDisplayFloorSource(std::function<double(const SliceModel*)> source);
+
     // Clamped to [10, 2000] ms, matching MeterPoller::setIntervalMs's
     // clamp (MeterPoller.cpp) against the same MultimeterPage spinbox
     // range, so a stale/corrupt persisted MultimeterDelayMs of 0 can never
@@ -227,6 +233,7 @@ private:
     std::function<MeterSource()> m_sourceSelector;
     std::function<double(const SliceModel*)> m_maxBinSource;
     std::function<double(const SliceModel*)> m_hybridSource;
+    std::function<double(const SliceModel*)> m_displayFloorSource;
     // Per-slice-and-band quiet S-meter levels used by the receive noise-floor
     // display shaping; never persisted. Peak and average noise sit at
     // different levels, so each source tracks its own floor. The band in the

@@ -13460,6 +13460,38 @@ double RadioModel::rxMeterOffsetDbForStream(int stream) const
     return rxMeterOffsetDbForAdc(adcForStream(stream));
 }
 
+double RadioModel::rxStepAttOffsetDb() const
+{
+    if (m_role == Role::Remote || !m_stepAttController
+        || !m_stepAttController->stepAttEnabled()) {
+        return 0.0;
+    }
+    return static_cast<double>(m_stepAttController->attenuatorDb());
+}
+
+double RadioModel::rxStepAttOffsetDbForAdc(int adc) const
+{
+    if (m_role == Role::Remote || !m_stepAttController) {
+        return 0.0;
+    }
+    if (m_stepAttController->adcUsesRx1Attenuator(adc)) {
+        return m_stepAttController->stepAttEnabled()
+            ? static_cast<double>(m_stepAttController->attenuatorDb()) : 0.0;
+    }
+    return m_stepAttController->rx2StepAttEnabled()
+        ? static_cast<double>(m_stepAttController->attenuatorDbForAdc(adc)) : 0.0;
+}
+
+double RadioModel::rxStepAttOffsetDbForSlice(int sliceId) const
+{
+    return rxStepAttOffsetDbForAdc(sliceAdcIndex(sliceId));
+}
+
+double RadioModel::rxStepAttOffsetDbForStream(int stream) const
+{
+    return rxStepAttOffsetDbForAdc(adcForStream(stream));
+}
+
 double RadioModel::rxPreampOffsetDb() const
 {
     if (m_role == Role::Remote) {
@@ -28984,10 +29016,6 @@ void RadioModel::wireSliceSignals(SliceModel* slice)
             [pushRxLeveler](int) { pushRxLeveler(); });
     connect(slice, &SliceModel::rxNoiseFloorThresholdDbChanged, this,
             [pushRxLeveler](int) { pushRxLeveler(); });
-    // S0-zeroing is a display/S-meter calibration choice, not an audio-gate
-    // parameter: it needs saving, not republishing the audio params.
-    connect(slice, &SliceModel::rxNoiseFloorZeroAtS0Changed, this,
-            [this, slice](bool) { scheduleSettingsSave(slice); });
 
     // SNB → WDSP
     // From Thetis Project Files/Source/Console/console.cs:36347

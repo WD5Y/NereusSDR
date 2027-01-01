@@ -148,6 +148,12 @@ void SliceMeterPump::setHybridSource(std::function<double(const SliceModel*)> so
     m_hybridSource = std::move(source);
 }
 
+void SliceMeterPump::setDisplayFloorSource(
+    std::function<double(const SliceModel*)> source)
+{
+    m_displayFloorSource = std::move(source);
+}
+
 // Matches MeterPoller::setIntervalMs's clamp (MeterPoller.cpp) against the
 // same MultimeterPage spinbox range.
 void SliceMeterPump::setIntervalMs(int ms)
@@ -361,8 +367,14 @@ void SliceMeterPump::poll()
         // RXOffset(rx) for the receiver whose attenuator its ADC carries
         // (RadioModel::rxMeterOffsetDbForSlice): a slice on the other ADC
         // reads that ADC's attenuator, not slice A's.
-        const double sliceOffsetDb =
+        double sliceOffsetDb =
             m_radioModel->rxMeterOffsetDbForSlice(slice->sliceIndex());
+        if (slice->rxNoiseFloorEnabled()) {
+            // RX Noise Floor keeps RX ATT visible: leave the step-attenuator
+            // term out so every S-meter source moves with ATT like the pan.
+            sliceOffsetDb -= m_radioModel->rxStepAttOffsetDbForSlice(
+                slice->sliceIndex());
+        }
 
         // Read and publish both source readings on every RX tick.  The
         // selected signalStrengthDbm below remains the legacy analog-meter
@@ -461,9 +473,7 @@ void SliceMeterPump::poll()
         // trace; only the raw engine fallback is shaped here.
         const int nfDepth = slice->rxNoiseFloorDepthDb();
         const int nfThreshold = slice->rxNoiseFloorThresholdDb();
-        const bool nfZero = slice->rxNoiseFloorZeroAtS0();
-        const bool nfEnabled = slice->rxNoiseFloorEnabled()
-            && (nfDepth > 0 || nfZero);
+        const bool nfEnabled = slice->rxNoiseFloorEnabled() && nfDepth > 0;
         const bool rawPeakValid = std::isfinite(signalPeakDbm)
             && signalPeakDbm > kNoReadingDbm;
         const bool rawAvgValid = std::isfinite(signalAverageDbm)
@@ -546,21 +556,22 @@ void SliceMeterPump::poll()
                                    key, id, band);
                 m_meterLastPersistMs.insert(key, nowMs);
             }
-            if (rawPeakValid) {
-                signalPeakDbm = nfZero
+            const double panFloorDbm = m_displayFloorSource
+                ? m_displayFloorSource(slice) : qQNaN();
+            const bool alignToPan = std::isfinite(panFloorDbm)
+                && panFloorDbm > -300.0;
+            const auto shape = [&](double reading, double sourceFloorDbm) {
+                return alignToPan
                     ? RxNoiseFloor::shapedDisplayDbmToFloor(
-                          rawPeakDbm, peakFloorDbm, nfThreshold,
-                          RxNoiseFloor::kS0Dbm)
+                          reading, sourceFloorDbm, nfThreshold, panFloorDbm)
                     : RxNoiseFloor::shapedDisplayDbm(
-                          rawPeakDbm, peakFloorDbm, nfThreshold, nfDepth);
+                          reading, sourceFloorDbm, nfThreshold, nfDepth);
+            };
+            if (rawPeakValid) {
+                signalPeakDbm = shape(rawPeakDbm, peakFloorDbm);
             }
             if (rawAvgValid) {
-                signalAverageDbm = nfZero
-                    ? RxNoiseFloor::shapedDisplayDbmToFloor(
-                          rawAverageDbm, averageFloorDbm, nfThreshold,
-                          RxNoiseFloor::kS0Dbm)
-                    : RxNoiseFloor::shapedDisplayDbm(
-                          rawAverageDbm, averageFloorDbm, nfThreshold, nfDepth);
+                signalAverageDbm = shape(rawAverageDbm, averageFloorDbm);
             }
             const bool panAlreadyShaped =
                 (source == MeterSource::MaxBin && m_maxBinSource)
@@ -568,11 +579,7 @@ void SliceMeterPump::poll()
             if (!panAlreadyShaped) {
                 const double floorDbm = (source == MeterSource::SignalPeak)
                     ? peakFloorDbm : averageFloorDbm;
-                dbm = nfZero
-                    ? RxNoiseFloor::shapedDisplayDbmToFloor(
-                          dbm, floorDbm, nfThreshold, RxNoiseFloor::kS0Dbm)
-                    : RxNoiseFloor::shapedDisplayDbm(
-                          dbm, floorDbm, nfThreshold, nfDepth);
+                dbm = shape(dbm, floorDbm);
             }
         } else {
             const int id = slice->sliceIndex();
