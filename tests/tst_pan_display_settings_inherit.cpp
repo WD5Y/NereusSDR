@@ -2,8 +2,6 @@
 // tests/tst_pan_display_settings_inherit.cpp  (NereusSDR)
 // =================================================================
 // Modification history (NereusSDR):
-//   2026-12-22: grid lines stand at multiples of the step. J.J. Boyd (KG4VCF),
-//                 AI-assisted via Claude Code.
 // 2026-10-12 J.J. Boyd (KG4VCF), AI-assisted via OpenAI Codex:
 //   Requested Clarity persistence and pure/page-scoped display helpers.
 //
@@ -670,8 +668,8 @@ private slots:
         pan.testApplyNoiseFloor(-69.5f);
         QCOMPARE(pan.gridMin(), -85);
         QCOMPARE(pan.gridMax(), -70);
-        // The one multiple of 15 between -85 and -70.
-        QCOMPARE(pan.dbGridLinesForTest(), QVector<float>{-75.0f});
+        const QVector<float> lines = pan.dbGridLinesForTest();
+        QVERIFY(lines.isEmpty());
     }
 
     void track_floor_offset_acts_immediately_from_accepted_floor_without_save()

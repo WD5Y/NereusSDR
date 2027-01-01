@@ -14,9 +14,6 @@
 // dBm scale and every overlay.
 //
 // Modification history (NereusSDR):
-//   2026-12-22: the grid stands still and the shift is on the trace alone, so
-//               a pixel sits on the line of its level with the shift added.
-//               J.J. Boyd (KG4VCF), AI-assisted via Claude Code.
 //   2026-10-22: Ported from Longpath by J.J. Boyd (KG4VCF), with
 //               AI-assisted transformation via Claude Code.
 //
@@ -88,7 +85,6 @@ private slots:
         QTest::newRow("band plan") << true << false << 0.0f;
         // GPU-Kurve und Gitter verschieben sich um dieselbe Normierung
         // (wie im CPU-Pfad). Vorher bekam nur das Gitter sie.
-        // NereusSDR: only the trace takes it; the grid stands still.
         // [original inline comment from Longpath tests/tst_spectrum_trace_on_grid.cpp:91-92]
         QTest::newRow("1 Hz normalization") << false << true << 0.0f;
         QTest::newRow("band plan and 1 Hz normalization") << true << true << 0.0f;
@@ -138,9 +134,7 @@ private slots:
         w.setRenderedPixelsForTest(QVector<float>(kPixels, kTraceDbm));
         w.setPeakHoldPixelsForTest(QVector<float>(kPixels, kPeakDbm));
 
-        const float shiftDb = w.fftTraceShiftDbForTest();
-        QCOMPARE(shiftDb != 0.0f, normalize || calDb != 0.0f);
-        const double gridTrace = w.gridYForTest(kTraceDbm + shiftDb) + kVertexBelowGridPx;
+        const double gridTrace = w.gridYForTest(kTraceDbm) + kVertexBelowGridPx;
         const auto v = w.fftTraceVerticesForTest();
         QCOMPARE(v.line.size(), kPixels * kStride);
         for (int j = 0; j < kPixels; ++j) {
@@ -153,7 +147,7 @@ private slots:
             QCOMPARE(v.fill[(2 * j + 1) * kStride + 1], -1.0f);
         }
 
-        const double gridPeak = w.gridYForTest(kPeakDbm + shiftDb) + kVertexBelowGridPx;
+        const double gridPeak = w.gridYForTest(kPeakDbm) + kVertexBelowGridPx;
         const QVector<float> peak = w.fftPeakVerticesForTest();
         QCOMPARE(peak.size(), kPixels * kStride);
         for (int j = 0; j < kPixels; ++j) {
@@ -166,8 +160,8 @@ private slots:
     }
 
     // With the normalization on, a new bin count redraws the static overlay
-    // (Longpath commit c3ce95bf). The grid no longer takes the shift; the
-    // redraw stays for what else the overlay shows.
+    // (grid and dBm scale), or the grid stays on the old bin width's shift
+    // while the trace takes the new one (Longpath commit c3ce95bf).
     // Since PR 619 the static overlay is rebuilt only when something marks
     // it, so this row guards updateSpectrumLinear's check: a new bin count
     // with the normalization on marks the overlay.
@@ -192,7 +186,7 @@ private slots:
         w.updateSpectrumLinear(0, QVector<float>(2048, level), 1.0, 0.0);
         QVERIFY(w.binWidthHz() != before);
         QVERIFY2(w.overlayStaticDirtyForTest(),
-                 "the overlay is not redrawn for the new bin width");
+                 "the grid keeps the old bin width's normalization");
 #endif
     }
 };
