@@ -33,6 +33,14 @@ history. This inventory is the feature map used by the overlay.
 
 ## Release timeline
 
+- **2027.01.01-wd5y-r4 - PureSignal Auto-Attenuate TX ATT reset handshake.**
+  `StayOn` keeps the PureSignal feedback pipeline alive while Auto-Attenuate
+  owns a reset/ATT transaction or a fresh calibration attempt awaits timer2,
+  so WDSP acknowledges `LRESET` and TX ATT steps down from 31 dB during
+  two-tone/Single-Cal/demand mode instead of stalling with raw feedback 1.
+  Display `2027.01.01-wd5y-r4`, MSI `2.1.1.4`; release note
+  `RELEASE-2027.01.01-wd5y-r4.md`; earlier notes/tags preserved. Overlay
+  groups `0001`-`0015`.
 - **2027.01.01-wd5y-r3 - NFL RX ATT tracking and S-meter floor alignment.**
   With NFL engaged, step ATT moves the panadapter noise floor and every
   S-meter source together; all meter modes align their quiet floor to the

@@ -272,9 +272,10 @@ Check-Contains "src/models/RadioModel.cpp" "withDiscoveredWireFacts" "Anvelina w
 
 # --- 2027.01.01 release version and packaging ------------------------------
 Check-Contains "CMakeLists.txt" "VERSION 2027.01.01" "CMake project version 2027.01.01"
-Check-Contains "CMakeLists.txt" "2027.01.01-wd5y-r3" "Display version 2027.01.01-wd5y-r3"
+Check-Contains "CMakeLists.txt" "2027.01.01-wd5y-r4" "Display version 2027.01.01-wd5y-r4"
 Check-Contains "packaging/windows/build-msi.ps1" '"2027.01.01"' "MSI release version 2027.01.01"
-Check-Contains "packaging/windows/build-msi.ps1" '"2.1.1.3"' "MSI product version 2.1.1.3"
+Check-Contains "packaging/windows/build-msi.ps1" '"2.1.1.4"' "MSI product version 2.1.1.4"
+Check-Contains "packaging/windows/build-msi.ps1" "RELEASE-2027.01.01-wd5y-r4.md" "MSI docs stage 2027.01.01-wd5y-r4 release note"
 Check-Contains "packaging/windows/build-msi.ps1" "RELEASE-2027.01.01-wd5y-r3.md" "MSI docs stage 2027.01.01-wd5y-r3 release note"
 Check-Contains "packaging/windows/build-msi.ps1" "RELEASE-2027.01.01-wd5y-r2.md" "MSI docs stage 2027.01.01-wd5y-r2 release note"
 Check-Contains "packaging/windows/build-msi.ps1" "RELEASE-2027.01.01-wd5y-r1.md" "MSI docs stage 2027.01.01-wd5y-r1 release note"
@@ -362,6 +363,12 @@ Check-Contains "RELEASE-2027.01.01-wd5y-r3.md" "2.1.1.3" "2027.01.01-wd5y-r3 rel
 Check-Contains "RELEASE-2027.01.01-wd5y-r3.md" "NFL now follows RX step ATT" "2027.01.01-wd5y-r3 release note ATT tracking"
 Check-Contains "RELEASE-2027.01.01-wd5y-r3.md" "removed" "2027.01.01-wd5y-r3 release note forced mode removal"
 Check-Contains "RELEASE-2027.01.01-wd5y-r3.md" "schema remains" "2027.01.01-wd5y-r3 release note schema"
+Check-Contains "RELEASE-2027.01.01-wd5y-r4.md" "2.1.1.4" "2027.01.01-wd5y-r4 release note MSI version"
+Check-Contains "RELEASE-2027.01.01-wd5y-r4.md" "Auto-Attenuate" "2027.01.01-wd5y-r4 release note Auto-Attenuate fix"
+Check-Contains "RELEASE-2027.01.01-wd5y-r4.md" "LSTAYON" "2027.01.01-wd5y-r4 release note reset stall cause"
+Check-Contains "RELEASE-2027.01.01-wd5y-r4.md" "schema remains" "2027.01.01-wd5y-r4 release note schema"
+Check-Contains "src/core/PureSignal.cpp" "autoAttFreshAttempt" "StayOn keeps PS pipeline for fresh AutoAtt attempt"
+Check-Contains "src/core/PureSignal.cpp" "m_aaState != AutoAttenuateState::Monitor || m_aaCancelPending" "StayOn holds pipeline while AutoAtt transaction active"
 Check-Contains "src/models/RadioModel.cpp" "rxStepAttOffsetDbForSlice" "Step-ATT offset per slice"
 Check-Contains "src/models/RadioModel.cpp" "rxStepAttOffsetDbForStream" "Step-ATT offset per stream"
 Check-Contains "src/gui/SpectrumWidget.cpp" "m_rxStepAttOffsetDb" "Panadapter step-ATT follow"
@@ -573,6 +580,9 @@ if (-not $patches) {
                           "RELEASE-2027.01.01-wd5y-r1.md",
                           "RELEASE-2027.01.01-wd5y-r2.md",
                           "RELEASE-2027.01.01-wd5y-r3.md",
+                          "RELEASE-2027.01.01-wd5y-r4.md",
+                          "autoAttentionTick_stayOnKeepsPipelineUntilResetAcknowledged",
+                          "autoAttFreshAttempt",
                           "floorAlignmentShaping",
                           "rxNoiseFloorAlignsMetersToPanFloorAndFollowsAtt",
                           "rxStepAttOffsetDbForSlice", "setDisplayFloorSource",
@@ -819,6 +829,10 @@ if (-not $patches) {
     Check-Contains "overlay\patches\0001-version-and-packaging.patch" "2.1.1.2" "2027.01.01-wd5y-r2 MSI version in group 0001"
     Check-Contains "overlay\patches\0001-version-and-packaging.patch" "RELEASE-2027.01.01-wd5y-r3.md" "2027.01.01-wd5y-r3 release note in group 0001"
     Check-Contains "overlay\patches\0001-version-and-packaging.patch" "2.1.1.3" "2027.01.01-wd5y-r3 MSI version in group 0001"
+    Check-Contains "overlay\patches\0001-version-and-packaging.patch" "RELEASE-2027.01.01-wd5y-r4.md" "2027.01.01-wd5y-r4 release note in group 0001"
+    Check-Contains "overlay\patches\0001-version-and-packaging.patch" "2.1.1.4" "2027.01.01-wd5y-r4 MSI version in group 0001"
+    Check-Contains "overlay\patches\0009-models-and-core.patch" "autoAttFreshAttempt" "StayOn AutoAtt pipeline hold in group 0009"
+    Check-Contains "overlay\patches\0012-tests.patch" "autoAttentionTick_stayOnKeepsPipelineUntilResetAcknowledged" "AutoAtt StayOn reset handshake regression in group 0012"
     Check-Contains "overlay\patches\0009-models-and-core.patch" "rxStepAttOffsetDbForSlice" "Step-ATT offset per slice in group 0009"
     Check-Contains "overlay\patches\0009-models-and-core.patch" "setDisplayFloorSource" "S-meter display-floor source in group 0009"
     Check-Contains "overlay\patches\0009-models-and-core.patch" "shapedDisplayDbmToFloor" "S-meter floor alignment shaper in group 0009"

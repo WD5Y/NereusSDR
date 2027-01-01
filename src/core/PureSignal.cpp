@@ -2269,7 +2269,7 @@ void PureSignal::processNewInfo(const int newInfo[16], std::uint64_t controlSeri
         }
         break;
 
-    case CommandState::StayOn:
+    case CommandState::StayOn: {
         // From Thetis PSForm.cs:677-700 [v2.10.3.13]:
         //   case eCMDState.StayON://5:     // Stay-ON
         //       if (PSEnabled) PSEnabled = false;
@@ -2291,16 +2291,31 @@ void PureSignal::processNewInfo(const int newInfo[16], std::uint64_t controlSeri
         //               _performing_single_cal_retries = 0;
         //       }
         //       break;
-        // PSEnabled=false → calcc.runcal=0.  Calibration is converged;
-        // corrections continue to be applied passively to TX without
-        // further pscc() processing.
-        m_tx->setPSRunCal(0);
-        // Codex Fix C — PSForm.cs:678 [v2.10.3.13]:
-        //   if (PSEnabled) PSEnabled = false;
-        // Calibration converged: drop the radio-side fan-out (corrections
-        // continue passively).  Subscribers (UpdateDDCs / SetPureSignal)
-        // see the radio leave puresignal_run mode.
-        setPsEnabledWithFanOut(false);
+        // WD5Y overlay: keep the PureSignal feedback pipeline alive while
+        // Auto-Attenuate owns (or is about to claim) a reset/ATT transaction.
+        // Single-Cal and demand-mode calibration land in StayOn on the same
+        // poll that exposes a fresh calibration attempt to timer2.  WDSP's
+        // pscc() only consumes SetPSControl(reset=1) while runcal is set and
+        // the host PsccPump is active; parking PS here stranded the reset at
+        // LSTAYON forever (TX ATT stuck at 31, retained raw feedback 1).
+        const bool autoAttPending =
+            m_aaState != AutoAttenuateState::Monitor || m_aaCancelPending;
+        const bool autoAttFreshAttempt =
+            m_enabled && m_mox && m_mox->isMox() && autoAttenuate()
+            && runCalibrationProcessing() && canActuate() && !m_OFF
+            && (m_calAttempts.load() != m_aaLastSeenAttemptCount);
+        if (!autoAttPending && !autoAttFreshAttempt) {
+            // PSEnabled=false → calcc.runcal=0.  Calibration is converged;
+            // corrections continue to be applied passively to TX without
+            // further pscc() processing.
+            m_tx->setPSRunCal(0);
+            // Codex Fix C — PSForm.cs:678 [v2.10.3.13]:
+            //   if (PSEnabled) PSEnabled = false;
+            // Calibration converged: drop the radio-side fan-out (corrections
+            // continue passively).  Subscribers (UpdateDDCs / SetPureSignal)
+            // see the radio leave puresignal_run mode.
+            setPsEnabledWithFanOut(false);
+        }
         if (m_OFF) {
             m_cmdState = CommandState::TurnOff;
         } else if (m_restoreON) {
@@ -2338,6 +2353,7 @@ void PureSignal::processNewInfo(const int newInfo[16], std::uint64_t controlSeri
             }
         }
         break;
+    }
 
     case CommandState::TurnOff:
         // From Thetis PSForm.cs:701-720 [v2.10.3.13]:

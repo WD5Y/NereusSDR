@@ -20,6 +20,19 @@ The Thetis work is older still, starting 2023-01-14.
 
 ---
 
+## 2027.01.01-wd5y-r4 (PureSignal Auto-Attenuate TX ATT reset handshake)
+
+- Fixed PureSignal Auto-Attenuate staying stuck at 31 dB during two-tone /
+  Single-Cal / demand mode: `StayOn` now keeps the feedback pipeline alive
+  while an Auto-Attenuate reset/ATT transaction (or fresh calibration
+  attempt) is pending, so WDSP acknowledges `LRESET` and the TX ATT step is
+  applied. The engine parks normally once Auto-Attenuate finishes or is
+  cancelled; target math, clamps, settle timing and demand-mode re-arm are
+  unchanged.
+- Display `2027.01.01-wd5y-r4`, MSI `2.1.1.4`; see
+  `RELEASE-2027.01.01-wd5y-r4.md`. Schema remains v11; all settings, earlier
+  tags and artifacts preserved.
+
 ## 2027.01.01-wd5y-r3 (NFL RX ATT tracking and S-meter floor alignment)
 
 - While **NFL** is engaged, RX step ATT moves the panadapter noise floor and

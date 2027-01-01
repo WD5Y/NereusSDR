@@ -891,6 +891,73 @@ private slots:
         QCOMPARE(stepAtt.attOnTxValue(), 31);
     }
 
+    void autoAttentionTick_stayOnKeepsPipelineUntilResetAcknowledged()
+    {
+        // Demand/Single Cal lands in StayOn as the fresh attempt reaches
+        // Auto-Attenuate. StayOn must not switch off PSRunCal/PSEnabled before
+        // AutoAtt's reset is acknowledged, or WDSP's pscc() never observes the
+        // reset and TX ATT stays stuck at 31.
+        TxChannel tx(kTxChannelId);
+        StepAttenuatorController stepAtt;
+        MoxController mox;
+        PureSignal ps(nullptr, &tx, nullptr, &mox, &stepAtt, nullptr);
+        ps.setTimersEnabled(false);
+        ps.setEnabled(true);
+        ps.setAutoAttenuate(true);
+        QVERIFY(ps.settings());
+        mox.setMox(true);
+        stepAtt.setAttOnTxValue(31);
+        ps.settings()->setRecalibrateOnlyWhenNeeded(true);
+        ps.settings()->setAutoCalEnabled(true);
+
+        int info[16] = {};
+        ps.processNewInfo(info); // Off -> TurnOnSingleCalibrate
+        ps.processNewInfo(info); // TurnOnSingleCalibrate -> SingleCalibrate
+        QVERIFY(ps.isPsEnabled());
+
+        info[4] = 29;
+        info[5] = 1;
+        info[7] = 1;
+        info[14] = 1;
+        info[15] = 8; // LSTAYON: fresh attempt + correction applied
+        ps.processNewInfo(info); // SingleCalibrate -> StayOn (demand mode)
+        QCOMPARE(static_cast<int>(ps.autoAttenuateState()),
+                 static_cast<int>(PureSignal::AutoAttenuateState::Monitor));
+
+        // The poll timer can visit StayOn once before timer2 runs. A fresh
+        // attempt must keep the feedback pipeline alive for AutoAtt to claim.
+        ps.processNewInfo(info);
+        QVERIFY(ps.isPsEnabled());
+
+        ps.autoAttentionTick(); // Monitor -> SetNewValues (sends reset)
+        QCOMPARE(static_cast<int>(ps.autoAttenuateState()),
+                 static_cast<int>(PureSignal::AutoAttenuateState::SetNewValues));
+        QVERIFY(ps.isPsEnabled());
+
+        // StayOn must keep the reset path alive while AutoAtt waits for LRESET.
+        ps.processNewInfo(info);
+        QVERIFY(ps.isPsEnabled());
+
+        info[4] = 152;
+        info[14] = 0;
+        info[15] = 0; // LRESET acknowledged after the host reset request
+        ps.processNewInfo(info, std::numeric_limits<std::uint64_t>::max());
+        QVERIFY(ps.isPsEnabled());
+        ps.autoAttentionTick(); // SetNewValues -> RestoreOperation, ATT 31 -> 17
+        QCOMPARE(stepAtt.attOnTxValue(), 17);
+        QCOMPARE(static_cast<int>(ps.autoAttenuateState()),
+                 static_cast<int>(PureSignal::AutoAttenuateState::RestoreOperation));
+
+        ps.finishAutoAttenuationSettleForTest();
+        ps.autoAttentionTick(); // RestoreOperation -> Monitor
+        QCOMPARE(static_cast<int>(ps.autoAttenuateState()),
+                 static_cast<int>(PureSignal::AutoAttenuateState::Monitor));
+
+        // With AutoAtt finished, StayOn may park the engine again.
+        ps.processNewInfo(info, std::numeric_limits<std::uint64_t>::max());
+        QVERIFY(!ps.isPsEnabled());
+    }
+
     void autoAttentionTick_newIntentRetiresPendingOperation_data()
     {
         QTest::addColumn<int>("command");

@@ -1,5 +1,17 @@
 # Changelog
 
+## [2027.01.01-wd5y-r4] - 2027-01-01
+
+### WD5Y overlay
+
+- **PureSignal Auto-Attenuate reset handshake in StayOn.** Single-Cal and
+  demand-mode calibration completion no longer let StayOn disable `PSRunCal`
+  and the PureSignal DDC/PsccPump pipeline before Auto-Attenuate's reset
+  request is acknowledged. TX ATT now steps down from 31 dB during two-tone
+  instead of waiting forever at `LSTAYON` with retained raw feedback 1.
+  Display `2027.01.01-wd5y-r4`, MSI `2.1.1.4`; schema remains v11. See
+  `RELEASE-2027.01.01-wd5y-r4.md`.
+
 ## [2027.01.01-wd5y-r3] - 2027-01-01
 
 ### WD5Y overlay
