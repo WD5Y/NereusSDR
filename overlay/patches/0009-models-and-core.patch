@@ -4085,7 +4085,7 @@ index 0ee0826a2..08f44f645 100644
  
  // From AetherSDR src/core/PotaClient.cpp:37-59 [@0cd4559]
 diff --git a/src/core/PureSignal.cpp b/src/core/PureSignal.cpp
-index 5f140279e..0c91b3463 100644
+index 5f140279e..e004477a5 100644
 --- a/src/core/PureSignal.cpp
 +++ b/src/core/PureSignal.cpp
 @@ -12,6 +12,16 @@
@@ -5145,15 +5145,19 @@ index 5f140279e..0c91b3463 100644
  
      case CommandState::TurnOff:
          // From Thetis PSForm.cs:701-720 [v2.10.3.13]:
-@@ -1868,8 +2556,24 @@ void PureSignal::processNewInfo(const int newInfo[16], std::uint64_t controlSeri
+@@ -1868,8 +2556,28 @@ void PureSignal::processNewInfo(const int newInfo[16], std::uint64_t controlSeri
  
      // Save current → old for next tick.  Mirrors GetInfo's memcpy at
      // PSForm.cs:1079-1081 [v2.10.3.13].
 +    // WD5Y overlay: a new applied calibration begins a fresh best-IMD3
 +    // evaluation window, scoped to the current band / TX ATT / xPA condition.
 +    if (m_settings && m_settings->keepBestImd3Correction()) {
++        // Preserve the last seen WDSP calibration count across a condition
++        // refresh: clearing on a band/ATT/xPA change reseeds the tracker from
++        // m_calCount, which already holds this tick's newInfo[5].
++        const int previouslyObservedCalCount = m_bestCorrectionObservedCalCount;
 +        refreshBestCorrectionCondition();
-+        if (newInfo[5] != m_bestCorrectionObservedCalCount) {
++        if (newInfo[5] != previouslyObservedCalCount) {
 +            m_bestCorrectionObservedCalCount = newInfo[5];
 +            if (newInfo[14] == 1 && newInfo[6] == 0
 +                && m_autoTunePhase == AutoTunePhase::Idle
@@ -5170,7 +5174,7 @@ index 5f140279e..0c91b3463 100644
  }
  
  // ── Auto-attention tick (timer2code port) ─────────────────────────────────
-@@ -1964,6 +2668,19 @@ void PureSignal::autoAttentionTick()
+@@ -1964,6 +2672,19 @@ void PureSignal::autoAttentionTick()
          if (m_info[0] != 0) {
              return;
          }
@@ -5190,7 +5194,7 @@ index 5f140279e..0c91b3463 100644
  
          const int currentAttOnTx = m_stepAtt->attOnTxValue();
          const int fbLevel = m_feedbackLevel.load();
-@@ -1984,8 +2701,11 @@ void PureSignal::autoAttentionTick()
+@@ -1984,8 +2705,11 @@ void PureSignal::autoAttentionTick()
          // `currentAttOnTx > minAttenuation()` is the byte-for-byte port of
          // both Thetis branches without an explicit board check.
          const int minAtt = m_stepAtt->minAttenuation();
@@ -5204,7 +5208,7 @@ index 5f140279e..0c91b3463 100644
          if (!needRecal) {
              return;
          }
-@@ -2063,6 +2783,7 @@ void PureSignal::autoAttentionTick()
+@@ -2063,6 +2787,7 @@ void PureSignal::autoAttentionTick()
          //   //MI0BOT             [originals from mi0bot PSForm.cs:758-760, 766]
          const bool isHl2 = (m_caps.board == HPSDRHW::HermesLite
                              || m_caps.board == HPSDRHW::HermesLiteRxOnly);
@@ -5212,7 +5216,7 @@ index 5f140279e..0c91b3463 100644
          double ddB;
          if (fbLevel <= 256) {
              // Thetis casts the int through double directly:
-@@ -2075,7 +2796,7 @@ void PureSignal::autoAttentionTick()
+@@ -2075,7 +2800,7 @@ void PureSignal::autoAttentionTick()
              // mask the -inf path and prevent the HL2 -10 clamp from ever
              // firing on real fbLevel=0 readings (a documented HL2 mode
              // when calcc is mid-dropout).
@@ -5221,7 +5225,7 @@ index 5f140279e..0c91b3463 100644
              if (!isHl2) {
                  if (std::isnan(ddB)) {
                      ddB = 31.1;
-@@ -2184,19 +2905,42 @@ void PureSignal::autoAttentionTick()
+@@ -2184,19 +2909,42 @@ void PureSignal::autoAttentionTick()
                  << "PureSignal: AutoAtt setAttOnTx " << oldAtten
                  << " → " << newAtten << " dB (deltaDb=" << m_deltaDb << ")";
              m_stepAtt->setAttOnTxValue(newAtten);
@@ -5267,7 +5271,7 @@ index 5f140279e..0c91b3463 100644
          if (m_tx) {
              m_tx->setPSControl(/*reset=*/0,
                                 /*mancal=*/m_saveSingleCalOn,
-@@ -2208,4 +2952,1009 @@ void PureSignal::autoAttentionTick()
+@@ -2208,4 +2956,1009 @@ void PureSignal::autoAttentionTick()
      }
  }
  
