@@ -826,6 +826,19 @@ void PsForm::buildUi()
             "and scored, the best result is applied and recalibrated, and the "
             "baseline tuning is restored on cancel or failure. Uncheck to cancel."));
         autoTuneBench->addWidget(m_chkImd3AutoTune);
+        m_chkKeepBestImd3 = new QCheckBox(
+            tr("Keep best IMD3 correction (same band / ATT / xPA)"), this);
+        m_chkKeepBestImd3->setObjectName(QStringLiteral("chkPSKeepBestImd3"));
+        m_chkKeepBestImd3->setChecked(false);
+        m_chkKeepBestImd3->setToolTip(tr(
+            "Optional local two-tone bench aid (session only; saved correction "
+            "files are not changed). Remember the applied correction that gave "
+            "the best measured IMD3 for the current band, TX ATT and external "
+            "PA (xPA) state. If a later calibration measures at least 2 dB "
+            "worse, restore the kept correction. Requires clean successful "
+            "calibration, valid feedback and valid IMD3 frames; changing band, "
+            "TX ATT or xPA clears the saved best."));
+        autoTuneBench->addWidget(m_chkKeepBestImd3);
         autoTuneBench->addStretch();
         m_btnAutoTuneSteps = new QPushButton(tr("Manual / Auto test steps..."), this);
         m_btnAutoTuneSteps->setObjectName(QStringLiteral("btnPSAutoTuneSteps"));
@@ -834,6 +847,13 @@ void PsForm::buildUi()
             "criteria for Manual baseline and Auto-tune IMD3 testing."));
         autoTuneBench->addWidget(m_btnAutoTuneSteps);
         calibrationLayout->addLayout(autoTuneBench);
+
+        m_lblBestCorrectionStatus = new QLabel(
+            tr("Best IMD3 correction: off."), this);
+        m_lblBestCorrectionStatus->setObjectName(
+            QStringLiteral("lblPSBestCorrectionStatus"));
+        m_lblBestCorrectionStatus->setWordWrap(true);
+        calibrationLayout->addWidget(m_lblBestCorrectionStatus);
 
         m_lblImd3AutoTuneStatus = new QLabel(
             tr("IMD3 auto-tune: Manual (safe default)."), this);
@@ -968,6 +988,8 @@ void PsForm::buildUi()
             this, &PsForm::onSaveTuningSettings);
     connect(m_chkImd3AutoTune, &QCheckBox::toggled,
             this, &PsForm::onImd3AutoTuneToggled);
+    connect(m_chkKeepBestImd3, &QCheckBox::toggled,
+            this, &PsForm::onKeepBestImd3Toggled);
     connect(m_btnAutoTuneSteps, &QPushButton::clicked,
             this, &PsForm::showAutoTuneTestSteps);
     connect(m_chkStabilize, &QCheckBox::toggled,
@@ -1264,6 +1286,7 @@ void PsForm::wireToPureSignal()
                 this, sync);
         connect(m_settings, &PureSignalSettings::feedbackTargetOffsetDbChanged, this, sync);
         connect(m_settings, &PureSignalSettings::imd3AutoTuneEnabledChanged, this, sync);
+        connect(m_settings, &PureSignalSettings::keepBestImd3CorrectionChanged, this, sync);
         connect(m_settings, &PureSignalSettings::editRejected, this,
                 [this](const QString& reason) {
             syncAcceptedSettings();
@@ -1278,6 +1301,8 @@ void PsForm::wireToPureSignal()
                 this, &PsForm::setShowTwoToneMeasurements);
         connect(m_pureSignal, &PureSignal::imd3AutoTuneStateChanged,
                 this, &PsForm::refreshFacadeStatus);
+        connect(m_pureSignal, &PureSignal::bestCorrectionStatusChanged,
+                this, &PsForm::refreshBestCorrectionStatus);
         connect(m_pureSignal, &PureSignal::feedbackError,
                 this, [this](const QString& message) {
             if (m_lblActionStatus && !message.isEmpty()) {
@@ -1351,8 +1376,12 @@ void PsForm::syncAcceptedSettings()
     m_spinFBTargetOffset->setValue(std::clamp(effectiveOffset, 0, 20));
     m_spinFBTargetOffset->setEnabled(m_settings->feedbackTargetOffsetOverrideEnabled());
     m_chkImd3AutoTune->setChecked(m_settings->imd3AutoTuneEnabled());
+    if (m_chkKeepBestImd3) {
+        m_chkKeepBestImd3->setChecked(m_settings->keepBestImd3Correction());
+    }
     m_updatingFromModel = false;
     refreshImd3AutoTuneStatus();
+    refreshBestCorrectionStatus();
 }
 
 quint32 PsForm::requestAction(Ps3Action action, const QVariantMap& arguments)
@@ -2002,6 +2031,28 @@ void PsForm::onImd3AutoTuneToggled(bool on)
     if (m_updatingFromModel || !m_settings) { return; }
     m_settings->setImd3AutoTuneEnabled(on);
     syncAcceptedSettings();
+}
+
+void PsForm::onKeepBestImd3Toggled(bool on)
+{
+    if (m_updatingFromModel || !m_settings) { return; }
+    m_settings->setKeepBestImd3Correction(on);
+    syncAcceptedSettings();
+}
+
+void PsForm::refreshBestCorrectionStatus()
+{
+    if (!m_lblBestCorrectionStatus) { return; }
+    QString text = m_pureSignal ? m_pureSignal->bestCorrectionStatus() : QString();
+    if (text.isEmpty()) {
+        const bool on = m_settings && m_settings->keepBestImd3Correction();
+        text = on
+            ? tr("Best IMD3 correction: waiting for a valid two-tone bench measurement.")
+            : tr("Best IMD3 correction: off.");
+    }
+    if (m_lblBestCorrectionStatus->text() != text) {
+        m_lblBestCorrectionStatus->setText(text);
+    }
 }
 
 void PsForm::showAutoTuneTestSteps()

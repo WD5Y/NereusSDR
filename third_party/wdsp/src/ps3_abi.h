@@ -64,6 +64,17 @@ int StopPSCorrectionQuiescent(int channel);
 int ApplyPSCorrection(int channel);
 /* Copies whether a complete retained correction exists under the IQC lock. */
 int GetPSCorrectionAvailable(int channel, int* available);
+/*
+ * In-memory one-slot correction snapshot for the host's "keep best IMD3
+ * correction" feature.  Capture copies the active IQC correction curves into
+ * CALCC-owned storage; Restore clones that snapshot, retires any in-flight
+ * calculation epoch and installs the curves through the normal IQC transition.
+ * Both return 1 only when a complete curve set was retained/installed.
+ */
+int CapturePSCorrectionSnapshot(int channel);
+int RestorePSCorrectionSnapshot(int channel);
+int GetPSCorrectionSnapshotAvailable(int channel, int* available);
+void ClearPSCorrectionSnapshot(int channel);
 int GetPSFileOperationStatus(int channel, int kind,
 	PSFileOperationStatus* status);
 /*

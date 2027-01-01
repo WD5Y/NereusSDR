@@ -306,6 +306,13 @@ void PureSignalSettings::setRecalibrateOnlyWhenNeeded(bool value)
     apply(requested);
 }
 
+void PureSignalSettings::setKeepBestImd3Correction(bool value)
+{
+    auto requested = m_values;
+    requested.keepBestImd3Correction = value;
+    apply(requested);
+}
+
 void PureSignalSettings::setRadioIdentity(const QString& mac)
 {
     m_radioIdentity = AppSettings::normalizedRadioMac(mac);
@@ -406,6 +413,8 @@ bool PureSignalSettings::load()
     restoreBool(QStringLiteral("Imd3AutoTuneEnabled"), restored.imd3AutoTuneEnabled);
     restoreBool(QStringLiteral("RecalibrateOnlyWhenNeeded"),
                 restored.recalibrateOnlyWhenNeeded);
+    restoreBool(QStringLiteral("KeepBestImd3Correction"),
+                restored.keepBestImd3Correction);
     // Restore the value before the enabled flag so a valid enabled override
     // is assessed with its stored positive value.
     restoreDouble(QStringLiteral("HardwarePeakOverride"),
@@ -480,6 +489,8 @@ bool PureSignalSettings::save() const
                  settingsBool(m_values.imd3AutoTuneEnabled));
     app.setValue(prefix + QStringLiteral("RecalibrateOnlyWhenNeeded"),
                  settingsBool(m_values.recalibrateOnlyWhenNeeded));
+    app.setValue(prefix + QStringLiteral("KeepBestImd3Correction"),
+                 settingsBool(m_values.keepBestImd3Correction));
     return true;
 }
 
@@ -535,6 +546,8 @@ void PureSignalSettings::publishChanges(const PureSignalSettingsValues& before,
         emit imd3AutoTuneEnabledChanged(m_values.imd3AutoTuneEnabled);
     if (before.recalibrateOnlyWhenNeeded != m_values.recalibrateOnlyWhenNeeded)
         emit recalibrateOnlyWhenNeededChanged(m_values.recalibrateOnlyWhenNeeded);
+    if (before.keepBestImd3Correction != m_values.keepBestImd3Correction)
+        emit keepBestImd3CorrectionChanged(m_values.keepBestImd3Correction);
     if (configurationEdit) emit configurationChanged();
 }
 

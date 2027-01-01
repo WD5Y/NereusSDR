@@ -1,5 +1,18 @@
 # Changelog
 
+## [2027.01.01-wd5y-r6] - 2027-01-01
+
+### WD5Y overlay
+
+- **Keep best IMD3 correction (condition-scoped).** Added an optional PureSignal
+  bench feature that stores the applied correction with the best measured
+  two-tone IMD3 in memory and restores it when a later calibration is more
+  than 2 dB worse. Keyed to band, TX ATT and xPA state; cleared on change;
+  gated on local two-tone/MOX, valid frames, clean feedback and solution
+  status; session-only and never overwrites saved correction files. Display
+  `2027.01.01-wd5y-r6`, MSI `2.1.1.6`; schema remains v11. See
+  `RELEASE-2027.01.01-wd5y-r6.md`.
+
 ## [2027.01.01-wd5y-r5] - 2027-01-01
 
 ### WD5Y overlay

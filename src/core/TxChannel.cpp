@@ -6921,6 +6921,77 @@ bool TxChannel::applyPsCorrection()
 #endif
 }
 
+bool TxChannel::capturePsBestCorrectionSnapshot()
+{
+#ifdef HAVE_WDSP
+    if (!readsWdspDirectly()) {
+        {
+            std::lock_guard<std::mutex> lock(m_psCacheMutex);
+            if (!m_psCache.available) {
+                return false;
+            }
+        }
+        runOrdered([this]() {
+            if (psAvailable()) {
+                ::CapturePSCorrectionSnapshot(m_channelId);
+            }
+            refreshPsCacheOnLane();
+        });
+        return true;
+    }
+    return psAvailable() && ::CapturePSCorrectionSnapshot(m_channelId) != 0;
+#else
+    return false;
+#endif
+}
+
+bool TxChannel::restorePsBestCorrectionSnapshot()
+{
+#ifdef HAVE_WDSP
+    if (!readsWdspDirectly()) {
+        {
+            std::lock_guard<std::mutex> lock(m_psCacheMutex);
+            if (!m_psCache.available) {
+                return false;
+            }
+        }
+        runOrdered([this]() {
+            if (psAvailable()) {
+                ::RestorePSCorrectionSnapshot(m_channelId);
+            }
+            refreshPsCacheOnLane();
+        });
+        return true;
+    }
+    return psAvailable() && ::RestorePSCorrectionSnapshot(m_channelId) != 0;
+#else
+    return false;
+#endif
+}
+
+void TxChannel::clearPsBestCorrectionSnapshot()
+{
+#ifdef HAVE_WDSP
+    if (!readsWdspDirectly()) {
+        {
+            std::lock_guard<std::mutex> lock(m_psCacheMutex);
+            if (!m_psCache.available) {
+                return;
+            }
+        }
+        runOrdered([this]() {
+            if (psAvailable()) {
+                ::ClearPSCorrectionSnapshot(m_channelId);
+            }
+        });
+        return;
+    }
+    if (psAvailable()) {
+        ::ClearPSCorrectionSnapshot(m_channelId);
+    }
+#endif
+}
+
 std::optional<Ps3FileOperationStatus> TxChannel::psFileOperationStatus(
     Ps3FileOperationKind kind) const
 {

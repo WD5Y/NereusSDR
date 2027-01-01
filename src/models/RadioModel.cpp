@@ -24263,6 +24263,7 @@ void RadioModel::connectToRadioImpl(const RadioInfo& info, bool preserveSlices)
                     m_pureSignal.get(),
                     &PureSignal::noteDemandExternalPaChanged,
                     Qt::UniqueConnection);
+            m_pureSignal->noteDemandExternalPaChanged(m_ocMatrix.extPaEnabled());
 
             // Tell StepAttenuatorController whether the PS-A button is on.
             // The key-down "force 31 dB when PS is off" rule asks about PS-A,

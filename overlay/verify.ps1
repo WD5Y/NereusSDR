@@ -272,9 +272,10 @@ Check-Contains "src/models/RadioModel.cpp" "withDiscoveredWireFacts" "Anvelina w
 
 # --- 2027.01.01 release version and packaging ------------------------------
 Check-Contains "CMakeLists.txt" "VERSION 2027.01.01" "CMake project version 2027.01.01"
-Check-Contains "CMakeLists.txt" "2027.01.01-wd5y-r5" "Display version 2027.01.01-wd5y-r5"
+Check-Contains "CMakeLists.txt" "2027.01.01-wd5y-r6" "Display version 2027.01.01-wd5y-r6"
 Check-Contains "packaging/windows/build-msi.ps1" '"2027.01.01"' "MSI release version 2027.01.01"
-Check-Contains "packaging/windows/build-msi.ps1" '"2.1.1.5"' "MSI product version 2.1.1.5"
+Check-Contains "packaging/windows/build-msi.ps1" '"2.1.1.6"' "MSI product version 2.1.1.6"
+Check-Contains "packaging/windows/build-msi.ps1" "RELEASE-2027.01.01-wd5y-r6.md" "MSI docs stage 2027.01.01-wd5y-r6 release note"
 Check-Contains "packaging/windows/build-msi.ps1" "RELEASE-2027.01.01-wd5y-r5.md" "MSI docs stage 2027.01.01-wd5y-r5 release note"
 Check-Contains "packaging/windows/build-msi.ps1" "RELEASE-2027.01.01-wd5y-r4.md" "MSI docs stage 2027.01.01-wd5y-r4 release note"
 Check-Contains "packaging/windows/build-msi.ps1" "RELEASE-2027.01.01-wd5y-r3.md" "MSI docs stage 2027.01.01-wd5y-r3 release note"
@@ -372,6 +373,21 @@ Check-Contains "RELEASE-2027.01.01-wd5y-r5.md" "2.1.1.5" "2027.01.01-wd5y-r5 rel
 Check-Contains "RELEASE-2027.01.01-wd5y-r5.md" "low-power refinement" "2027.01.01-wd5y-r5 release note low-power refinement"
 Check-Contains "RELEASE-2027.01.01-wd5y-r5.md" "5 W" "2027.01.01-wd5y-r5 release note 5 W example"
 Check-Contains "RELEASE-2027.01.01-wd5y-r5.md" "schema remains" "2027.01.01-wd5y-r5 release note schema"
+Check-Contains "RELEASE-2027.01.01-wd5y-r6.md" "2.1.1.6" "2027.01.01-wd5y-r6 release note MSI version"
+Check-Contains "RELEASE-2027.01.01-wd5y-r6.md" "Keep best IMD3 correction" "2027.01.01-wd5y-r6 release note best correction"
+Check-Contains "RELEASE-2027.01.01-wd5y-r6.md" "session-scoped" "2027.01.01-wd5y-r6 release note session scope"
+Check-Contains "RELEASE-2027.01.01-wd5y-r6.md" "schema remains" "2027.01.01-wd5y-r6 release note schema"
+Check-Contains "third_party/wdsp/src/ps3_abi.h" "CapturePSCorrectionSnapshot" "Native best-correction snapshot ABI"
+Check-Contains "third_party/wdsp/src/calcc.c" "RestorePSCorrectionSnapshot" "Native best-correction restore"
+Check-Contains "src/core/TxChannel.cpp" "capturePsBestCorrectionSnapshot" "TxChannel snapshot wrapper"
+Check-Contains "src/core/PureSignal.cpp" "bestCorrectionGatesOk" "Best-correction safety gates"
+Check-Contains "src/core/PureSignal.cpp" "kBestCorrectionRegressMarginDb" "Best-correction regression margin"
+Check-Contains "src/core/PureSignal.cpp" "Restored best correction" "Best-correction restore status"
+Check-Contains "src/models/PureSignalSettings.cpp" "KeepBestImd3Correction" "Best-correction persisted setting"
+Check-Contains "src/gui/PsForm.cpp" "chkPSKeepBestImd3" "Best-correction checkbox"
+Check-Contains "src/gui/PsForm.cpp" "lblPSBestCorrectionStatus" "Best-correction status label"
+Check-Contains "docs/manual/18-puresignal-diversity.md" "Keep best IMD3 correction" "Best-correction manual guidance"
+Check-Contains "tests/tst_puresignal_coordinator.cpp" "keepBestCorrection_storesUpdatesRestoresAndClearsOnConditionChange" "Best-correction coordinator test"
 Check-Contains "src/gui/PsForm.cpp" "lblPSDemandModeNote" "Demand-mode low-power UI note"
 Check-Contains "src/gui/PsForm.cpp" "low power (for example 5 W)" "Demand-mode low-power note wording"
 Check-Contains "src/gui/PsForm.cpp" "minimum TX ATT" "Demand-mode note describes low-power refinement"
@@ -597,6 +613,19 @@ if (-not $patches) {
                           "RELEASE-2027.01.01-wd5y-r3.md",
                           "RELEASE-2027.01.01-wd5y-r4.md",
                           "RELEASE-2027.01.01-wd5y-r5.md",
+                          "RELEASE-2027.01.01-wd5y-r6.md",
+                          "CapturePSCorrectionSnapshot",
+                          "RestorePSCorrectionSnapshot",
+                          "keepBestImd3Correction",
+                          "KeepBestImd3Correction",
+                          "bestCorrectionGatesOk",
+                          "kBestCorrectionRegressMarginDb",
+                          "Restored best correction",
+                          "capturePsBestCorrectionSnapshot",
+                          "chkPSKeepBestImd3",
+                          "lblPSBestCorrectionStatus",
+                          "keepBestCorrection_storesUpdatesRestoresAndClearsOnConditionChange",
+                          "Keep best IMD3 correction",
                           "lblPSDemandModeNote",
                           "low power (for example 5 W)",
                           "shouldRefineDemandLowFeedback",
@@ -864,6 +893,15 @@ if (-not $patches) {
     Check-Contains "overlay\patches\0015-misc-gui-and-root.patch" "lblPSDemandModeNote" "Demand-mode low-power UI note in group 0015"
     Check-Contains "overlay\patches\0009-models-and-core.patch" "shouldRefineDemandLowFeedback" "Demand-mode low-feedback refinement in group 0009"
     Check-Contains "overlay\patches\0009-models-and-core.patch" "noteDemandExternalPaChanged" "Demand-mode xPA trigger wiring in group 0009"
+    Check-Contains "overlay\patches\0001-version-and-packaging.patch" "RELEASE-2027.01.01-wd5y-r6.md" "2027.01.01-wd5y-r6 release note in group 0001"
+    Check-Contains "overlay\patches\0001-version-and-packaging.patch" "2.1.1.6" "2027.01.01-wd5y-r6 MSI version in group 0001"
+    Check-Contains "overlay\patches\0007-audio-and-dsp.patch" "capturePsBestCorrectionSnapshot" "Best-correction TxChannel wrapper in group 0007"
+    Check-Contains "overlay\patches\0009-models-and-core.patch" "bestCorrectionGatesOk" "Best-correction safety gates in group 0009"
+    Check-Contains "overlay\patches\0009-models-and-core.patch" "KeepBestImd3Correction" "Best-correction setting in group 0009"
+    Check-Contains "overlay\patches\0012-tests.patch" "keepBestCorrection_storesUpdatesRestoresAndClearsOnConditionChange" "Best-correction coordinator test in group 0012"
+    Check-Contains "overlay\patches\0013-third-party.patch" "CapturePSCorrectionSnapshot" "Best-correction native snapshot ABI in group 0013"
+    Check-Contains "overlay\patches\0014-docs.patch" "Keep best IMD3 correction" "Best-correction manual guidance in group 0014"
+    Check-Contains "overlay\patches\0015-misc-gui-and-root.patch" "chkPSKeepBestImd3" "Best-correction checkbox in group 0015"
     Check-Contains "overlay\patches\0009-models-and-core.patch" "autoAttFreshAttempt" "StayOn AutoAtt pipeline hold in group 0009"
     Check-Contains "overlay\patches\0012-tests.patch" "autoAttentionTick_stayOnKeepsPipelineUntilResetAcknowledged" "AutoAtt StayOn reset handshake regression in group 0012"
     Check-Contains "overlay\patches\0009-models-and-core.patch" "rxStepAttOffsetDbForSlice" "Step-ATT offset per slice in group 0009"

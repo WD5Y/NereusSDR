@@ -7034,10 +7034,16 @@
                     "ordinal": 22
                 },
                 {
+                    "direction": "bidirectional",
+                    "kind": "bool",
+                    "name": "keepBestImd3Correction",
+                    "ordinal": 23
+                },
+                {
                     "direction": "outbound",
                     "kind": "utf8",
                     "name": "lastLoadError",
-                    "ordinal": 23
+                    "ordinal": 24
                 }
             ]
         },

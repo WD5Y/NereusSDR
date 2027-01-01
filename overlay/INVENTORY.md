@@ -33,6 +33,15 @@ history. This inventory is the feature map used by the overlay.
 
 ## Release timeline
 
+- **2027.01.01-wd5y-r6 - keep best IMD3 correction (condition-scoped).**
+  Added optional PureSignal bench memory that stores the best measured
+  two-tone IMD3 correction for the current band / TX ATT / xPA state and
+  restores it after a later calibration measures >2 dB worse, using safe
+  local two-tone/MOX/feedback/solution gates and an in-memory WDSP CALCC/IQC
+  snapshot; cleared on condition change and session-scoped. Display
+  `2027.01.01-wd5y-r6`, MSI `2.1.1.6`; release note
+  `RELEASE-2027.01.01-wd5y-r6.md`; earlier notes/tags preserved. Overlay
+  groups `0001`-`0015`.
 - **2027.01.01-wd5y-r5 - demand-mode low-power refinement and xPA trigger.**
   When feedback remains at or below 128 with TX ATT already at the board
   minimum, PS-A demand mode queues bounded extra Single-Cal refinement passes

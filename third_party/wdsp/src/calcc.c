@@ -227,6 +227,13 @@ typedef struct _calcc
 		NS_Spline* s_spline_save;
 		double        m_prev_y_save, c_prev_y_save, s_prev_y_save;
 		CurveEMA      m_calavg_save, c_calavg_save, s_calavg_save;
+		/* Nereus "keep best IMD3 correction": in-memory snapshot slot. */
+		int         snapshot_valid;
+		NS_Spline* m_spline_snapshot;
+		NS_Spline* c_spline_snapshot;
+		NS_Spline* s_spline_snapshot;
+		double      m_prev_y_snapshot, c_prev_y_snapshot, s_prev_y_snapshot;
+		CurveEMA    m_calavg_snapshot, c_calavg_snapshot, s_calavg_snapshot;
 	} util;
 	HANDLE hCorrChangeExited;
 	int corr_thread;
@@ -1289,6 +1296,9 @@ void destroy_calcc (CALCC a)
 	ns_free(a->util.m_spline_save);    a->util.m_spline_save = NULL;
 	ns_free(a->util.c_spline_save);    a->util.c_spline_save = NULL;
 	ns_free(a->util.s_spline_save);    a->util.s_spline_save = NULL;
+	ns_free(a->util.m_spline_snapshot); a->util.m_spline_snapshot = NULL;
+	ns_free(a->util.c_spline_snapshot); a->util.c_spline_snapshot = NULL;
+	ns_free(a->util.s_spline_snapshot); a->util.s_spline_snapshot = NULL;
 
 	ns_free(a->m_spline); a->m_spline = NULL;
 	ns_free(a->c_spline); a->c_spline = NULL;
@@ -2839,6 +2849,142 @@ int ApplyPSCorrection (int channel)
 	}
 	LeaveCriticalSection(&txa[channel].calcc.cs_update);
 	return applied;
+}
+
+PORT
+int CapturePSCorrectionSnapshot (int channel)
+{
+	CALCC a;
+	NS_Spline* m = NULL;
+	NS_Spline* c = NULL;
+	NS_Spline* s = NULL;
+	CurveEMA mc = { 0 }, cc = { 0 }, sc = { 0 };
+	double my = 0.0, cy = 0.0, sy = 0.0;
+	if (channel < 0 || channel >= MAX_CHANNELS) return 0;
+	a = txa[channel].calcc.p;
+	if (a == 0 || txa[channel].iqc.p == 0) return 0;
+	GetTXAiqcValues(channel, &m, &mc, &my, &c, &cc, &cy, &s, &sc, &sy);
+	if (!m || !c || !s)
+	{
+		ns_free(m); ns_free(c); ns_free(s);
+		return 0;
+	}
+	EnterCriticalSection(&txa[channel].calcc.cs_update);
+	if (_InterlockedAnd(&a->stopping, 1))
+	{
+		LeaveCriticalSection(&txa[channel].calcc.cs_update);
+		ns_free(m); ns_free(c); ns_free(s);
+		return 0;
+	}
+	ns_free(a->util.m_spline_snapshot); a->util.m_spline_snapshot = m;
+	ns_free(a->util.c_spline_snapshot); a->util.c_spline_snapshot = c;
+	ns_free(a->util.s_spline_snapshot); a->util.s_spline_snapshot = s;
+	memcpy(&a->util.m_calavg_snapshot, &mc, sizeof(CurveEMA));
+	memcpy(&a->util.c_calavg_snapshot, &cc, sizeof(CurveEMA));
+	memcpy(&a->util.s_calavg_snapshot, &sc, sizeof(CurveEMA));
+	a->util.m_prev_y_snapshot = my;
+	a->util.c_prev_y_snapshot = cy;
+	a->util.s_prev_y_snapshot = sy;
+	a->util.snapshot_valid = 1;
+	LeaveCriticalSection(&txa[channel].calcc.cs_update);
+	return 1;
+}
+
+PORT
+int GetPSCorrectionSnapshotAvailable (int channel, int* available)
+{
+	CALCC a;
+	if (channel < 0 || channel >= MAX_CHANNELS || available == 0) return 0;
+	a = txa[channel].calcc.p;
+	if (a == 0) return 0;
+	EnterCriticalSection(&txa[channel].calcc.cs_update);
+	*available = a->util.snapshot_valid
+		&& a->util.m_spline_snapshot != NULL
+		&& a->util.c_spline_snapshot != NULL
+		&& a->util.s_spline_snapshot != NULL;
+	LeaveCriticalSection(&txa[channel].calcc.cs_update);
+	return 1;
+}
+
+PORT
+void ClearPSCorrectionSnapshot (int channel)
+{
+	CALCC a;
+	if (channel < 0 || channel >= MAX_CHANNELS) return;
+	a = txa[channel].calcc.p;
+	if (a == 0) return;
+	EnterCriticalSection(&txa[channel].calcc.cs_update);
+	ns_free(a->util.m_spline_snapshot); a->util.m_spline_snapshot = NULL;
+	ns_free(a->util.c_spline_snapshot); a->util.c_spline_snapshot = NULL;
+	ns_free(a->util.s_spline_snapshot); a->util.s_spline_snapshot = NULL;
+	a->util.snapshot_valid = 0;
+	LeaveCriticalSection(&txa[channel].calcc.cs_update);
+}
+
+PORT
+int RestorePSCorrectionSnapshot (int channel)
+{
+	CALCC a;
+	NS_Spline* m;
+	NS_Spline* c;
+	NS_Spline* s;
+	CurveEMA mc, cc, sc;
+	double my, cy, sy;
+	int was_running;
+	int accepted;
+	if (channel < 0 || channel >= MAX_CHANNELS) return 0;
+	a = txa[channel].calcc.p;
+	if (a == 0 || txa[channel].iqc.p == 0) return 0;
+	EnterCriticalSection(&txa[channel].calcc.cs_update);
+	if (_InterlockedAnd(&a->stopping, 1) || !a->util.snapshot_valid)
+	{
+		LeaveCriticalSection(&txa[channel].calcc.cs_update);
+		return 0;
+	}
+	m = ns_copy(a->util.m_spline_snapshot);
+	c = ns_copy(a->util.c_spline_snapshot);
+	s = ns_copy(a->util.s_spline_snapshot);
+	if (!m || !c || !s)
+	{
+		ns_free(m); ns_free(c); ns_free(s);
+		LeaveCriticalSection(&txa[channel].calcc.cs_update);
+		return 0;
+	}
+	memcpy(&mc, &a->util.m_calavg_snapshot, sizeof(CurveEMA));
+	memcpy(&cc, &a->util.c_calavg_snapshot, sizeof(CurveEMA));
+	memcpy(&sc, &a->util.s_calavg_snapshot, sizeof(CurveEMA));
+	my = a->util.m_prev_y_snapshot;
+	cy = a->util.c_prev_y_snapshot;
+	sy = a->util.s_prev_y_snapshot;
+	was_running = _InterlockedAnd(&a->ctrl.running, 1) ? 1 : 0;
+	/* Retire any in-flight calculation result that predates this snapshot. */
+	InterlockedBitTestAndSet(&a->correction_suspended, 0);
+	++a->correction_epoch;
+	if (InterlockedBitTestAndReset(&a->ctrl.calcdone, 0))
+		a->ctrl.calcinprogress = 0;
+	if (was_running)
+		accepted = InstallTXAiqcSwapChecked(channel,
+			m, &mc, my, c, &cc, cy, s, &sc, sy, NULL);
+	else
+		accepted = InstallTXAiqcStartChecked(channel,
+			m, &mc, my, c, &cc, cy, s, &sc, sy, NULL);
+	if (!accepted)
+	{
+		ns_free(m); ns_free(c); ns_free(s);
+		InterlockedBitTestAndReset(&a->correction_suspended, 0);
+		LeaveCriticalSection(&txa[channel].calcc.cs_update);
+		return 0;
+	}
+	InterlockedBitTestAndReset(&a->correction_suspended, 0);
+	InterlockedBitTestAndSet(&a->ctrl.running, 0);
+	a->ctrl.reset = 0;
+	a->ctrl.turnon = 0;
+	a->ctrl.state = LSTAYON;
+	InterlockedExchange(&a->ctrl.current_state, LSTAYON);
+	a->info[14] = 1;
+	a->info[15] = LSTAYON;
+	LeaveCriticalSection(&txa[channel].calcc.cs_update);
+	return 1;
 }
 
 PORT

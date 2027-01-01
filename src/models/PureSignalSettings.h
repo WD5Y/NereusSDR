@@ -54,6 +54,10 @@ struct PureSignalSettingsValues {
     // deterministic trigger changes (missing correction, TX band, TX step
     // attenuation, or calibration settings).  Default false = stock PS-A.
     bool recalibrateOnlyWhenNeeded{false};
+    // WD5Y overlay: keep the best measured two-tone IMD3 correction in memory
+    // for the current band/TX-ATT/xPA condition and restore it if a later
+    // calibration measures worse.  Off preserves stock behavior.
+    bool keepBestImd3Correction{false};
 
     bool isValid(QString* reason = nullptr) const;
     bool operator==(const PureSignalSettingsValues&) const = default;
@@ -102,6 +106,8 @@ class NEREUS_CORE_EXPORT PureSignalSettings final : public QObject {
                WRITE setImd3AutoTuneEnabled NOTIFY imd3AutoTuneEnabledChanged)
     Q_PROPERTY(bool recalibrateOnlyWhenNeeded READ recalibrateOnlyWhenNeeded
                WRITE setRecalibrateOnlyWhenNeeded NOTIFY recalibrateOnlyWhenNeededChanged)
+    Q_PROPERTY(bool keepBestImd3Correction READ keepBestImd3Correction
+               WRITE setKeepBestImd3Correction NOTIFY keepBestImd3CorrectionChanged)
     Q_PROPERTY(QString lastLoadError READ lastLoadError NOTIFY lastLoadErrorChanged)
 
 public:
@@ -145,6 +151,9 @@ public:
     bool recalibrateOnlyWhenNeeded() const noexcept {
         return m_values.recalibrateOnlyWhenNeeded;
     }
+    bool keepBestImd3Correction() const noexcept {
+        return m_values.keepBestImd3Correction;
+    }
 
     void setAutoCalEnabled(bool value);
     void setRunCalibrationProcessing(bool value);
@@ -169,6 +178,7 @@ public:
     void setFeedbackTargetOffsetDb(int value);
     void setImd3AutoTuneEnabled(bool value);
     void setRecalibrateOnlyWhenNeeded(bool value);
+    void setKeepBestImd3Correction(bool value);
 
     void setRadioIdentity(const QString& mac);
     QString radioIdentity() const { return m_radioIdentity; }
@@ -203,6 +213,7 @@ signals:
     void feedbackTargetOffsetDbChanged(int);
     void imd3AutoTuneEnabledChanged(bool);
     void recalibrateOnlyWhenNeededChanged(bool);
+    void keepBestImd3CorrectionChanged(bool);
     void configurationChanged();
     void editRejected(const QString& reason);
     void lastLoadErrorChanged(const QString& error);

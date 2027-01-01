@@ -254,6 +254,7 @@ private slots:
     void onResetTuningDefaults();
     void onSaveTuningSettings();
     void onImd3AutoTuneToggled(bool on);
+    void onKeepBestImd3Toggled(bool on);
     void showAutoTuneTestSteps();
 
     // PureSignal -> UI sync
@@ -271,6 +272,7 @@ private slots:
     void refreshSaveRestoreButtons();
     void refreshFacadeStatus();
     void refreshImd3AutoTuneStatus();
+    void refreshBestCorrectionStatus();
     void refreshImd3AutoTuneHighlights();
     void onActionResult(quint32 operationId, NereusSDR::Ps3ActionPhase phase,
                         const QString& reason, const QVariantMap& values);
@@ -332,7 +334,9 @@ private:
     QCheckBox* m_chkAutoCalEnabled{nullptr};
     QCheckBox* m_chkRunCalibrationProcessing{nullptr};
     QCheckBox* m_chkRecalOnlyWhenNeeded{nullptr};
+QCheckBox* m_chkKeepBestImd3{nullptr};
 QLabel*    m_lblDemandModeNote{nullptr};
+QLabel*    m_lblBestCorrectionStatus{nullptr};
     QCheckBox* m_chkHardwarePeakOverride{nullptr};
 
     // Timing

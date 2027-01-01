@@ -2969,6 +2969,82 @@ private slots:
         QCOMPARE(runCase(44, 10), 1);
     }
 
+    void keepBestCorrection_storesUpdatesRestoresAndClearsOnConditionChange()
+    {
+        TxChannel tx(kTxChannelId);
+        StepAttenuatorController stepAtt;
+        MoxController mox;
+        PureSignal ps(nullptr, &tx, nullptr, &mox, &stepAtt, nullptr);
+        ps.setTimersEnabled(false);
+        ps.setEnabled(true);
+        ps.setImd3AutoTuneConditionsForTest(true, true);
+        int captureCount = 0;
+        int restoreCount = 0;
+        int clearCount = 0;
+        bool nativeSlotValid = false;
+        ps.setBestCorrectionSnapshotCallbacksForTest(
+            [&]() { ++captureCount; nativeSlotValid = true; return true; },
+            [&]() { if (!nativeSlotValid) return false; ++restoreCount; return true; },
+            [&]() { ++clearCount; nativeSlotValid = false; });
+        ps.settings()->setKeepBestImd3Correction(true);
+        stepAtt.setAttOnTxValue(20);
+
+        const auto feedCalibrationAndFrames = [&](int calCount, int feedback,
+                                                   double score) {
+            int info[16] = {};
+            info[4] = feedback;
+            info[5] = calCount;
+            info[7] = calCount;
+            info[14] = 1;
+            info[15] = 8;
+            ps.processNewInfo(info);
+            // 3 settle frames + 5 averaged samples.
+            for (int i = 0; i < 8; ++i) {
+                ps.reportImd3Measurement(true, score);
+            }
+        };
+
+        feedCalibrationAndFrames(1, 44, 60.0);
+        QVERIFY(ps.hasBestCorrectionSnapshotForTest());
+        QCOMPARE(ps.bestCorrectionScoreForTest(), 60.0);
+        QCOMPARE(captureCount, 1);
+        QVERIFY(ps.bestCorrectionStatus().contains(QStringLiteral("60.0")));
+
+        // A clearly better calibration updates the stored best.
+        feedCalibrationAndFrames(2, 44, 62.5);
+        QCOMPARE(ps.bestCorrectionScoreForTest(), 62.5);
+        QCOMPARE(captureCount, 2);
+
+        // A clearly worse calibration restores the best snapshot.
+        feedCalibrationAndFrames(3, 44, 54.0);
+        QCOMPARE(restoreCount, 1);
+        QCOMPARE(ps.bestCorrectionScoreForTest(), 62.5);
+        QVERIFY(ps.bestCorrectionStatus().contains(QStringLiteral("Restored best")));
+
+        // Solution-status failure blocks a restore.
+        int badInfo[16] = {};
+        badInfo[4] = 44;
+        badInfo[5] = 4;
+        badInfo[6] = 0x02; // overdrive / solution failure gate
+        badInfo[7] = 4;
+        badInfo[14] = 1;
+        badInfo[15] = 8;
+        ps.processNewInfo(badInfo);
+        for (int i = 0; i < 8; ++i) {
+            ps.reportImd3Measurement(true, 45.0);
+        }
+        QCOMPARE(restoreCount, 1);
+        QCOMPARE(captureCount, 2);
+
+        // Condition change clears the stored best and native slot.
+        stepAtt.setAttOnTxValue(10);
+        ps.reportImd3Measurement(false, 0.0);
+        QVERIFY(!ps.hasBestCorrectionSnapshotForTest());
+        QCOMPARE(clearCount, 1);
+        QVERIFY(ps.bestCorrectionStatus().contains(QStringLiteral("cleared")));
+        ps.clearBestCorrectionSnapshotCallbacksForTest();
+    }
+
     void demandMode_externalPaChangeTriggersCalibration()
     {
         TxChannel tx(kTxChannelId);

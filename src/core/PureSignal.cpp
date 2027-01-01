@@ -118,6 +118,12 @@ PureSignalSettingsValues imd3AutoTuneCandidateValues(
 }
 
 constexpr double kImd3AutoTuneImprovementMarginDb = 0.10;
+// Best-correction retention: wait for the applied correction to settle, average
+// valid bench frames, require hysteresis before replacing or reverting.
+constexpr int    kBestCorrectionSettleFrames = 3;
+constexpr int    kBestCorrectionSampleCount  = 5;
+constexpr double kBestCorrectionImproveMarginDb = 1.0;
+constexpr double kBestCorrectionRegressMarginDb = 2.0;
 // Demand mode normally holds one calibration per trigger.  When feedback is
 // still low with TX ATT already at its floor (for example 5 W), allow a few
 // additional refinement passes instead of parking on the first fit.
@@ -226,6 +232,7 @@ void PureSignal::setTxChannel(TxChannel* tx)
 {
     const bool changed = tx != m_tx;
     if (changed) {
+        resetBestCorrectionTracking(true, QString());
         retireSessionOperations();
         m_operationalSettingsApplied = false;
         if (m_tx) {
@@ -287,6 +294,7 @@ void PureSignal::setSettings(PureSignalSettings* settings)
                            /*resumeCalibration=*/false);
     }
     invalidateCorrectionSummary();
+    resetBestCorrectionTracking(true, QString());
     if (m_settings) disconnect(m_settings, nullptr, this, nullptr);
     m_settings = replacement;
     m_demandAutoOn = false;
@@ -505,6 +513,22 @@ void PureSignal::bindSettingsSignals()
             m_demandRefinePasses = 0;
         }
     });
+    connect(m_settings, &PureSignalSettings::keepBestImd3CorrectionChanged,
+            this, [this](bool on) {
+        if (!m_operationalSettingsApplied || m_settingsHydrationDepth > 0) return;
+        if (!on) {
+            resetBestCorrectionTracking(
+                true, QStringLiteral("Best IMD3 correction tracking off."));
+            return;
+        }
+        resetBestCorrectionTracking(true, QString());
+        refreshBestCorrectionCondition();
+        if (m_correctionsApplied.load()) {
+            beginBestCorrectionEvaluation();
+        }
+        setBestCorrectionStatus(QStringLiteral(
+            "Best IMD3 correction tracking on; waiting for a valid two-tone bench measurement."));
+    });
     if (m_autoTunePhase == AutoTunePhase::Idle) {
         setImd3AutoTuneStatus(
             m_settings->imd3AutoTuneEnabled()
@@ -573,7 +597,14 @@ void PureSignal::noteDemandSettingsChanged()
 
 void PureSignal::noteDemandExternalPaChanged(bool on)
 {
-    Q_UNUSED(on); // both engaging and bypassing the external PA change the path
+    if (m_externalPaEnabled != on) {
+        m_externalPaEnabled = on;
+        if (bestCorrectionEnabled()) {
+            resetBestCorrectionTracking(
+                true,
+                QStringLiteral("Best correction cleared: external PA (xPA) changed."));
+        }
+    }
     if (!m_demandAutoOn) return;
     m_demandExternalPaChanged = true;
 }
@@ -784,6 +815,7 @@ void PureSignal::requestNativeCorrectionStop()
 
 void PureSignal::clearTransientOperationsForOff()
 {
+    resetBestCorrectionTracking(true, QString());
     m_autoON = false;
     m_demandAutoOn = false;
     m_demandCalibrationFailed = false;
@@ -893,6 +925,7 @@ bool PureSignal::applyCurrentCorrection()
 
 void PureSignal::retireSessionOperations()
 {
+    resetBestCorrectionTracking(true, QString());
     if (m_autoTunePhase != AutoTunePhase::Idle) {
         cancelImd3AutoTune(QStringLiteral("Session retired; baseline tuning restored."),
                            /*resumeCalibration=*/false);
@@ -1661,6 +1694,11 @@ void PureSignal::onMoxChanged(bool mox)
         requestDemandCalibration(QStringLiteral("MOX keyed"));
     }
     if (!mox) {
+        if (bestCorrectionEnabled()) {
+            m_bestCorrectionSampleSum = 0.0;
+            m_bestCorrectionSampleCount = 0;
+            m_bestCorrectionSettleRemaining = 0;
+        }
         cancelAutoAttenuation();
         const bool wasRefining = m_demandRefining;
         m_demandRefining = false;
@@ -1715,6 +1753,9 @@ void PureSignal::pollTimerTick()
     // checked on the poll cadence, even if no new spectrum frame arrives.
     if (m_tx) {
         pollImd3AutoTune();
+    }
+    if (bestCorrectionEnabled()) {
+        refreshBestCorrectionCondition();
     }
     // Phase 3M-4 bench-fix Round 2: thin wrapper.  Reads the info[]
     // vector from WDSP via TxChannel::getPSInfo, then dispatches to
@@ -2515,6 +2556,21 @@ void PureSignal::processNewInfo(const int newInfo[16], std::uint64_t controlSeri
 
     // Save current → old for next tick.  Mirrors GetInfo's memcpy at
     // PSForm.cs:1079-1081 [v2.10.3.13].
+    // WD5Y overlay: a new applied calibration begins a fresh best-IMD3
+    // evaluation window, scoped to the current band / TX ATT / xPA condition.
+    if (m_settings && m_settings->keepBestImd3Correction()) {
+        refreshBestCorrectionCondition();
+        if (newInfo[5] != m_bestCorrectionObservedCalCount) {
+            m_bestCorrectionObservedCalCount = newInfo[5];
+            if (newInfo[14] == 1 && newInfo[6] == 0
+                && m_autoTunePhase == AutoTunePhase::Idle
+                && !(m_settings->imd3AutoTuneEnabled() && m_autoTuneArmed)) {
+                beginBestCorrectionEvaluation();
+            }
+        }
+    } else {
+        m_bestCorrectionObservedCalCount = newInfo[5];
+    }
     std::memcpy(m_oldInfo, newInfo, sizeof(m_oldInfo));
     std::memcpy(m_info, newInfo, sizeof(m_info));
     pollDemandCalibrationTriggers();
@@ -3475,11 +3531,289 @@ void PureSignal::onTwoToneActiveChangedForAutoTune(bool active)
     }
 }
 
+bool PureSignal::bestCorrectionEnabled() const noexcept
+{
+    return m_settings && m_settings->keepBestImd3Correction();
+}
+
+bool PureSignal::bestCorrectionConditionMatches() const noexcept
+{
+    if (!m_bestCorrectionConditionValid) return false;
+    const int band = m_stepAtt ? static_cast<int>(m_stepAtt->txBand()) : 0;
+    const int att = m_stepAtt ? m_stepAtt->attOnTxValue() : 0;
+    return band == m_bestCorrectionBand
+        && att == m_bestCorrectionAtt
+        && m_externalPaEnabled == m_bestCorrectionExternalPa;
+}
+
+bool PureSignal::bestCorrectionGatesOk() const
+{
+    if (!bestCorrectionEnabled() || !m_tx || !m_operationalSettingsApplied
+        || !m_enabled || !canActuate() || !runCalibrationProcessing()) {
+        return false;
+    }
+    if (m_imd3AutoTuneLocalGate && !m_imd3AutoTuneLocalGate()) {
+        return false;
+    }
+    if (m_autoTunePhase != AutoTunePhase::Idle
+        || (m_settings && m_settings->imd3AutoTuneEnabled() && m_autoTuneArmed)) {
+        return false;
+    }
+    if (!m_correctionsApplied.load() || m_calCount.load() <= 0) {
+        return false;
+    }
+    if (m_info[0] != 0 || m_info[6] != 0) {
+        return false;
+    }
+    const int fb = m_feedbackLevel.load();
+    if (fb <= 0 || fb > 256) {
+        return false;
+    }
+    if (m_aaState != AutoAttenuateState::Monitor || m_aaCancelPending) {
+        return false;
+    }
+    if (m_pendingFileOperation) {
+        return false;
+    }
+    bool twoToneActive = false;
+    bool mox = false;
+#ifdef NEREUS_BUILD_TESTS
+    if (m_autoTuneTestTwoToneActive) {
+        twoToneActive = *m_autoTuneTestTwoToneActive;
+    } else
+#endif
+    {
+        twoToneActive = m_twoTone && m_twoTone->isActive();
+    }
+#ifdef NEREUS_BUILD_TESTS
+    if (m_autoTuneTestMox) {
+        mox = *m_autoTuneTestMox;
+    } else
+#endif
+    {
+        mox = m_mox && m_mox->isMox();
+    }
+    return twoToneActive && mox;
+}
+
+void PureSignal::setBestCorrectionStatus(const QString& status)
+{
+    if (m_bestCorrectionStatus == status) return;
+    m_bestCorrectionStatus = status;
+    emit bestCorrectionStatusChanged(m_bestCorrectionStatus);
+}
+
+void PureSignal::resetBestCorrectionTracking(bool clearNative, const QString& status)
+{
+    if (clearNative && m_bestCorrectionHaveBest) {
+        clearBestCorrectionSnapshot();
+    }
+    m_bestCorrectionHaveBest = false;
+    m_bestCorrectionConditionValid = false;
+    m_bestCorrectionExternalPa = false;
+    m_bestCorrectionBand = 0;
+    m_bestCorrectionAtt = 0;
+    m_bestCorrectionObservedCalCount = m_calCount.load();
+    m_bestCorrectionSampleCount = 0;
+    m_bestCorrectionSettleRemaining = 0;
+    m_bestCorrectionEvaluationPending = false;
+    m_bestCorrectionScoreDb = 0.0;
+    m_bestCorrectionSampleSum = 0.0;
+    if (!status.isEmpty()) {
+        setBestCorrectionStatus(status);
+    }
+}
+
+void PureSignal::refreshBestCorrectionCondition()
+{
+    if (!bestCorrectionEnabled()) return;
+    const int band = m_stepAtt ? static_cast<int>(m_stepAtt->txBand()) : 0;
+    const int att = m_stepAtt ? m_stepAtt->attOnTxValue() : 0;
+    if (!m_bestCorrectionConditionValid) {
+        m_bestCorrectionBand = band;
+        m_bestCorrectionAtt = att;
+        m_bestCorrectionExternalPa = m_externalPaEnabled;
+        m_bestCorrectionConditionValid = true;
+        return;
+    }
+    if (band == m_bestCorrectionBand && att == m_bestCorrectionAtt
+        && m_externalPaEnabled == m_bestCorrectionExternalPa) {
+        return;
+    }
+    const bool hadTracking = m_bestCorrectionHaveBest
+        || m_bestCorrectionEvaluationPending;
+    resetBestCorrectionTracking(
+        m_bestCorrectionHaveBest,
+        hadTracking
+            ? QStringLiteral("Best correction cleared: band / TX ATT / xPA condition changed.")
+            : QString());
+    m_bestCorrectionBand = band;
+    m_bestCorrectionAtt = att;
+    m_bestCorrectionExternalPa = m_externalPaEnabled;
+    m_bestCorrectionConditionValid = true;
+    if (hadTracking) {
+        qCInfo(lcDsp).nospace()
+            << "PureSignal best correction: cleared on condition change band="
+            << band << " txAtt=" << att << " xpa=" << m_externalPaEnabled;
+    }
+}
+
+void PureSignal::beginBestCorrectionEvaluation()
+{
+    if (!bestCorrectionEnabled()) return;
+    refreshBestCorrectionCondition();
+    m_bestCorrectionEvaluationPending = true;
+    m_bestCorrectionSampleSum = 0.0;
+    m_bestCorrectionSampleCount = 0;
+    m_bestCorrectionSettleRemaining = kBestCorrectionSettleFrames;
+}
+
+bool PureSignal::captureBestCorrectionSnapshot()
+{
+#ifdef NEREUS_BUILD_TESTS
+    if (m_bestCaptureForTest) {
+        return m_bestCaptureForTest();
+    }
+#endif
+    return m_tx && m_tx->capturePsBestCorrectionSnapshot();
+}
+
+bool PureSignal::restoreBestCorrectionSnapshot()
+{
+#ifdef NEREUS_BUILD_TESTS
+    if (m_bestRestoreForTest) {
+        return m_bestRestoreForTest();
+    }
+#endif
+    return m_tx && m_tx->restorePsBestCorrectionSnapshot();
+}
+
+void PureSignal::clearBestCorrectionSnapshot()
+{
+#ifdef NEREUS_BUILD_TESTS
+    if (m_bestClearForTest) {
+        m_bestClearForTest();
+        return;
+    }
+#endif
+    if (m_tx) {
+        m_tx->clearPsBestCorrectionSnapshot();
+    }
+}
+
+void PureSignal::trackBestCorrectionMeasurement(bool valid, double worstImd3Dbc)
+{
+    if (!bestCorrectionEnabled() || m_autoTunePhase != AutoTunePhase::Idle) {
+        return;
+    }
+    if (m_settings && m_settings->imd3AutoTuneEnabled() && m_autoTuneArmed) {
+        return;
+    }
+    refreshBestCorrectionCondition();
+    if (!m_bestCorrectionEvaluationPending) {
+        return;
+    }
+    if (!valid || !std::isfinite(worstImd3Dbc)) {
+        return;
+    }
+    if (!bestCorrectionGatesOk()) {
+        return;
+    }
+    if (m_bestCorrectionSettleRemaining > 0) {
+        --m_bestCorrectionSettleRemaining;
+        return;
+    }
+    m_bestCorrectionSampleSum += worstImd3Dbc;
+    ++m_bestCorrectionSampleCount;
+    if (m_bestCorrectionSampleCount < kBestCorrectionSampleCount) {
+        return;
+    }
+    const double average =
+        m_bestCorrectionSampleSum / static_cast<double>(m_bestCorrectionSampleCount);
+    m_bestCorrectionEvaluationPending = false;
+    m_bestCorrectionSampleSum = 0.0;
+    m_bestCorrectionSampleCount = 0;
+    handleBestCorrectionScore(average);
+}
+
+void PureSignal::handleBestCorrectionScore(double scoreDb)
+{
+    if (!std::isfinite(scoreDb) || !bestCorrectionGatesOk()
+        || !bestCorrectionConditionMatches()) {
+        return;
+    }
+    const QString condition = QStringLiteral("band %1, TX ATT %2 dB, xPA %3")
+        .arg(m_bestCorrectionBand)
+        .arg(m_bestCorrectionAtt)
+        .arg(m_bestCorrectionExternalPa ? QStringLiteral("on")
+                                        : QStringLiteral("off"));
+    if (!m_bestCorrectionHaveBest) {
+        if (!captureBestCorrectionSnapshot()) {
+            setBestCorrectionStatus(QStringLiteral(
+                "Best correction could not be stored (native snapshot unavailable)."));
+            return;
+        }
+        m_bestCorrectionHaveBest = true;
+        m_bestCorrectionScoreDb = scoreDb;
+        const QString status = QStringLiteral(
+            "Best correction kept: -%1 dBc (%2).")
+            .arg(scoreDb, 0, 'f', 1).arg(condition);
+        setBestCorrectionStatus(status);
+        qCInfo(lcDsp).nospace()
+            << "PureSignal best correction: stored -" << QString::number(scoreDb, 'f', 1)
+            << " dBc (" << condition << ")";
+        return;
+    }
+    if (scoreDb > m_bestCorrectionScoreDb + kBestCorrectionImproveMarginDb) {
+        if (!captureBestCorrectionSnapshot()) {
+            setBestCorrectionStatus(QStringLiteral(
+                "New best correction could not be stored (native snapshot unavailable)."));
+            return;
+        }
+        const double oldScore = m_bestCorrectionScoreDb;
+        m_bestCorrectionScoreDb = scoreDb;
+        const QString status = QStringLiteral(
+            "Best correction updated: -%1 dBc (was -%2 dBc; %3).")
+            .arg(scoreDb, 0, 'f', 1).arg(oldScore, 0, 'f', 1).arg(condition);
+        setBestCorrectionStatus(status);
+        qCInfo(lcDsp).nospace()
+            << "PureSignal best correction: updated -" << QString::number(scoreDb, 'f', 1)
+            << " dBc (was -" << QString::number(oldScore, 'f', 1)
+            << " dBc, " << condition << ")";
+        return;
+    }
+    if (scoreDb < m_bestCorrectionScoreDb - kBestCorrectionRegressMarginDb) {
+        if (!restoreBestCorrectionSnapshot()) {
+            setBestCorrectionStatus(QStringLiteral(
+                "Worse calibration measured -%1 dBc but the best correction could not be restored.")
+                .arg(scoreDb, 0, 'f', 1));
+            return;
+        }
+        m_bestCorrectionEvaluationPending = false;
+        m_bestCorrectionSampleCount = 0;
+        m_bestCorrectionSampleSum = 0.0;
+        m_bestCorrectionSettleRemaining = 0;
+        invalidateCorrectionSummary();
+        const QString status = QStringLiteral(
+            "Restored best correction: -%1 dBc (later calibration measured -%2 dBc; %3).")
+            .arg(m_bestCorrectionScoreDb, 0, 'f', 1)
+            .arg(scoreDb, 0, 'f', 1)
+            .arg(condition);
+        setBestCorrectionStatus(status);
+        qCInfo(lcDsp).nospace()
+            << "PureSignal best correction: restored -"
+            << QString::number(m_bestCorrectionScoreDb, 'f', 1)
+            << " dBc after worse -" << QString::number(scoreDb, 'f', 1)
+            << " dBc (" << condition << ")";
+    }
+}
+
 void PureSignal::reportImd3Measurement(bool valid, double worstImd3Dbc)
 {
     if (!m_settings || !m_tx) {
         return;
     }
+    trackBestCorrectionMeasurement(valid, worstImd3Dbc);
     if (m_autoTunePhase == AutoTunePhase::Idle) {
         if (!m_autoTuneArmed || !m_settings->imd3AutoTuneEnabled()
             || !valid || !std::isfinite(worstImd3Dbc)) {
@@ -3587,6 +3921,23 @@ void PureSignal::pollImd3AutoTune()
 }
 
 #ifdef NEREUS_BUILD_TESTS
+void PureSignal::setBestCorrectionSnapshotCallbacksForTest(
+    std::function<bool()> capture,
+    std::function<bool()> restore,
+    std::function<void()> clear)
+{
+    m_bestCaptureForTest = std::move(capture);
+    m_bestRestoreForTest = std::move(restore);
+    m_bestClearForTest = std::move(clear);
+}
+
+void PureSignal::clearBestCorrectionSnapshotCallbacksForTest()
+{
+    m_bestCaptureForTest = {};
+    m_bestRestoreForTest = {};
+    m_bestClearForTest = {};
+}
+
 void PureSignal::setImd3AutoTuneConditionsForTest(bool twoToneActive, bool mox)
 {
     m_autoTuneTestTwoToneActive = twoToneActive;

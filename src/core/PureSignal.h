@@ -199,8 +199,10 @@ public:
 
     // WD5Y overlay: xPA/external-PA transitions change the RF path.  Arm a
     // demand-mode recalibration snapshot so the next poll requests a fresh
-    // Single-Cal; no-op when PS-A demand mode is not active.
+    // Single-Cal; no-op when PS-A demand mode is not active.  Also bounds the
+    // keep-best-correction condition key.
     void noteDemandExternalPaChanged(bool on = true);
+    bool externalPaEnabled() const noexcept { return m_externalPaEnabled; }
 
     // Effective radio/DDC run state. This follows the cmd-state machine's
     // PSEnabled transitions (Auto Cal, Single Cal, restore, and teardown),
@@ -408,6 +410,10 @@ public:
     // Called once per accepted IMD measurement frame from the receiving
     // spectrum (MainWindow::refreshImdMeasurementForwarding).
     void reportImd3Measurement(bool valid, double worstImd3Dbc);
+    // WD5Y overlay: keep the best measured two-tone IMD3 correction in memory
+    // for the current band / TX ATT / xPA condition and restore it when a
+    // later calibration measures worse.  Session-scoped and opt-in.
+    QString bestCorrectionStatus() const { return m_bestCorrectionStatus; }
     bool isImd3AutoTuneRunning() const noexcept;
     bool isImd3AutoTuneArmed() const noexcept { return m_autoTuneArmed; }
     QString imd3AutoTuneStatus() const { return m_autoTuneStatus; }
@@ -440,6 +446,18 @@ public:
     void clearImd3AutoTuneTestOverrides();
     // Let a deterministic Auto-Attenuate settling test cross the 100 ms wait.
     void finishAutoAttenuationSettleForTest() { m_aaSettleExpiredForTest = true; }
+    // Replace the native best-correction snapshot storage for host state tests.
+    void setBestCorrectionSnapshotCallbacksForTest(
+        std::function<bool()> capture,
+        std::function<bool()> restore,
+        std::function<void()> clear = {});
+    void clearBestCorrectionSnapshotCallbacksForTest();
+    bool hasBestCorrectionSnapshotForTest() const noexcept {
+        return m_bestCorrectionHaveBest;
+    }
+    double bestCorrectionScoreForTest() const noexcept {
+        return m_bestCorrectionScoreDb;
+    }
 #endif
 
     bool autoAttenuate() const noexcept;
@@ -610,6 +628,7 @@ signals:
     // WD5Y overlay: emitted whenever the manual/auto IMD3 auto-tuner
     // changes phase, candidate, measurement or status text.
     void imd3AutoTuneStateChanged();
+    void bestCorrectionStatusChanged(const QString& status);
     void moxDelayChanged(double);
     void calDelayChanged(double);
     void ampDelayChanged(int);
@@ -697,6 +716,19 @@ private:
     void pollDemandCalibrationTriggers();
     void noteDemandSettingsChanged();
     bool shouldRefineDemandLowFeedback() const noexcept;
+    // WD5Y overlay: session-scoped best-correction retention.
+    bool bestCorrectionEnabled() const noexcept;
+    bool bestCorrectionGatesOk() const;
+    bool bestCorrectionConditionMatches() const noexcept;
+    void refreshBestCorrectionCondition();
+    void resetBestCorrectionTracking(bool clearNative, const QString& status = {});
+    void beginBestCorrectionEvaluation();
+    void trackBestCorrectionMeasurement(bool valid, double worstImd3Dbc);
+    void handleBestCorrectionScore(double scoreDb);
+    bool captureBestCorrectionSnapshot();
+    bool restoreBestCorrectionSnapshot();
+    void clearBestCorrectionSnapshot();
+    void setBestCorrectionStatus(const QString& status);
     void requestOperationalStop();
     void requestNativeCorrectionStop();
     void cancelAutoAttenuation();
@@ -745,6 +777,7 @@ private:
     bool m_demandCalibrationFailed{false};
     bool m_demandRefining{false};
     bool m_demandExternalPaChanged{false};
+    bool m_externalPaEnabled{false};
     int m_demandRefinePasses{0};
     int m_demandLastAttOnTx{0};
     int m_demandLastTxBand{0};
@@ -926,7 +959,23 @@ private:
     qint64 m_autoTuneCollectStartedMs{0};
     QString m_autoTuneStatus;
     QStringList m_autoTuneAdjustedSettings;
+    // WD5Y overlay: best-correction retention (two-tone bench, local only).
+    bool m_bestCorrectionHaveBest{false};
+    bool m_bestCorrectionConditionValid{false};
+    bool m_bestCorrectionExternalPa{false};
+    int m_bestCorrectionBand{0};
+    int m_bestCorrectionAtt{0};
+    int m_bestCorrectionObservedCalCount{0};
+    int m_bestCorrectionSampleCount{0};
+    int m_bestCorrectionSettleRemaining{0};
+    bool m_bestCorrectionEvaluationPending{false};
+    double m_bestCorrectionScoreDb{0.0};
+    double m_bestCorrectionSampleSum{0.0};
+    QString m_bestCorrectionStatus;
 #ifdef NEREUS_BUILD_TESTS
+    std::function<bool()> m_bestCaptureForTest;
+    std::function<bool()> m_bestRestoreForTest;
+    std::function<void()> m_bestClearForTest;
     std::optional<bool> m_autoTuneTestTwoToneActive;
     std::optional<bool> m_autoTuneTestMox;
     std::optional<qint64> m_autoTuneTestNowMs;

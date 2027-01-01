@@ -132,6 +132,12 @@ private slots:
         QVERIFY(demandNote->text().contains(QStringLiteral("0 dB")));
         QVERIFY(demandNote->text().contains(QStringLiteral("minimum TX ATT")));
         QVERIFY(demandNote->text().contains(QStringLiteral("xPA")));
+        auto* keepBest = form.findChild<QCheckBox*>(QStringLiteral("chkPSKeepBestImd3"));
+        QVERIFY(keepBest);
+        QCOMPARE(keepBest->isChecked(), false);
+        QLabel* bestStatus = form.findChild<QLabel*>(QStringLiteral("lblPSBestCorrectionStatus"));
+        QVERIFY(bestStatus);
+        QVERIFY(bestStatus->text().contains(QStringLiteral("Best IMD3 correction")));
 
         // Timing controls
         QVERIFY(form.findChild<QDoubleSpinBox*>(QStringLiteral("udPSMoxDelay")));

@@ -59,6 +59,7 @@ void TestPs3SettingsPersistence::defaultsMatchPs3Contract()
     // WD5Y overlay: manual is the safe default for optional IMD3 auto-tune.
     QCOMPARE(settings.imd3AutoTuneEnabled(), false);
     QCOMPARE(settings.recalibrateOnlyWhenNeeded(), false);
+    QCOMPARE(settings.keepBestImd3Correction(), false);
 }
 
 void TestPs3SettingsPersistence::allAcceptedValuesRoundTripPerRadio()
@@ -89,6 +90,7 @@ void TestPs3SettingsPersistence::allAcceptedValuesRoundTripPerRadio()
     requested.feedbackTargetOffsetDb = 7;
     requested.imd3AutoTuneEnabled = true;
     requested.recalibrateOnlyWhenNeeded = true;
+    requested.keepBestImd3Correction = true;
     QVERIFY(settings.apply(requested));
     QVERIFY(settings.save());
     auto& app = AppSettings::instance();

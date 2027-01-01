@@ -1308,6 +1308,8 @@ const MirrorPolicy::Entry kEntries[] = {
     { "PureSignalSettings", "imd3AutoTuneEnabled", MirrorDirection::Bidirectional },
     // WD5Y overlay: opt-in PS-A demand mode (continuous default).
     { "PureSignalSettings", "recalibrateOnlyWhenNeeded", MirrorDirection::Bidirectional },
+    // WD5Y overlay: keep best measured IMD3 correction for the current path.
+    { "PureSignalSettings", "keepBestImd3Correction", MirrorDirection::Bidirectional },
     { "PureSignalSettings", "lastLoadError", MirrorDirection::Outbound },
 
     // ---- RadioModel (49 entries) ----

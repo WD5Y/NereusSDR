@@ -20,6 +20,20 @@ The Thetis work is older still, starting 2023-01-14.
 
 ---
 
+## 2027.01.01-wd5y-r6 (keep best IMD3 correction)
+
+- Added optional **Keep best IMD3 correction (same band / ATT / xPA)** in the
+  PureSignal bench. It stores the applied correction with the best measured
+  two-tone IMD3 in memory and restores it when a later calibration measures
+  >2 dB worse, with safe gates (local two-tone/MOX, valid IMD3, clean
+  feedback/solution, no pending reset/file op, skipped during Auto-tune).
+- Condition-keyed to band, TX ATT and xPA; changing one clears the stored
+  best. Session-only; saved correction files are not changed. Status line and
+  logs report stored/updated/restored/cleared state.
+- Display `2027.01.01-wd5y-r6`, MSI `2.1.1.6`; see
+  `RELEASE-2027.01.01-wd5y-r6.md`. Schema remains v11; all settings, earlier
+  tags and artifacts preserved.
+
 ## 2027.01.01-wd5y-r5 (demand-mode low-power refinement and xPA trigger)
 
 - **Recalibrate only when needed (PS-A demand)** now adds bounded extra

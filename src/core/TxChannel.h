@@ -2567,6 +2567,12 @@ public:
     /// incomplete IQC instance and leaves native state unchanged.
     bool applyPsCorrection();
 
+    /// WD5Y overlay: one-slot in-memory correction snapshot for retaining the
+    /// best measured IMD3 correction under the current band/ATT/xPA condition.
+    bool capturePsBestCorrectionSnapshot();
+    bool restorePsBestCorrectionSnapshot();
+    void clearPsBestCorrectionSnapshot();
+
     /// Read the asynchronous correction-file state for one operation kind.
     std::optional<Ps3FileOperationStatus> psFileOperationStatus(
         Ps3FileOperationKind kind) const;
