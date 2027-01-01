@@ -612,7 +612,7 @@ if (-not $patches) {
     Check-Contains "overlay\patches\0003-wavenode.patch" "Text box" "WaveNode Text box catalog in group 0003"
     Check-Contains "overlay\patches\0002-containers-and-workspace.patch" "styleOverlay" "Container Text/Text box preset in group 0002"
     Check-Contains "overlay\patches\0002-containers-and-workspace.patch" "Edit text / box" "Container quick text/box edit in group 0002"
-    Check-Contains "overlay\patches\0001-version-and-packaging.patch" "VERSION 2026.12.29" "2026.12.29 version in group 0001"
+    Check-Contains "overlay\patches\0001-version-and-packaging.patch" "VERSION 2027.01.01" "2027.01.01 version in group 0001"
     Check-Contains "overlay\patches\0001-version-and-packaging.patch" "RELEASE-2026.12.27-wd5y.md" "2026.12.27 release note in group 0001"
     Check-Contains "overlay\patches\0001-version-and-packaging.patch" "RELEASE-2026.12.27-wd5y-r2.md" "2026.12.27-wd5y-r2 release note in group 0001"
     Check-Contains "overlay\patches\0001-version-and-packaging.patch" "RELEASE-2026.12.27-wd5y-r3.md" "2026.12.27-wd5y-r3 release note in group 0001"
@@ -783,6 +783,16 @@ if (-not $patches) {
     Check-Contains "overlay\patches\0001-version-and-packaging.patch" "RELEASE-2026.12.29-wd5y-r11.md" "2026.12.29-wd5y-r11 release note in group 0001"
     Check-Contains "overlay\patches\0009-models-and-core.patch" "MOX keyed" "Demand mode key-down re-arm in group 0009"
     Check-Contains "overlay\patches\0012-tests.patch" "demandMode_rearmsAfterUnkeyReset" "Demand mode re-arm test in group 0012"
+    # --- 2027.01.01-wd5y upstream hybrid sync ------------------------------
+    Check-Contains "overlay\patches\0001-version-and-packaging.patch" "2027.01.01-wd5y" "2027.01.01-wd5y display version in group 0001"
+    Check-Contains "overlay\patches\0001-version-and-packaging.patch" "2.1.1.0" "2027.01.01-wd5y MSI version in group 0001"
+    Check-Contains "overlay\patches\0001-version-and-packaging.patch" "RELEASE-2027.01.01-wd5y.md" "2027.01.01-wd5y release note in group 0001"
+    Check-Contains "overlay\patches\0009-models-and-core.patch" "coreReceiverOf" "Remote pan core receiver readback in group 0009"
+    Check-Contains "overlay\patches\0015-misc-gui-and-root.patch" "askAgainForViewsNowCovered" "Remote pan refused-redraw fix in group 0015"
+    Check-Contains "overlay\patches\0015-misc-gui-and-root.patch" "rawToYf" "Spectrum level scale helper in group 0015"
+    Check-Contains "overlay\patches\0015-misc-gui-and-root.patch" "RoundtableWire::bandOf" "Roundtable frequency band grouping in group 0015"
+    Check-Contains "overlay\patches\0012-tests.patch" "tst_spectrum_level_scale" "Spectrum level scale regression test in group 0012"
+    Check-Contains "overlay\patches\0012-tests.patch" "aViewRefusedBeforeTheReceiverMovedIsAskedForAgain" "Remote pan refused-redraw test in group 0012"
 }
 
 if ($failures.Count -eq 0) {

@@ -1,5 +1,5 @@
 diff --git a/tests/CMakeLists.txt b/tests/CMakeLists.txt
-index ba37a9d30..b0482c39f 100644
+index ba37a9d30..744b64267 100644
 --- a/tests/CMakeLists.txt
 +++ b/tests/CMakeLists.txt
 @@ -585,6 +585,18 @@ nereus_add_test(tst_dsp_asset_store EXTRA_LABELS core)
@@ -309,7 +309,23 @@ index ba37a9d30..b0482c39f 100644
  # Phase 3F Sub-Epic B Task 1: SliceConfig + DdcAssignment shared structs.
  # 2 tests: slice_config_struct_has_required_fields,
  #          ddc_assignment_struct_has_required_fields.
-@@ -10279,6 +10390,11 @@ nereus_add_test(tst_antenna_kept
+@@ -8640,10 +8751,14 @@ target_compile_definitions(tst_spectrum_widget_additions PRIVATE
+ 
+ # -- The GPU spectrum trace and its peak hold sit on their grid line with
+ #    the band plan shown and with the 1 Hz normalization on, and a new bin
+-#    count redraws the normalized grid. Ported from Longpath PR 100
++#    count redraws the static overlay. Ported from Longpath PR 100
+ #    (tests/tst_spectrum_trace_on_grid.cpp [@383f058]), 2026-10-22 --
+ nereus_add_test(tst_spectrum_trace_on_grid)
+ 
++# The level scale and the grid stand still and the receive offset moves the
++# trace alone (NereusSDR-original, 2026-12-22).
++nereus_add_test(tst_spectrum_level_scale)
++
+ # NB Blank's decision (WaterfallImpulseBlanker, NereusSDR-original, 2026-10-22):
+ # a row's median against the median of accepted rows, at most two rows blanked
+ # in a row. Fence pulses blanked, loud stations never, a lasting rise followed.
+@@ -10279,6 +10394,11 @@ nereus_add_test(tst_antenna_kept
      fakes/LoopbackTransport.cpp
      EXTRA_LABELS session)
  target_compile_definitions(tst_antenna_kept PRIVATE NEREUS_BUILD_TESTS)
@@ -321,7 +337,7 @@ index ba37a9d30..b0482c39f 100644
  nereus_add_test(tst_radio_bound_antenna_rows
      fakes/LoopbackTransport.cpp
      EXTRA_LABELS session)
-@@ -10415,12 +10531,6 @@ nereus_add_test(tst_roundtable_panel_rebuild)
+@@ -10415,12 +10535,6 @@ nereus_add_test(tst_roundtable_panel_rebuild)
  # own window stays on its own arrow), the container snaps, and a rooms
  # refresh leaves the saved workspace alone (offscreen).
  nereus_add_test(tst_roundtable_containers fakes/RemoteWindowHarness.cpp)
@@ -334,7 +350,7 @@ index ba37a9d30..b0482c39f 100644
  # Roundtable plan Task 14: the Roundtable tags on a panadapter: where they
  # go, which fold into +N (your room and rooms that name you never do, a
  # lone neighbor moves aside, folds widen only when the tags don't fit),
-@@ -10793,18 +10903,6 @@ nereus_add_test(tst_bandstack_link
+@@ -10793,18 +10907,6 @@ nereus_add_test(tst_bandstack_link
  target_compile_definitions(tst_bandstack_link PRIVATE
      NEREUS_TEST_DATA_DIR="${CMAKE_SOURCE_DIR}/tests/data")
  
@@ -353,7 +369,7 @@ index ba37a9d30..b0482c39f 100644
  # Band stack plan Task 7: the panel shell and its place beside the pans, both
  # looks, real MainWindow offscreen.
  nereus_add_test(tst_bandstack_panel
-@@ -11327,6 +11425,11 @@ nereus_add_test(tst_remote_spectrum_render)
+@@ -11327,6 +11429,11 @@ nereus_add_test(tst_remote_spectrum_render)
  nereus_add_test(tst_remote_media_controller
      fakes/LoopbackTransport.cpp
      fakes/FakeCaptureChild.cpp)
@@ -365,7 +381,7 @@ index ba37a9d30..b0482c39f 100644
  # R-DISP-HOLD: the window holds the dBm range it asked the Core for, and a
  # context for the same picture blanks nothing.
  nereus_add_test(tst_remote_display_hold
-@@ -11386,31 +11489,8 @@ endif()
+@@ -11386,31 +11493,8 @@ endif()
  # the audio functions as _audio and _audio2, every other function as the
  # rest, _part2 and _part3 (the test's main() places them; the limit is not
  # raised).
@@ -398,7 +414,7 @@ index ba37a9d30..b0482c39f 100644
  
  # iPhone app plan, desktop remote transmit (R-IOS-13, R-R3-42): the window's
  # side of the transmit verbs (copies, epochs, releases) on its own.
-@@ -12063,6 +12143,7 @@ nereus_add_test(tst_display_popup_binding)
+@@ -12063,6 +12147,7 @@ nereus_add_test(tst_display_popup_binding)
  nereus_add_test(tst_display_setup_binding)
  nereus_add_test(tst_display_setup_assembly)
  nereus_add_test(tst_display_band_edges)
@@ -406,7 +422,7 @@ index ba37a9d30..b0482c39f 100644
  
  # ── 3D stacked-trace spectrum plan, Task 22: DisplayApplet ───────────────
  # Pins the left-panel display-controls applet: RadioModel::
-@@ -12140,13 +12221,6 @@ if(Qt6WebSockets_FOUND)
+@@ -12140,13 +12225,6 @@ if(Qt6WebSockets_FOUND)
          fakes/RemoteWindowHarness.cpp fakes/LoopbackTransport.cpp fakes/FakeCaptureChild.cpp)
      target_compile_definitions(tst_hot_key_transmit PRIVATE NEREUS_BUILD_TESTS)
      target_link_libraries(tst_hot_key_transmit PRIVATE Qt6::WebSockets)
@@ -420,7 +436,7 @@ index ba37a9d30..b0482c39f 100644
  endif()
  nereus_add_test(tst_cw_soft_paddle)
  nereus_add_test(tst_hot_key_router fakes/RemoteWindowHarness.cpp)
-@@ -12162,13 +12236,6 @@ if(Qt6WebSockets_FOUND)
+@@ -12162,13 +12240,6 @@ if(Qt6WebSockets_FOUND)
          fakes/RemoteWindowHarness.cpp fakes/LoopbackTransport.cpp fakes/FakeCaptureChild.cpp)
      target_compile_definitions(tst_hot_key_cw PRIVATE NEREUS_BUILD_TESTS)
      target_link_libraries(tst_hot_key_cw PRIVATE Qt6::WebSockets)
@@ -434,7 +450,7 @@ index ba37a9d30..b0482c39f 100644
  endif()
  nereus_add_test(tst_cat_settings CORE_ONLY)
  nereus_add_test(tst_cat_headless CORE_ONLY)
-@@ -12240,6 +12307,19 @@ nereus_add_test(tst_recording_store CORE_ONLY)
+@@ -12240,6 +12311,19 @@ nereus_add_test(tst_recording_store CORE_ONLY)
  # The quiet rule for "stop by itself when it goes quiet" (spec V4;
  # src/core/recordings/QuietRule.h).
  nereus_add_test(tst_recording_quiet_rule CORE_ONLY)
@@ -454,7 +470,7 @@ index ba37a9d30..b0482c39f 100644
  # The contact recorder and the recording service: 24 kHz files, your voice
  # together or apart, start and stop from any device, start and stop by
  # themselves, a full disk, MP3 without an encoder, the taps' copy-only
-@@ -12307,6 +12387,15 @@ nereus_add_test(tst_dsr_desktop_rewind)
+@@ -12307,6 +12391,15 @@ nereus_add_test(tst_dsr_desktop_rewind)
  # disabled with the reason, and the Recordings window's whole-pan rows
  # (src/core/recordings/, src/gui/recordings/DsrSaveBox.cpp, DsrHoursMap.cpp).
  nereus_add_test(tst_dsr_save)
@@ -14392,6 +14408,33 @@ index 1470ea8b3..e6f7e3f57 100644
  }
  
  } // namespace
+diff --git a/tests/tst_display_duplex.cpp b/tests/tst_display_duplex.cpp
+index aad0b39a4..1fb98a3ec 100644
+--- a/tests/tst_display_duplex.cpp
++++ b/tests/tst_display_duplex.cpp
+@@ -25,6 +25,8 @@
+ // receive-only pre-check lifted, against no hardware. No audio device.
+ //
+ // Modification history (NereusSDR):
++//   2026-12-22: the trace is read with rawToYf(). J.J. Boyd (KG4VCF),
++//                 AI-assisted via Claude Code.
+ //   2026-11-06 : The fall rechecks wideband demand for a slice taken while keyed.
+ //                 J.J. Boyd (KG4VCF), AI-assisted via Claude Code.
+ //   2026-09-27 : Created for remote-window parity Task 31 by J.J. Boyd
+@@ -446,11 +448,11 @@ private slots:
+         sw.setMoxOverlay(true);
+         QCOMPARE(sw.displayCalOffsetDb(), -7.0f);
+         const QRect rect(0, 0, 400, 300);
+-        const float withDuplex = sw.dbmToYf(-60.0f, rect);
++        const float withDuplex = sw.rawToYf(-60.0f, rect);
+         // The TX attenuator moves the DUP trace.
+         sw.setTxAttenuatorOffsetDb(12.0f);
+         QCOMPARE(sw.displayCalOffsetDb(), -2.0f);
+-        QCOMPARE(sw.dbmToYf(-65.0f, rect), withDuplex);
++        QCOMPARE(sw.rawToYf(-65.0f, rect), withDuplex);
+         // Keyed with DUP off: the TX Display Cal Offset alone.
+         sw.setDisplayDuplex(false);
+         QCOMPARE(sw.displayCalOffsetDb(), 3.0f);
 diff --git a/tests/tst_display_setup_assembly.cpp b/tests/tst_display_setup_assembly.cpp
 index 1d9bca7e0..cdb3c906a 100644
 --- a/tests/tst_display_setup_assembly.cpp
@@ -16913,6 +16956,38 @@ index a4289b6f3..418f9b890 100644
 +
  QTEST_MAIN(TestGeneralSetupOptions)
  #include "tst_general_setup_options.moc"
+diff --git a/tests/tst_grid_follows_display_noise_floor.cpp b/tests/tst_grid_follows_display_noise_floor.cpp
+index bac718c25..ed5441df2 100644
+--- a/tests/tst_grid_follows_display_noise_floor.cpp
++++ b/tests/tst_grid_follows_display_noise_floor.cpp
+@@ -36,6 +36,8 @@
+ //   2026-10-23  J.J. Boyd / KG4VCF  A carried first trace does not seed a
+ //                                    new pan with no averaging.
+ //                                    AI-assisted via Anthropic Claude Code.
++//   2026-12-22  J.J. Boyd / KG4VCF  The floor takes the receive offset.
++//                                    AI-assisted via Claude Code.
+ 
+ #include <QtTest/QtTest>
+ 
+@@ -220,6 +222,18 @@ private slots:
+         QCOMPARE(w.gridMax(), -40);   // Maintain grid range is off
+     }
+ 
++    // The grid is in dBm: the floor it follows takes the receive offset, as
++    // the trace does.
++    void theFloorItFollowsTakesTheReceiveOffset()
++    {
++        SpectrumWidget w;
++        configure(w);
++        w.setStationCalOffsetDb(20.0f);
++        feed(w);
++        const int expected = qRound(w.nfLerpAverageForTest() + w.nfShiftDbm() + 20.0f - 5.0f);
++        QTRY_COMPARE_WITH_TIMEOUT(w.gridMin(), expected, 2000);
++    }
++
+     void maintainGridRangeMovesTheMaxToo()
+     {
+         SpectrumWidget w;
 diff --git a/tests/tst_hf_auto.cpp b/tests/tst_hf_auto.cpp
 new file mode 100644
 index 000000000..28011c88a
@@ -23824,6 +23899,30 @@ index 5460e859c..6aa9dd5e1 100644
  };
  
  // CI load round, 2026-10-26: the whole run took 66 to 69 s on a quiet
+diff --git a/tests/tst_pan_display_settings_inherit.cpp b/tests/tst_pan_display_settings_inherit.cpp
+index 6128f4d79..37942391f 100644
+--- a/tests/tst_pan_display_settings_inherit.cpp
++++ b/tests/tst_pan_display_settings_inherit.cpp
+@@ -2,6 +2,8 @@
+ // tests/tst_pan_display_settings_inherit.cpp  (NereusSDR)
+ // =================================================================
+ // Modification history (NereusSDR):
++//   2026-12-22: grid lines stand at multiples of the step. J.J. Boyd (KG4VCF),
++//                 AI-assisted via Claude Code.
+ // 2026-10-12 J.J. Boyd (KG4VCF), AI-assisted via OpenAI Codex:
+ //   Requested Clarity persistence and pure/page-scoped display helpers.
+ //
+@@ -668,8 +670,8 @@ private slots:
+         pan.testApplyNoiseFloor(-69.5f);
+         QCOMPARE(pan.gridMin(), -85);
+         QCOMPARE(pan.gridMax(), -70);
+-        const QVector<float> lines = pan.dbGridLinesForTest();
+-        QVERIFY(lines.isEmpty());
++        // The one multiple of 15 between -85 and -70.
++        QCOMPARE(pan.dbGridLinesForTest(), QVector<float>{-75.0f});
+     }
+ 
+     void track_floor_offset_acts_immediately_from_accepted_floor_without_save()
 diff --git a/tests/tst_pan_flag_positions.cpp b/tests/tst_pan_flag_positions.cpp
 index 042c29576..a1b77d8b8 100644
 --- a/tests/tst_pan_flag_positions.cpp
@@ -32229,18 +32328,20 @@ index cf69392ff..b1fa9ce8f 100644
  };
  
 diff --git a/tests/tst_remote_media_controller.cpp b/tests/tst_remote_media_controller.cpp
-index bd7477a28..036e0bf1e 100644
+index bd7477a28..e0a1f0776 100644
 --- a/tests/tst_remote_media_controller.cpp
 +++ b/tests/tst_remote_media_controller.cpp
-@@ -1,5 +1,7 @@
+@@ -1,5 +1,9 @@
  // no-port-check: NereusSDR-original. Authenticated GUI subscription lifecycle.
  // Modification history (NereusSDR):
++//   2026-12-28  J.J. Boyd / KG4VCF  A view refused before the receiver moved is
++//               asked for again; AI-assisted via Claude Code.
 +//   2026-12-14  J.J. Boyd (KG4VCF), AI-assisted via OpenAI Codex.
 +//               Exercise an unchanged display deadline during a burst.
  //   2026-11-26  J.J. Boyd / KG4VCF  The frequency-scale drags aim at the widget's own
  //               frequency row (freqScaleRectForTest), not the 28 px row's old
  //               numbers; AI-assisted via Claude Code / Opus 5.5.
-@@ -366,28 +368,6 @@
+@@ -366,28 +370,6 @@
  //                                    slice forgets the old binding's rows
  //                                    not yet due. AI-assisted via Claude
  //                                    Code.
@@ -32269,7 +32370,7 @@ index bd7477a28..036e0bf1e 100644
  #include <QTest>
  #include <QApplication>
  #include <QMetaMethod>
-@@ -1332,19 +1312,6 @@ QJsonObject mediaNotReadyContext(const QJsonObject& real)
+@@ -1332,19 +1314,6 @@ QJsonObject mediaNotReadyContext(const QJsonObject& real)
      return off;
  }
  
@@ -32289,7 +32390,7 @@ index bd7477a28..036e0bf1e 100644
  // Passive evidence must identify canceled scheduling decisions as well as
  // delivered requests, especially when a held-step assertion fails while keyed.
  QByteArray audioRestartEvidence(const RemoteMediaController& remoteMedia)
-@@ -1484,6 +1451,19 @@ private slots:
+@@ -1484,6 +1453,19 @@ private slots:
          QFile::remove(path + QStringLiteral(".bak"));
      }
  
@@ -32309,7 +32410,179 @@ index bd7477a28..036e0bf1e 100644
      void crossDllSignalsResolveToTheirDeclaredMetadata()
      {
          const QMetaMethod ctun = QMetaMethod::fromSignal(&SpectrumWidget::ctunEnabledChanged);
-@@ -8735,11 +8715,22 @@ private slots:
+@@ -4382,6 +4364,171 @@ private slots:
+         client.disconnectFromStation(QStringLiteral("test complete"));
+     }
+ 
++    // A frequency typed on another band moves the pan at once, so its ask can
++    // reach the Core before the frequency does, and the Core refuses a view
++    // its receiver does not cover yet. Once the receiver is there the pan asks
++    // again by itself and draws, whichever of the two words comes first. A
++    // view the receiver never reaches is not asked for again and again.
++    void aViewRefusedBeforeTheReceiverMovedIsAskedForAgain_data()
++    {
++        QTest::addColumn<bool>("budget");
++        QTest::addColumn<int>("scenario");
++        for (const bool budget : {false, true}) {
++            const QByteArray mode = budget ? QByteArrayLiteral(", display budget")
++                                           : QByteArrayLiteral(", no display budget");
++            QTest::newRow(("refusal, then retune" + mode).constData()) << budget << 0;
++            QTest::newRow(("retune, then refusal" + mode).constData()) << budget << 1;
++            QTest::newRow(("view stays outside" + mode).constData()) << budget << 2;
++        }
++    }
++    void aViewRefusedBeforeTheReceiverMovedIsAskedForAgain()
++    {
++        QFETCH(bool, budget);
++        QFETCH(int, scenario);
++        constexpr double kFromHz = 14'100'000.0;
++        constexpr double kToHz = 7'100'000.0;
++        constexpr double kElsewhereHz = 21'100'000.0;
++        constexpr double kSpanHz = 96'000.0;
++        const QByteArray kOutside = "This view reaches past what the receiver covers.";
++        QTemporaryDir dir;
++        AppSettings settings(dir.filePath(QStringLiteral("station.settings")));
++        // No wideband: a view off the receiver is refused.
++        IsolatedRadioModel station;
++        station.setBoardForTest(HPSDRHW::HermesLite);
++        station.configureStreamPool(1, 1, 192000);
++        station.setConnectionStateForTest(ConnectionState::Connected);
++        const int id = station.addSlice();
++        SliceModel* const slice = station.sliceById(id);
++        QVERIFY(slice);
++        slice->setFrequency(kFromHz);
++        StationServer server(&station, settings, NereusSDR::Test::seedUpgradedCoreToken(dir.path()));
++        server.setMediaEnabled(true);
++        if (budget) {
++            QVERIFY(server.setDisplayBudgetLimits({10'000'000, 10'000'000, 1}));
++        }
++        QPointer<DisplayTransport> sourceMedia;
++        DaemonMediaController daemon(&server, &station, nullptr,
++            [&sourceMedia](QObject* owner) -> IMediaTransport* {
++                sourceMedia = new DisplayTransport(owner);
++                return sourceMedia;
++            });
++        IsolatedRadioModel remote(RadioModel::Role::Remote);
++        remote.audioEngine()->setMasterMuted(true);
++        SettingsProxy proxy;
++        StationClient client(&remote, &proxy);
++        PanadapterStack stack;
++        auto* const pan = stack.addPanadapter(QStringLiteral("pan"));
++        stack.setActivePan(QStringLiteral("pan"));
++        pan->addSlice(id);
++        pan->setActiveSliceIndex(id);
++        SpectrumWidget* const widget = pan->spectrumWidget();
++        widget->setDisplayWindowPreservingHistory(kFromHz, kSpanHz);
++        widget->setVfoFrequency(kFromHz);
++        widget->setConnectionState(ConnectionState::Connected);
++        stack.resize(600, 700);
++        stack.show();
++        QVERIFY(QTest::qWaitForWindowExposed(&stack));
++        QPointer<DisplayTransport> sinkMedia;
++        RemoteMediaController gui(&client, &remote, &stack, nullptr,
++            [&sinkMedia](QObject* owner) -> IMediaTransport* {
++                sinkMedia = new DisplayTransport(owner);
++                return sinkMedia;
++            });
++        QSignalSpy frames(&gui, &RemoteMediaController::displayFrameReceived);
++        QSignalSpy controls(&server, &StationServer::mediaControlReceived);
++        auto* const stationLink = new Test::LoopbackTransport(QStringLiteral("station"));
++        auto* const clientLink = new Test::LoopbackTransport(QStringLiteral("client"));
++        stationLink->linkTo(clientLink);
++        // The Core's refusals; kept back while `holding`.
++        int refusals = 0;
++        bool holding = scenario == 1;
++        QList<QByteArray> held;
++        clientLink->setRewritesIncoming([&](const QByteArray& wire) {
++            if (!wire.contains(kOutside)) { return wire; }
++            if (holding) { held.append(wire); return QByteArray(); }
++            ++refusals;
++            return wire;
++        });
++        client.startSession(clientLink, server.token());
++        server.acceptTransport(stationLink);
++        QTRY_VERIFY(sourceMedia && sinkMedia);
++        sourceMedia->other = sinkMedia;
++        sourceMedia->activate();
++        sinkMedia->activate();
++        QTRY_VERIFY(remote.sliceById(id) && remote.sliceById(id)->streamIndex() >= 0);
++        SliceModel* const mirrored = remote.sliceById(id);
++        QCOMPARE(client.remoteDisplayBudgetLimits().has_value(), budget);
++        const auto follow = [widget](double hz) {
++            widget->setDisplayWindowPreservingHistory(hz, widget->bandwidth());
++            widget->setVfoFrequency(hz);
++        };
++        if (scenario != 2) { connect(mirrored, &SliceModel::frequencyChanged, widget, follow); }
++        QVector<float> iq(2048, 0.001f);
++        const auto feed = [&] {
++            for (int block = 0; block < kFeedBlocksPerPoll; ++block) {
++                QMetaObject::invokeMethod(&station, "rawIqDataForStream", Qt::DirectConnection,
++                    Q_ARG(int, slice->streamIndex()), Q_ARG(QVector<float>, iq));
++            }
++        };
++        QTRY_VERIFY_WITH_TIMEOUT((feed(), frames.count() >= 3), 10000);
++        const auto asks = [&controls] { return countControl(controls, QStringLiteral("subscribe")); };
++        const auto settle = [&] {
++            for (int i = 0; i < 8; ++i) {
++                feed();
++                QTest::qWait(RemoteMediaController::kPlannerIntervalMs);
++            }
++        };
++        const int asksBefore = asks();
++
++        if (scenario == 2) {
++            // The pan alone goes to 40 m; the receiver stays on 20 m.
++            follow(kToHz);
++            gui.planNowForTest();
++            QTRY_COMPARE(refusals, 1);
++            QTRY_COMPARE(pan->remoteDisplayStatus(), QStringLiteral("Refused: out of range"));
++            settle();
++            QCOMPARE(asks(), asksBefore + 1);
++            // The receiver moves, and still not there.
++            slice->setFrequency(kElsewhereHz);
++            QTRY_COMPARE(mirrored->frequency(), kElsewhereHz);
++            settle();
++            QCOMPARE(asks(), asksBefore + 1);
++            QCOMPARE(pan->remoteDisplayStatus(), QStringLiteral("Refused: out of range"));
++            slice->setFrequency(kToHz);
++        } else {
++            // Typed in the window. The planner runs before the frequency's
++            // own message goes.
++            mirrored->setFrequency(kToHz);
++            gui.planNowForTest();
++            if (scenario == 1) {
++                QTRY_COMPARE(held.size(), 1);
++                QTRY_COMPARE(slice->frequency(), kToHz);
++                settle();   // the Core's word of the move is here
++                // With a display budget it ended the pan's old display, which
++                // answers the ask: the pan has asked again already.
++                QCOMPARE(asks(), asksBefore + (budget ? 2 : 1));
++                holding = false;
++                clientLink->arriveFromAnyThreadForTest(held.takeFirst());
++            }
++            QTRY_COMPARE(refusals, 1);
++        }
++        QTRY_VERIFY(asks() >= asksBefore + 2);
++        QVERIFY(std::abs(lastControl(controls, QStringLiteral("subscribe"))
++                             .value(QStringLiteral("centreHz")).toDouble() - kToHz) < kSpanHz);
++        QTRY_VERIFY(pan->remoteDisplayStatus().isEmpty());
++        const int framesAtAsk = frames.count();
++        QTRY_VERIFY_WITH_TIMEOUT((feed(), frames.count() >= framesAtAsk + 3), 10000);
++        // Drawn, and at rest: the accepted view may be fitted to the Core's
++        // bins once, and nothing more is asked.
++        settle();
++        const int asksAtRest = asks();
++        QVERIFY(asksAtRest <= asksBefore + 3);
++        settle();
++        QCOMPARE(asks(), asksAtRest);
++        QCOMPARE(refusals, 1);
++        client.disconnectFromStation(QStringLiteral("test complete"));
++    }
++
+     // JJ's reported trigger is the TX applet's unkeyed A/B letters, not
+     // active receive-slice selection. Exercise actual media subscriptions.
+     void unkeyedTransmitLettersKeepSharedReceiveHistory_data()
+@@ -8735,11 +8882,22 @@ private slots:
          encoder.reset();
          QElapsedTimer waited;
          waited.start();
@@ -32334,7 +32607,7 @@ index bd7477a28..036e0bf1e 100644
          display = controller.displayTelemetry();
          QVERIFY(display.displayDelayMs.has_value());
          // Exactly half that round trip plus the hold, so between the two
-@@ -8762,7 +8753,7 @@ private slots:
+@@ -8762,7 +8920,7 @@ private slots:
          const quint64 rowsBefore = widget->remoteRowsPushedForTest();
          QVector<float> split(128, -140.0f);
          for (int x = 64; x < 128; ++x) { split[x] = -60.0f; }
@@ -32343,7 +32616,7 @@ index bd7477a28..036e0bf1e 100644
          waiting.waterfallDbm = split;
          waiting.traceDbm = split;
          media->deliver(encoder.encode(waiting));
-@@ -8771,7 +8762,7 @@ private slots:
+@@ -8771,7 +8929,7 @@ private slots:
          widget->setCenterFrequency(centreBefore + 12023.4375);
          QCOMPARE(widget->centerFrequency(), centreBefore + 12023.4375);
          QVERIFY(!widget->renderedPixels().isEmpty());
@@ -32352,7 +32625,7 @@ index bd7477a28..036e0bf1e 100644
          // its capture and shows its floor, which is -90 too.
          QVERIFY(std::abs(widget->renderedPixels().at(10) + 90.0f) < 1.0f);
          // The rows between the two frames (time the Core sent nothing, as
-@@ -8800,7 +8791,7 @@ private slots:
+@@ -8800,7 +8958,7 @@ private slots:
          for (int step = 0; step < 12; ++step) {
              widget->setCenterFrequency(widget->centerFrequency() + 500.0);
              QVERIFY2(!widget->renderedPixels().isEmpty(), qPrintable(QString::number(step)));
@@ -32361,7 +32634,7 @@ index bd7477a28..036e0bf1e 100644
              for (int wait = 0; wait < 5; ++wait) {
                  QTest::qWait(8);
                  QVERIFY2(!widget->renderedPixels().isEmpty(),
-@@ -11983,6 +11974,8 @@ private slots:
+@@ -11983,6 +12141,8 @@ private slots:
          const QList<QVariant>& rowShown = miniFrames.at(rowAt);
          QCOMPARE(rowShown.at(0).toInt(), sliceId);
          QVERIFY(rowShown.at(6).toBool()); // the waterfall advances
@@ -32370,7 +32643,7 @@ index bd7477a28..036e0bf1e 100644
          const QVector<float> carried = rowShown.at(1).value<QVector<float>>();
          QCOMPARE(carried.size(), int(context.traceSamples));
          if (agreed) {
-@@ -12902,7 +12895,7 @@ private slots:
+@@ -12902,7 +13062,7 @@ private slots:
          PacedRemoteAudio audio(h);
          remoteMedia.holdAudioRestartForTest(true);
          h.forgeReplacesFirstContext = true;
@@ -32379,7 +32652,7 @@ index bd7477a28..036e0bf1e 100644
          QTRY_VERIFY2_WITH_TIMEOUT(acceptedOff(remoteMedia, 0, RemoteAudioOffReason::MediaNotReady),
                                    h.mediaStage(remoteMedia).constData(),
                                    h.kMediaConnectionWaitMs);
-@@ -12939,7 +12932,7 @@ private slots:
+@@ -12939,7 +13099,7 @@ private slots:
                  && control.value(QStringLiteral("enabled")).toBool()) {
                  revisions.append(control.value(QStringLiteral("revision")).toInteger());
                  if (revisions.size() == 2) {
@@ -32388,7 +32661,7 @@ index bd7477a28..036e0bf1e 100644
                  }
              }
          });
-@@ -12948,10 +12941,9 @@ private slots:
+@@ -12948,10 +13108,9 @@ private slots:
          PacedRemoteAudio audio(h);
          remoteMedia.holdAudioRestartForTest(true);
          h.forgeReplacesFirstContext = true;
@@ -32402,7 +32675,7 @@ index bd7477a28..036e0bf1e 100644
          const QString connectionId = remoteMedia.mediaConnectionId();
          QVERIFY(!connectionId.isEmpty());
          QCOMPARE(revisions.size(), 1);
-@@ -12961,9 +12953,8 @@ private slots:
+@@ -12961,9 +13120,8 @@ private slots:
          QCOMPARE(revisions.size(), 1);
          remoteMedia.holdAudioRestartForTest(false);
          remoteMedia.holdAudioRestartForTest(true);
@@ -32414,7 +32687,7 @@ index bd7477a28..036e0bf1e 100644
          QCOMPARE(revisions.size(), 2);
          QVERIFY(revisions.at(1) > revisions.at(0));
          QVERIFY(remoteMedia.audioRestartPendingForTest());
-@@ -13002,22 +12993,16 @@ private slots:
+@@ -13002,22 +13160,16 @@ private slots:
          PacedRemoteAudio audio(h);
          remoteMedia.holdAudioRestartForTest(true);
          h.forgeReplacesFirstContext = true;
@@ -32439,7 +32712,7 @@ index bd7477a28..036e0bf1e 100644
          const QString connectionId = remoteMedia.mediaConnectionId();
          const qint64 revision = enabledContext.value(QStringLiteral("revision")).toInteger();
          const qint64 generation = enabledContext.value(QStringLiteral("generation")).toInteger() + 1;
-@@ -13069,20 +13054,12 @@ private slots:
+@@ -13069,20 +13221,12 @@ private slots:
          });
          PacedRemoteAudio audio(h);
          h.forgeReplacesFirstContext = true;
@@ -32461,7 +32734,7 @@ index bd7477a28..036e0bf1e 100644
          QVERIFY(remoteMedia.acceptedAudioContext()->enabled);
          QCOMPARE(remoteMedia.acceptedAudioContext()->revision,
                   quint32(enabledContext.value(QStringLiteral("revision")).toInteger()));
-@@ -13148,13 +13125,12 @@ private slots:
+@@ -13148,13 +13292,12 @@ private slots:
              remoteMedia.holdAudioRestartForTest(true);
              h.forgeReplacesFirstContext = true;
              h.connectSession(std::nullopt, [&](const QJsonObject& real) {
@@ -32478,7 +32751,7 @@ index bd7477a28..036e0bf1e 100644
              QVERIFY(remoteMedia.audioRestartPendingForTest());
              QCOMPARE(requests, 1);
              const quint32 generation = remoteMedia.acceptedAudioContext()->generation;
-@@ -13194,7 +13170,7 @@ private slots:
+@@ -13194,7 +13337,7 @@ private slots:
          PacedRemoteAudio audio(h);
          remoteMedia.holdAudioRestartForTest(true);
          h.forgeReplacesFirstContext = true;
@@ -32487,7 +32760,7 @@ index bd7477a28..036e0bf1e 100644
          const auto outboundRequests = observeEnabledAudioRequests(h.clientLink, this);
          QTRY_VERIFY2_WITH_TIMEOUT(acceptedOff(remoteMedia, 0, RemoteAudioOffReason::MediaNotReady),
                                    h.mediaStage(remoteMedia).constData(),
-@@ -17403,7 +17379,7 @@ namespace {
+@@ -17403,7 +17546,7 @@ namespace {
  
  // The audio functions: the speakers, headphones, lossless trial and the
  // microphone uplink (each starts real audio and a real DTLS/SRTP link, and
@@ -32496,7 +32769,7 @@ index bd7477a28..036e0bf1e 100644
  // every other function as three (main()); unset, NEREUS_REMOTE_MEDIA_GROUP
  // runs everything. A name here that is not a test function stops the run,
  // so a rename cannot quietly drop a test from every entry.
-@@ -17496,22 +17472,15 @@ int main(int argc, char** argv)
+@@ -17496,22 +17639,15 @@ int main(int argc, char** argv)
      // hosted Linux shard running four tests at once, and the audio
      // functions took 171 to 204 s. So five entries, each function in one by
      // its place in the list, so a new function lands in one with no list to
@@ -32522,7 +32795,7 @@ index bd7477a28..036e0bf1e 100644
          {QStringLiteral("part2"), {}}, {QStringLiteral("part3"), {}}};
      for (int i = 0; i < kAudioFunctions.size(); ++i) {
          groups[i % kAudioEntries].entries.append(kAudioFunctions.at(i));
-@@ -17527,18 +17496,9 @@ int main(int argc, char** argv)
+@@ -17527,18 +17663,9 @@ int main(int argc, char** argv)
              groups[kAudioEntries + slot - 1].entries.append(name);
          }
      }
@@ -32875,6 +33148,37 @@ index c3705e513..fb3c91538 100644
          QVERIFY(appletFloor->isHidden());
          QVERIFY(flagFloor->isHidden());
      }
+diff --git a/tests/tst_remote_spectrum_render.cpp b/tests/tst_remote_spectrum_render.cpp
+index c8f185850..fa2c5bfe6 100644
+--- a/tests/tst_remote_spectrum_render.cpp
++++ b/tests/tst_remote_spectrum_render.cpp
+@@ -1,5 +1,7 @@
+ // no-port-check: NereusSDR-original. Remote display rendering contract.
+ // Modification history (NereusSDR):
++//   2026-12-22: the offset is on rawToY(), not the scale. J.J. Boyd (KG4VCF),
++//                 AI-assisted via Claude Code.
+ //   2026-10-11  J.J. Boyd / KG4VCF. R-DISP-RETUNE (third wave): the Core's
+ //                 word decides whether a picture carried on.
+ //                 AI-assisted via Anthropic Claude Code.
+@@ -412,12 +414,12 @@ private slots:
+ 
+         const QRect plot(0, 0, 640, 240);
+         constexpr float stationCalibratedDbm = -120.0f;
+-        QCOMPARE(remote.dbmToY(stationCalibratedDbm, plot),
+-                 uncalibrated.dbmToY(stationCalibratedDbm, plot));
+-        QCOMPARE(remote.dbmToYf(stationCalibratedDbm, plot),
+-                 uncalibrated.dbmToYf(stationCalibratedDbm, plot));
+-        QVERIFY(local.dbmToY(stationCalibratedDbm, plot)
+-                 < remote.dbmToY(stationCalibratedDbm, plot));
++        QCOMPARE(remote.rawToY(stationCalibratedDbm, plot),
++                 uncalibrated.rawToY(stationCalibratedDbm, plot));
++        QCOMPARE(remote.rawToYf(stationCalibratedDbm, plot),
++                 uncalibrated.rawToYf(stationCalibratedDbm, plot));
++        QVERIFY(local.rawToY(stationCalibratedDbm, plot)
++                 < remote.rawToY(stationCalibratedDbm, plot));
+     }
+ 
+     void receiveWaterfallCalibratesLocalRowsOnly()
 diff --git a/tests/tst_remote_spots.cpp b/tests/tst_remote_spots.cpp
 index 7e13cec9d..8fc5bab1e 100644
 --- a/tests/tst_remote_spots.cpp
@@ -34467,13 +34771,15 @@ index f4ce72ac0..805fa9e7e 100644
          // At the end nothing lies below: the last pixels are the words, undimmed.
          const int end = layout.body() - body;
 diff --git a/tests/tst_roundtable_panel.cpp b/tests/tst_roundtable_panel.cpp
-index c3e8beb1a..d3da085ee 100644
+index c3e8beb1a..dd06379e2 100644
 --- a/tests/tst_roundtable_panel.cpp
 +++ b/tests/tst_roundtable_panel.cpp
-@@ -24,6 +24,25 @@
+@@ -24,6 +24,27 @@
  //
  // =================================================================
  // Modification history (NereusSDR):
++//   2026-12-31 - The window lists a frequency under its band. J.J. Boyd
++//                 (KG4VCF), AI-assisted via Anthropic Claude Code.
 +//   2026-12-19 - Test scoped slice ownership and portable mentions.
 +//                J.J. Boyd (KG4VCF), assisted by OpenAI Codex.
 +//   2026-12-19 - Cover read gaps, retuning and arrivals during Clear.
@@ -34496,7 +34802,7 @@ index c3e8beb1a..d3da085ee 100644
  //   2026-11-26: aHiddenPanelRebuildsNothingOnTheClock. J.J. Boyd (KG4VCF),
  //               AI-assisted via Anthropic Claude Code.
  //   2026-10-30: Approved frequency-first Roundtable desktop surfaces.
-@@ -86,6 +105,7 @@
+@@ -86,6 +107,7 @@
  #include <QClipboard>
  #include <QJsonArray>
  #include <QFrame>
@@ -34504,7 +34810,7 @@ index c3e8beb1a..d3da085ee 100644
  #include <QJsonObject>
  #include <QFontMetrics>
  #include <QLabel>
-@@ -98,6 +118,7 @@
+@@ -98,6 +120,7 @@
  #include <QScopeGuard>
  #include <QScrollArea>
  #include <QScrollBar>
@@ -34512,7 +34818,7 @@ index c3e8beb1a..d3da085ee 100644
  #include <QSet>
  #include <QSignalSpy>
  #include <QSplitter>
-@@ -121,10 +142,13 @@
+@@ -121,10 +144,13 @@
  #include "gui/applets/AppletPanelWidget.h"
  #include "gui/applets/ModMonitorApplet.h"
  #include "gui/applets/RoundtableApplet.h"
@@ -34526,7 +34832,7 @@ index c3e8beb1a..d3da085ee 100644
  #include "gui/roundtable/RoundtablePanel.h"
  #include "gui/roundtable/RoundtableWindow.h"
  #include "gui/StyleConstants.h"
-@@ -132,6 +156,7 @@
+@@ -132,6 +158,7 @@
  #include "gui/styles/WorkspacePreview.h"
  #include "models/RadioModel.h"
  #include "models/RoundtableModel.h"
@@ -34534,7 +34840,7 @@ index c3e8beb1a..d3da085ee 100644
  #include "models/SliceModel.h"
  
  using namespace NereusSDR;
-@@ -460,6 +485,19 @@ protected:
+@@ -460,6 +487,19 @@ protected:
      }
  };
  
@@ -34554,7 +34860,7 @@ index c3e8beb1a..d3da085ee 100644
  void settle()
  {
      for (int i = 0; i < 4; ++i) {
-@@ -570,6 +608,8 @@ private slots:
+@@ -570,6 +610,8 @@ private slots:
          AppSettings::instance().remove(QStringLiteral("Roundtable/EarlierTurnsShown"));
          AppSettings::instance().remove(QLatin1String(RoundtableWindow::kGeometryKey));
          AppSettings::instance().remove(QStringLiteral("AppletroundtableFloating"));
@@ -34563,7 +34869,7 @@ index c3e8beb1a..d3da085ee 100644
      }
  
      void exactContextFollowsTuningAndModeWithoutRoomDwell()
-@@ -585,6 +625,12 @@ private slots:
+@@ -585,6 +627,12 @@ private slots:
          auto* box = child<QPlainTextEdit>(&panel, QStringLiteral("roundtableBox"));
          QVERIFY(box);
          box->setPlainText(QStringLiteral("original context draft"));
@@ -34576,7 +34882,7 @@ index c3e8beb1a..d3da085ee 100644
          panel.setSliceContext(7185124, QStringLiteral("lsb"));
          QCOMPARE(box->toPlainText(), QString());
          panel.setSliceContext(7185123, QStringLiteral("lsb"));
-@@ -599,6 +645,27 @@ private slots:
+@@ -599,6 +647,27 @@ private slots:
          QCOMPARE(box->toPlainText(), QStringLiteral("original context draft"));
      }
  
@@ -34604,7 +34910,7 @@ index c3e8beb1a..d3da085ee 100644
      void refusedAutomaticFrequencyReadWaitsForExplicitRetry()
      {
          Posed p;
-@@ -620,6 +687,37 @@ private slots:
+@@ -620,6 +689,37 @@ private slots:
          QCOMPARE(p.link.calls.count(call), 2);
      }
  
@@ -34642,7 +34948,7 @@ index c3e8beb1a..d3da085ee 100644
      void retainedHistoryUpdatesAfterTuningAndRejectsLateRestoration()
      {
          Posed p;
-@@ -1011,6 +1109,229 @@ private slots:
+@@ -1011,6 +1111,229 @@ private slots:
          QCOMPARE(QApplication::focusWidget(), static_cast<QWidget*>(button));
      }
  
@@ -34872,7 +35178,7 @@ index c3e8beb1a..d3da085ee 100644
      void sectionsInOrder()
      {
          Posed p;
-@@ -1371,6 +1692,176 @@ private slots:
+@@ -1371,6 +1694,176 @@ private slots:
          QVERIFY(child<QLabel>(&panel, QStringLiteral("roundtableConnectionLine"))->isVisible());
      }
  
@@ -35049,7 +35355,7 @@ index c3e8beb1a..d3da085ee 100644
      void earlierTurnsAndName()
      {
          Posed p;
-@@ -1566,6 +2057,400 @@ private slots:
+@@ -1566,6 +2059,400 @@ private slots:
          settle();
      }
  
@@ -35450,6 +35756,41 @@ index c3e8beb1a..d3da085ee 100644
      void fitsTheRightColumnAndTheMessagesColumn()
      {
          // A muted fold, an AWAY tag and long text never widen the panel
+@@ -2477,6 +3364,34 @@ private slots:
+         QVERIFY(rooms->item(2)->text().startsWith(QStringLiteral("7.249.000  LSB")));
+     }
+ 
++    // A frequency from the directory names no band: it is listed under the band
++    // it lies in, and under Other only outside every band.
++    void windowListsAFrequencyUnderItsBand()
++    {
++        Posed p;
++        p.link.frequency = true;
++        QJsonArray rooms;
++        for (const qint64 hz : {7185000LL, 14225000LL, 14236000LL, 15000000LL}) {
++            const QString id = QStringLiteral("fdvu-%1").arg(hz);
++            const QJsonObject station{{"sourceRoom", id}, {"ref", "s"}, {"callsign", "W1TLK"}, {"hz", hz},
++                                      {"family", "fdvu"}, {"keyed", false}, {"voice", "NORAV2"}};
++            rooms.append(QJsonObject{{"id", id}, {"family", "fdvu"}, {"state", "quiet"},
++                                     {"stations", QJsonArray{station}}});
++        }
++        p.model.applyRooms(QJsonObject{{"frequencyVersion", 1}, {"rooms", rooms}});
++        RoundtableWindow window(&p.model);
++        window.resize(800, 600);
++        window.show();
++        settle();
++        const auto* list = child<QListWidget>(&window, QStringLiteral("roundtableRoomList"));
++        QStringList headings;
++        for (int i = 0; i < list->count(); ++i) {
++            if (list->item(i)->flags() == Qt::NoItemFlags) { headings.append(list->item(i)->text()); }
++        }
++        QCOMPARE(headings, QStringList({"40M", "20M", "Other"}));
++        QCOMPARE(list->count(), 7);
++    }
++
+     void windowWidePresetAndSavedGeometry()
+     {
+         Posed p;
 diff --git a/tests/tst_roundtable_panel_rebuild.cpp b/tests/tst_roundtable_panel_rebuild.cpp
 index 7626a97b4..42eaaebdf 100644
 --- a/tests/tst_roundtable_panel_rebuild.cpp
@@ -38536,6 +38877,264 @@ index b3947958b..43982cf3a 100644
          QTest::addRow("%s, -400", mode) << QString(mode) << -400.0f;
          QTest::addRow("%s, -1000", mode) << QString(mode) << -1000.0f;
          QTest::addRow("%s, NaN", mode) << QString(mode) << nan;
+diff --git a/tests/tst_spectrum_level_scale.cpp b/tests/tst_spectrum_level_scale.cpp
+new file mode 100644
+index 000000000..fdc2f5d97
+--- /dev/null
++++ b/tests/tst_spectrum_level_scale.cpp
+@@ -0,0 +1,252 @@
++// no-port-check: NereusSDR-original test. Nothing in this file is ported.
++//
++// The level scale and the grid stand still for a given range, and the receive
++// offset (attenuation, calibration, a transverter's gain) moves the trace
++// alone, as Thetis draws them (display.cs:9656 and 5255 [v2.10.3.15]).
++//
++// Modification history (NereusSDR):
++//   2026-12-22: Created. J.J. Boyd (KG4VCF), AI-assisted via Claude Code.
++
++#include <QtTest/QtTest>
++#include <QImage>
++#include <QPainter>
++
++#include <cmath>
++#include <optional>
++
++#include "core/AppSettings.h"
++#include "gui/SpectrumWidget.h"
++#include "support/ImdSpectrumTestAccess.h"
++
++using namespace NereusSDR;
++
++namespace {
++constexpr float kTop = -36.0f;      // the range the transverter captures show
++constexpr float kBottom = -104.0f;
++constexpr float kRawDbm = -75.0f;
++constexpr int kPixels = 64;
++
++template <typename Draw>
++QImage drawn(const QSize& size, Draw&& draw)
++{
++    QImage image(size, QImage::Format_ARGB32_Premultiplied);
++    image.fill(Qt::transparent);
++    QPainter p(&image);
++    draw(p);
++    return image;
++}
++
++// The rows holding a tick at the scale strip's left edge, below its arrows.
++QVector<int> tickRows(const QImage& image, int stripLeft)
++{
++    QVector<int> rows;
++    for (int y = 20; y < image.height(); ++y) {
++        if (image.pixelColor(stripLeft + 3, y) != image.pixelColor(stripLeft + 5, y)
++            && image.pixelColor(stripLeft + 2, y) == image.pixelColor(stripLeft + 3, y)) {
++            rows.append(y);
++        }
++    }
++    return rows;
++}
++} // namespace
++
++class TestSpectrumLevelScale : public QObject
++{
++    Q_OBJECT
++
++private slots:
++    void init()    { AppSettings::instance().clear(); }
++    void cleanup() { AppSettings::instance().clear(); }
++
++    void theScaleStandsStillAndTheTraceMovesByTheOffset_data()
++    {
++        QTest::addColumn<float>("offsetDb");
++        QTest::newRow("0 dB") << 0.0f;
++        QTest::newRow("+20 dB") << 20.0f;
++        QTest::newRow("-30 dB") << -30.0f;
++    }
++
++    void theScaleStandsStillAndTheTraceMovesByTheOffset()
++    {
++        QFETCH(float, offsetDb);
++        SpectrumWidget still;
++        SpectrumWidget moved;
++        for (SpectrumWidget* w : {&still, &moved}) {
++            w->resize(1000, 700);
++            w->setDbmRange(-140.0f, -20.0f);
++            w->setRenderedPixelsForTest(QVector<float>(kPixels, kRawDbm));
++        }
++        moved.setStationCalOffsetDb(offsetDb);
++
++        const QRect r = still.spectrumRectForTest();
++        const QRect strip(0, 0, 1000, r.height());
++        const auto scale = [&](SpectrumWidget& w) {
++            return drawn({1000, r.height()}, [&](QPainter& p) { w.drawDbmScaleForTest(p, strip); });
++        };
++        const auto grid = [&](SpectrumWidget& w) {
++            return drawn({1000, r.height()}, [&](QPainter& p) { w.drawGridForTest(p, r); });
++        };
++        QCOMPARE(scale(moved), scale(still));
++        QCOMPARE(grid(moved), grid(still));
++
++        // The top is the reference level, the bottom the reference level less
++        // the range, and the levels between are evenly spaced.
++        const float top = moved.gridYForTest(-20.0f);
++        const float bottom = moved.gridYForTest(-140.0f);
++        QVERIFY(std::abs(top - float(r.top())) <= 1.0f);
++        QVERIFY(std::abs(moved.gridYForTest(-80.0f) - (top + bottom) / 2.0f) < 0.01f);
++
++        // The CPU path's trace, drawn alone, by its brightest row.
++        const auto traceRow = [&](SpectrumWidget& w) {
++            w.setPanFillEnabled(false);
++            const QImage image = drawn({1000, r.height()}, [&](QPainter& p) {
++                w.drawSpectrumForTest(p, r);
++            });
++            int row = -1;
++            int best = 0;
++            for (int y = 0; y < image.height(); ++y) {
++                const int alpha = qAlpha(image.pixel(500, y));
++                if (alpha > best) { best = alpha; row = y; }
++            }
++            return row;
++        };
++        QVERIFY(std::abs(traceRow(moved) - moved.gridYForTest(kRawDbm + offsetDb)) <= 1.5f);
++#ifdef NEREUS_GPU_SPECTRUM
++        // What the GPU path uploads: moved by exactly the offset.
++        const auto traceY = [](SpectrumWidget& w) {
++            const auto v = w.fftTraceVerticesForTest();
++            return double(v.line.at(1)) * -0.5 * w.spectrumRectForTest().height();
++        };
++        const double perDb = (bottom - top) / 120.0;
++        QVERIFY(std::abs((traceY(still) - traceY(moved)) - offsetDb * perDb)
++                <= 0.01 * std::abs(offsetDb) + 0.05);
++#endif
++    }
++
++    // Every number the scale shows at a multiple of the grid's step has a grid
++    // line at its height, whatever the range's ends are.
++    void gridLinesStandAtTheScalesNumbers_data()
++    {
++        QTest::addColumn<float>("bottom");
++        QTest::addColumn<float>("top");
++        QTest::newRow("68 dB, uneven ends") << kBottom << kTop;
++        QTest::newRow("whole tens") << -140.0f << -40.0f;
++        QTest::newRow("fraction") << -133.7f << -51.2f;
++        QTest::newRow("across 0 dBm") << -97.0f << 13.0f;
++        QTest::newRow("narrow") << -103.0f << -71.0f;
++    }
++
++    void gridLinesStandAtTheScalesNumbers()
++    {
++        QFETCH(float, bottom);
++        QFETCH(float, top);
++        SpectrumWidget w;
++        w.resize(1000, 700);
++        w.setDbmRange(bottom, top);
++        const QVector<float> lines = w.dbGridLinesForTest();
++        QVERIFY(!lines.isEmpty());
++        QVERIFY(lines.first() > bottom && lines.first() <= bottom + 10.0f);
++        QVERIFY(lines.last() < top && lines.last() >= top - 10.0f);
++        for (const float line : lines) {
++            QCOMPARE(std::fmod(line, 10.0f), 0.0f);
++        }
++
++        const int h = w.spectrumRectForTest().height();
++        const QImage scale = drawn({1000, h}, [&](QPainter& p) {
++            w.drawDbmScaleForTest(p, QRect(0, 0, 1000, h));
++        });
++        const QVector<int> ticks = tickRows(scale, 1000 - 36);
++        QVERIFY2(ticks.size() >= 3, qPrintable(QString::number(ticks.size())));
++        // No tick on top of another: the numbers do not crowd.
++        for (int i = 1; i < ticks.size(); ++i) {
++            QVERIFY2(ticks.at(i) - ticks.at(i - 1) > 10,
++                     qPrintable(QStringLiteral("ticks at %1 and %2").arg(ticks.at(i - 1)).arg(ticks.at(i))));
++        }
++        int shared = 0;
++        for (const float line : lines) {
++            for (const int tick : ticks) {
++                shared += std::abs(tick - w.gridYForTest(line)) <= 1.0f ? 1 : 0;
++            }
++        }
++        QVERIFY2(shared >= 2, qPrintable(QStringLiteral("%1 lines at a number").arg(shared)));
++    }
++
++    // In 3D the bottom number is always drawn: no other runs into it.
++    void the3DScaleKeepsItsBottomNumberClear()
++    {
++        SpectrumWidget w;
++        const auto labels = [&w](float top) {
++            return drawn({200, 600}, [&](QPainter& p) {
++                w.drawDbmScaleLabelsForTest(p, QRect(0, 0, 200, 600), top, 68.0f);
++            });
++        };
++        // The range ends 1 dB under a number, 9 px away.
++        const QVector<int> ticks = tickRows(labels(-73.0f), 200 - 36);
++        QVERIFY(ticks.size() >= 3);
++        QVERIFY(ticks.last() - ticks.at(ticks.size() - 2) > 15);
++    }
++
++    // In 3D the grid lines stand on the 3D scale, not on the 2D range.
++    void theGridFollowsThe3DScale()
++    {
++        SpectrumWidget w;
++        w.resize(1000, 700);
++        w.setSpectrumRenderMode(static_cast<int>(SpectrumRenderMode::Mode3D));
++        w.setDbmRange(kBottom, kTop);
++        w.setMeasuredNoiseFloorForTest(-72.0f);
++        w.setStationCalOffsetDb(-40.0f);
++        const float floorDbm = w.dssFloorDbm();
++        const int h = w.spectrumRectForTest().height();
++        const QImage scale = drawn({1000, h}, [&](QPainter& p) {
++            w.drawDbmScale3DForTest(p, QRect(0, 0, 1000, h), floorDbm);
++        });
++        const QVector<int> ticks = tickRows(scale, 1000 - 36);
++        const QVector<float> lines = w.dbGridLinesForTest();
++        QVERIFY(lines.size() >= 6);
++        QVERIFY(lines.first() > floorDbm && lines.last() < floorDbm + 68.0f);
++        int shared = 0;
++        for (const float line : lines) {
++            for (const int tick : ticks) {
++                shared += std::abs(tick - w.gridYForTest(line)) <= 1.0f ? 1 : 0;
++            }
++        }
++        QVERIFY2(shared >= 5, qPrintable(QString::number(shared)));
++    }
++
++    // The 3D floor and the grid's noise floor follow are in dBm.
++    void theMeasuredFloorTakesTheOffset()
++    {
++        SpectrumWidget w;
++        w.setMeasuredNoiseFloorForTest(-80.0f);
++        const float before = w.dssFloorDbm();
++        w.setStationCalOffsetDb(-40.0f);
++        QCOMPARE(w.dssFloorDbm(), before - 40.0f);
++    }
++
++    void theImdReadingsAreInDbm()
++    {
++        SpectrumWidget w;
++        w.resize(800, 600);
++        w.setDbmScaleVisible(false);
++        w.setSampleRate(192000.0);
++        w.setDdcCenterFrequency(14200000.0);
++        w.setDisplayWindowPreservingHistory(14200000.0, 48000.0);
++        w.setDisplayDuplex(true);
++        w.setMoxOverlay(true);
++        w.setTestingIMD(true);
++        w.setShowIMDMeasurements(true);
++        QVector<float> pixels(800, -120.0f);
++        const QVector<int> at{100, 220, 340, 460, 580, 700};
++        const QVector<float> level{-88.0f, -65.0f, -22.0f, -22.0f, -65.0f, -88.0f};
++        for (int i = 0; i < at.size(); ++i) { pixels[at.at(i)] = level.at(i); }
++        w.setTxAttenuatorOffsetDb(31.0f);
++        ImdSpectrumTestAccess::seedVisiblePixels(w, pixels);
++        const ImdMeasurementFrame& frame = w.imdMeasurementFrame();
++        QCOMPARE(frame.status, ImdStatus::Valid);
++        QCOMPARE(frame.peaks[0]->absoluteDbm, 9.0f);
++        QCOMPARE(frame.peaks[0]->relativeDbc, std::optional<float>(0.0f));
++    }
++};
++
++QTEST_MAIN(TestSpectrumLevelScale)
++#include "tst_spectrum_level_scale.moc"
 diff --git a/tests/tst_spectrum_receiver_grab.cpp b/tests/tst_spectrum_receiver_grab.cpp
 index b8f73e6b7..c4eaadf3e 100644
 --- a/tests/tst_spectrum_receiver_grab.cpp
@@ -38655,6 +39254,94 @@ index 4b9f3e2b2..e347f8ebc 100644
      // A frame that arrived before a key edge and comes back from the thread
      // after it is from before the edge: the waterfall goes on holding, as
      // it did when that frame was drawn before the edge.
+diff --git a/tests/tst_spectrum_trace_on_grid.cpp b/tests/tst_spectrum_trace_on_grid.cpp
+index 9964a1175..d3fc0f956 100644
+--- a/tests/tst_spectrum_trace_on_grid.cpp
++++ b/tests/tst_spectrum_trace_on_grid.cpp
+@@ -14,6 +14,9 @@
+ // dBm scale and every overlay.
+ //
+ // Modification history (NereusSDR):
++//   2026-12-22: the grid stands still and the shift is on the trace alone, so
++//               a pixel sits on the line of its level with the shift added.
++//               J.J. Boyd (KG4VCF), AI-assisted via Claude Code.
+ //   2026-10-22: Ported from Longpath by J.J. Boyd (KG4VCF), with
+ //               AI-assisted transformation via Claude Code.
+ //
+@@ -85,6 +88,7 @@ private slots:
+         QTest::newRow("band plan") << true << false << 0.0f;
+         // GPU-Kurve und Gitter verschieben sich um dieselbe Normierung
+         // (wie im CPU-Pfad). Vorher bekam nur das Gitter sie.
++        // NereusSDR: only the trace takes it; the grid stands still.
+         // [original inline comment from Longpath tests/tst_spectrum_trace_on_grid.cpp:91-92]
+         QTest::newRow("1 Hz normalization") << false << true << 0.0f;
+         QTest::newRow("band plan and 1 Hz normalization") << true << true << 0.0f;
+@@ -134,7 +138,9 @@ private slots:
+         w.setRenderedPixelsForTest(QVector<float>(kPixels, kTraceDbm));
+         w.setPeakHoldPixelsForTest(QVector<float>(kPixels, kPeakDbm));
+ 
+-        const double gridTrace = w.gridYForTest(kTraceDbm) + kVertexBelowGridPx;
++        const float shiftDb = w.fftTraceShiftDbForTest();
++        QCOMPARE(shiftDb != 0.0f, normalize || calDb != 0.0f);
++        const double gridTrace = w.gridYForTest(kTraceDbm + shiftDb) + kVertexBelowGridPx;
+         const auto v = w.fftTraceVerticesForTest();
+         QCOMPARE(v.line.size(), kPixels * kStride);
+         for (int j = 0; j < kPixels; ++j) {
+@@ -147,7 +153,7 @@ private slots:
+             QCOMPARE(v.fill[(2 * j + 1) * kStride + 1], -1.0f);
+         }
+ 
+-        const double gridPeak = w.gridYForTest(kPeakDbm) + kVertexBelowGridPx;
++        const double gridPeak = w.gridYForTest(kPeakDbm + shiftDb) + kVertexBelowGridPx;
+         const QVector<float> peak = w.fftPeakVerticesForTest();
+         QCOMPARE(peak.size(), kPixels * kStride);
+         for (int j = 0; j < kPixels; ++j) {
+@@ -160,8 +166,8 @@ private slots:
+     }
+ 
+     // With the normalization on, a new bin count redraws the static overlay
+-    // (grid and dBm scale), or the grid stays on the old bin width's shift
+-    // while the trace takes the new one (Longpath commit c3ce95bf).
++    // (Longpath commit c3ce95bf). The grid no longer takes the shift; the
++    // redraw stays for what else the overlay shows.
+     // Since PR 619 the static overlay is rebuilt only when something marks
+     // it, so this row guards updateSpectrumLinear's check: a new bin count
+     // with the normalization on marks the overlay.
+@@ -186,7 +192,7 @@ private slots:
+         w.updateSpectrumLinear(0, QVector<float>(2048, level), 1.0, 0.0);
+         QVERIFY(w.binWidthHz() != before);
+         QVERIFY2(w.overlayStaticDirtyForTest(),
+-                 "the grid keeps the old bin width's normalization");
++                 "the overlay is not redrawn for the new bin width");
+ #endif
+     }
+ };
+diff --git a/tests/tst_spectrum_widget_cal_offset.cpp b/tests/tst_spectrum_widget_cal_offset.cpp
+index 25de69c2e..981480538 100644
+--- a/tests/tst_spectrum_widget_cal_offset.cpp
++++ b/tests/tst_spectrum_widget_cal_offset.cpp
+@@ -26,6 +26,10 @@
+ //   - keyed, DUP on and DUP off, the result is what it was with the user
+ //     term at 0, and the user term is added once.
+ //
++// Modification history (NereusSDR):
++//   2026-12-22: both terms move the trace and leave the scale. J.J. Boyd
++//               (KG4VCF), AI-assisted via Claude Code.
++//
+ // Isolation: TestSandboxInit redirects the settings path away from the
+ // operator's profile, and init()/cleanup() clear the in-process store
+ // around every slot. The reset cases use their own file in a temporary
+@@ -248,7 +252,9 @@ private slots:
+         SpectrumWidget w;
+         w.setStationCalOffsetDb(kStationDb);
+         w.setDbmCalOffset(kUserDb);
+-        QCOMPARE(w.dbmToYf(-60.0f, rect), plain.dbmToYf(-69.5f, rect));
++        QCOMPARE(w.rawToYf(-60.0f, rect), plain.rawToYf(-69.5f, rect));
++        // The scale beside it stands still.
++        QCOMPARE(w.dbmToYf(-60.0f, rect), plain.dbmToYf(-60.0f, rect));
+     }
+ 
+     void user_offset_keeps_its_range()
 diff --git a/tests/tst_spectrum_widget_display_signals.cpp b/tests/tst_spectrum_widget_display_signals.cpp
 index cc5ca4e27..e5ba140d3 100644
 --- a/tests/tst_spectrum_widget_display_signals.cpp
