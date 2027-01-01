@@ -2961,8 +2961,9 @@ int RestorePSCorrectionSnapshot (int channel)
 	cy = a->util.c_prev_y_snapshot;
 	sy = a->util.s_prev_y_snapshot;
 	was_running = _InterlockedAnd(&a->ctrl.running, 1) ? 1 : 0;
-	/* Retire any in-flight calculation result that predates this snapshot. */
-	InterlockedBitTestAndSet(&a->correction_suspended, 0);
+	/* Retire any in-flight calculation result that predates this snapshot.
+	   The epoch fence is enough; do not touch correction_suspended here or a
+	   concurrent Off/session stop that raised it could be cleared. */
 	++a->correction_epoch;
 	if (InterlockedBitTestAndReset(&a->ctrl.calcdone, 0))
 		a->ctrl.calcinprogress = 0;
@@ -2975,13 +2976,13 @@ int RestorePSCorrectionSnapshot (int channel)
 	if (!accepted)
 	{
 		ns_free(m); ns_free(c); ns_free(s);
-		InterlockedBitTestAndReset(&a->correction_suspended, 0);
 		LeaveCriticalSection(&txa[channel].calcc.cs_update);
 		return 0;
 	}
-	InterlockedBitTestAndReset(&a->correction_suspended, 0);
 	InterlockedBitTestAndSet(&a->ctrl.running, 0);
 	a->ctrl.reset = 0;
+	a->ctrl.mancal = 0;
+	a->ctrl.automode = 0;
 	a->ctrl.turnon = 0;
 	a->ctrl.state = LSTAYON;
 	InterlockedExchange(&a->ctrl.current_state, LSTAYON);
