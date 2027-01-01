@@ -369,12 +369,19 @@ Check-Contains "RELEASE-2027.01.01-wd5y-r4.md" "Auto-Attenuate" "2027.01.01-wd5y
 Check-Contains "RELEASE-2027.01.01-wd5y-r4.md" "LSTAYON" "2027.01.01-wd5y-r4 release note reset stall cause"
 Check-Contains "RELEASE-2027.01.01-wd5y-r4.md" "schema remains" "2027.01.01-wd5y-r4 release note schema"
 Check-Contains "RELEASE-2027.01.01-wd5y-r5.md" "2.1.1.5" "2027.01.01-wd5y-r5 release note MSI version"
-Check-Contains "RELEASE-2027.01.01-wd5y-r5.md" "low power" "2027.01.01-wd5y-r5 release note low-power note"
+Check-Contains "RELEASE-2027.01.01-wd5y-r5.md" "low-power refinement" "2027.01.01-wd5y-r5 release note low-power refinement"
 Check-Contains "RELEASE-2027.01.01-wd5y-r5.md" "5 W" "2027.01.01-wd5y-r5 release note 5 W example"
 Check-Contains "RELEASE-2027.01.01-wd5y-r5.md" "schema remains" "2027.01.01-wd5y-r5 release note schema"
 Check-Contains "src/gui/PsForm.cpp" "lblPSDemandModeNote" "Demand-mode low-power UI note"
 Check-Contains "src/gui/PsForm.cpp" "low power (for example 5 W)" "Demand-mode low-power note wording"
+Check-Contains "src/gui/PsForm.cpp" "minimum TX ATT" "Demand-mode note describes low-power refinement"
 Check-Contains "tests/tst_psform.cpp" "lblPSDemandModeNote" "Demand-mode note form test"
+Check-Contains "src/core/PureSignal.cpp" "shouldRefineDemandLowFeedback" "Demand-mode low-feedback refinement predicate"
+Check-Contains "src/core/PureSignal.cpp" "kDemandLowFeedbackRefineMaxPasses" "Demand-mode bounded refinement cap"
+Check-Contains "src/core/PureSignal.cpp" "external PA changed" "Demand-mode xPA trigger reason"
+Check-Contains "src/models/RadioModel.cpp" "noteDemandExternalPaChanged" "RadioModel wires xPA changes into PureSignal"
+Check-Contains "tests/tst_puresignal_coordinator.cpp" "demandMode_lowFeedbackAtMinimumAttRefinesButStaysBounded" "Low-feedback refinement test"
+Check-Contains "tests/tst_puresignal_coordinator.cpp" "demandMode_externalPaChangeTriggersCalibration" "xPA demand trigger test"
 Check-Contains "src/core/PureSignal.cpp" "autoAttFreshAttempt" "StayOn keeps PS pipeline for fresh AutoAtt attempt"
 Check-Contains "src/core/PureSignal.cpp" "m_aaState != AutoAttenuateState::Monitor || m_aaCancelPending" "StayOn holds pipeline while AutoAtt transaction active"
 Check-Contains "src/models/RadioModel.cpp" "rxStepAttOffsetDbForSlice" "Step-ATT offset per slice"
@@ -592,6 +599,12 @@ if (-not $patches) {
                           "RELEASE-2027.01.01-wd5y-r5.md",
                           "lblPSDemandModeNote",
                           "low power (for example 5 W)",
+                          "shouldRefineDemandLowFeedback",
+                          "kDemandLowFeedbackRefineMaxPasses",
+                          "noteDemandExternalPaChanged",
+                          "external PA changed",
+                          "demandMode_lowFeedbackAtMinimumAttRefinesButStaysBounded",
+                          "demandMode_externalPaChangeTriggersCalibration",
                           "autoAttentionTick_stayOnKeepsPipelineUntilResetAcknowledged",
                           "autoAttFreshAttempt",
                           "floorAlignmentShaping",
@@ -845,8 +858,12 @@ if (-not $patches) {
     Check-Contains "overlay\patches\0001-version-and-packaging.patch" "RELEASE-2027.01.01-wd5y-r5.md" "2027.01.01-wd5y-r5 release note in group 0001"
     Check-Contains "overlay\patches\0001-version-and-packaging.patch" "2.1.1.5" "2027.01.01-wd5y-r5 MSI version in group 0001"
     Check-Contains "overlay\patches\0012-tests.patch" "lblPSDemandModeNote" "Demand-mode note test in group 0012"
+    Check-Contains "overlay\patches\0012-tests.patch" "demandMode_lowFeedbackAtMinimumAttRefinesButStaysBounded" "Demand-mode low-feedback refinement test in group 0012"
+    Check-Contains "overlay\patches\0012-tests.patch" "demandMode_externalPaChangeTriggersCalibration" "Demand-mode xPA trigger test in group 0012"
     Check-Contains "overlay\patches\0014-docs.patch" "At low power (for example 5 W)" "Demand-mode low-power manual note in group 0014"
     Check-Contains "overlay\patches\0015-misc-gui-and-root.patch" "lblPSDemandModeNote" "Demand-mode low-power UI note in group 0015"
+    Check-Contains "overlay\patches\0009-models-and-core.patch" "shouldRefineDemandLowFeedback" "Demand-mode low-feedback refinement in group 0009"
+    Check-Contains "overlay\patches\0009-models-and-core.patch" "noteDemandExternalPaChanged" "Demand-mode xPA trigger wiring in group 0009"
     Check-Contains "overlay\patches\0009-models-and-core.patch" "autoAttFreshAttempt" "StayOn AutoAtt pipeline hold in group 0009"
     Check-Contains "overlay\patches\0012-tests.patch" "autoAttentionTick_stayOnKeepsPipelineUntilResetAcknowledged" "AutoAtt StayOn reset handshake regression in group 0012"
     Check-Contains "overlay\patches\0009-models-and-core.patch" "rxStepAttOffsetDbForSlice" "Step-ATT offset per slice in group 0009"

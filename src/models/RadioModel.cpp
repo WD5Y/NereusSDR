@@ -24256,6 +24256,14 @@ void RadioModel::connectToRadioImpl(const RadioInfo& info, bool preserveSlices)
                     m_connection, &RadioConnection::setPuresignalRun,
                     Qt::UniqueConnection);
 
+            // WD5Y overlay: external-PA (xPA) engagement/bypass changes the
+            // RF path.  Notify the coordinator so PS-A demand mode re-arms a
+            // fresh calibration snapshot instead of holding a barefoot fit.
+            connect(&m_ocMatrix, &OcMatrix::extPaEnabledChanged,
+                    m_pureSignal.get(),
+                    &PureSignal::noteDemandExternalPaChanged,
+                    Qt::UniqueConnection);
+
             // Tell StepAttenuatorController whether the PS-A button is on.
             // The key-down "force 31 dB when PS is off" rule asks about PS-A,
             // not about PSEnabled.

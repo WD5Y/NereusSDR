@@ -118,6 +118,10 @@ PureSignalSettingsValues imd3AutoTuneCandidateValues(
 }
 
 constexpr double kImd3AutoTuneImprovementMarginDb = 0.10;
+// Demand mode normally holds one calibration per trigger.  When feedback is
+// still low with TX ATT already at its floor (for example 5 W), allow a few
+// additional refinement passes instead of parking on the first fit.
+constexpr int kDemandLowFeedbackRefineMaxPasses = 8;
 } // namespace
 
 PureSignal::PureSignal(WdspEngine* engine,
@@ -287,6 +291,9 @@ void PureSignal::setSettings(PureSignalSettings* settings)
     m_settings = replacement;
     m_demandAutoOn = false;
     m_demandCalibrationFailed = false;
+    m_demandRefining = false;
+    m_demandExternalPaChanged = false;
+    m_demandRefinePasses = 0;
     m_operationalSettingsApplied = false;
     bindSettingsSignals();
 }
@@ -493,6 +500,9 @@ void PureSignal::bindSettingsSignals()
         } else if (!on) {
             m_demandAutoOn = false;
             m_demandCalibrationFailed = false;
+            m_demandRefining = false;
+            m_demandExternalPaChanged = false;
+            m_demandRefinePasses = 0;
         }
     });
     if (m_autoTunePhase == AutoTunePhase::Idle) {
@@ -561,6 +571,29 @@ void PureSignal::noteDemandSettingsChanged()
     ++m_demandSettingsRevision;
 }
 
+void PureSignal::noteDemandExternalPaChanged(bool on)
+{
+    Q_UNUSED(on); // both engaging and bypassing the external PA change the path
+    if (!m_demandAutoOn) return;
+    m_demandExternalPaChanged = true;
+}
+
+bool PureSignal::shouldRefineDemandLowFeedback() const noexcept
+{
+    if (!m_demandAutoOn || !m_settings
+        || !m_settings->recalibrateOnlyWhenNeeded()
+        || !isAutoCalEnabled() || !runCalibrationProcessing()
+        || !canActuate() || !m_mox || !m_mox->isMox() || !m_stepAtt) {
+        return false;
+    }
+    const int fb = m_feedbackLevel.load();
+    if (fb <= 0 || fb > 128.0 * feedbackThresholdScale()) {
+        return false;
+    }
+    // Auto-Attenuate still has somewhere to go above the board floor.
+    return m_stepAtt->attOnTxValue() <= m_stepAtt->minAttenuation();
+}
+
 void PureSignal::captureDemandTriggerSnapshot()
 {
     m_demandLastAttOnTx = m_stepAtt ? m_stepAtt->attOnTxValue() : 0;
@@ -580,6 +613,8 @@ void PureSignal::requestDemandCalibration(const QString& reason)
     m_performingSingleCal = true;
     m_performingSingleCalRetries = 0;
     m_singleAttempted = false;
+    m_demandRefining = false;
+    m_demandRefinePasses = 0;
     m_OFF = false;
     m_autoON = false;
     m_demandCalibrationFailed = false;
@@ -600,6 +635,9 @@ void PureSignal::pollDemandCalibrationTriggers()
         || !isAutoCalEnabled() || !runCalibrationProcessing()) {
         m_demandAutoOn = false;
         m_demandCalibrationFailed = false;
+        m_demandRefining = false;
+        m_demandExternalPaChanged = false;
+        m_demandRefinePasses = 0;
         return;
     }
     if (!canActuate()) return;
@@ -620,12 +658,15 @@ void PureSignal::pollDemandCalibrationTriggers()
         reason = QStringLiteral("TX band changed");
     } else if (m_demandSettingsRevision != m_demandAppliedSettingsRevision) {
         reason = QStringLiteral("calibration settings changed");
+    } else if (m_demandExternalPaChanged) {
+        reason = QStringLiteral("external PA changed");
     } else if (!m_correctionsApplied.load() && !hasAppliedCorrection()
                && !m_demandCalibrationFailed) {
         reason = QStringLiteral("no applied correction");
     }
     if (reason.isEmpty()) return;
     captureDemandTriggerSnapshot();
+    m_demandExternalPaChanged = false;
     requestDemandCalibration(reason);
 }
 
@@ -642,6 +683,9 @@ void PureSignal::startAutomaticCalibration()
     m_singleCalON = false;
     m_performingSingleCal = false;
     m_performingSingleCalRetries = 0;
+    m_demandRefining = false;
+    m_demandExternalPaChanged = false;
+    m_demandRefinePasses = 0;
     if (demandModeRequested()) {
         m_autoON = false;
         m_OFF = false;
@@ -679,6 +723,9 @@ void PureSignal::requestOperationalStop()
     m_autoON = false;
     m_demandAutoOn = false;
     m_demandCalibrationFailed = false;
+    m_demandRefining = false;
+    m_demandExternalPaChanged = false;
+    m_demandRefinePasses = 0;
     m_OFF = true;
     m_aaCancelPending = false;
     if (m_tx) {
@@ -740,6 +787,9 @@ void PureSignal::clearTransientOperationsForOff()
     m_autoON = false;
     m_demandAutoOn = false;
     m_demandCalibrationFailed = false;
+    m_demandRefining = false;
+    m_demandExternalPaChanged = false;
+    m_demandRefinePasses = 0;
     m_singleCalON = false;
     m_restoreON = false;
     m_performingSingleCal = false;
@@ -1595,6 +1645,10 @@ void PureSignal::onMoxChanged(bool mox)
     // one Single-Cal measurement on each key-down so the engine is enabled
     // and a correction is applied again; while keyed, the deterministic
     // demand triggers continue to govern any further recalibration.
+    if (mox && m_demandAutoOn) {
+        m_demandRefining = false;
+        m_demandRefinePasses = 0;
+    }
     if (mox && m_demandAutoOn && demandModeRequested()
         && m_cmdState != CommandState::TurnOnSingleCalibrate
         && m_cmdState != CommandState::SingleCalibrate
@@ -1603,10 +1657,22 @@ void PureSignal::onMoxChanged(bool mox)
         && m_cmdState != CommandState::InitiateRestoredCorrection
         && m_cmdState != CommandState::TurnOff) {
         captureDemandTriggerSnapshot();
+        m_demandExternalPaChanged = false;
         requestDemandCalibration(QStringLiteral("MOX keyed"));
     }
     if (!mox) {
         cancelAutoAttenuation();
+        const bool wasRefining = m_demandRefining;
+        m_demandRefining = false;
+        m_demandRefinePasses = 0;
+        if (wasRefining
+            && (m_cmdState == CommandState::StayOn
+                || m_cmdState == CommandState::TurnOnSingleCalibrate)) {
+            // Drop a queued low-feedback refinement pass on key-up; the next
+            // key-down re-arms demand calibration from a fresh snapshot.
+            m_singleCalON = false;
+            m_performingSingleCal = false;
+        }
     }
 
     // ANAN-G2E bench-fix 2026-05-23 (JJ Boyd): on each MOX-on transition
@@ -2244,6 +2310,23 @@ void PureSignal::processNewInfo(const int newInfo[16], std::uint64_t controlSeri
                         m_singleCalON = false;
                         m_performingSingleCalRetries = 0;
                         captureDemandTriggerSnapshot();
+                        m_demandRefining = false;
+                        if (shouldRefineDemandLowFeedback()
+                            && m_demandRefinePasses
+                                   < kDemandLowFeedbackRefineMaxPasses) {
+                            ++m_demandRefinePasses;
+                            m_demandRefining = true;
+                            m_singleCalON = true;
+                            m_performingSingleCal = true;
+                            qCInfo(lcDsp).nospace()
+                                << "PureSignal demand: refining low feedback "
+                                << m_feedbackLevel.load() << " (pass "
+                                << m_demandRefinePasses << "/"
+                                << kDemandLowFeedbackRefineMaxPasses
+                                << ", TX ATT "
+                                << (m_stepAtt ? m_stepAtt->attOnTxValue() : 0)
+                                << " dB)";
+                        }
                     }
                     emit calibrationComplete(true);
                 } else if (engineStateRaw == static_cast<int>(EngineState::LRESET)) {
@@ -2252,6 +2335,8 @@ void PureSignal::processNewInfo(const int newInfo[16], std::uint64_t controlSeri
                     emit calibrationComplete(false);
                     if (m_demandAutoOn) {
                         m_demandCalibrationFailed = true;
+                        m_demandRefining = false;
+                        m_demandRefinePasses = 0;
                         m_performingSingleCal = false;
                         m_singleCalON = false;
                         m_performingSingleCalRetries = 0;

@@ -2873,6 +2873,149 @@ private slots:
         QCOMPARE(complete.takeFirst().at(0).toBool(), true);
     }
 
+    void demandMode_lowFeedbackAtMinimumAttRefinesButStaysBounded()
+    {
+        TxChannel tx(kTxChannelId);
+        StepAttenuatorController stepAtt;
+        MoxController mox;
+        PureSignal ps(nullptr, &tx, nullptr, &mox, &stepAtt, nullptr);
+        ps.setTimersEnabled(false);
+        ps.setEnabled(true);
+        ps.setAutoAttenuate(true);
+        mox.setMox(true);
+        stepAtt.setAttOnTxValue(0); // already at the attenuator floor
+        PureSignalSettings* settings = ps.settings();
+        QVERIFY(settings);
+
+        QSignalSpy started(&ps, &PureSignal::calibrationStarted);
+        QSignalSpy complete(&ps, &PureSignal::calibrationComplete);
+        settings->setRecalibrateOnlyWhenNeeded(true);
+        settings->setAutoCalEnabled(true);
+        QCOMPARE(started.count(), 1);
+
+        int info[16] = {};
+        ps.processNewInfo(info); // Off -> TurnOnSingleCalibrate
+        ps.processNewInfo(info); // TurnOnSingleCalibrate -> SingleCalibrate
+
+        int calCount = 0;
+        const auto finishSuccess = [&] {
+            ++calCount;
+            info[4] = 44; // low feedback at 0 dB TX ATT (5 W case)
+            info[5] = calCount;
+            info[7] = calCount;
+            info[14] = 1;
+            info[15] = 8;
+            ps.processNewInfo(info);
+        };
+
+        finishSuccess();
+        QCOMPARE(complete.count(), 1);
+
+        // Demand mode normally holds one correction.  At low feedback with TX
+        // ATT already at its floor it queues bounded extra Single-Cal passes.
+        for (int pass = 0; pass < 8; ++pass) {
+            ps.processNewInfo(info); // StayOn -> TurnOnSingleCalibrate
+            ps.processNewInfo(info); // TurnOnSingleCalibrate -> SingleCalibrate
+            finishSuccess();
+            QCOMPARE(complete.count(), pass + 2);
+        }
+        // The cap stops refinement even if feedback stays low.
+        ps.processNewInfo(info);
+        ps.processNewInfo(info);
+        QCOMPARE(complete.count(), 9);
+        QCOMPARE(started.count(), 1); // refinement does not re-emit demand start
+    }
+
+    void demandMode_inRangeOrMovableAttHoldsSingleCalibration()
+    {
+        const auto runCase = [](int fb, int att) {
+            TxChannel tx(kTxChannelId);
+            StepAttenuatorController stepAtt;
+            MoxController mox;
+            PureSignal ps(nullptr, &tx, nullptr, &mox, &stepAtt, nullptr);
+            ps.setTimersEnabled(false);
+            ps.setEnabled(true);
+            ps.setAutoAttenuate(true);
+            mox.setMox(true);
+            stepAtt.setAttOnTxValue(att);
+            PureSignalSettings* settings = ps.settings();
+            if (!settings) return 0;
+            QSignalSpy complete(&ps, &PureSignal::calibrationComplete);
+            settings->setRecalibrateOnlyWhenNeeded(true);
+            settings->setAutoCalEnabled(true);
+
+            int info[16] = {};
+            ps.processNewInfo(info);
+            ps.processNewInfo(info);
+            info[4] = fb;
+            info[5] = 1;
+            info[7] = 1;
+            info[14] = 1;
+            info[15] = 8;
+            ps.processNewInfo(info); // -> StayOn
+            ps.processNewInfo(info); // StayOn -> TurnOnSingle only if refining
+            ps.processNewInfo(info); // TurnOnSingle -> Single
+            info[5] = 2;
+            info[7] = 2;
+            info[14] = 1;
+            info[15] = 8;
+            ps.processNewInfo(info);
+            return complete.count();
+        };
+
+        // In-range feedback holds: one completion only.
+        QCOMPARE(runCase(152, 0), 1);
+        // Low feedback but TX ATT can still move: Auto-Attenuate owns it.
+        QCOMPARE(runCase(44, 10), 1);
+    }
+
+    void demandMode_externalPaChangeTriggersCalibration()
+    {
+        TxChannel tx(kTxChannelId);
+        StepAttenuatorController stepAtt;
+        MoxController mox;
+        PureSignal ps(nullptr, &tx, nullptr, &mox, &stepAtt, nullptr);
+        ps.setTimersEnabled(false);
+        ps.setEnabled(true);
+        ps.setAutoAttenuate(false);
+        mox.setMox(true);
+        stepAtt.setAttOnTxValue(0);
+        PureSignalSettings* settings = ps.settings();
+        QVERIFY(settings);
+
+        QSignalSpy started(&ps, &PureSignal::calibrationStarted);
+        QSignalSpy complete(&ps, &PureSignal::calibrationComplete);
+        settings->setRecalibrateOnlyWhenNeeded(true);
+        settings->setAutoCalEnabled(true);
+        QCOMPARE(started.count(), 1);
+
+        int info[16] = {};
+        ps.processNewInfo(info);
+        ps.processNewInfo(info);
+        info[4] = 152;
+        info[5] = 1;
+        info[7] = 1;
+        info[14] = 1;
+        info[15] = 8;
+        ps.processNewInfo(info); // success -> StayOn
+        QCOMPARE(complete.count(), 1);
+
+        ps.noteDemandExternalPaChanged(true);
+        ps.processNewInfo(info); // poll sees xPA change -> request
+        QCOMPARE(started.count(), 2);
+        ps.processNewInfo(info); // StayOn -> TurnOnSingleCalibrate
+        ps.processNewInfo(info); // TurnOnSingleCalibrate -> SingleCalibrate
+        info[4] = 152;
+        info[5] = 2;
+        info[7] = 2;
+        info[14] = 1;
+        info[15] = 8;
+        ps.processNewInfo(info);
+        QCOMPARE(complete.count(), 2);
+        ps.processNewInfo(info);
+        QCOMPARE(started.count(), 2); // one-shot trigger, no repeat loop
+    }
+
 };
 
 // QTEST_GUILESS_MAIN constructs a QCoreApplication so the internal QTimers

@@ -20,13 +20,17 @@ The Thetis work is older still, starting 2023-01-14.
 
 ---
 
-## 2027.01.01-wd5y-r5 (low-power note for PS-A demand mode)
+## 2027.01.01-wd5y-r5 (demand-mode low-power refinement and xPA trigger)
 
-- Added a visible note under **Recalibrate only when needed (PS-A demand)**
-  (plus tooltip and manual guidance): at low power such as 5 W, feedback can
-  remain below the 129–181 target even with TX ATT at 0 dB, and demand mode's
-  held single calibration can give lower IMD3 than continuous PS-A
-  refinement. Leave demand mode off for continuous refinement at low power.
+- **Recalibrate only when needed (PS-A demand)** now adds bounded extra
+  refinement passes when feedback remains at or below 128 with TX ATT already
+  at the board minimum, instead of holding one fit (fixes the 5 W / feedback
+  44 IMD3 degradation).
+- Switching external PA (**xPA**) now arms a fresh demand-mode calibration
+  snapshot. xPA remains the amplifier-enable gate, not the amp PTT edge;
+  MOX/two-tone already re-arms demand calibration on each key.
+- Added a visible note under the demand-mode checkbox plus matching tooltip
+  and manual guidance for the low-power behavior.
 - Display `2027.01.01-wd5y-r5`, MSI `2.1.1.5`; see
   `RELEASE-2027.01.01-wd5y-r5.md`. Schema remains v11; all settings, earlier
   tags and artifacts preserved.

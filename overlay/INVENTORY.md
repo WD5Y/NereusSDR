@@ -33,14 +33,14 @@ history. This inventory is the feature map used by the overlay.
 
 ## Release timeline
 
-- **2027.01.01-wd5y-r5 - low-power note for PS-A demand mode.** Added a
-  visible PureSignal note plus tooltip/manual guidance: at low power such as
-  5 W feedback can remain below the 129–181 target even with TX ATT at 0 dB,
-  and demand mode's held single calibration can give lower IMD3 than
-  continuous PS-A refinement. No calibration logic changes. Display
-  `2027.01.01-wd5y-r5`, MSI `2.1.1.5`; release note
-  `RELEASE-2027.01.01-wd5y-r5.md`; earlier notes/tags preserved. Overlay
-  groups `0001`-`0015`.
+- **2027.01.01-wd5y-r5 - demand-mode low-power refinement and xPA trigger.**
+  When feedback remains at or below 128 with TX ATT already at the board
+  minimum, PS-A demand mode queues bounded extra Single-Cal refinement passes
+  instead of holding the first fit; external PA (xPA) changes also arm a
+  fresh demand snapshot. Added a visible PureSignal note plus tooltip/manual
+  guidance for the 5 W / 0 dB TX ATT case. Display `2027.01.01-wd5y-r5`, MSI
+  `2.1.1.5`; release note `RELEASE-2027.01.01-wd5y-r5.md`; earlier
+  notes/tags preserved. Overlay groups `0001`-`0015`.
 - **2027.01.01-wd5y-r4 - PureSignal Auto-Attenuate TX ATT reset handshake.**
   `StayOn` keeps the PureSignal feedback pipeline alive while Auto-Attenuate
   owns a reset/ATT transaction or a fresh calibration attempt awaits timer2,

@@ -197,6 +197,11 @@ public:
     void setAutoCalEnabled(bool on);
     bool isAutoCalEnabled() const noexcept;
 
+    // WD5Y overlay: xPA/external-PA transitions change the RF path.  Arm a
+    // demand-mode recalibration snapshot so the next poll requests a fresh
+    // Single-Cal; no-op when PS-A demand mode is not active.
+    void noteDemandExternalPaChanged(bool on = true);
+
     // Effective radio/DDC run state. This follows the cmd-state machine's
     // PSEnabled transitions (Auto Cal, Single Cal, restore, and teardown),
     // unlike isAutoCalEnabled(), which is only the user's auto-cal preference.
@@ -691,6 +696,7 @@ private:
     void captureDemandTriggerSnapshot();
     void pollDemandCalibrationTriggers();
     void noteDemandSettingsChanged();
+    bool shouldRefineDemandLowFeedback() const noexcept;
     void requestOperationalStop();
     void requestNativeCorrectionStop();
     void cancelAutoAttenuation();
@@ -737,6 +743,9 @@ private:
     // WD5Y overlay: PS-A demand-mode state and deterministic trigger snapshot.
     bool m_demandAutoOn{false};
     bool m_demandCalibrationFailed{false};
+    bool m_demandRefining{false};
+    bool m_demandExternalPaChanged{false};
+    int m_demandRefinePasses{0};
     int m_demandLastAttOnTx{0};
     int m_demandLastTxBand{0};
     quint64 m_demandSettingsRevision{0};

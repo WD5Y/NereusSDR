@@ -591,16 +591,16 @@ void PsForm::buildUi()
         "Single-Cal measurement when correction is missing, TX step attenuation "
         "or TX band changes, or calibration settings change. Off = stock "
         "continuous PS-A. At low power (for example 5 W), feedback can remain "
-        "below the 129-181 target even with TX ATT at 0 dB; demand mode holds a "
-        "single calibration and can give lower IMD3, so leave this off for "
-        "continuous refinement at low power."));
+        "below the 129-181 target even with TX ATT at 0 dB; demand mode adds "
+        "bounded refinement passes while feedback stays low at minimum TX ATT, "
+        "and re-arms when external PA (xPA) changes."));
     processing->addWidget(m_chkRecalOnlyWhenNeeded);
 
     m_lblDemandModeNote = new QLabel(tr(
         "Note: at low power (for example 5 W), feedback can remain below the "
-        "129-181 target even with TX ATT at 0 dB. Demand mode holds a single "
-        "calibration per key/trigger and can give lower IMD3; leave this off "
-        "for continuous refinement at low power."), this);
+        "129-181 target even with TX ATT at 0 dB. Demand mode automatically "
+        "adds refinement passes while feedback stays low at minimum TX ATT, "
+        "and re-arms when external PA (xPA) changes."), this);
     m_lblDemandModeNote->setObjectName(QStringLiteral("lblPSDemandModeNote"));
     m_lblDemandModeNote->setWordWrap(true);
     m_lblDemandModeNote->setContentsMargins(20, 0, 0, 4);

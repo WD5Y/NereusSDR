@@ -130,7 +130,8 @@ private slots:
         QVERIFY(demandNote->text().contains(QStringLiteral("5 W")));
         QVERIFY(demandNote->text().contains(QStringLiteral("129-181")));
         QVERIFY(demandNote->text().contains(QStringLiteral("0 dB")));
-        QVERIFY(demandNote->text().contains(QStringLiteral("continuous refinement")));
+        QVERIFY(demandNote->text().contains(QStringLiteral("minimum TX ATT")));
+        QVERIFY(demandNote->text().contains(QStringLiteral("xPA")));
 
         // Timing controls
         QVERIFY(form.findChild<QDoubleSpinBox*>(QStringLiteral("udPSMoxDelay")));

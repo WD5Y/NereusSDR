@@ -4,12 +4,14 @@
 
 ### WD5Y overlay
 
-- **Low-power note for PureSignal demand mode.** Added a visible note in the
-  PureSignal window (and matching tooltip/manual guidance): at low power such
-  as 5 W, feedback can stay below the 129–181 target even with TX ATT at
-  0 dB, and demand mode's held single calibration can give lower IMD3 than
-  continuous PS-A refinement. Display `2027.01.01-wd5y-r5`, MSI `2.1.1.5`;
-  schema remains v11. See `RELEASE-2027.01.01-wd5y-r5.md`.
+- **Demand-mode low-power refinement and xPA trigger.** When feedback stays
+  at or below 128 with TX ATT already at the board minimum, PS-A demand mode
+  queues bounded extra Single-Cal refinement passes instead of holding the
+  first fit (fixing the 5 W / feedback 44 IMD3 drop). External PA (xPA)
+  changes also arm a fresh demand calibration snapshot. The PureSignal
+  window, tooltip and manual document the low-power behavior. Display
+  `2027.01.01-wd5y-r5`, MSI `2.1.1.5`; schema remains v11. See
+  `RELEASE-2027.01.01-wd5y-r5.md`.
 
 ## [2027.01.01-wd5y-r4] - 2027-01-01
 
