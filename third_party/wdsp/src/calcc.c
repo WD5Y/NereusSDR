@@ -2863,17 +2863,19 @@ int CapturePSCorrectionSnapshot (int channel)
 	if (channel < 0 || channel >= MAX_CHANNELS) return 0;
 	a = txa[channel].calcc.p;
 	if (a == 0 || txa[channel].iqc.p == 0) return 0;
-	GetTXAiqcValues(channel, &m, &mc, &my, &c, &cc, &cy, &s, &sc, &sy);
-	if (!m || !c || !s)
-	{
-		ns_free(m); ns_free(c); ns_free(s);
-		return 0;
-	}
+	/* Hold the CALCC update lock across the IQC read so the captured curves
+	   cannot change between GetTXAiqcValues and storing the snapshot. */
 	EnterCriticalSection(&txa[channel].calcc.cs_update);
 	if (_InterlockedAnd(&a->stopping, 1))
 	{
 		LeaveCriticalSection(&txa[channel].calcc.cs_update);
+		return 0;
+	}
+	GetTXAiqcValues(channel, &m, &mc, &my, &c, &cc, &cy, &s, &sc, &sy);
+	if (!m || !c || !s)
+	{
 		ns_free(m); ns_free(c); ns_free(s);
+		LeaveCriticalSection(&txa[channel].calcc.cs_update);
 		return 0;
 	}
 	ns_free(a->util.m_spline_snapshot); a->util.m_spline_snapshot = m;
@@ -2936,7 +2938,9 @@ int RestorePSCorrectionSnapshot (int channel)
 	a = txa[channel].calcc.p;
 	if (a == 0 || txa[channel].iqc.p == 0) return 0;
 	EnterCriticalSection(&txa[channel].calcc.cs_update);
-	if (_InterlockedAnd(&a->stopping, 1) || !a->util.snapshot_valid)
+	if (_InterlockedAnd(&a->stopping, 1)
+		|| _InterlockedAnd(&a->correction_suspended, 1)
+		|| !a->util.snapshot_valid)
 	{
 		LeaveCriticalSection(&txa[channel].calcc.cs_update);
 		return 0;
