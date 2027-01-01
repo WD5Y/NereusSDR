@@ -1,4 +1,4 @@
-# WD5Y Nereus overlay - day one to 2026.12.29-wd5y-r11
+# WD5Y Nereus overlay - day one to 2027.01.01-wd5y
 
 This is the human-readable inventory of every WD5Y addition carried by the
 2026.12.29-wd5y-r10 WD5Y Nereus overlay (stock-Thetis PureSignal
@@ -33,6 +33,15 @@ history. This inventory is the feature map used by the overlay.
 
 ## Release timeline
 
+- **2027.01.01-wd5y - 2027-01-01 upstream hybrid sync.** Thetis `dev`
+  unchanged at dev22. Ported standalone Nereus upstream fixes: remote pan
+  redraw after receiver move (`a1437ef15`), still spectrum level scale with
+  moving trace (`5b261f72f`), Roundtable frequency band grouping
+  (`bae29519e`). Deferred transverter-support and digital-voice-modes feature
+  programs, iOS, logbook, VST3 and dependent follow-ups. Display
+  `2027.01.01-wd5y`, MSI `2.1.1.0`; release note
+  `RELEASE-2027.01.01-wd5y.md`; earlier notes/tags preserved. Overlay groups
+  `0001`-`0015`.
 - **2026.12.29-wd5y-r11 - PS-A demand mode key-down re-arm fix.** Demand mode
   re-arms one Single-Cal on each MOX key-down and uses `info[14]` for the
   applied-correction check, fixing the post-unkey stuck-off state (Correction

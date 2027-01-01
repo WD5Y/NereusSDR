@@ -1,5 +1,19 @@
 # Changelog
 
+## [2027.01.01-wd5y] - 2027-01-01
+
+### WD5Y overlay
+
+- **2027-01-01 hybrid sync.** Thetis `dev` remains at `ece3269` (2.10.4
+  dev22, no new commits). Upstream Nereus `main` added only docs/iOS; active
+  transverter-support and digital-voice-modes branches were reviewed and
+  deferred as large feature programs. Ported standalone upstream fixes with
+  J.J. Boyd (KG4VCF) attribution: remote pan redraw after receiver move
+  (`a1437ef15`), still spectrum level scale with moving trace (`5b261f72f`),
+  and Roundtable frequency band grouping (`bae29519e`). Display
+  `2027.01.01-wd5y`, MSI `2.1.1.0`; schema remains v11. See
+  `RELEASE-2027.01.01-wd5y.md`.
+
 ## [2026.12.29-wd5y-r11] - 2026-12-31
 
 ### WD5Y overlay

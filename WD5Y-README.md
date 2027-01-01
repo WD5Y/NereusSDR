@@ -20,6 +20,18 @@ The Thetis work is older still, starting 2023-01-14.
 
 ---
 
+## 2027.01.01-wd5y (2027-01-01 upstream hybrid sync)
+
+- Thetis `dev` unchanged at `ece3269` (2.10.4 dev22): no new Thetis ports.
+- Reviewed Nereus `main` and active branches. Ported standalone fixes with
+  J.J. Boyd (KG4VCF) attribution: remote pan redraw after receiver move
+  (`a1437ef15`), still spectrum level scale with moving trace (`5b261f72f`),
+  and Roundtable frequency band grouping (`bae29519e`). Deferred the large
+  transverter-support and digital-voice-modes programs, iOS, logbook, VST3
+  plugins and follow-ups dependent on newer architecture.
+- Display `2027.01.01-wd5y`, MSI `2.1.1.0`; see `RELEASE-2027.01.01-wd5y.md`.
+  Schema remains v11; all settings, earlier tags and artifacts preserved.
+
 ## 2026.12.29-wd5y-r11 (PS-A demand mode re-arm fix)
 
 - With **Recalibrate only when needed (PS-A demand)** enabled, the first

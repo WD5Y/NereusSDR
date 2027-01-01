@@ -270,11 +270,12 @@ Check-Contains "src/models/RadioModel.cpp" "m_txAudioCheckMuteSaved" "TX/N RX mu
 Check-Contains "src/gui/MainWindow.cpp" "scheduleAutoConnectRetry" "auto-connect retry"
 Check-Contains "src/models/RadioModel.cpp" "withDiscoveredWireFacts" "Anvelina wire facts"
 
-# --- 2026.12.29 release version and packaging ------------------------------
-Check-Contains "CMakeLists.txt" "VERSION 2026.12.29" "CMake project version 2026.12.29"
-Check-Contains "CMakeLists.txt" "2026.12.29-wd5y-r11" "Display version 2026.12.29-wd5y-r11"
-Check-Contains "packaging/windows/build-msi.ps1" '"2026.12.29"' "MSI release version 2026.12.29"
-Check-Contains "packaging/windows/build-msi.ps1" '"1.12.29.11"' "MSI product version 1.12.29.11"
+# --- 2027.01.01 release version and packaging ------------------------------
+Check-Contains "CMakeLists.txt" "VERSION 2027.01.01" "CMake project version 2027.01.01"
+Check-Contains "CMakeLists.txt" "2027.01.01-wd5y" "Display version 2027.01.01-wd5y"
+Check-Contains "packaging/windows/build-msi.ps1" '"2027.01.01"' "MSI release version 2027.01.01"
+Check-Contains "packaging/windows/build-msi.ps1" '"2.1.1.0"' "MSI product version 2.1.1.0"
+Check-Contains "packaging/windows/build-msi.ps1" "RELEASE-2027.01.01-wd5y.md" "MSI docs stage 2027.01.01-wd5y release note"
 Check-Contains "packaging/windows/build-msi.ps1" "RELEASE-2026.12.29-wd5y-r11.md" "MSI docs stage 2026.12.29-wd5y-r11 release note"
 Check-Contains "packaging/windows/build-msi.ps1" "RELEASE-2026.12.29-wd5y-r10.md" "MSI docs stage 2026.12.29-wd5y-r10 release note"
 Check-Contains "packaging/windows/build-msi.ps1" "RELEASE-2026.12.29-wd5y-r9.md" "MSI docs stage 2026.12.29-wd5y-r9 release note"
@@ -289,7 +290,7 @@ Check-Contains "packaging/windows/build-msi.ps1" "RELEASE-2026.12.29-wd5y.md" "M
 Check-Contains "packaging/windows/build-msi.ps1" "RELEASE-2026.12.27-wd5y.md" "MSI docs stage 2026.12.27 release note"
 Check-Contains "packaging/windows/build-msi.ps1" "RELEASE-2026.12.27-wd5y-r2.md" "MSI docs stage 2026.12.27-wd5y-r2 release note"
 Check-Contains "packaging/windows/build-msi.ps1" "RELEASE-2026.12.27-wd5y-r3.md" "MSI docs stage 2026.12.27-wd5y-r3 release note"
-Check-Contains "packaging/windows/build-portable.ps1" '"2026.12.29"' "Portable release version 2026.12.29"
+Check-Contains "packaging/windows/build-portable.ps1" '"2027.01.01"' "Portable release version 2027.01.01"
 Check-Contains "RELEASE-2026.12.27-wd5y.md" "Thetis v2.10.4 dev19" "2026.12.27 release note Thetis source version"
 Check-Contains "RELEASE-2026.12.27-wd5y.md" "Richard Samphire" "2026.12.27 release note Thetis author credit"
 Check-Contains "RELEASE-2026.12.27-wd5y.md" "Warren Pratt" "2026.12.27 release note WDSP credit"
@@ -340,6 +341,20 @@ Check-Contains "RELEASE-2026.12.29-wd5y-r10.md" "schema remains" "2026.12.29-wd5
 Check-Contains "RELEASE-2026.12.29-wd5y-r11.md" "1.12.29.11" "2026.12.29-wd5y-r11 release note MSI version"
 Check-Contains "RELEASE-2026.12.29-wd5y-r11.md" "demand mode" "2026.12.29-wd5y-r11 release note demand mode fix"
 Check-Contains "RELEASE-2026.12.29-wd5y-r11.md" "schema remains" "2026.12.29-wd5y-r11 release note schema"
+Check-Contains "RELEASE-2027.01.01-wd5y.md" "2.1.1.0" "2027.01.01-wd5y release note MSI version"
+Check-Contains "RELEASE-2027.01.01-wd5y.md" "ece3269" "2027.01.01-wd5y release note Thetis dev baseline"
+Check-Contains "RELEASE-2027.01.01-wd5y.md" "a1437ef15" "2027.01.01-wd5y release note remote pan fix"
+Check-Contains "RELEASE-2027.01.01-wd5y.md" "5b261f72f" "2027.01.01-wd5y release note spectrum level scale fix"
+Check-Contains "RELEASE-2027.01.01-wd5y.md" "bae29519e" "2027.01.01-wd5y release note roundtable band fix"
+Check-Contains "RELEASE-2027.01.01-wd5y.md" "schema remains" "2027.01.01-wd5y release note schema"
+Check-Contains "RELEASE-2027.01.01-wd5y.md" "transverter-support" "2027.01.01-wd5y release note deferred transverter branch"
+Check-Contains "RELEASE-2027.01.01-wd5y.md" "digital-voice-modes" "2027.01.01-wd5y release note deferred digital voice branch"
+Check-Contains "src/gui/RemoteMediaController.cpp" "askAgainForViewsNowCovered" "Remote pan refused-redraw fix"
+Check-Contains "src/core/session/StationClient.cpp" "coreReceiverOf" "Core receiver readback for remote pan fix"
+Check-Contains "src/gui/SpectrumWidget.cpp" "rawToYf" "Spectrum level scale fixed helper"
+Check-Contains "src/gui/SpectrumWidget.cpp" "levelScaleBottomDbm" "Spectrum level scale bottom helper"
+Check-Contains "src/gui/roundtable/RoundtableWindow.cpp" "RoundtableWire::bandOf" "Roundtable frequency band grouping"
+Check-Contains "tests/tst_spectrum_level_scale.cpp" "tst_spectrum_level_scale" "Spectrum level scale regression test file"
 Check-Contains "tests/tst_puresignal_coordinator.cpp" "demandMode_rearmsAfterUnkeyReset" "PS-A demand re-arm regression test"
 Check-Contains "src/core/PureSignal.cpp" "MOX keyed" "PS-A demand key-down re-arm"
 Check-Contains "src/gui/PureSignalInstruments.h" "setTxAttStatus" "PureSignal applet TX ATT readout method"
@@ -511,7 +526,7 @@ if (-not $patches) {
                           "tst_pa_reading_smoother", "Text box",
                           "waveNodeItemsEdit", "editFaceEntryText",
                           "styleOverlay", "Edit text / box",
-                          "VERSION 2026.12.29", "RELEASE-2026.12.27-wd5y.md",
+                          "VERSION 2027.01.01", "RELEASE-2026.12.27-wd5y.md",
                           "RELEASE-2026.12.27-wd5y-r2.md",
                           "RELEASE-2026.12.27-wd5y-r3.md",
                           "RELEASE-2026.12.29-wd5y.md",
@@ -534,7 +549,11 @@ if (-not $patches) {
                           "savedMeasurementsPreferenceIsNotRestoredAtStartup",
                           "PS-A start refresh", "persist the settled per-band TX ATT",
                           "RELEASE-2026.12.29-wd5y-r11.md",
+                          "RELEASE-2027.01.01-wd5y.md",
                           "demandMode_rearmsAfterUnkeyReset", "MOX keyed",
+                          "askAgainForViewsNowCovered", "coreReceiverOf",
+                          "rawToYf", "levelScaleBottomDbm",
+                          "RoundtableWire::bandOf", "tst_spectrum_level_scale",
                           "realWdspFailedCalculationPublishesAmpViewSamples",
                           "displayStatusShowsFitPassFailFromNativeInfo",
                           "autoAttentionTick_anvelinaDefaultMatchesThetis31To20",
