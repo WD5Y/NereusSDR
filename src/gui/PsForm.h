@@ -332,6 +332,7 @@ private:
     QCheckBox* m_chkAutoCalEnabled{nullptr};
     QCheckBox* m_chkRunCalibrationProcessing{nullptr};
     QCheckBox* m_chkRecalOnlyWhenNeeded{nullptr};
+QLabel*    m_lblDemandModeNote{nullptr};
     QCheckBox* m_chkHardwarePeakOverride{nullptr};
 
     // Timing

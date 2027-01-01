@@ -125,6 +125,12 @@ private slots:
         QVERIFY(form.findChild<QCheckBox*>(QStringLiteral("chkPSRunCalibrationProcessing")));
         QVERIFY(form.findChild<QCheckBox*>(QStringLiteral("chkPSHardwarePeakOverride")));
         QVERIFY(form.findChild<QCheckBox*>(QStringLiteral("chkPSRecalOnlyWhenNeeded")));
+        QLabel* demandNote = form.findChild<QLabel*>(QStringLiteral("lblPSDemandModeNote"));
+        QVERIFY(demandNote);
+        QVERIFY(demandNote->text().contains(QStringLiteral("5 W")));
+        QVERIFY(demandNote->text().contains(QStringLiteral("129-181")));
+        QVERIFY(demandNote->text().contains(QStringLiteral("0 dB")));
+        QVERIFY(demandNote->text().contains(QStringLiteral("continuous refinement")));
 
         // Timing controls
         QVERIFY(form.findChild<QDoubleSpinBox*>(QStringLiteral("udPSMoxDelay")));

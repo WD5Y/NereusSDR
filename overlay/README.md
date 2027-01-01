@@ -1,8 +1,8 @@
-# WD5Y Nereus overlay - 2027.01.01-wd5y-r4
+# WD5Y Nereus overlay - 2027.01.01-wd5y-r5
 
 This folder is the complete **WD5Y Nereus overlay**: the WD5Y delta organised
 as an ordered patch series against a clean upstream NereusSDR checkout. It is
-the WD5Y 2027.01.01-wd5y-r4 tree (stock-Thetis PureSignal Auto-Attenuate
+the WD5Y 2027.01.01-wd5y-r5 tree (stock-Thetis PureSignal Auto-Attenuate
 feedback target on every model with the Anvelina offset kept as an opt-in
 override, PureSignal AmpView failed-calculation display publication and
 Fit PASS/FAIL flag, opt-in PS-A demand mode with key-down re-arm fix,
@@ -18,7 +18,8 @@ updates), the verified Thetis v2.10.4 dev19/dev20 updates and dev21/dev22
 hybrid review (Richard Samphire MW0LGE / Thetis contributors), and the
 reviewed upstream main/branch updates (J.J. Boyd KG4VCF / Nereus contributors
 and named upstream authors). The old WD5Y PA Gain page and all installed
-settings remain unchanged. See `RELEASE-2027.01.01-wd5y-r4.md`,
+settings remain unchanged. See `RELEASE-2027.01.01-wd5y-r5.md`,
+`RELEASE-2027.01.01-wd5y-r4.md`,
 `RELEASE-2027.01.01-wd5y-r3.md`,
 `RELEASE-2027.01.01-wd5y-r2.md`,
 `RELEASE-2027.01.01-wd5y-r1.md`,
@@ -54,7 +55,7 @@ See `GROUPS.md`, `INVENTORY.md` and `UPSTREAM-PR.md`.
 | Upstream merged in 2026.12.19 (upstream 2026.12.2) | `main` `49005f8ae` (RADE Auto/FreeDV RADE 2.5 refresh, Roundtable chat read/clear, dock Fit to dock/tabbed applets, Blank Canvas placement fixes, Andromeda/TCI fixes) |
 | WD5Y source | `wd5y/2026.12.14` (`2d3556d01`) + 2026.12.17 merges + 2026.12.19 upstream merge + 2026-12-18 PA reading smoothing + 2026-12-19 text/box items |
 | Re-versioned tree | `wd5y/2026.12.20` (`2026.12.20-wd5y`) |
-| Current tree (2027.01.01-wd5y-r4) | `wd5y/2027.01.01` (`2027.01.01-wd5y-r4`): 2027-01-01 hybrid sync with the WD5Y panadapter restored (level-scale port reverted), remote pan redraw, Roundtable band grouping, NFL RX ATT tracking with every S-meter source aligned to the displayed panadapter noise floor, and the PureSignal Auto-Attenuate StayOn reset-pipeline fix, on the immutable 2026.12.26-wd5y base; preserves old WD5Y PA Gain page and all earlier tags/releases intact |
+| Current tree (2027.01.01-wd5y-r5) | `wd5y/2027.01.01` (`2027.01.01-wd5y-r5`): 2027-01-01 hybrid sync with the WD5Y panadapter restored (level-scale port reverted), remote pan redraw, Roundtable band grouping, NFL RX ATT tracking with every S-meter source aligned to the displayed panadapter noise floor, the PureSignal Auto-Attenuate StayOn reset-pipeline fix, and the low-power demand-mode note, on the immutable 2026.12.26-wd5y base; preserves old WD5Y PA Gain page and all earlier tags/releases intact |
 | Published base (2026.12.26) | `wd5y/2026.12.26` (`2026.12.26-wd5y`): maintenance update on the stable 2026.12.24-wd5y baseline (PureSignal Auto-tune fresh-calibration/recovery fix, yellow adjusted-item highlight, Save tuning action); keeps old WD5Y PA Gain page, `wd5y-2026.12.25`, `wd5y-2026.12.24`, `wd5y-2026.12.21`, `wd5y-2026.12.20` and earlier tags/releases intact |
 | Published tree (2026.12.24) | `wd5y/2026.12.24` (`2026.12.24-wd5y`): PureSignal 3.0 fine-tuning and manual/auto Auto-tune IMD3 on top of 2026.12.21; published tag/branch/release kept intact |
 | WDSP upgraded in 2026.12.20 | Official WDSP 2.2.0 (release 2026-12-15, version 220) with the retained Nereus/WD5Y extensions; 2026.12.21 integrates the remaining PR #916 WDSP 2.2.0 product features and verification |

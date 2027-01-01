@@ -20,6 +20,17 @@ The Thetis work is older still, starting 2023-01-14.
 
 ---
 
+## 2027.01.01-wd5y-r5 (low-power note for PS-A demand mode)
+
+- Added a visible note under **Recalibrate only when needed (PS-A demand)**
+  (plus tooltip and manual guidance): at low power such as 5 W, feedback can
+  remain below the 129–181 target even with TX ATT at 0 dB, and demand mode's
+  held single calibration can give lower IMD3 than continuous PS-A
+  refinement. Leave demand mode off for continuous refinement at low power.
+- Display `2027.01.01-wd5y-r5`, MSI `2.1.1.5`; see
+  `RELEASE-2027.01.01-wd5y-r5.md`. Schema remains v11; all settings, earlier
+  tags and artifacts preserved.
+
 ## 2027.01.01-wd5y-r4 (PureSignal Auto-Attenuate TX ATT reset handshake)
 
 - Fixed PureSignal Auto-Attenuate staying stuck at 31 dB during two-tone /

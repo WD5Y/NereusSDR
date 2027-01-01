@@ -1,5 +1,16 @@
 # Changelog
 
+## [2027.01.01-wd5y-r5] - 2027-01-01
+
+### WD5Y overlay
+
+- **Low-power note for PureSignal demand mode.** Added a visible note in the
+  PureSignal window (and matching tooltip/manual guidance): at low power such
+  as 5 W, feedback can stay below the 129–181 target even with TX ATT at
+  0 dB, and demand mode's held single calibration can give lower IMD3 than
+  continuous PS-A refinement. Display `2027.01.01-wd5y-r5`, MSI `2.1.1.5`;
+  schema remains v11. See `RELEASE-2027.01.01-wd5y-r5.md`.
+
 ## [2027.01.01-wd5y-r4] - 2027-01-01
 
 ### WD5Y overlay

@@ -9,7 +9,7 @@ PureSignal Auto-tune reliability fix, adjusted-item yellow highlight and Save
 tuning action; 2026.12.27 adds verified Thetis v2.10.4 dev19 PureSignal and
 audio host updates by Richard Samphire (MW0LGE) and Thetis contributors.
 
-- Current release: `2027.01.01-wd5y-r4` (base `2026.12.26-wd5y`; r4 fixes PureSignal Auto-Attenuate TX ATT stuck at 31 dB by keeping the feedback pipeline alive while its reset/ATT transaction is outstanding in StayOn; keeps the r3 NFL RX ATT tracking and S-meter floor alignment, r1 WD5Y panadapter restore, remote pan redraw and Roundtable band grouping)
+- Current release: `2027.01.01-wd5y-r5` (base `2026.12.26-wd5y`; r5 adds a PureSignal low-power note for PS-A demand mode warning that feedback can stay below 129–181 at 5 W and that demand mode's single calibration can give lower IMD3 than continuous refinement; keeps r4's Auto-Attenuate StayOn reset fix, r3 NFL RX ATT tracking and S-meter floor alignment, r1 WD5Y panadapter restore, remote pan redraw and Roundtable band grouping)
 - Previous releases kept intact: `2026.12.25-wd5y`, `2026.12.24-wd5y`
   (`wd5y-2026.12.25`, `wd5y-2026.12.24` tags), `2026.12.21-wd5y` and
   `2026.12.20-wd5y`
