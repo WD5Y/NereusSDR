@@ -6,6 +6,9 @@ preserved. Receive-only; settings schema remains v11.
 
 ## What this changes
 
+- **WD5Y overlay item (host feature; WDSP/Thetis attribution preserved).**
+  The feature is part of the WD5Y overlay series, not an upstream Nereus or
+  Thetis claim.
 - **Optional “Keep best IMD3 correction” memory.** Under the PureSignal
   bench, the operator can retain the applied correction that produced the best
   measured two-tone IMD3 and automatically restore it when a later calibration
