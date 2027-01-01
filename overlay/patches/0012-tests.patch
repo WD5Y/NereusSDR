@@ -25556,7 +25556,7 @@ index 0dd1a3370..5b5a5623e 100644
  QTEST_MAIN(TstPureSignalCaps)
  #include "tst_puresignal_caps.moc"
 diff --git a/tests/tst_puresignal_coordinator.cpp b/tests/tst_puresignal_coordinator.cpp
-index a8f0a4bea..46cb838b3 100644
+index a8f0a4bea..8fbd75ad4 100644
 --- a/tests/tst_puresignal_coordinator.cpp
 +++ b/tests/tst_puresignal_coordinator.cpp
 @@ -52,6 +52,7 @@
@@ -25691,7 +25691,81 @@ index a8f0a4bea..46cb838b3 100644
          ps.autoAttentionTick(); // Restore calibration at the new attenuation.
          for (int tick = 0; tick < 20; ++tick) {
              ps.autoAttentionTick();
-@@ -951,6 +982,144 @@ private slots:
+@@ -860,6 +891,73 @@ private slots:
+         QCOMPARE(stepAtt.attOnTxValue(), 31);
+     }
+ 
++    void autoAttentionTick_stayOnKeepsPipelineUntilResetAcknowledged()
++    {
++        // Demand/Single Cal lands in StayOn as the fresh attempt reaches
++        // Auto-Attenuate. StayOn must not switch off PSRunCal/PSEnabled before
++        // AutoAtt's reset is acknowledged, or WDSP's pscc() never observes the
++        // reset and TX ATT stays stuck at 31.
++        TxChannel tx(kTxChannelId);
++        StepAttenuatorController stepAtt;
++        MoxController mox;
++        PureSignal ps(nullptr, &tx, nullptr, &mox, &stepAtt, nullptr);
++        ps.setTimersEnabled(false);
++        ps.setEnabled(true);
++        ps.setAutoAttenuate(true);
++        QVERIFY(ps.settings());
++        mox.setMox(true);
++        stepAtt.setAttOnTxValue(31);
++        ps.settings()->setRecalibrateOnlyWhenNeeded(true);
++        ps.settings()->setAutoCalEnabled(true);
++
++        int info[16] = {};
++        ps.processNewInfo(info); // Off -> TurnOnSingleCalibrate
++        ps.processNewInfo(info); // TurnOnSingleCalibrate -> SingleCalibrate
++        QVERIFY(ps.isPsEnabled());
++
++        info[4] = 29;
++        info[5] = 1;
++        info[7] = 1;
++        info[14] = 1;
++        info[15] = 8; // LSTAYON: fresh attempt + correction applied
++        ps.processNewInfo(info); // SingleCalibrate -> StayOn (demand mode)
++        QCOMPARE(static_cast<int>(ps.autoAttenuateState()),
++                 static_cast<int>(PureSignal::AutoAttenuateState::Monitor));
++
++        // The poll timer can visit StayOn once before timer2 runs. A fresh
++        // attempt must keep the feedback pipeline alive for AutoAtt to claim.
++        ps.processNewInfo(info);
++        QVERIFY(ps.isPsEnabled());
++
++        ps.autoAttentionTick(); // Monitor -> SetNewValues (sends reset)
++        QCOMPARE(static_cast<int>(ps.autoAttenuateState()),
++                 static_cast<int>(PureSignal::AutoAttenuateState::SetNewValues));
++        QVERIFY(ps.isPsEnabled());
++
++        // StayOn must keep the reset path alive while AutoAtt waits for LRESET.
++        ps.processNewInfo(info);
++        QVERIFY(ps.isPsEnabled());
++
++        info[4] = 152;
++        info[14] = 0;
++        info[15] = 0; // LRESET acknowledged after the host reset request
++        ps.processNewInfo(info, std::numeric_limits<std::uint64_t>::max());
++        QVERIFY(ps.isPsEnabled());
++        ps.autoAttentionTick(); // SetNewValues -> RestoreOperation, ATT 31 -> 17
++        QCOMPARE(stepAtt.attOnTxValue(), 17);
++        QCOMPARE(static_cast<int>(ps.autoAttenuateState()),
++                 static_cast<int>(PureSignal::AutoAttenuateState::RestoreOperation));
++
++        ps.finishAutoAttenuationSettleForTest();
++        ps.autoAttentionTick(); // RestoreOperation -> Monitor
++        QCOMPARE(static_cast<int>(ps.autoAttenuateState()),
++                 static_cast<int>(PureSignal::AutoAttenuateState::Monitor));
++
++        // With AutoAtt finished, StayOn may park the engine again.
++        ps.processNewInfo(info, std::numeric_limits<std::uint64_t>::max());
++        QVERIFY(!ps.isPsEnabled());
++    }
++
+     void autoAttentionTick_newIntentRetiresPendingOperation_data()
+     {
+         QTest::addColumn<int>("command");
+@@ -951,6 +1049,144 @@ private slots:
          QCOMPARE(ps.hwPeak(), 0.6121);
      }
  
@@ -25836,7 +25910,7 @@ index a8f0a4bea..46cb838b3 100644
      // ── Phase 3M-4 bench-fix Round 2: processNewInfo + psInfoChanged ───────
  
      void processNewInfo_emitsPsInfoChanged_whenAutoCalAndInfoChanged()
-@@ -1168,7 +1337,7 @@ private slots:
+@@ -1168,7 +1404,7 @@ private slots:
      // (clamped to minAtt=-28 in HL2 case via the existing minAttenuation
      // unification).  oldAtten=0 + deltaDb=-10 → newAtten=-10 (HL2 fix).
  
@@ -25845,7 +25919,7 @@ index a8f0a4bea..46cb838b3 100644
      {
          // HL2 board with fbLevel=0 (transient mid-dropout reading):
          // Thetis (and our port) computes
-@@ -1216,17 +1385,12 @@ private slots:
+@@ -1216,17 +1452,12 @@ private slots:
          info[15] = 6;       // state
          ps.processNewInfo(info);
  
@@ -25868,7 +25942,7 @@ index a8f0a4bea..46cb838b3 100644
      }
  
      void autoAttentionTick_hl2ClampsNanFallbackToTen()
-@@ -1290,7 +1454,7 @@ private slots:
+@@ -1290,7 +1521,7 @@ private slots:
          QCOMPARE(stepAtt.attOnTxValue(), 10);
      }
  
@@ -25877,7 +25951,7 @@ index a8f0a4bea..46cb838b3 100644
      {
          // Sanity: non-HL2 boards keep the legacy ±100 clamp + 31.1 NaN/
          // fallback.  fbLevel=0 → log10(0) = -Infinity → legacy clamp
-@@ -1328,16 +1492,12 @@ private slots:
+@@ -1328,16 +1559,12 @@ private slots:
          info[15] = 6;
          ps.processNewInfo(info);
  
@@ -25899,7 +25973,7 @@ index a8f0a4bea..46cb838b3 100644
      }
  
      // ── Fix D: split correctionsBeingAppliedChanged from correctingChanged ──
-@@ -1799,17 +1959,25 @@ private slots:
+@@ -1799,17 +2026,25 @@ private slots:
          int info[16] = {};
          ++counter;
          info[5] = counter;
@@ -25925,7 +25999,7 @@ index a8f0a4bea..46cb838b3 100644
          ps.processNewInfo(info);   // StayOn evaluates _performing_single_cal
      }
  
-@@ -1961,16 +2129,23 @@ private slots:
+@@ -1961,16 +2196,23 @@ private slots:
              //                 TurnOnSingleCalibrate
              ++counter;
              info[5] = counter;
@@ -25950,7 +26024,7 @@ index a8f0a4bea..46cb838b3 100644
              ps.processNewInfo(info);
  
              return completeSpy.count() >= 2;
-@@ -1986,6 +2161,651 @@ private slots:
+@@ -1986,6 +2228,651 @@ private slots:
                   "FB=182 must retry (fails IsFeedbackLevelOKRange's <=181)");
      }
  

@@ -4085,7 +4085,7 @@ index 0ee0826a2..08f44f645 100644
  
  // From AetherSDR src/core/PotaClient.cpp:37-59 [@0cd4559]
 diff --git a/src/core/PureSignal.cpp b/src/core/PureSignal.cpp
-index 5f140279e..32817d3c7 100644
+index 5f140279e..fb234d907 100644
 --- a/src/core/PureSignal.cpp
 +++ b/src/core/PureSignal.cpp
 @@ -12,6 +12,16 @@
@@ -4894,7 +4894,7 @@ index 5f140279e..32817d3c7 100644
          m_tx->setPSControl(/*reset=*/1, /*mancal=*/1,
                             /*automode=*/0, /*turnon=*/0);
          m_tx->setPSRunCal(1);
-@@ -1717,9 +2216,56 @@ void PureSignal::processNewInfo(const int newInfo[16], std::uint64_t controlSeri
+@@ -1717,13 +2216,60 @@ void PureSignal::processNewInfo(const int newInfo[16], std::uint64_t controlSeri
              m_cmdState = CommandState::InitiateRestoredCorrection;
          } else if (m_autoON) {
              m_cmdState = CommandState::TurnOnAutoCalibrate;
@@ -4954,7 +4954,62 @@ index 5f140279e..32817d3c7 100644
          }
          break;
  
-@@ -1870,6 +2416,7 @@ void PureSignal::processNewInfo(const int newInfo[16], std::uint64_t controlSeri
+-    case CommandState::StayOn:
++    case CommandState::StayOn: {
+         // From Thetis PSForm.cs:677-700 [v2.10.3.13]:
+         //   case eCMDState.StayON://5:     // Stay-ON
+         //       if (PSEnabled) PSEnabled = false;
+@@ -1745,16 +2291,31 @@ void PureSignal::processNewInfo(const int newInfo[16], std::uint64_t controlSeri
+         //               _performing_single_cal_retries = 0;
+         //       }
+         //       break;
+-        // PSEnabled=false → calcc.runcal=0.  Calibration is converged;
+-        // corrections continue to be applied passively to TX without
+-        // further pscc() processing.
+-        m_tx->setPSRunCal(0);
+-        // Codex Fix C — PSForm.cs:678 [v2.10.3.13]:
+-        //   if (PSEnabled) PSEnabled = false;
+-        // Calibration converged: drop the radio-side fan-out (corrections
+-        // continue passively).  Subscribers (UpdateDDCs / SetPureSignal)
+-        // see the radio leave puresignal_run mode.
+-        setPsEnabledWithFanOut(false);
++        // WD5Y overlay: keep the PureSignal feedback pipeline alive while
++        // Auto-Attenuate owns (or is about to claim) a reset/ATT transaction.
++        // Single-Cal and demand-mode calibration land in StayOn on the same
++        // poll that exposes a fresh calibration attempt to timer2.  WDSP's
++        // pscc() only consumes SetPSControl(reset=1) while runcal is set and
++        // the host PsccPump is active; parking PS here stranded the reset at
++        // LSTAYON forever (TX ATT stuck at 31, retained raw feedback 1).
++        const bool autoAttPending =
++            m_aaState != AutoAttenuateState::Monitor || m_aaCancelPending;
++        const bool autoAttFreshAttempt =
++            m_enabled && m_mox && m_mox->isMox() && autoAttenuate()
++            && runCalibrationProcessing() && canActuate() && !m_OFF
++            && (m_calAttempts.load() != m_aaLastSeenAttemptCount);
++        if (!autoAttPending && !autoAttFreshAttempt) {
++            // PSEnabled=false → calcc.runcal=0.  Calibration is converged;
++            // corrections continue to be applied passively to TX without
++            // further pscc() processing.
++            m_tx->setPSRunCal(0);
++            // Codex Fix C — PSForm.cs:678 [v2.10.3.13]:
++            //   if (PSEnabled) PSEnabled = false;
++            // Calibration converged: drop the radio-side fan-out (corrections
++            // continue passively).  Subscribers (UpdateDDCs / SetPureSignal)
++            // see the radio leave puresignal_run mode.
++            setPsEnabledWithFanOut(false);
++        }
+         if (m_OFF) {
+             m_cmdState = CommandState::TurnOff;
+         } else if (m_restoreON) {
+@@ -1792,6 +2353,7 @@ void PureSignal::processNewInfo(const int newInfo[16], std::uint64_t controlSeri
+             }
+         }
+         break;
++    }
+ 
+     case CommandState::TurnOff:
+         // From Thetis PSForm.cs:701-720 [v2.10.3.13]:
+@@ -1870,6 +2432,7 @@ void PureSignal::processNewInfo(const int newInfo[16], std::uint64_t controlSeri
      // PSForm.cs:1079-1081 [v2.10.3.13].
      std::memcpy(m_oldInfo, newInfo, sizeof(m_oldInfo));
      std::memcpy(m_info, newInfo, sizeof(m_info));
@@ -4962,7 +5017,7 @@ index 5f140279e..32817d3c7 100644
  }
  
  // ── Auto-attention tick (timer2code port) ─────────────────────────────────
-@@ -1964,6 +2511,19 @@ void PureSignal::autoAttentionTick()
+@@ -1964,6 +2527,19 @@ void PureSignal::autoAttentionTick()
          if (m_info[0] != 0) {
              return;
          }
@@ -4982,7 +5037,7 @@ index 5f140279e..32817d3c7 100644
  
          const int currentAttOnTx = m_stepAtt->attOnTxValue();
          const int fbLevel = m_feedbackLevel.load();
-@@ -1984,8 +2544,11 @@ void PureSignal::autoAttentionTick()
+@@ -1984,8 +2560,11 @@ void PureSignal::autoAttentionTick()
          // `currentAttOnTx > minAttenuation()` is the byte-for-byte port of
          // both Thetis branches without an explicit board check.
          const int minAtt = m_stepAtt->minAttenuation();
@@ -4996,7 +5051,7 @@ index 5f140279e..32817d3c7 100644
          if (!needRecal) {
              return;
          }
-@@ -2063,6 +2626,7 @@ void PureSignal::autoAttentionTick()
+@@ -2063,6 +2642,7 @@ void PureSignal::autoAttentionTick()
          //   //MI0BOT             [originals from mi0bot PSForm.cs:758-760, 766]
          const bool isHl2 = (m_caps.board == HPSDRHW::HermesLite
                              || m_caps.board == HPSDRHW::HermesLiteRxOnly);
@@ -5004,7 +5059,7 @@ index 5f140279e..32817d3c7 100644
          double ddB;
          if (fbLevel <= 256) {
              // Thetis casts the int through double directly:
-@@ -2075,7 +2639,7 @@ void PureSignal::autoAttentionTick()
+@@ -2075,7 +2655,7 @@ void PureSignal::autoAttentionTick()
              // mask the -inf path and prevent the HL2 -10 clamp from ever
              // firing on real fbLevel=0 readings (a documented HL2 mode
              // when calcc is mid-dropout).
@@ -5013,7 +5068,7 @@ index 5f140279e..32817d3c7 100644
              if (!isHl2) {
                  if (std::isnan(ddB)) {
                      ddB = 31.1;
-@@ -2184,19 +2748,42 @@ void PureSignal::autoAttentionTick()
+@@ -2184,19 +2764,42 @@ void PureSignal::autoAttentionTick()
                  << "PureSignal: AutoAtt setAttOnTx " << oldAtten
                  << " → " << newAtten << " dB (deltaDb=" << m_deltaDb << ")";
              m_stepAtt->setAttOnTxValue(newAtten);
@@ -5059,7 +5114,7 @@ index 5f140279e..32817d3c7 100644
          if (m_tx) {
              m_tx->setPSControl(/*reset=*/0,
                                 /*mancal=*/m_saveSingleCalOn,
-@@ -2208,4 +2795,714 @@ void PureSignal::autoAttentionTick()
+@@ -2208,4 +2811,714 @@ void PureSignal::autoAttentionTick()
      }
  }
  
