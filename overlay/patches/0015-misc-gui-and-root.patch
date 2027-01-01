@@ -9606,7 +9606,7 @@ index 81ba0d664..8475e2c19 100644
      QString                                    m_activePanId;
  };
 diff --git a/src/gui/PsForm.cpp b/src/gui/PsForm.cpp
-index fa450509a..93bb6f1bb 100644
+index fa450509a..7b3ce5e60 100644
 --- a/src/gui/PsForm.cpp
 +++ b/src/gui/PsForm.cpp
 @@ -12,6 +12,11 @@
@@ -9771,7 +9771,7 @@ index fa450509a..93bb6f1bb 100644
      m_chkQuickAttenuate = new QCheckBox(tr("Quick Attenuate Response"), this);
      m_chkQuickAttenuate->setObjectName(QStringLiteral("chkQuickAttenuate"));
      m_chkQuickAttenuate->setToolTip(
-@@ -575,6 +645,204 @@ void PsForm::buildUi()
+@@ -575,6 +645,224 @@ void PsForm::buildUi()
      calibrationLayout->addWidget(section(tr("Calibration processing")));
      calibrationLayout->addLayout(processing);
  
@@ -9956,6 +9956,19 @@ index fa450509a..93bb6f1bb 100644
 +            "and scored, the best result is applied and recalibrated, and the "
 +            "baseline tuning is restored on cancel or failure. Uncheck to cancel."));
 +        autoTuneBench->addWidget(m_chkImd3AutoTune);
++        m_chkKeepBestImd3 = new QCheckBox(
++            tr("Keep best IMD3 correction (same band / ATT / xPA)"), this);
++        m_chkKeepBestImd3->setObjectName(QStringLiteral("chkPSKeepBestImd3"));
++        m_chkKeepBestImd3->setChecked(false);
++        m_chkKeepBestImd3->setToolTip(tr(
++            "Optional local two-tone bench aid (session only; saved correction "
++            "files are not changed). Remember the applied correction that gave "
++            "the best measured IMD3 for the current band, TX ATT and external "
++            "PA (xPA) state. If a later calibration measures at least 2 dB "
++            "worse, restore the kept correction. Requires clean successful "
++            "calibration, valid feedback and valid IMD3 frames; changing band, "
++            "TX ATT or xPA clears the saved best."));
++        autoTuneBench->addWidget(m_chkKeepBestImd3);
 +        autoTuneBench->addStretch();
 +        m_btnAutoTuneSteps = new QPushButton(tr("Manual / Auto test steps..."), this);
 +        m_btnAutoTuneSteps->setObjectName(QStringLiteral("btnPSAutoTuneSteps"));
@@ -9964,6 +9977,13 @@ index fa450509a..93bb6f1bb 100644
 +            "criteria for Manual baseline and Auto-tune IMD3 testing."));
 +        autoTuneBench->addWidget(m_btnAutoTuneSteps);
 +        calibrationLayout->addLayout(autoTuneBench);
++
++        m_lblBestCorrectionStatus = new QLabel(
++            tr("Best IMD3 correction: off."), this);
++        m_lblBestCorrectionStatus->setObjectName(
++            QStringLiteral("lblPSBestCorrectionStatus"));
++        m_lblBestCorrectionStatus->setWordWrap(true);
++        calibrationLayout->addWidget(m_lblBestCorrectionStatus);
 +
 +        m_lblImd3AutoTuneStatus = new QLabel(
 +            tr("IMD3 auto-tune: Manual (safe default)."), this);
@@ -9976,7 +9996,7 @@ index fa450509a..93bb6f1bb 100644
      // ── Bottom row: Loopback (left) + Always On Top (right) ───────────────
      auto* bottomRow = new QHBoxLayout();
      bottomRow->setContentsMargins(0, 0, 0, 0);
-@@ -673,6 +941,8 @@ void PsForm::buildUi()
+@@ -673,6 +961,8 @@ void PsForm::buildUi()
              this, &PsForm::onAutoCalEnabledToggled);
      connect(m_chkRunCalibrationProcessing, &QCheckBox::toggled,
              this, &PsForm::onRunCalibrationProcessingToggled);
@@ -9985,7 +10005,7 @@ index fa450509a..93bb6f1bb 100644
      connect(m_chkHardwarePeakOverride, &QCheckBox::toggled,
              this, &PsForm::onHardwarePeakOverrideToggled);
      connect(m_chkLoopback,             &QCheckBox::toggled,
-@@ -690,6 +960,46 @@ void PsForm::buildUi()
+@@ -690,6 +980,48 @@ void PsForm::buildUi()
      connect(m_spinAmpDelay,
              QOverload<int>::of(&QSpinBox::valueChanged),
              this, &PsForm::onAmpDelayChanged);
@@ -9997,6 +10017,8 @@ index fa450509a..93bb6f1bb 100644
 +            this, &PsForm::onSaveTuningSettings);
 +    connect(m_chkImd3AutoTune, &QCheckBox::toggled,
 +            this, &PsForm::onImd3AutoTuneToggled);
++    connect(m_chkKeepBestImd3, &QCheckBox::toggled,
++            this, &PsForm::onKeepBestImd3Toggled);
 +    connect(m_btnAutoTuneSteps, &QPushButton::clicked,
 +            this, &PsForm::showAutoTuneTestSteps);
 +    connect(m_chkStabilize, &QCheckBox::toggled,
@@ -10032,7 +10054,7 @@ index fa450509a..93bb6f1bb 100644
  }
  
  // ─────────────────────────────────────────────────────────────────────────
-@@ -931,6 +1241,8 @@ void PsForm::wireToPureSignal()
+@@ -931,6 +1263,8 @@ void PsForm::wireToPureSignal()
          const auto sync = [this]() { syncAcceptedSettings(); };
          connect(m_settings, &PureSignalSettings::autoCalEnabledChanged, this, sync);
          connect(m_settings, &PureSignalSettings::runCalibrationProcessingChanged, this, sync);
@@ -10041,7 +10063,7 @@ index fa450509a..93bb6f1bb 100644
          connect(m_settings, &PureSignalSettings::autoAttenuateChanged, this, sync);
          connect(m_settings, &PureSignalSettings::quickAttenuateChanged, this, sync);
          connect(m_settings, &PureSignalSettings::moxDelaySecondsChanged, this, sync);
-@@ -938,6 +1250,20 @@ void PsForm::wireToPureSignal()
+@@ -938,6 +1272,21 @@ void PsForm::wireToPureSignal()
          connect(m_settings, &PureSignalSettings::requestedTxDelayNsChanged, this, sync);
          connect(m_settings, &PureSignalSettings::hardwarePeakOverrideEnabledChanged, this, sync);
          connect(m_settings, &PureSignalSettings::hardwarePeakOverrideChanged, this, sync);
@@ -10059,10 +10081,11 @@ index fa450509a..93bb6f1bb 100644
 +                this, sync);
 +        connect(m_settings, &PureSignalSettings::feedbackTargetOffsetDbChanged, this, sync);
 +        connect(m_settings, &PureSignalSettings::imd3AutoTuneEnabledChanged, this, sync);
++        connect(m_settings, &PureSignalSettings::keepBestImd3CorrectionChanged, this, sync);
          connect(m_settings, &PureSignalSettings::editRejected, this,
                  [this](const QString& reason) {
              syncAcceptedSettings();
-@@ -947,23 +1273,33 @@ void PsForm::wireToPureSignal()
+@@ -947,23 +1296,35 @@ void PsForm::wireToPureSignal()
              }
          });
      }
@@ -10071,6 +10094,8 @@ index fa450509a..93bb6f1bb 100644
 +                this, &PsForm::setShowTwoToneMeasurements);
 +        connect(m_pureSignal, &PureSignal::imd3AutoTuneStateChanged,
 +                this, &PsForm::refreshFacadeStatus);
++        connect(m_pureSignal, &PureSignal::bestCorrectionStatusChanged,
++                this, &PsForm::refreshBestCorrectionStatus);
 +        connect(m_pureSignal, &PureSignal::feedbackError,
 +                this, [this](const QString& message) {
 +            if (m_lblActionStatus && !message.isEmpty()) {
@@ -10104,7 +10129,7 @@ index fa450509a..93bb6f1bb 100644
      }
      refreshFacadeStatus();
  }
-@@ -976,15 +1312,47 @@ void PsForm::syncAcceptedSettings()
+@@ -976,15 +1337,51 @@ void PsForm::syncAcceptedSettings()
      m_updatingFromModel = true;
      m_chkAutoCalEnabled->setChecked(m_settings->autoCalEnabled());
      m_chkRunCalibrationProcessing->setChecked(m_settings->runCalibrationProcessing());
@@ -10148,12 +10173,16 @@ index fa450509a..93bb6f1bb 100644
 +    m_spinFBTargetOffset->setValue(std::clamp(effectiveOffset, 0, 20));
 +    m_spinFBTargetOffset->setEnabled(m_settings->feedbackTargetOffsetOverrideEnabled());
 +    m_chkImd3AutoTune->setChecked(m_settings->imd3AutoTuneEnabled());
++    if (m_chkKeepBestImd3) {
++        m_chkKeepBestImd3->setChecked(m_settings->keepBestImd3Correction());
++    }
      m_updatingFromModel = false;
 +    refreshImd3AutoTuneStatus();
++    refreshBestCorrectionStatus();
  }
  
  quint32 PsForm::requestAction(Ps3Action action, const QVariantMap& arguments)
-@@ -1060,6 +1428,54 @@ void PsForm::refreshFacadeStatus()
+@@ -1060,6 +1457,54 @@ void PsForm::refreshFacadeStatus()
      if (m_lblGetPSpeak) {
          m_lblGetPSpeak->setText(QString::number(status.hardwarePeak, 'f', 4));
      }
@@ -10208,7 +10237,7 @@ index fa450509a..93bb6f1bb 100644
      if (m_lblNativeStatus) {
          m_lblNativeStatus->setText(tr(
              "PS %1, MOX %2; RunCal %3; IQ correction run/busy %4/%5; "
-@@ -1102,21 +1518,45 @@ void PsForm::refreshFacadeStatus()
+@@ -1102,21 +1547,45 @@ void PsForm::refreshFacadeStatus()
      gateWithReason(m_btnApplyCurrent, canArm, armingRefusal);
      // The settings a Core offering arming takes only off the air.
      const QString settingsRefusal = m_facade ? m_facade->settingsRefusal() : QString();
@@ -10257,7 +10286,7 @@ index fa450509a..93bb6f1bb 100644
      if (m_btnTwoTone) {
          const QSignalBlocker blocker(m_btnTwoTone);
          m_btnTwoTone->setChecked(m_facade && m_facade->twoToneOn());
-@@ -1153,6 +1593,7 @@ void PsForm::refreshFacadeStatus()
+@@ -1153,6 +1622,7 @@ void PsForm::refreshFacadeStatus()
          }
      }
      refreshSaveRestoreButtons();
@@ -10265,7 +10294,7 @@ index fa450509a..93bb6f1bb 100644
  }
  
  // ─────────────────────────────────────────────────────────────────────────
-@@ -1250,6 +1691,11 @@ void PsForm::onResetClicked()
+@@ -1250,6 +1720,11 @@ void PsForm::onResetClicked()
      }
  }
  
@@ -10277,7 +10306,7 @@ index fa450509a..93bb6f1bb 100644
  void PsForm::onAmpViewClicked()
  {
      // From Thetis PSForm.cs:454-464 btnPSAmpView_Click [v2.10.3.13]:
-@@ -1264,7 +1710,8 @@ void PsForm::onAmpViewClicked()
+@@ -1264,7 +1739,8 @@ void PsForm::onAmpViewClicked()
      // the dialog alive (hide-on-close) — matches the TxEqDialog +
      // PsForm singleton pattern.
      if (!m_ampView) {
@@ -10287,7 +10316,7 @@ index fa450509a..93bb6f1bb 100644
      }
      m_ampView->show();
      m_ampView->raise();
-@@ -1278,6 +1725,20 @@ void PsForm::onAmpViewClicked()
+@@ -1278,6 +1754,20 @@ void PsForm::onAmpViewClicked()
      }
  }
  
@@ -10308,7 +10337,7 @@ index fa450509a..93bb6f1bb 100644
  void PsForm::onDefaultPeaksClicked()
  {
      // From Thetis PSForm.cs:547-550 SetDefaultPeaks [v2.10.3.13]:
-@@ -1384,6 +1845,13 @@ void PsForm::onRunCalibrationProcessingToggled(bool on)
+@@ -1384,6 +1874,13 @@ void PsForm::onRunCalibrationProcessingToggled(bool on)
      syncAcceptedSettings();
  }
  
@@ -10322,7 +10351,7 @@ index fa450509a..93bb6f1bb 100644
  void PsForm::onHardwarePeakOverrideToggled(bool on)
  {
      if (m_updatingFromModel || !m_settings) { return; }
-@@ -1432,6 +1900,257 @@ void PsForm::onAmpDelayChanged(int v)
+@@ -1432,6 +1929,279 @@ void PsForm::onAmpDelayChanged(int v)
      syncAcceptedSettings();
  }
  
@@ -10428,6 +10457,28 @@ index fa450509a..93bb6f1bb 100644
 +    if (m_updatingFromModel || !m_settings) { return; }
 +    m_settings->setImd3AutoTuneEnabled(on);
 +    syncAcceptedSettings();
++}
++
++void PsForm::onKeepBestImd3Toggled(bool on)
++{
++    if (m_updatingFromModel || !m_settings) { return; }
++    m_settings->setKeepBestImd3Correction(on);
++    syncAcceptedSettings();
++}
++
++void PsForm::refreshBestCorrectionStatus()
++{
++    if (!m_lblBestCorrectionStatus) { return; }
++    QString text = m_pureSignal ? m_pureSignal->bestCorrectionStatus() : QString();
++    if (text.isEmpty()) {
++        const bool on = m_settings && m_settings->keepBestImd3Correction();
++        text = on
++            ? tr("Best IMD3 correction: waiting for a valid two-tone bench measurement.")
++            : tr("Best IMD3 correction: off.");
++    }
++    if (m_lblBestCorrectionStatus->text() != text) {
++        m_lblBestCorrectionStatus->setText(text);
++    }
 +}
 +
 +void PsForm::showAutoTuneTestSteps()
@@ -10580,7 +10631,7 @@ index fa450509a..93bb6f1bb 100644
  // ─────────────────────────────────────────────────────────────────────────
  // PureSignal -> UI sync slots
  // ─────────────────────────────────────────────────────────────────────────
-@@ -1546,12 +2265,15 @@ void PsForm::setAdvancedMode(bool collapsed)
+@@ -1546,12 +2316,15 @@ void PsForm::setAdvancedMode(bool collapsed)
      // Adjust the dialog size so the layout reflows.  Thetis hardcodes
      // ClientSize 560x60 (collapsed) / 560x300 (expanded); we let Qt
      // recompute from the visible widgets via adjustSize() so DPI scaling
@@ -10598,7 +10649,7 @@ index fa450509a..93bb6f1bb 100644
      AppSettings::instance().setValue(
          QLatin1String(kAdvancedCollapsedSettingsKey),
          m_advancedCollapsed ? QStringLiteral("True") : QStringLiteral("False"));
-@@ -1605,12 +2327,23 @@ void PsForm::resizeEvent(QResizeEvent* event)
+@@ -1605,12 +2378,23 @@ void PsForm::resizeEvent(QResizeEvent* event)
      }
  }
  
@@ -10623,7 +10674,7 @@ index fa450509a..93bb6f1bb 100644
          QLatin1String(kGeometrySettingsKey),
          QString::fromLatin1(saveGeometry().toBase64()));
 diff --git a/src/gui/PsForm.h b/src/gui/PsForm.h
-index 1fe2ea077..b4cd34a3a 100644
+index 1fe2ea077..de7d01cc6 100644
 --- a/src/gui/PsForm.h
 +++ b/src/gui/PsForm.h
 @@ -26,6 +26,11 @@
@@ -10706,7 +10757,7 @@ index 1fe2ea077..b4cd34a3a 100644
      void onHardwarePeakOverrideToggled(bool on);
      void onLoopbackToggled(bool on);
      void onShow2ToneMeasurementsToggled(bool on);
-@@ -211,6 +238,24 @@ private slots:
+@@ -211,6 +238,25 @@ private slots:
      void onCalDelayChanged(double v);
      void onAmpDelayChanged(int v);
  
@@ -10726,16 +10777,18 @@ index 1fe2ea077..b4cd34a3a 100644
 +    void onResetTuningDefaults();
 +    void onSaveTuningSettings();
 +    void onImd3AutoTuneToggled(bool on);
++    void onKeepBestImd3Toggled(bool on);
 +    void showAutoTuneTestSteps();
 +
      // PureSignal -> UI sync
      void onFeedbackLevelChanged(int level);
      // Codex Fix D: CO badge follows BOTH predicates per Thetis PSForm.cs:
-@@ -225,11 +270,14 @@ private slots:
+@@ -225,11 +271,15 @@ private slots:
      // depends on the removed PS2 TINT geometry control.
      void refreshSaveRestoreButtons();
      void refreshFacadeStatus();
 +    void refreshImd3AutoTuneStatus();
++    void refreshBestCorrectionStatus();
 +    void refreshImd3AutoTuneHighlights();
      void onActionResult(quint32 operationId, NereusSDR::Ps3ActionPhase phase,
                          const QString& reason, const QVariantMap& values);
@@ -10746,7 +10799,7 @@ index 1fe2ea077..b4cd34a3a 100644
      ImdMeasurementFrame m_imdMeasurementFrame;
      class PureSignalInstruments* m_instruments{nullptr};
      class ImdMeasurementPanel* m_imdPanel{nullptr};
-@@ -271,6 +319,7 @@ private:
+@@ -271,6 +321,7 @@ private:
      // Status row
      QLabel*    m_lblFb{nullptr};                   // PSForm.designer.cs:297-307 lblPSInfoFB (badge)
      QLabel*    m_lblCo{nullptr};                   // PSForm.designer.cs:309-319 lblPSInfoCO (badge)
@@ -10754,12 +10807,14 @@ index 1fe2ea077..b4cd34a3a 100644
      QCheckBox* m_chkShow2ToneMeasurements{nullptr};// PSForm.designer.cs:846-857 chkShow2ToneMeasurements
      QLabel*    m_lblWarningSetPk{nullptr};         // PSForm.designer.cs:835-844 pbWarningSetPk
      QLabel*    m_lblActionStatus{nullptr};
-@@ -282,12 +331,35 @@ private:
+@@ -282,12 +333,37 @@ private:
      QCheckBox* m_chkQuickAttenuate{nullptr}; // PSForm.designer.cs:808-820 chkQuickAttenuate
      QCheckBox* m_chkAutoCalEnabled{nullptr};
      QCheckBox* m_chkRunCalibrationProcessing{nullptr};
 +    QCheckBox* m_chkRecalOnlyWhenNeeded{nullptr};
++QCheckBox* m_chkKeepBestImd3{nullptr};
 +QLabel*    m_lblDemandModeNote{nullptr};
++QLabel*    m_lblBestCorrectionStatus{nullptr};
      QCheckBox* m_chkHardwarePeakOverride{nullptr};
  
      // Timing
@@ -10790,7 +10845,7 @@ index 1fe2ea077..b4cd34a3a 100644
  
      // Bottom row
      QCheckBox* m_chkLoopback{nullptr};   // PSForm.designer.cs:466-479 checkLoopback
-@@ -327,6 +399,7 @@ private:
+@@ -327,6 +403,7 @@ private:
      // cycles.  Mirrors Thetis PSForm.cs:454-464 btnPSAmpView_Click +
      // PSForm.cs FixAmpViewOnTop pattern [v2.10.3.13].
      AmpViewWindow* m_ampView{nullptr};

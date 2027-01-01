@@ -1371,7 +1371,7 @@ index 78b653cc5..5a6cbbb2f 100644
          {"from": "station", "message": {"class": "RadioModel", "fields": "$any", "type": "schema"}},
          {"from": "station", "message": {"class": "PureSignalSettings", "fields": "$any", "type": "schema"}},
 diff --git a/tests/data/link/v1/sessions/connect-connectable.json b/tests/data/link/v1/sessions/connect-connectable.json
-index 3da055a45..6c49e98d5 100644
+index 3da055a45..fbe0b15b7 100644
 --- a/tests/data/link/v1/sessions/connect-connectable.json
 +++ b/tests/data/link/v1/sessions/connect-connectable.json
 @@ -6,28 +6,28 @@
@@ -1383,7 +1383,7 @@ index 3da055a45..6c49e98d5 100644
          {"from": "station", "message": {"properties": [], "type": "settings.snapshot"}},
          {"from": "station", "message": {"class": "RadioModel", "fields": [{"kind": "utf8", "name": "settingsSaveError", "ordinal": 0}, {"kind": "utf8", "name": "receiveLayoutRestoreState", "ordinal": 1}, {"kind": "utf8", "name": "receiveLayoutRestoreMessage", "ordinal": 2}, {"kind": "utf8", "name": "name", "ordinal": 3}, {"kind": "utf8", "name": "model", "ordinal": 4}, {"kind": "utf8", "name": "version", "ordinal": 5}, {"kind": "bool", "name": "connected", "ordinal": 6}, {"kind": "bool", "name": "rfKitEnabled", "ordinal": 7}, {"kind": "bool", "name": "fourO3AEnabled", "ordinal": 8}, {"kind": "bool", "name": "fourO3AListening", "ordinal": 9}, {"kind": "utf8", "name": "fourO3AListenerError", "ordinal": 10}, {"kind": "i64", "name": "rxFilter0Mode", "ordinal": 11}, {"kind": "i64", "name": "rxFilter0Effective", "ordinal": 12}, {"kind": "i64", "name": "rxFilter0Band", "ordinal": 13}, {"kind": "utf8", "name": "rxFilter0Reason", "ordinal": 14}, {"kind": "i64", "name": "rxFilter1Mode", "ordinal": 15}, {"kind": "i64", "name": "rxFilter1Effective", "ordinal": 16}, {"kind": "i64", "name": "rxFilter1Band", "ordinal": 17}, {"kind": "utf8", "name": "rxFilter1Reason", "ordinal": 18}, {"kind": "bool", "name": "transmitting", "ordinal": 19}, {"kind": "bool", "name": "txInhibited", "ordinal": 20}, {"kind": "i64", "name": "bandOutputsByte", "ordinal": 21}, {"kind": "i64", "name": "bandOutputsBand", "ordinal": 22}, {"kind": "bool", "name": "bandOutputsKeyed", "ordinal": 23}, {"kind": "i64", "name": "dspOptionsLastApplyMs", "ordinal": 24}, {"kind": "utf8", "name": "stationRadioWaiting", "ordinal": 25}, {"kind": "utf8", "name": "logCategories", "ordinal": 26}], "type": "schema"}},
 -        {"from": "station", "message": {"class": "PureSignalSettings", "fields": [{"kind": "bool", "name": "autoCalEnabled", "ordinal": 0}, {"kind": "bool", "name": "runCalibrationProcessing", "ordinal": 1}, {"kind": "bool", "name": "autoAttenuate", "ordinal": 2}, {"kind": "bool", "name": "quickAttenuate", "ordinal": 3}, {"kind": "f64", "name": "moxDelaySeconds", "ordinal": 4}, {"kind": "f64", "name": "loopDelaySeconds", "ordinal": 5}, {"kind": "f64", "name": "requestedTxDelayNs", "ordinal": 6}, {"kind": "bool", "name": "hardwarePeakOverrideEnabled", "ordinal": 7}, {"kind": "f64", "name": "hardwarePeakOverride", "ordinal": 8}, {"kind": "utf8", "name": "lastLoadError", "ordinal": 9}], "type": "schema"}},
-+        {"from": "station", "message": {"class": "PureSignalSettings", "fields": [{"kind": "bool", "name": "autoCalEnabled", "ordinal": 0}, {"kind": "bool", "name": "runCalibrationProcessing", "ordinal": 1}, {"kind": "bool", "name": "autoAttenuate", "ordinal": 2}, {"kind": "bool", "name": "quickAttenuate", "ordinal": 3}, {"kind": "f64", "name": "moxDelaySeconds", "ordinal": 4}, {"kind": "f64", "name": "loopDelaySeconds", "ordinal": 5}, {"kind": "f64", "name": "requestedTxDelayNs", "ordinal": 6}, {"kind": "bool", "name": "hardwarePeakOverrideEnabled", "ordinal": 7}, {"kind": "f64", "name": "hardwarePeakOverride", "ordinal": 8}, {"kind": "bool", "name": "stabilize", "ordinal": 9}, {"kind": "f64", "name": "emaAlpha", "ordinal": 10}, {"kind": "bool", "name": "pinEnabled", "ordinal": 11}, {"kind": "f64", "name": "pinAlpha", "ordinal": 12}, {"kind": "i64", "name": "tintIndex", "ordinal": 13}, {"kind": "bool", "name": "outlierEnabled", "ordinal": 14}, {"kind": "f64", "name": "outlierSigma", "ordinal": 15}, {"kind": "bool", "name": "eqEnabled", "ordinal": 16}, {"kind": "bool", "name": "dcbEnabled", "ordinal": 17}, {"kind": "f64", "name": "dcbCap", "ordinal": 18}, {"kind": "bool", "name": "feedbackTargetOffsetOverrideEnabled", "ordinal": 19}, {"kind": "i64", "name": "feedbackTargetOffsetDb", "ordinal": 20}, {"kind": "bool", "name": "imd3AutoTuneEnabled", "ordinal": 21}, {"kind": "bool", "name": "recalibrateOnlyWhenNeeded", "ordinal": 22}, {"kind": "utf8", "name": "lastLoadError", "ordinal": 23}], "type": "schema"}},
++        {"from": "station", "message": {"class": "PureSignalSettings", "fields": [{"kind": "bool", "name": "autoCalEnabled", "ordinal": 0}, {"kind": "bool", "name": "runCalibrationProcessing", "ordinal": 1}, {"kind": "bool", "name": "autoAttenuate", "ordinal": 2}, {"kind": "bool", "name": "quickAttenuate", "ordinal": 3}, {"kind": "f64", "name": "moxDelaySeconds", "ordinal": 4}, {"kind": "f64", "name": "loopDelaySeconds", "ordinal": 5}, {"kind": "f64", "name": "requestedTxDelayNs", "ordinal": 6}, {"kind": "bool", "name": "hardwarePeakOverrideEnabled", "ordinal": 7}, {"kind": "f64", "name": "hardwarePeakOverride", "ordinal": 8}, {"kind": "bool", "name": "stabilize", "ordinal": 9}, {"kind": "f64", "name": "emaAlpha", "ordinal": 10}, {"kind": "bool", "name": "pinEnabled", "ordinal": 11}, {"kind": "f64", "name": "pinAlpha", "ordinal": 12}, {"kind": "i64", "name": "tintIndex", "ordinal": 13}, {"kind": "bool", "name": "outlierEnabled", "ordinal": 14}, {"kind": "f64", "name": "outlierSigma", "ordinal": 15}, {"kind": "bool", "name": "eqEnabled", "ordinal": 16}, {"kind": "bool", "name": "dcbEnabled", "ordinal": 17}, {"kind": "f64", "name": "dcbCap", "ordinal": 18}, {"kind": "bool", "name": "feedbackTargetOffsetOverrideEnabled", "ordinal": 19}, {"kind": "i64", "name": "feedbackTargetOffsetDb", "ordinal": 20}, {"kind": "bool", "name": "imd3AutoTuneEnabled", "ordinal": 21}, {"kind": "bool", "name": "recalibrateOnlyWhenNeeded", "ordinal": 22}, {"kind": "bool", "name": "keepBestImd3Correction", "ordinal": 23}, {"kind": "utf8", "name": "lastLoadError", "ordinal": 24}], "type": "schema"}},
          {"from": "station", "message": {"class": "DspAssetService", "fields": [{"kind": "utf8", "name": "nnrStandardAsset", "ordinal": 0}, {"kind": "utf8", "name": "nnrPremiumAsset", "ordinal": 1}, {"kind": "bool", "name": "nnrModelSelectionPending", "ordinal": 2}, {"kind": "utf8", "name": "nnrModelStatus", "ordinal": 3}, {"kind": "i64", "name": "selectionRevision", "ordinal": 4}, {"kind": "utf8", "name": "nr3ModelAsset", "ordinal": 5}, {"kind": "utf8", "name": "nr3ModelStatus", "ordinal": 6}, {"kind": "bool", "name": "nr3Runnable", "ordinal": 7}, {"kind": "utf8", "name": "dfnrModelStatus", "ordinal": 8}, {"kind": "bool", "name": "dfnrRunnable", "ordinal": 9}, {"kind": "utf8", "name": "mnrStatus", "ordinal": 10}, {"kind": "bool", "name": "mnrRunnable", "ordinal": 11}], "type": "schema"}},
          {"from": "station", "message": {"class": "NotchModel", "fields": [{"kind": "utf8", "name": "listJson", "ordinal": 0}, {"kind": "i64", "name": "revision", "ordinal": 1}, {"kind": "bool", "name": "globalEnabled", "ordinal": 2}, {"kind": "bool", "name": "autoIncrease", "ordinal": 3}], "type": "schema"}},
          {"from": "station", "message": {"class": "PureSignalSessionFacade", "fields": [{"kind": "bool", "name": "available", "ordinal": 0}, {"kind": "bool", "name": "canActuate", "ordinal": 1}, {"kind": "bool", "name": "twoToneOn", "ordinal": 2}, {"kind": "utf8", "name": "statusJson", "ordinal": 3}, {"kind": "utf8", "name": "lastActionError", "ordinal": 4}, {"kind": "i64", "name": "displayGeneration", "ordinal": 5}], "type": "schema"}},
@@ -1396,7 +1396,7 @@ index 3da055a45..6c49e98d5 100644
 +        {"from": "station", "message": {"class": "SliceModel", "fields": [{"kind": "enum", "name": "outputRoute", "ordinal": 0}, {"kind": "f64", "name": "frequency", "ordinal": 1}, {"kind": "enum", "name": "dspMode", "ordinal": 2}, {"kind": "i64", "name": "filterLow", "ordinal": 3}, {"kind": "i64", "name": "filterHigh", "ordinal": 4}, {"kind": "enum", "name": "agcMode", "ordinal": 5}, {"kind": "i64", "name": "stepHz", "ordinal": 6}, {"kind": "i64", "name": "afGain", "ordinal": 7}, {"kind": "i64", "name": "rfGain", "ordinal": 8}, {"kind": "utf8", "name": "rxAntenna", "ordinal": 9}, {"kind": "utf8", "name": "txAntenna", "ordinal": 10}, {"kind": "bool", "name": "active", "ordinal": 11}, {"kind": "bool", "name": "txSlice", "ordinal": 12}, {"kind": "i64", "name": "sliceIndex", "ordinal": 13}, {"kind": "enum", "name": "band", "ordinal": 14}, {"kind": "f64", "name": "signalStrengthDbm", "ordinal": 15}, {"kind": "f64", "name": "signalPeakDbm", "ordinal": 16}, {"kind": "f64", "name": "signalAverageDbm", "ordinal": 17}, {"kind": "f64", "name": "stationAutoAgcNoiseFloorDbm", "ordinal": 18}, {"kind": "bool", "name": "stationAutoAgcNoiseFloorValid", "ordinal": 19}, {"kind": "i64", "name": "stationAutoAgcNoiseFloorGeneration", "ordinal": 20}, {"kind": "i64", "name": "chainIndex", "ordinal": 21}, {"kind": "i64", "name": "ddcIndex", "ordinal": 22}, {"kind": "i64", "name": "streamIndex", "ordinal": 23}, {"kind": "bool", "name": "streamCtunPinned", "ordinal": 24}, {"kind": "i64", "name": "streamEpoch", "ordinal": 25}, {"kind": "f64", "name": "shiftOffsetHz", "ordinal": 26}, {"kind": "utf8", "name": "panKey", "ordinal": 27}, {"kind": "i64", "name": "sampleRateHz", "ordinal": 28}, {"kind": "bool", "name": "diversityEnabled", "ordinal": 29}, {"kind": "f64", "name": "diversityPhaseDeg", "ordinal": 30}, {"kind": "f64", "name": "diversityGainDb", "ordinal": 31}, {"kind": "bool", "name": "diversityFineNullEnabled", "ordinal": 32}, {"kind": "bool", "name": "widebandExtensionRequested", "ordinal": 33}, {"kind": "bool", "name": "psPaused", "ordinal": 34}, {"kind": "bool", "name": "locked", "ordinal": 35}, {"kind": "bool", "name": "muted", "ordinal": 36}, {"kind": "f64", "name": "audioPan", "ordinal": 37}, {"kind": "bool", "name": "ssqlEnabled", "ordinal": 38}, {"kind": "f64", "name": "ssqlThresh", "ordinal": 39}, {"kind": "bool", "name": "amsqEnabled", "ordinal": 40}, {"kind": "f64", "name": "amsqThresh", "ordinal": 41}, {"kind": "bool", "name": "fmsqEnabled", "ordinal": 42}, {"kind": "f64", "name": "fmsqThresh", "ordinal": 43}, {"kind": "i64", "name": "agcThreshold", "ordinal": 44}, {"kind": "i64", "name": "agcHang", "ordinal": 45}, {"kind": "i64", "name": "agcSlope", "ordinal": 46}, {"kind": "i64", "name": "agcAttack", "ordinal": 47}, {"kind": "i64", "name": "agcDecay", "ordinal": 48}, {"kind": "bool", "name": "autoAgcEnabled", "ordinal": 49}, {"kind": "f64", "name": "autoAgcOffset", "ordinal": 50}, {"kind": "f64", "name": "autoAgcFloorCalDb", "ordinal": 51}, {"kind": "i64", "name": "agcFixedGain", "ordinal": 52}, {"kind": "i64", "name": "agcHangThreshold", "ordinal": 53}, {"kind": "i64", "name": "agcMaxGain", "ordinal": 54}, {"kind": "bool", "name": "ritEnabled", "ordinal": 55}, {"kind": "i64", "name": "ritHz", "ordinal": 56}, {"kind": "bool", "name": "xitEnabled", "ordinal": 57}, {"kind": "i64", "name": "xitHz", "ordinal": 58}, {"kind": "enum", "name": "nbMode", "ordinal": 59}, {"kind": "enum", "name": "activeNr", "ordinal": 60}, {"kind": "i64", "name": "nnrModelSlot", "ordinal": 61}, {"kind": "f64", "name": "nnrMaskFloorDb", "ordinal": 62}, {"kind": "enum", "name": "nnrPosition", "ordinal": 63}, {"kind": "f64", "name": "nnrAlpha", "ordinal": 64}, {"kind": "f64", "name": "nnrAlphaKneeDb", "ordinal": 65}, {"kind": "f64", "name": "nnrTauSeconds", "ordinal": 66}, {"kind": "f64", "name": "nnrMaxGainDb", "ordinal": 67}, {"kind": "f64", "name": "nnrAttackMs", "ordinal": 68}, {"kind": "f64", "name": "nnrReleaseMs", "ordinal": 69}, {"kind": "bool", "name": "nnrAvailable", "ordinal": 70}, {"kind": "bool", "name": "nnrReady", "ordinal": 71}, {"kind": "bool", "name": "nnrRunning", "ordinal": 72}, {"kind": "bool", "name": "nnrStandardAvailable", "ordinal": 73}, {"kind": "bool", "name": "nnrPremiumAvailable", "ordinal": 74}, {"kind": "bool", "name": "nnrRateSupported", "ordinal": 75}, {"kind": "i64", "name": "nnrActualModelSlot", "ordinal": 76}, {"kind": "i64", "name": "nnrDspRateHz", "ordinal": 77}, {"kind": "i64", "name": "nnrNetworkRateHz", "ordinal": 78}, {"kind": "i64", "name": "nnrDelaySamples", "ordinal": 79}, {"kind": "bool", "name": "nnrProfilingAvailable", "ordinal": 80}, {"kind": "f64", "name": "nnrLatencyMs", "ordinal": 81}, {"kind": "i64", "name": "nnrTestMode", "ordinal": 82}, {"kind": "i64", "name": "nnrOutputMode", "ordinal": 83}, {"kind": "utf8", "name": "nnrModelSource", "ordinal": 84}, {"kind": "utf8", "name": "nnrStatus", "ordinal": 85}, {"kind": "utf8", "name": "nnrLastError", "ordinal": 86}, {"kind": "i64", "name": "nnrLimit", "ordinal": 87}, {"kind": "i64", "name": "nr1Taps", "ordinal": 88}, {"kind": "i64", "name": "nr1Delay", "ordinal": 89}, {"kind": "f64", "name": "nr1Gain", "ordinal": 90}, {"kind": "f64", "name": "nr1Leakage", "ordinal": 91}, {"kind": "enum", "name": "nr1Position", "ordinal": 92}, {"kind": "enum", "name": "nr2GainMethod", "ordinal": 93}, {"kind": "enum", "name": "nr2NpeMethod", "ordinal": 94}, {"kind": "f64", "name": "nr2TrainT1", "ordinal": 95}, {"kind": "f64", "name": "nr2TrainT2", "ordinal": 96}, {"kind": "bool", "name": "nr2AeFilter", "ordinal": 97}, {"kind": "enum", "name": "nr2Position", "ordinal": 98}, {"kind": "bool", "name": "nr2Post2Run", "ordinal": 99}, {"kind": "f64", "name": "nr2Post2Level", "ordinal": 100}, {"kind": "f64", "name": "nr2Post2Factor", "ordinal": 101}, {"kind": "f64", "name": "nr2Post2Rate", "ordinal": 102}, {"kind": "i64", "name": "nr2Post2Taper", "ordinal": 103}, {"kind": "enum", "name": "nr3Position", "ordinal": 104}, {"kind": "bool", "name": "nr3UseDefaultGain", "ordinal": 105}, {"kind": "f64", "name": "nr4Reduction", "ordinal": 106}, {"kind": "f64", "name": "nr4Smoothing", "ordinal": 107}, {"kind": "f64", "name": "nr4Whitening", "ordinal": 108}, {"kind": "f64", "name": "nr4Rescale", "ordinal": 109}, {"kind": "f64", "name": "nr4PostThresh", "ordinal": 110}, {"kind": "enum", "name": "nr4Algo", "ordinal": 111}, {"kind": "f64", "name": "dfnrAttenLimit", "ordinal": 112}, {"kind": "f64", "name": "dfnrPostFilterBeta", "ordinal": 113}, {"kind": "f64", "name": "bnrStrength", "ordinal": 114}, {"kind": "f64", "name": "mnrStrength", "ordinal": 115}, {"kind": "f64", "name": "mnrOversub", "ordinal": 116}, {"kind": "f64", "name": "mnrFloor", "ordinal": 117}, {"kind": "f64", "name": "mnrAlpha", "ordinal": 118}, {"kind": "f64", "name": "mnrBias", "ordinal": 119}, {"kind": "f64", "name": "mnrGsmooth", "ordinal": 120}, {"kind": "bool", "name": "snbEnabled", "ordinal": 121}, {"kind": "bool", "name": "anfEnabled", "ordinal": 122}, {"kind": "i64", "name": "nb1Threshold", "ordinal": 123}, {"kind": "f64", "name": "nb1TransitionMs", "ordinal": 124}, {"kind": "f64", "name": "nb1LeadMs", "ordinal": 125}, {"kind": "f64", "name": "nb1LagMs", "ordinal": 126}, {"kind": "i64", "name": "nb2Mode", "ordinal": 127}, {"kind": "f64", "name": "snbK1", "ordinal": 128}, {"kind": "f64", "name": "snbK2", "ordinal": 129}, {"kind": "i64", "name": "snbOutputBandwidthHz", "ordinal": 130}, {"kind": "bool", "name": "apfEnabled", "ordinal": 131}, {"kind": "i64", "name": "apfTuneHz", "ordinal": 132}, {"kind": "bool", "name": "binauralEnabled", "ordinal": 133}, {"kind": "i64", "name": "fmCtcssMode", "ordinal": 134}, {"kind": "f64", "name": "fmCtcssValueHz", "ordinal": 135}, {"kind": "i64", "name": "fmOffsetHz", "ordinal": 136}, {"kind": "enum", "name": "fmTxMode", "ordinal": 137}, {"kind": "bool", "name": "fmReverse", "ordinal": 138}, {"kind": "i64", "name": "diglOffsetHz", "ordinal": 139}, {"kind": "i64", "name": "diguOffsetHz", "ordinal": 140}, {"kind": "i64", "name": "rttyMarkHz", "ordinal": 141}, {"kind": "i64", "name": "rttyShiftHz", "ordinal": 142}, {"kind": "f64", "name": "snrDb", "ordinal": 143}, {"kind": "utf8", "name": "lastRadeRxCallsign", "ordinal": 144}, {"kind": "f64", "name": "adcPeakDbfs", "ordinal": 145}, {"kind": "f64", "name": "adcAverageDbfs", "ordinal": 146}, {"kind": "f64", "name": "agcGainDb", "ordinal": 147}, {"kind": "f64", "name": "agcPeakDb", "ordinal": 148}, {"kind": "f64", "name": "agcAverageDb", "ordinal": 149}, {"kind": "f64", "name": "minNotchWidthHz", "ordinal": 150}, {"kind": "i64", "name": "nnrDspLoadPercent", "ordinal": 157}, {"kind": "enum", "name": "rxLevelerMode", "ordinal": 158}, {"kind": "i64", "name": "rxLevelerTargetDb", "ordinal": 159}, {"kind": "i64", "name": "rxLevelerMaxBoostDb", "ordinal": 160}, {"kind": "i64", "name": "rxLevelerAttackMs", "ordinal": 161}, {"kind": "i64", "name": "rxLevelerReleaseMs", "ordinal": 162}, {"kind": "i64", "name": "rxLevelerMaxCutDb", "ordinal": 163}, {"kind": "f64", "name": "rxLevelerGainDb", "ordinal": 164}, {"kind": "bool", "name": "nnrModel2Available", "ordinal": 168}, {"kind": "bool", "name": "nnrModel3Available", "ordinal": 169}], "type": "schema"}},
          {"from": "station", "message": {"class": "RadioModel", "key": "radio", "properties": [{"kind": "utf8", "name": "settingsSaveError", "ordinal": 0, "value": ""}, {"kind": "utf8", "name": "receiveLayoutRestoreState", "ordinal": 1, "value": ""}, {"kind": "utf8", "name": "receiveLayoutRestoreMessage", "ordinal": 2, "value": ""}, {"kind": "utf8", "name": "name", "ordinal": 3, "value": "ConnectableRadioModel fake"}, {"kind": "utf8", "name": "model", "ordinal": 4, "value": "Hermes Lite 2"}, {"kind": "utf8", "name": "version", "ordinal": 5, "value": "72"}, {"kind": "bool", "name": "connected", "ordinal": 6, "value": true}, {"kind": "bool", "name": "rfKitEnabled", "ordinal": 7, "value": false}, {"kind": "bool", "name": "fourO3AEnabled", "ordinal": 8, "value": false}, {"kind": "bool", "name": "fourO3AListening", "ordinal": 9, "value": false}, {"kind": "utf8", "name": "fourO3AListenerError", "ordinal": 10, "value": ""}, {"kind": "i64", "name": "rxFilter0Mode", "ordinal": 11, "value": 0}, {"kind": "i64", "name": "rxFilter0Effective", "ordinal": 12, "value": 0}, {"kind": "i64", "name": "rxFilter0Band", "ordinal": 13, "value": 5}, {"kind": "utf8", "name": "rxFilter0Reason", "ordinal": 14, "value": "20m"}, {"kind": "i64", "name": "rxFilter1Mode", "ordinal": 15, "value": 0}, {"kind": "i64", "name": "rxFilter1Effective", "ordinal": 16, "value": 0}, {"kind": "i64", "name": "rxFilter1Band", "ordinal": 17, "value": 5}, {"kind": "utf8", "name": "rxFilter1Reason", "ordinal": 18, "value": "20m (idle)"}, {"kind": "bool", "name": "transmitting", "ordinal": 19, "value": false}, {"kind": "bool", "name": "txInhibited", "ordinal": 20, "value": false}, {"kind": "i64", "name": "bandOutputsByte", "ordinal": 21, "value": 72}, {"kind": "i64", "name": "bandOutputsBand", "ordinal": 22, "value": 5}, {"kind": "bool", "name": "bandOutputsKeyed", "ordinal": 23, "value": false}, {"kind": "i64", "name": "dspOptionsLastApplyMs", "ordinal": 24, "value": "$int"}, {"kind": "utf8", "name": "stationRadioWaiting", "ordinal": 25, "value": ""}, {"kind": "utf8", "name": "logCategories", "ordinal": 26, "value": "$string"}], "type": "object.create"}},
 -        {"from": "station", "message": {"class": "PureSignalSettings", "key": "pureSignalSettings", "properties": [{"kind": "bool", "name": "autoCalEnabled", "ordinal": 0, "value": false}, {"kind": "bool", "name": "runCalibrationProcessing", "ordinal": 1, "value": true}, {"kind": "bool", "name": "autoAttenuate", "ordinal": 2, "value": true}, {"kind": "bool", "name": "quickAttenuate", "ordinal": 3, "value": false}, {"kind": "f64", "name": "moxDelaySeconds", "ordinal": 4, "value": 0.2}, {"kind": "f64", "name": "loopDelaySeconds", "ordinal": 5, "value": 0}, {"kind": "f64", "name": "requestedTxDelayNs", "ordinal": 6, "value": 150}, {"kind": "bool", "name": "hardwarePeakOverrideEnabled", "ordinal": 7, "value": false}, {"kind": "f64", "name": "hardwarePeakOverride", "ordinal": 8, "value": 0}, {"kind": "utf8", "name": "lastLoadError", "ordinal": 9, "value": ""}], "type": "object.create"}},
-+        {"from": "station", "message": {"class": "PureSignalSettings", "key": "pureSignalSettings", "properties": [{"kind": "bool", "name": "autoCalEnabled", "ordinal": 0, "value": false}, {"kind": "bool", "name": "runCalibrationProcessing", "ordinal": 1, "value": true}, {"kind": "bool", "name": "autoAttenuate", "ordinal": 2, "value": true}, {"kind": "bool", "name": "quickAttenuate", "ordinal": 3, "value": false}, {"kind": "f64", "name": "moxDelaySeconds", "ordinal": 4, "value": 0.2}, {"kind": "f64", "name": "loopDelaySeconds", "ordinal": 5, "value": 0}, {"kind": "f64", "name": "requestedTxDelayNs", "ordinal": 6, "value": 150}, {"kind": "bool", "name": "hardwarePeakOverrideEnabled", "ordinal": 7, "value": false}, {"kind": "f64", "name": "hardwarePeakOverride", "ordinal": 8, "value": 0}, {"kind": "bool", "name": "stabilize", "ordinal": 9, "value": true}, {"kind": "f64", "name": "emaAlpha", "ordinal": 10, "value": 0.3}, {"kind": "bool", "name": "pinEnabled", "ordinal": 11, "value": true}, {"kind": "f64", "name": "pinAlpha", "ordinal": 12, "value": 0.1}, {"kind": "i64", "name": "tintIndex", "ordinal": 13, "value": 0}, {"kind": "bool", "name": "outlierEnabled", "ordinal": 14, "value": true}, {"kind": "f64", "name": "outlierSigma", "ordinal": 15, "value": 2.5}, {"kind": "bool", "name": "eqEnabled", "ordinal": 16, "value": true}, {"kind": "bool", "name": "dcbEnabled", "ordinal": 17, "value": false}, {"kind": "f64", "name": "dcbCap", "ordinal": 18, "value": 0.25}, {"kind": "bool", "name": "feedbackTargetOffsetOverrideEnabled", "ordinal": 19, "value": false}, {"kind": "i64", "name": "feedbackTargetOffsetDb", "ordinal": 20, "value": 0}, {"kind": "bool", "name": "imd3AutoTuneEnabled", "ordinal": 21, "value": false}, {"kind": "bool", "name": "recalibrateOnlyWhenNeeded", "ordinal": 22, "value": false}, {"kind": "utf8", "name": "lastLoadError", "ordinal": 23, "value": ""}], "type": "object.create"}},
++        {"from": "station", "message": {"class": "PureSignalSettings", "key": "pureSignalSettings", "properties": [{"kind": "bool", "name": "autoCalEnabled", "ordinal": 0, "value": false}, {"kind": "bool", "name": "runCalibrationProcessing", "ordinal": 1, "value": true}, {"kind": "bool", "name": "autoAttenuate", "ordinal": 2, "value": true}, {"kind": "bool", "name": "quickAttenuate", "ordinal": 3, "value": false}, {"kind": "f64", "name": "moxDelaySeconds", "ordinal": 4, "value": 0.2}, {"kind": "f64", "name": "loopDelaySeconds", "ordinal": 5, "value": 0}, {"kind": "f64", "name": "requestedTxDelayNs", "ordinal": 6, "value": 150}, {"kind": "bool", "name": "hardwarePeakOverrideEnabled", "ordinal": 7, "value": false}, {"kind": "f64", "name": "hardwarePeakOverride", "ordinal": 8, "value": 0}, {"kind": "bool", "name": "stabilize", "ordinal": 9, "value": true}, {"kind": "f64", "name": "emaAlpha", "ordinal": 10, "value": 0.3}, {"kind": "bool", "name": "pinEnabled", "ordinal": 11, "value": true}, {"kind": "f64", "name": "pinAlpha", "ordinal": 12, "value": 0.1}, {"kind": "i64", "name": "tintIndex", "ordinal": 13, "value": 0}, {"kind": "bool", "name": "outlierEnabled", "ordinal": 14, "value": true}, {"kind": "f64", "name": "outlierSigma", "ordinal": 15, "value": 2.5}, {"kind": "bool", "name": "eqEnabled", "ordinal": 16, "value": true}, {"kind": "bool", "name": "dcbEnabled", "ordinal": 17, "value": false}, {"kind": "f64", "name": "dcbCap", "ordinal": 18, "value": 0.25}, {"kind": "bool", "name": "feedbackTargetOffsetOverrideEnabled", "ordinal": 19, "value": false}, {"kind": "i64", "name": "feedbackTargetOffsetDb", "ordinal": 20, "value": 0}, {"kind": "bool", "name": "imd3AutoTuneEnabled", "ordinal": 21, "value": false}, {"kind": "bool", "name": "recalibrateOnlyWhenNeeded", "ordinal": 22, "value": false}, {"kind": "bool", "name": "keepBestImd3Correction", "ordinal": 23, "value": false}, {"kind": "utf8", "name": "lastLoadError", "ordinal": 24, "value": ""}], "type": "object.create"}},
          {"from": "station", "message": {"class": "DspAssetService", "key": "dspAssets", "properties": [{"kind": "utf8", "name": "nnrStandardAsset", "ordinal": 0, "value": "bundled:0"}, {"kind": "utf8", "name": "nnrPremiumAsset", "ordinal": 1, "value": "bundled:1"}, {"kind": "bool", "name": "nnrModelSelectionPending", "ordinal": 2, "value": false}, {"kind": "utf8", "name": "nnrModelStatus", "ordinal": 3, "value": "NNR model selections are available."}, {"kind": "i64", "name": "selectionRevision", "ordinal": 4, "value": 1}, {"kind": "utf8", "name": "nr3ModelAsset", "ordinal": 5, "value": "bundled:nr3-large"}, {"kind": "utf8", "name": "nr3ModelStatus", "ordinal": 6, "value": "No NR3 model file was found on this Core, so NR3 cannot run."}, {"kind": "bool", "name": "nr3Runnable", "ordinal": 7, "value": false}, {"kind": "utf8", "name": "dfnrModelStatus", "ordinal": 8, "value": "$string"}, {"kind": "bool", "name": "dfnrRunnable", "ordinal": 9, "value": false}, {"kind": "utf8", "name": "mnrStatus", "ordinal": 10, "value": "MNR runs only on a Mac, and this Core is not a Mac, so MNR cannot run."}, {"kind": "bool", "name": "mnrRunnable", "ordinal": 11, "value": false}], "type": "object.create"}},
          {"from": "station", "message": {"class": "NotchModel", "key": "notches", "properties": [{"kind": "utf8", "name": "listJson", "ordinal": 0, "value": "[]"}, {"kind": "i64", "name": "revision", "ordinal": 1, "value": 0}, {"kind": "bool", "name": "globalEnabled", "ordinal": 2, "value": false}, {"kind": "bool", "name": "autoIncrease", "ordinal": 3, "value": true}], "type": "object.create"}},
          {"from": "station", "message": {"class": "PureSignalSessionFacade", "key": "pureSignal", "properties": [{"kind": "bool", "name": "available", "ordinal": 0, "value": true}, {"kind": "bool", "name": "canActuate", "ordinal": 1, "value": true}, {"kind": "bool", "name": "twoToneOn", "ordinal": 2, "value": false}, {"kind": "utf8", "name": "statusJson", "ordinal": 3, "value": "$string"}, {"kind": "utf8", "name": "lastActionError", "ordinal": 4, "value": ""}, {"kind": "i64", "name": "displayGeneration", "ordinal": 5, "value": "$int"}], "type": "object.create"}},
@@ -3904,7 +3904,7 @@ index 000000000..b7be03905
 +    ]
 +}
 diff --git a/tests/data/link/v1/surface.json b/tests/data/link/v1/surface.json
-index 33757d6f2..0e9db4911 100644
+index 33757d6f2..c807c0b25 100644
 --- a/tests/data/link/v1/surface.json
 +++ b/tests/data/link/v1/surface.json
 @@ -103,7 +103,7 @@
@@ -4154,7 +4154,7 @@ index 33757d6f2..0e9db4911 100644
          }
      ],
      "limits": {
-@@ -6788,11 +6949,95 @@
+@@ -6788,11 +6949,101 @@
                      "name": "hardwarePeakOverride",
                      "ordinal": 8
                  },
@@ -4242,16 +4242,22 @@ index 33757d6f2..0e9db4911 100644
 +                    "name": "recalibrateOnlyWhenNeeded",
 +                    "ordinal": 22
 +                },
++                {
++                    "direction": "bidirectional",
++                    "kind": "bool",
++                    "name": "keepBestImd3Correction",
++                    "ordinal": 23
++                },
                  {
                      "direction": "outbound",
                      "kind": "utf8",
                      "name": "lastLoadError",
 -                    "ordinal": 9
-+                    "ordinal": 23
++                    "ordinal": 24
                  }
              ]
          },
-@@ -8194,47 +8439,53 @@
+@@ -8194,47 +8445,53 @@
                      "name": "autoAgcOffset",
                      "ordinal": 50
                  },
@@ -4312,7 +4318,7 @@ index 33757d6f2..0e9db4911 100644
                  },
                  {
                      "direction": "bidirectional",
-@@ -8245,7 +8496,7 @@
+@@ -8245,7 +8502,7 @@
                      ],
                      "kind": "enum",
                      "name": "nbMode",
@@ -4321,7 +4327,7 @@ index 33757d6f2..0e9db4911 100644
                  },
                  {
                      "direction": "bidirectional",
-@@ -8262,19 +8513,19 @@
+@@ -8262,19 +8519,19 @@
                      ],
                      "kind": "enum",
                      "name": "activeNr",
@@ -4344,7 +4350,7 @@ index 33757d6f2..0e9db4911 100644
                  },
                  {
                      "direction": "bidirectional",
-@@ -8284,175 +8535,175 @@
+@@ -8284,175 +8541,175 @@
                      ],
                      "kind": "enum",
                      "name": "nnrPosition",
@@ -4549,7 +4555,7 @@ index 33757d6f2..0e9db4911 100644
                  },
                  {
                      "direction": "bidirectional",
-@@ -8462,7 +8713,7 @@
+@@ -8462,7 +8719,7 @@
                      ],
                      "kind": "enum",
                      "name": "nr1Position",
@@ -4558,7 +4564,7 @@ index 33757d6f2..0e9db4911 100644
                  },
                  {
                      "direction": "bidirectional",
-@@ -8474,7 +8725,7 @@
+@@ -8474,7 +8731,7 @@
                      ],
                      "kind": "enum",
                      "name": "nr2GainMethod",
@@ -4567,7 +4573,7 @@ index 33757d6f2..0e9db4911 100644
                  },
                  {
                      "direction": "bidirectional",
-@@ -8485,25 +8736,25 @@
+@@ -8485,25 +8742,25 @@
                      ],
                      "kind": "enum",
                      "name": "nr2NpeMethod",
@@ -4597,7 +4603,7 @@ index 33757d6f2..0e9db4911 100644
                  },
                  {
                      "direction": "bidirectional",
-@@ -8513,37 +8764,37 @@
+@@ -8513,37 +8770,37 @@
                      ],
                      "kind": "enum",
                      "name": "nr2Position",
@@ -4641,7 +4647,7 @@ index 33757d6f2..0e9db4911 100644
                  },
                  {
                      "direction": "bidirectional",
-@@ -8553,43 +8804,43 @@
+@@ -8553,43 +8810,43 @@
                      ],
                      "kind": "enum",
                      "name": "nr3Position",
@@ -4692,7 +4698,7 @@ index 33757d6f2..0e9db4911 100644
                  },
                  {
                      "direction": "bidirectional",
-@@ -8600,157 +8851,157 @@
+@@ -8600,157 +8857,157 @@
                      ],
                      "kind": "enum",
                      "name": "nr4Algo",
@@ -4876,7 +4882,7 @@ index 33757d6f2..0e9db4911 100644
                  },
                  {
                      "direction": "bidirectional",
-@@ -8761,121 +9012,127 @@
+@@ -8761,121 +9018,127 @@
                      ],
                      "kind": "enum",
                      "name": "fmTxMode",
@@ -5024,7 +5030,7 @@ index 33757d6f2..0e9db4911 100644
                  },
                  {
                      "direction": "bidirectional",
-@@ -8886,43 +9143,73 @@
+@@ -8886,43 +9149,73 @@
                      ],
                      "kind": "enum",
                      "name": "rxLevelerMode",
@@ -5105,7 +5111,7 @@ index 33757d6f2..0e9db4911 100644
                  }
              ]
          },
-@@ -9640,65 +9927,71 @@
+@@ -9640,65 +9933,71 @@
                      "name": "monEnabled",
                      "ordinal": 18
                  },
@@ -5187,7 +5193,7 @@ index 33757d6f2..0e9db4911 100644
                  },
                  {
                      "direction": "bidirectional",
-@@ -9709,331 +10002,331 @@
+@@ -9709,331 +10008,331 @@
                      ],
                      "kind": "enum",
                      "name": "tuneDrivePowerSource",
@@ -5574,7 +5580,7 @@ index 33757d6f2..0e9db4911 100644
                  },
                  {
                      "direction": "bidirectional",
-@@ -10044,217 +10337,217 @@
+@@ -10044,217 +10343,217 @@
                      ],
                      "kind": "enum",
                      "name": "twoToneDrivePowerSource",
@@ -5828,7 +5834,7 @@ index 33757d6f2..0e9db4911 100644
                  }
              ]
          },
-@@ -10921,6 +11214,10 @@
+@@ -10921,6 +11220,10 @@
                  "key": "FreeDvReporter/FrequencyAsKhz",
                  "scope": "operatorLocal"
              },
@@ -5839,7 +5845,7 @@ index 33757d6f2..0e9db4911 100644
              {
                  "key": "Roundtable/EarlierTurnsShown",
                  "scope": "operatorLocal"
-@@ -10940,6 +11237,26 @@
+@@ -10940,6 +11243,26 @@
              {
                  "key": "Roundtable/WindowGeometry",
                  "scope": "operatorLocal"
@@ -5866,7 +5872,7 @@ index 33757d6f2..0e9db4911 100644
              }
          ],
          "operatorLocalKeys": [
-@@ -10953,6 +11270,7 @@
+@@ -10953,6 +11276,7 @@
              "ConnectionTargets/",
              "RemoteVax/",
              "RemoteRigctld/",
@@ -5874,7 +5880,7 @@ index 33757d6f2..0e9db4911 100644
              "SpotCollector",
              "Wsjtx"
          ],
-@@ -10999,6 +11317,7 @@
+@@ -10999,6 +11323,7 @@
              "MultimeterDelayMs",
              "NetworkWatchdogEnabled",
              "LimitFiltersToSidebands",
@@ -5882,7 +5888,7 @@ index 33757d6f2..0e9db4911 100644
              "MoxTimeOutEnabled",
              "MoxTimeOutSeconds",
              "PingTimeOutEnabled",
-@@ -11030,6 +11349,8 @@
+@@ -11030,6 +11355,8 @@
              "Snb",
              "Rade",
              "filters/",
@@ -24991,7 +24997,7 @@ index c38739cd8..f7989f7b1 100644
  {
  #ifndef HAVE_WDSP
 diff --git a/tests/tst_ps3_settings_persistence.cpp b/tests/tst_ps3_settings_persistence.cpp
-index 5c2be99a1..8b542ab21 100644
+index 5c2be99a1..e12aec20e 100644
 --- a/tests/tst_ps3_settings_persistence.cpp
 +++ b/tests/tst_ps3_settings_persistence.cpp
 @@ -22,6 +22,7 @@ private slots:
@@ -25002,7 +25008,7 @@ index 5c2be99a1..8b542ab21 100644
      void invalidEditRejectsWholeCandidate();
      void corruptFieldsFallBackIndependentlyAndRemainVisible();
      void loadingDesiredAutomaticIntentEmitsNoConfigurationWrite();
-@@ -42,6 +43,22 @@ void TestPs3SettingsPersistence::defaultsMatchPs3Contract()
+@@ -42,6 +43,23 @@ void TestPs3SettingsPersistence::defaultsMatchPs3Contract()
      QCOMPARE(settings.requestedTxDelayNs(), 150.0);
      QCOMPARE(settings.hardwarePeakOverrideEnabled(), false);
      QCOMPARE(settings.hardwarePeakOverride(), 0.0);
@@ -25022,10 +25028,11 @@ index 5c2be99a1..8b542ab21 100644
 +    // WD5Y overlay: manual is the safe default for optional IMD3 auto-tune.
 +    QCOMPARE(settings.imd3AutoTuneEnabled(), false);
 +    QCOMPARE(settings.recalibrateOnlyWhenNeeded(), false);
++    QCOMPARE(settings.keepBestImd3Correction(), false);
  }
  
  void TestPs3SettingsPersistence::allAcceptedValuesRoundTripPerRadio()
-@@ -58,6 +75,20 @@ void TestPs3SettingsPersistence::allAcceptedValuesRoundTripPerRadio()
+@@ -58,6 +76,21 @@ void TestPs3SettingsPersistence::allAcceptedValuesRoundTripPerRadio()
      requested.requestedTxDelayNs = 123456.5;
      requested.hardwarePeakOverrideEnabled = true;
      requested.hardwarePeakOverride = 0.4125;
@@ -25043,10 +25050,11 @@ index 5c2be99a1..8b542ab21 100644
 +    requested.feedbackTargetOffsetDb = 7;
 +    requested.imd3AutoTuneEnabled = true;
 +    requested.recalibrateOnlyWhenNeeded = true;
++    requested.keepBestImd3Correction = true;
      QVERIFY(settings.apply(requested));
      QVERIFY(settings.save());
      auto& app = AppSettings::instance();
-@@ -76,6 +107,30 @@ void TestPs3SettingsPersistence::allAcceptedValuesRoundTripPerRadio()
+@@ -76,6 +109,30 @@ void TestPs3SettingsPersistence::allAcceptedValuesRoundTripPerRadio()
               QStringLiteral("hardware/00:1C:2D:03:04:05/pureSignal/"));
  }
  
@@ -25077,7 +25085,7 @@ index 5c2be99a1..8b542ab21 100644
  void TestPs3SettingsPersistence::invalidEditRejectsWholeCandidate()
  {
      PureSignalSettings settings;
-@@ -104,6 +159,20 @@ void TestPs3SettingsPersistence::invalidEditRejectsWholeCandidate()
+@@ -104,6 +161,20 @@ void TestPs3SettingsPersistence::invalidEditRejectsWholeCandidate()
      settings.setRequestedTxDelayNs(std::numeric_limits<double>::infinity());
      settings.setLoopDelaySeconds(100.01);
      settings.setHardwarePeakOverride(-1.0);
@@ -25142,7 +25150,7 @@ index 1917b116a..ff3fe864a 100644
      {
          // Source: ucInfoBar.cs:1085-1086 [v2.10.3.13] — "Showing level, "
 diff --git a/tests/tst_psform.cpp b/tests/tst_psform.cpp
-index 3e0d33121..db45ff079 100644
+index 3e0d33121..cac4db927 100644
 --- a/tests/tst_psform.cpp
 +++ b/tests/tst_psform.cpp
 @@ -39,6 +39,8 @@
@@ -25185,7 +25193,7 @@ index 3e0d33121..db45ff079 100644
  
          // Calibration option checkboxes
          QVERIFY(form.findChild<QCheckBox*>(QStringLiteral("chkPSAutoAttenuate")));
-@@ -116,6 +124,14 @@ private slots:
+@@ -116,6 +124,20 @@ private slots:
          QVERIFY(form.findChild<QCheckBox*>(QStringLiteral("chkPSAutoCalEnabled")));
          QVERIFY(form.findChild<QCheckBox*>(QStringLiteral("chkPSRunCalibrationProcessing")));
          QVERIFY(form.findChild<QCheckBox*>(QStringLiteral("chkPSHardwarePeakOverride")));
@@ -25197,10 +25205,16 @@ index 3e0d33121..db45ff079 100644
 +        QVERIFY(demandNote->text().contains(QStringLiteral("0 dB")));
 +        QVERIFY(demandNote->text().contains(QStringLiteral("minimum TX ATT")));
 +        QVERIFY(demandNote->text().contains(QStringLiteral("xPA")));
++        auto* keepBest = form.findChild<QCheckBox*>(QStringLiteral("chkPSKeepBestImd3"));
++        QVERIFY(keepBest);
++        QCOMPARE(keepBest->isChecked(), false);
++        QLabel* bestStatus = form.findChild<QLabel*>(QStringLiteral("lblPSBestCorrectionStatus"));
++        QVERIFY(bestStatus);
++        QVERIFY(bestStatus->text().contains(QStringLiteral("Best IMD3 correction")));
  
          // Timing controls
          QVERIFY(form.findChild<QDoubleSpinBox*>(QStringLiteral("udPSMoxDelay")));
-@@ -134,6 +150,13 @@ private slots:
+@@ -134,6 +156,13 @@ private slots:
          QVERIFY(form.findChild<QLabel*>(QStringLiteral("lblPSActionStatus")));
          QVERIFY(form.findChild<QLabel*>(QStringLiteral("lblPSNativeStatus")));
          QVERIFY(form.findChild<QLabel*>(QStringLiteral("lblPSRoutingStatus")));
@@ -25214,7 +25228,7 @@ index 3e0d33121..db45ff079 100644
          for (int i = 0; i < 16; ++i) {
              QVERIFY2(form.findChild<QLabel*>(QStringLiteral("lblPSInfo%1").arg(i)),
                       qPrintable(QStringLiteral("missing raw PS3 info[%1]").arg(i)));
-@@ -169,19 +192,53 @@ private slots:
+@@ -169,19 +198,53 @@ private slots:
  
          // From PSForm.designer.cs:409-413 [v2.10.3.13] — udPSPhnum default 150
          QCOMPARE(form.findChild<QSpinBox*>(QStringLiteral("udPSPhnum"))->value(), 150);
@@ -25273,7 +25287,7 @@ index 3e0d33121..db45ff079 100644
      }
  
      // ── Test 5: Advanced toggle collapses + restores body widgets ────────────
-@@ -355,6 +412,47 @@ private slots:
+@@ -355,6 +418,47 @@ private slots:
          settings.setValue(onTopKey, oldOnTop);
      }
  
@@ -25321,7 +25335,7 @@ index 3e0d33121..db45ff079 100644
      // ── Test 10: MOX-delay spinbox forwards to PureSignal::setMoxDelay ─────
  
      void moxDelaySpinBoxForwardsToPureSignalSetMoxDelay()
-@@ -398,6 +496,85 @@ private slots:
+@@ -398,6 +502,85 @@ private slots:
          QCOMPARE(settings->hardwarePeakOverride(), 0.42);
      }
  
@@ -25407,7 +25421,7 @@ index 3e0d33121..db45ff079 100644
      void showTwoTonePreferenceEmitsGuiViewIntent()
      {
          PsForm form(nullptr, nullptr);
-@@ -562,6 +739,118 @@ private slots:
+@@ -562,6 +745,118 @@ private slots:
          QCOMPARE(btn->isEnabled(), false);
      }
  
@@ -25563,7 +25577,7 @@ index 0dd1a3370..5b5a5623e 100644
  QTEST_MAIN(TstPureSignalCaps)
  #include "tst_puresignal_caps.moc"
 diff --git a/tests/tst_puresignal_coordinator.cpp b/tests/tst_puresignal_coordinator.cpp
-index a8f0a4bea..c851d0f5b 100644
+index a8f0a4bea..f7f165dc7 100644
 --- a/tests/tst_puresignal_coordinator.cpp
 +++ b/tests/tst_puresignal_coordinator.cpp
 @@ -52,6 +52,7 @@
@@ -26031,7 +26045,7 @@ index a8f0a4bea..c851d0f5b 100644
              ps.processNewInfo(info);
  
              return completeSpy.count() >= 2;
-@@ -1986,6 +2228,794 @@ private slots:
+@@ -1986,6 +2228,870 @@ private slots:
                   "FB=182 must retry (fails IsFeedbackLevelOKRange's <=181)");
      }
  
@@ -26774,6 +26788,82 @@ index a8f0a4bea..c851d0f5b 100644
 +        QCOMPARE(runCase(152, 0), 1);
 +        // Low feedback but TX ATT can still move: Auto-Attenuate owns it.
 +        QCOMPARE(runCase(44, 10), 1);
++    }
++
++    void keepBestCorrection_storesUpdatesRestoresAndClearsOnConditionChange()
++    {
++        TxChannel tx(kTxChannelId);
++        StepAttenuatorController stepAtt;
++        MoxController mox;
++        PureSignal ps(nullptr, &tx, nullptr, &mox, &stepAtt, nullptr);
++        ps.setTimersEnabled(false);
++        ps.setEnabled(true);
++        ps.setImd3AutoTuneConditionsForTest(true, true);
++        int captureCount = 0;
++        int restoreCount = 0;
++        int clearCount = 0;
++        bool nativeSlotValid = false;
++        ps.setBestCorrectionSnapshotCallbacksForTest(
++            [&]() { ++captureCount; nativeSlotValid = true; return true; },
++            [&]() { if (!nativeSlotValid) return false; ++restoreCount; return true; },
++            [&]() { ++clearCount; nativeSlotValid = false; });
++        ps.settings()->setKeepBestImd3Correction(true);
++        stepAtt.setAttOnTxValue(20);
++
++        const auto feedCalibrationAndFrames = [&](int calCount, int feedback,
++                                                   double score) {
++            int info[16] = {};
++            info[4] = feedback;
++            info[5] = calCount;
++            info[7] = calCount;
++            info[14] = 1;
++            info[15] = 8;
++            ps.processNewInfo(info);
++            // 3 settle frames + 5 averaged samples.
++            for (int i = 0; i < 8; ++i) {
++                ps.reportImd3Measurement(true, score);
++            }
++        };
++
++        feedCalibrationAndFrames(1, 44, 60.0);
++        QVERIFY(ps.hasBestCorrectionSnapshotForTest());
++        QCOMPARE(ps.bestCorrectionScoreForTest(), 60.0);
++        QCOMPARE(captureCount, 1);
++        QVERIFY(ps.bestCorrectionStatus().contains(QStringLiteral("60.0")));
++
++        // A clearly better calibration updates the stored best.
++        feedCalibrationAndFrames(2, 44, 62.5);
++        QCOMPARE(ps.bestCorrectionScoreForTest(), 62.5);
++        QCOMPARE(captureCount, 2);
++
++        // A clearly worse calibration restores the best snapshot.
++        feedCalibrationAndFrames(3, 44, 54.0);
++        QCOMPARE(restoreCount, 1);
++        QCOMPARE(ps.bestCorrectionScoreForTest(), 62.5);
++        QVERIFY(ps.bestCorrectionStatus().contains(QStringLiteral("Restored best")));
++
++        // Solution-status failure blocks a restore.
++        int badInfo[16] = {};
++        badInfo[4] = 44;
++        badInfo[5] = 4;
++        badInfo[6] = 0x02; // overdrive / solution failure gate
++        badInfo[7] = 4;
++        badInfo[14] = 1;
++        badInfo[15] = 8;
++        ps.processNewInfo(badInfo);
++        for (int i = 0; i < 8; ++i) {
++            ps.reportImd3Measurement(true, 45.0);
++        }
++        QCOMPARE(restoreCount, 1);
++        QCOMPARE(captureCount, 2);
++
++        // Condition change clears the stored best and native slot.
++        stepAtt.setAttOnTxValue(10);
++        ps.reportImd3Measurement(false, 0.0);
++        QVERIFY(!ps.hasBestCorrectionSnapshotForTest());
++        QCOMPARE(clearCount, 1);
++        QVERIFY(ps.bestCorrectionStatus().contains(QStringLiteral("cleared")));
++        ps.clearBestCorrectionSnapshotCallbacksForTest();
 +    }
 +
 +    void demandMode_externalPaChangeTriggersCalibration()

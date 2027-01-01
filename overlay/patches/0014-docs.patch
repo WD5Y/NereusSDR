@@ -4004,10 +4004,10 @@ index 8ccc79580..d7178abef 100644
  
  Open **File > Settings... > PA > PA Gain** when a supported internal PA profile is available. The profile selector identifies the active profile. **New** creates an empty profile seeded from the connected radio's factory gain row; **Copy** duplicates the selected profile under a new name; **Delete** removes the selected profile but is disabled for the last remaining profile; **Reset Defaults** asks for confirmation and reseeds the active profile from factory values, clearing its drive-step adjustments and max-power columns. A warning appears when the active table differs from factory defaults. These profile lifecycle controls are disabled while the radio is transmitting.
 diff --git a/docs/manual/18-puresignal-diversity.md b/docs/manual/18-puresignal-diversity.md
-index b3b6a3ccd..abb480c74 100644
+index b3b6a3ccd..c6ec69d7b 100644
 --- a/docs/manual/18-puresignal-diversity.md
 +++ b/docs/manual/18-puresignal-diversity.md
-@@ -34,9 +34,9 @@ Once a single calibration and its readbacks are stable, use **Start Auto** if co
+@@ -34,9 +34,10 @@ Once a single calibration and its readbacks are stable, use **Start Auto** if co
  
  The Bench's **Calibration** tab has the first four groups below; the last two controls are elsewhere on the Bench:
  
@@ -4016,10 +4016,11 @@ index b3b6a3ccd..abb480c74 100644
  - **Timing**: **MOX Wait (sec)**, 0.1 to 1.0 seconds (0.2 by default), is settling time from MOX assertion to feedback collection. **CAL Wait (sec)**, 0–100 seconds, controls the wait between calculating correction solutions. Zero is the fastest response. **AMP Delay (ns)**, 0 to 25,000,000 ns in steps of 20 (150 by default), compensates for analog PA-chain delay. Use a value established for this particular chain; do not copy a value from another station.
 -- **Calibration processing**: **Automatic desired** remembers whether automatic calibration should resume when the station becomes ready. It records intent; it does not override a capability, ownership or readiness gate. **Run calibration processing** controls whether calibration processing runs. **Override hardware peak** enables the hardware peak override.
 +- **Calibration processing**: **Automatic desired** remembers whether automatic calibration should resume when the station becomes ready. It records intent; it does not override a capability, ownership or readiness gate. **Run calibration processing** controls whether calibration processing runs. **Recalibrate only when needed (PS-A demand)** is off by default and preserves stock continuous PS-A; when on, it keeps the applied correction and runs a Single-Cal measurement only if correction is missing, TX step attenuation or TX band changes, or a calibration-affecting setting changes. At low power (for example 5 W), feedback can remain below the 129-181 target even with TX ATT at 0 dB; demand mode automatically adds bounded refinement passes while feedback stays low at minimum TX ATT and re-arms when the external PA (xPA) changes. Leave it off when continuous PS-A recalculation is preferred. **Override hardware peak** enables the hardware peak override.
++- **Keep best IMD3 correction (same band / ATT / xPA)** is an optional local two-tone bench feature, off by default, session-only and separate from saved correction files. With clean successful calibration, valid feedback and valid IMD3 frames, it remembers the applied correction with the best measured two-tone IMD3 for the current band, TX ATT and xPA state. After 3 settle frames and 5 averaged frames, a >1 dB improvement updates the kept best; a later calibration >2 dB worse restores the kept best in memory. Changing band, TX ATT or xPA clears the saved best, and the status line/logs report stored, updated, restored or cleared state. It is skipped during IMD3 Auto-tune and whenever safety gates (local two-tone/MOX, valid feedback, clean solution status, no pending Auto-Attenuate reset or file operation) are not met.
  - **Hardware peak reference**: **GetPk** shows the hardware peak read back from the radio, **SetPk** is the expected peak you can edit (press Enter or click outside the field to apply), and **Default** returns it to the value for your board and the protocol it is using. A value you set yourself is kept, and a peak of zero or less is not applied.
  - **Display PS-RX and PS-TX spectra**, below the status lines under the tabs, is visibly disabled in this build; use **AmpView** for available diagnostics.
  - **Always On Top**, in the strip at the bottom of the Bench, changes the local form window behavior.
-@@ -51,7 +51,7 @@ A correction is meaningful only for compatible radio identity and transmit/feedb
+@@ -51,7 +52,7 @@ A correction is meaningful only for compatible radio identity and transmit/feedb
  
  ## Use AmpView and the two-tone test
  
@@ -4028,7 +4029,7 @@ index b3b6a3ccd..abb480c74 100644
  
  Use **Two-tone** only for a controlled measurement into the station's established test load/coupler and within PA duty limits. **Show 2Tone measurements** (in the Bench's **IMD measurements** tab) turns on the two-tone readouts described below. Confirm the station's test configuration, TX ownership, feedback path and permitted drive before enabling the toggle. Observe the result, then turn the generator off and return to receive immediately after the measurement. It produces a test signal and can key/transmit; it is not a safe substitute for a microphone check. [Voice processing and profiles](14-voice-profiles.md) describes the separate TX audio monitor and AM modulation monitor.
  
-@@ -88,6 +88,27 @@ The desktop caption explains memory behavior: **Memory (left-click recall, right
+@@ -88,6 +89,27 @@ The desktop caption explains memory behavior: **Memory (left-click recall, right
  
  On phone/iPad, open **Tools > Diversity**. Its **Diversity** switch controls Slice A, and **Phase** and **Gain** sliders expose the same ranges and values. **Sensitivity pattern** is the Core-provided response display. The mobile page has a **Store** switch: turn it on to make the next memory tap store the current phase/gain; with Store off, a tap recalls. It offers **M1** through **M8**. Phone memories are saved on that phone per band; desktop memories persist on that computer per band. Check the switch and displayed values before tapping a slot. If the Core pauses diversity or refuses a change, read its reason and confirm the desktop/Core status before continuing. The phone does not create a separate diversity receiver or calculate an independent radar response.
  
