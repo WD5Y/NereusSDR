@@ -1028,6 +1028,12 @@ public:
     void setRxNoiseFloorDepthDb(int dB);
     int rxNoiseFloorThresholdDb() const { return m_rxNoiseFloorThresholdDb; }
     void setRxNoiseFloorThresholdDb(int dB);
+    // Opt-in calibrated display mode: pin each source's tracked quiet
+    // floor at S0 (-127 dBm), keep signals above the threshold calibrated,
+    // and hold the receive panadapter bottom at S0 minus 3 dB so the floor
+    // line stays visible. Audio gate depth is unchanged.
+    bool rxNoiseFloorZeroAtS0() const { return m_rxNoiseFloorZeroAtS0; }
+    void setRxNoiseFloorZeroAtS0(bool on);
 
     // ---- Tuning step ----
 
@@ -1974,6 +1980,7 @@ signals:
     void rxNoiseFloorEnabledChanged(bool on);
     void rxNoiseFloorDepthDbChanged(int dB);
     void rxNoiseFloorThresholdDbChanged(int dB);
+    void rxNoiseFloorZeroAtS0Changed(bool on);
     void stepHzChanged(int hz);
     void afGainChanged(int gain);
     void rfGainChanged(int gain);
@@ -2207,6 +2214,7 @@ private:
     bool m_rxNoiseFloorEnabled{false};
     int m_rxNoiseFloorDepthDb{RxNoiseFloor::kDefaultDepthDb};
     int m_rxNoiseFloorThresholdDb{RxNoiseFloor::kDefaultThresholdDb};
+    bool m_rxNoiseFloorZeroAtS0{false};
     // From Thetis console.cs:1984 [v2.10.3.15]: Thetis starts at tune_step_index = 2 (10 Hz).
     int     m_stepHz{100};               // kTuneStepList[5]; NereusSDR default kept pending maintainer review
     int     m_afGain{50};                // 0-100, maps to 0.0-1.0 volume

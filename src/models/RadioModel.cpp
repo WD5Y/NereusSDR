@@ -28984,6 +28984,10 @@ void RadioModel::wireSliceSignals(SliceModel* slice)
             [pushRxLeveler](int) { pushRxLeveler(); });
     connect(slice, &SliceModel::rxNoiseFloorThresholdDbChanged, this,
             [pushRxLeveler](int) { pushRxLeveler(); });
+    // S0-zeroing is a display/S-meter calibration choice, not an audio-gate
+    // parameter: it needs saving, not republishing the audio params.
+    connect(slice, &SliceModel::rxNoiseFloorZeroAtS0Changed, this,
+            [this, slice](bool) { scheduleSettingsSave(slice); });
 
     // SNB → WDSP
     // From Thetis Project Files/Source/Console/console.cs:36347

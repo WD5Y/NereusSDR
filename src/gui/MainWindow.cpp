@@ -10405,7 +10405,8 @@ void MainWindow::wireSpectrumSliceControls(SpectrumWidget* sw,
         sw->setRxNoiseFloorDisplay(
             slice && slice->rxNoiseFloorEnabled(),
             slice ? slice->rxNoiseFloorDepthDb() : 0,
-            slice ? slice->rxNoiseFloorThresholdDb() : 6);
+            slice ? slice->rxNoiseFloorThresholdDb() : 6,
+            slice && slice->rxNoiseFloorZeroAtS0());
     };
     const auto watchNoiseFloor = [this, sw, refreshNoiseFloor](int sliceId) {
         if (m_shuttingDown || !m_radioModel) { return; }
@@ -10416,6 +10417,8 @@ void MainWindow::wireSpectrumSliceControls(SpectrumWidget* sw,
                     [refreshNoiseFloor](int) { refreshNoiseFloor(); });
             connect(slice, &SliceModel::rxNoiseFloorThresholdDbChanged, sw,
                     [refreshNoiseFloor](int) { refreshNoiseFloor(); });
+            connect(slice, &SliceModel::rxNoiseFloorZeroAtS0Changed, sw,
+                    [refreshNoiseFloor](bool) { refreshNoiseFloor(); });
         }
         refreshNoiseFloor();
     };

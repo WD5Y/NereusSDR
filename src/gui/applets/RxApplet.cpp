@@ -1346,8 +1346,8 @@ void RxApplet::buildUi()
         m_nflToggle->setToolTip(QStringLiteral(
             "RX Noise Floor (receive only): lowers the receive noise floor by the "
             "selected depth and restores full audio when a signal is present. "
-            "Shows on the panadapter and S-meter too. Right-click for quick "
-            "depth/threshold settings."));
+            "Shows on the panadapter and S-meter too. Right-click for depth, "
+            "threshold and the optional zero-floor-at-S0 calibrated display."));
         m_nflToggle->setContextMenuPolicy(Qt::CustomContextMenu);
         connect(m_nflToggle, &QWidget::customContextMenuRequested, this,
                 [this](const QPoint& pos) {
@@ -1367,7 +1367,9 @@ void RxApplet::buildUi()
         m_nflDepthSpin->setValue(RxNoiseFloor::kDefaultDepthDb);
         m_nflDepthSpin->setFixedHeight(20);
         m_nflDepthSpin->setToolTip(QStringLiteral(
-            "How far the receive noise floor is lowered while no signal is present."));
+            "How far the receive noise floor is lowered while no signal is "
+            "present. With Zero floor at S0 on, the display/S-meter floor is "
+            "pinned to S0 and this depth still sets the audio gate."));
         m_nflDepthSpin->setContextMenuPolicy(Qt::CustomContextMenu);
         connect(m_nflDepthSpin, &QWidget::customContextMenuRequested, this,
                 [this](const QPoint& pos) {
@@ -3068,6 +3070,12 @@ void RxApplet::showNflPopup(const QPoint& globalPos)
         [slice](bool on) {
             if (slice) { slice->setRxNoiseFloorEnabled(on); }
         });
+    popup->addCheckbox(
+        QStringLiteral("Zero floor at S0 (calibrated signals)"),
+        slice->rxNoiseFloorZeroAtS0(),
+        [slice](bool on) {
+            if (slice) { slice->setRxNoiseFloorZeroAtS0(on); }
+        });
     popup->addSlider(
         QStringLiteral("Lower noise floor"),
         RxNoiseFloor::kDepthMinDb, RxNoiseFloor::kDepthMaxDb,
@@ -3094,6 +3102,7 @@ void RxApplet::showNflPopup(const QPoint& globalPos)
         slice->setRxNoiseFloorEnabled(false);
         slice->setRxNoiseFloorDepthDb(RxNoiseFloor::kDefaultDepthDb);
         slice->setRxNoiseFloorThresholdDb(RxNoiseFloor::kDefaultThresholdDb);
+        slice->setRxNoiseFloorZeroAtS0(false);
     });
     popup->showAt(globalPos);
 }

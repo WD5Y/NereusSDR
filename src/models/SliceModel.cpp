@@ -1307,6 +1307,15 @@ void SliceModel::setRxNoiseFloorThresholdDb(int dB)
     }
 }
 
+void SliceModel::setRxNoiseFloorZeroAtS0(bool on)
+{
+    if (holdsListenerWrite(rxNoiseFloorZeroAtS0(), on)) { return; }
+    if (m_rxNoiseFloorZeroAtS0 != on) {
+        m_rxNoiseFloorZeroAtS0 = on;
+        emit rxNoiseFloorZeroAtS0Changed(on);
+    }
+}
+
 // ---------------------------------------------------------------------------
 // Tuning step
 // ---------------------------------------------------------------------------
@@ -2758,6 +2767,7 @@ void SliceModel::copyReceiverSettingsFrom(const SliceModel& source)
     setRxLevelerMode(source.rxLevelerMode());
     setRxNoiseFloorDepthDb(source.rxNoiseFloorDepthDb());
     setRxNoiseFloorThresholdDb(source.rxNoiseFloorThresholdDb());
+    setRxNoiseFloorZeroAtS0(source.rxNoiseFloorZeroAtS0());
     setRxNoiseFloorEnabled(source.rxNoiseFloorEnabled());
     // rfGain is the AGC-T, the WDSP AGC top (setRfGain).
     setRfGain(source.rfGain());
@@ -4184,6 +4194,8 @@ void SliceModel::saveToSettings(Band band)
     s.setValue(sp + QStringLiteral("RxNoiseFloorDepthDb"), m_rxNoiseFloorDepthDb);
     s.setValue(sp + QStringLiteral("RxNoiseFloorThresholdDb"),
                m_rxNoiseFloorThresholdDb);
+    s.setValue(sp + QStringLiteral("RxNoiseFloorZeroAtS0"),
+               boolStr(m_rxNoiseFloorZeroAtS0));
     // Squelch, saved per receiver as Thetis does.
     // From Thetis console.cs:2830-2852 [v2.10.3.15]:
     //   a.Add("chkSquelch_checkstate/" + chkSquelch.CheckState.ToString());
@@ -4677,6 +4689,11 @@ void SliceModel::restoreFromSettings(Band band, bool restoreTuning)
     if (s.contains(sp + QStringLiteral("RxNoiseFloorThresholdDb"))) {
         setRxNoiseFloorThresholdDb(
             s.value(sp + QStringLiteral("RxNoiseFloorThresholdDb")).toInt());
+    }
+    if (s.contains(sp + QStringLiteral("RxNoiseFloorZeroAtS0"))) {
+        setRxNoiseFloorZeroAtS0(
+            s.value(sp + QStringLiteral("RxNoiseFloorZeroAtS0")).toString()
+                == QLatin1String("True"));
     }
     if (s.contains(sp + QStringLiteral("RxNoiseFloorEnabled"))) {
         setRxNoiseFloorEnabled(

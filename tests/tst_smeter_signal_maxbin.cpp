@@ -276,6 +276,7 @@ private slots:
     void adjacentCarrierDoesNotCompressInFilterReading();
     void rxNoiseFloorShapingLowersHybridAndMaxBinFloor();
     void rxNoiseFloorBandMemoryIsSeparateAndCarrierIsCalibrated();
+    void rxNoiseFloorZeroAtS0PinsFloorAndKeepsSignalsCalibrated();
 };
 
 void TestSMeterSignalMaxBin::trueMinus73DbmCarrierReadsS9()
@@ -574,6 +575,64 @@ void TestSMeterSignalMaxBin::rxNoiseFloorBandMemoryIsSeparateAndCarrierIsCalibra
     fx.feed(carrier40, t);
     QVERIFY2(std::abs(fx.hybridAntenna(t) - kS9Dbm) < 0.5,
              qPrintable(QString("40m carrier read %1").arg(fx.hybridAntenna(t))));
+}
+
+void TestSMeterSignalMaxBin::rxNoiseFloorZeroAtS0PinsFloorAndKeepsSignalsCalibrated()
+{
+    Fixture fx;
+    fx.w.setStationCalOffsetDb(kCalDb);
+    fx.w.setDbmRange(-120.0f, -40.0f);
+    QCOMPARE(fx.w.gridMin(), -120);
+    QCOMPARE(qRound(fx.w.refLevel()), -40);
+
+    FrameSpec quiet;
+    quiet.noiseMeanRawDbm = -123.0 - kCalDb;
+    quiet.seed = 21;
+    qint64 t = 3000;
+    fx.feed(quiet, t);
+
+    // Enabling the calibrated-floor mode pins the receive bottom at S0 - 3
+    // dB so the floor line stays visible, while keeping the top of the grid.
+    fx.w.setRxNoiseFloorDisplay(true, 10, 6, true);
+    QVERIFY(fx.w.rxNoiseFloorZeroAtS0ForTest());
+    QCOMPARE(fx.w.gridMin(), -130);
+    QCOMPARE(qRound(fx.w.refLevel()), -40);
+
+    fx.feed(quiet, t + 100);
+    const double quietMax = fx.maxBinAntenna(t + 100);
+    const double quietHybrid = fx.hybridAntenna(t + 100);
+    QVERIFY2(std::abs(quietMax - kS0Dbm) < 0.6,
+             qPrintable(QString("zeroed Max Bin floor %1 dBm").arg(quietMax, 0, 'f', 2)));
+    QVERIFY2(std::abs(quietHybrid - kS0Dbm) < 0.6,
+             qPrintable(QString("zeroed hybrid floor %1 dBm").arg(quietHybrid, 0, 'f', 2)));
+
+    // The drawn trace uses the same S0 target in the raw pixel domain.
+    const float traceFloorRaw = fx.w.nfLerpAverageForTest();
+    if (traceFloorRaw > -300.0f) {
+        QVector<float> pixels{traceFloorRaw};
+        fx.w.applyRxNoiseFloorDisplayTo(pixels);
+        const double traceCalibrated = static_cast<double>(pixels.at(0)) + kCalDb;
+        QVERIFY2(std::abs(traceCalibrated - kS0Dbm) < 0.1,
+                 qPrintable(QString("zeroed trace floor %1 dBm").arg(traceCalibrated, 0, 'f', 2)));
+    }
+
+    // A true -73 dBm (S9) carrier above the threshold still reads S9.
+    FrameSpec signal = quiet;
+    signal.carrierAntennaDbm = kS9Dbm;
+    signal.seed = 7;
+    fx.feed(signal, t + 200);
+    QVERIFY2(std::abs(fx.maxBinAntenna(t + 200) - kS9Dbm) < 0.5,
+             qPrintable(QString("zeroed-mode Max Bin carrier %1 dBm")
+                            .arg(fx.maxBinAntenna(t + 200), 0, 'f', 2)));
+    QVERIFY2(std::abs(fx.hybridAntenna(t + 200) - kS9Dbm) < 0.5,
+             qPrintable(QString("zeroed-mode hybrid carrier %1 dBm")
+                            .arg(fx.hybridAntenna(t + 200), 0, 'f', 2)));
+
+    // Releasing the mode restores the caller's receive range.
+    fx.w.setRxNoiseFloorDisplay(false, 10, 6, false);
+    QVERIFY(!fx.w.rxNoiseFloorZeroAtS0ForTest());
+    QCOMPARE(fx.w.gridMin(), -120);
+    QCOMPARE(qRound(fx.w.refLevel()), -40);
 }
 
 void TestSMeterSignalMaxBin::adjacentCarrierDoesNotCompressInFilterReading()

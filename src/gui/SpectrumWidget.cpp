@@ -4321,6 +4321,17 @@ void SpectrumWidget::applyTransmitDbmRange(float minDbm, float maxDbm, bool pers
 
 void SpectrumWidget::setDbmRange(float minDbm, float maxDbm)
 {
+    // S0-zeroing mode: hold the receive bottom at S0 minus 3 dB. Remember
+    // the caller's requested range so releasing the mode restores it (and
+    // so a band change while active updates the remembered band range).
+    if (!m_moxOverlay && rxNoiseFloorZeroViewActive()
+        && !m_rxNflApplyingRange) {
+        m_rxNflSavedRefLevel = maxDbm;
+        m_rxNflSavedDynamicRange = qMax(10.0f, maxDbm - minDbm);
+        m_rxNflRangeForced = true;
+        applyRxNoiseFloorForcedRange(maxDbm);
+        return;
+    }
     const QPointer<SpectrumWidget> effectiveGuard(this);
     // Task 2: which end moved, for the announcement at the end. Everything
     // between runs as before whether or not either did; callers lean on
@@ -4372,6 +4383,16 @@ void SpectrumWidget::setReceiveDbmRange(float minDbm, float maxDbm)
         setDbmRange(minDbm, maxDbm);
         return;
     }
+    if (rxNoiseFloorZeroViewActive() && !m_rxNflApplyingRange) {
+        const float bottom = static_cast<float>(RxNoiseFloor::kS0Dbm) - 3.0f;
+        m_rxNflSavedRefLevel = maxDbm;
+        m_rxNflSavedDynamicRange = qMax(10.0f, maxDbm - minDbm);
+        m_rxNflRangeForced = true;
+        const float top = qBound(bottom + 10.0f, maxDbm, bottom + 200.0f);
+        m_rxRefLevel = top;
+        m_rxDynamicRange = top - bottom;
+        return;
+    }
     m_rxRefLevel     = maxDbm;
     m_rxDynamicRange = maxDbm - minDbm;
 }
@@ -4413,6 +4434,14 @@ void SpectrumWidget::setRefLevel(float dBm)
 {
     const QPointer<SpectrumWidget> effectiveGuard(this);
     const float clamped = qBound(-200.0f, dBm, 200.0f);
+    if (!m_moxOverlay && rxNoiseFloorZeroViewActive()
+        && !m_rxNflApplyingRange) {
+        m_rxNflSavedRefLevel = clamped;
+        m_rxNflSavedDynamicRange = qMax(10.0f, m_dynamicRange);
+        m_rxNflRangeForced = true;
+        applyRxNoiseFloorForcedRange(clamped);
+        return;
+    }
     if (std::abs(m_refLevel - clamped) < 1e-6f) { return; }
     m_refLevel = clamped;
     markOverlayDirty();
@@ -4427,6 +4456,15 @@ void SpectrumWidget::setDynamicRange(float dB)
 {
     const QPointer<SpectrumWidget> effectiveGuard(this);
     const float clamped = qBound(10.0f, dB, 200.0f);
+    if (!m_moxOverlay && rxNoiseFloorZeroViewActive()
+        && !m_rxNflApplyingRange) {
+        const float bottom = static_cast<float>(RxNoiseFloor::kS0Dbm) - 3.0f;
+        m_rxNflSavedRefLevel = m_refLevel;
+        m_rxNflSavedDynamicRange = clamped;
+        m_rxNflRangeForced = true;
+        applyRxNoiseFloorForcedRange(bottom + clamped);
+        return;
+    }
     if (std::abs(m_dynamicRange - clamped) < 1e-6f) { return; }
     m_dynamicRange = clamped;
     markOverlayDirty();
@@ -5853,6 +5891,8 @@ std::optional<float> SpectrumWidget::acceptedGridFollowFloorDbm() const
 void SpectrumWidget::applyGridFollow(float nfDbm, bool force)
 {
     if (!m_adjustGridMinToNF || !std::isfinite(nfDbm)) { return; }
+    // The S0-zeroing mode owns the receive bottom while it is active.
+    if (rxNoiseFloorZeroViewActive()) { return; }
 
     // Not while transmitting. This tracks a RECEIVE noise floor, and on an
     // ORION-class radio the receiver keeps running through transmit, so the
@@ -7530,7 +7570,7 @@ void SpectrumWidget::updateReducedSpectrumOverlays()
     // (m_undentedPixels) stays raw, so the follower and Auto AGC keep
     // their true reference while the operator sees the lowered floor and
     // the true signal level above it.
-    if (m_rxNoiseFloorDisplay && m_rxNoiseFloorDepthDb > 0) {
+    if (rxNoiseFloorShapingActive()) {
         m_rxNoiseFloorRawPixels = m_renderedPixels;
         applyRxNoiseFloorDisplayTo(m_renderedPixels);
         applyRxNoiseFloorDisplayTo(m_wfRenderedPixels);
@@ -7544,34 +7584,96 @@ void SpectrumWidget::setRxNoiseFloorPersistenceEnabled(bool on)
     m_rxNoiseFloorPersistence = on;
 }
 
-void SpectrumWidget::setRxNoiseFloorDisplay(bool on, int depthDb, int thresholdDb)
+void SpectrumWidget::setRxNoiseFloorDisplay(bool on, int depthDb,
+                                            int thresholdDb, bool zeroAtS0)
 {
     const int depth = std::clamp(depthDb, RxNoiseFloor::kDepthMinDb,
                                  RxNoiseFloor::kDepthMaxDb);
     const int threshold = std::clamp(thresholdDb, RxNoiseFloor::kThresholdMinDb,
                                      RxNoiseFloor::kThresholdMaxDb);
     if (m_rxNoiseFloorDisplay == on && m_rxNoiseFloorDepthDb == depth
-        && m_rxNoiseFloorThresholdDb == threshold) {
+        && m_rxNoiseFloorThresholdDb == threshold
+        && m_rxNoiseFloorZeroAtS0 == zeroAtS0) {
         return;
     }
+    const bool shapeParamsChanged =
+        m_rxNoiseFloorDisplay != on || m_rxNoiseFloorDepthDb != depth
+        || m_rxNoiseFloorThresholdDb != threshold;
     m_rxNoiseFloorDisplay = on;
     m_rxNoiseFloorDepthDb = depth;
     m_rxNoiseFloorThresholdDb = threshold;
-    m_rxNoiseFloorRawPixels.clear();
-    for (auto& state : m_rxNoiseFloorPeakBands) {
-        state = RxNoiseFloorBandState{};
+    m_rxNoiseFloorZeroAtS0 = zeroAtS0;
+    if (shapeParamsChanged) {
+        m_rxNoiseFloorRawPixels.clear();
+        for (auto& state : m_rxNoiseFloorPeakBands) {
+            state = RxNoiseFloorBandState{};
+        }
+        for (auto& state : m_rxNoiseFloorHybridBands) {
+            state = RxNoiseFloorBandState{};
+        }
     }
-    for (auto& state : m_rxNoiseFloorHybridBands) {
-        state = RxNoiseFloorBandState{};
-    }
+    updateRxNoiseFloorViewRange();
     markOverlayDirty();
     update();
 }
 
+void SpectrumWidget::applyRxNoiseFloorForcedRange(float requestedMaxDbm)
+{
+    const float bottom = static_cast<float>(RxNoiseFloor::kS0Dbm) - 3.0f;
+    const float top = qBound(bottom + 10.0f, requestedMaxDbm, bottom + 200.0f);
+    const QScopedValueRollback<bool> applying(m_rxNflApplyingRange, true);
+    setDbmRange(bottom, top);
+}
+
+void SpectrumWidget::updateRxNoiseFloorViewRange()
+{
+    const float bottom = static_cast<float>(RxNoiseFloor::kS0Dbm) - 3.0f;
+    if (rxNoiseFloorZeroViewActive()) {
+        if (m_moxOverlay) {
+            if (!m_rxNflRangeForced) {
+                m_rxNflSavedRefLevel = m_rxRefLevel;
+                m_rxNflSavedDynamicRange = m_rxDynamicRange;
+                m_rxNflRangeForced = true;
+            }
+            const float top = qBound(bottom + 10.0f, m_rxRefLevel,
+                                     bottom + 200.0f);
+            if (!m_rxNflApplyingRange) {
+                const QScopedValueRollback<bool> applying(
+                    m_rxNflApplyingRange, true);
+                m_rxRefLevel = top;
+                m_rxDynamicRange = top - bottom;
+            }
+            return;
+        }
+        if (!m_rxNflRangeForced) {
+            m_rxNflSavedRefLevel = m_refLevel;
+            m_rxNflSavedDynamicRange = qMax(10.0f, m_dynamicRange);
+            m_rxNflRangeForced = true;
+        }
+        const float currentMin = m_refLevel - m_dynamicRange;
+        if (std::abs(currentMin - bottom) > 0.05f) {
+            applyRxNoiseFloorForcedRange(m_refLevel);
+        }
+        return;
+    }
+    if (!m_rxNflRangeForced) {
+        return;
+    }
+    m_rxNflRangeForced = false;
+    if (m_moxOverlay) {
+        m_rxRefLevel = m_rxNflSavedRefLevel;
+        m_rxDynamicRange = qMax(10.0f, m_rxNflSavedDynamicRange);
+        return;
+    }
+    const float savedTop = m_rxNflSavedRefLevel;
+    const float savedRange = qMax(10.0f, m_rxNflSavedDynamicRange);
+    const QScopedValueRollback<bool> applying(m_rxNflApplyingRange, true);
+    setDbmRange(savedTop - savedRange, savedTop);
+}
+
 void SpectrumWidget::applyRxNoiseFloorDisplayTo(QVector<float>& pixels) const
 {
-    if (!m_rxNoiseFloorDisplay || m_rxNoiseFloorDepthDb <= 0
-        || pixels.isEmpty()) {
+    if (!rxNoiseFloorShapingActive() || pixels.isEmpty()) {
         return;
     }
     double floorDbm = -140.0;
@@ -7587,6 +7689,19 @@ void SpectrumWidget::applyRxNoiseFloorDisplayTo(QVector<float>& pixels) const
         floorDbm = static_cast<double>(sorted.at(at));
     }
     if (!std::isfinite(floorDbm) || floorDbm <= -300.0) {
+        return;
+    }
+    if (m_rxNoiseFloorZeroAtS0) {
+        // The trace pixels are raw; dbmToY adds displayCalOffsetDb() and
+        // normalizeShiftDb(). Target the raw value that draws at S0.
+        const double targetRaw = RxNoiseFloor::kS0Dbm
+            - static_cast<double>(displayCalOffsetDb())
+            - static_cast<double>(normalizeShiftDb());
+        for (float& value : pixels) {
+            value = static_cast<float>(RxNoiseFloor::shapedDisplayDbmToFloor(
+                static_cast<double>(value), floorDbm,
+                m_rxNoiseFloorThresholdDb, targetRaw));
+        }
         return;
     }
     for (float& value : pixels) {
@@ -7608,7 +7723,7 @@ double SpectrumWidget::rxNoiseFloorShapedDbmForBand(double dbm, int band,
                                                     bool hybrid,
                                                     double widthHz) const
 {
-    if (!m_rxNoiseFloorDisplay || m_rxNoiseFloorDepthDb <= 0
+    if (!rxNoiseFloorShapingActive()
         || !std::isfinite(dbm) || dbm <= -300.0) {
         return dbm;
     }
@@ -7704,6 +7819,15 @@ double SpectrumWidget::rxNoiseFloorShapedDbmForBand(double dbm, int band,
                                   QString::number(state.bandwidthHz, 'f', 0));
             }
         }
+    }
+    if (m_rxNoiseFloorZeroAtS0) {
+        // Pan Max Bin / hybrid readings are raw; the S-meter pump adds
+        // rxMeterOffsetDbForSlice, which is the station calibration held
+        // in m_stationCalOffsetDb. Pin that calibrated result to S0.
+        const double targetRaw = RxNoiseFloor::kS0Dbm
+            - static_cast<double>(m_stationCalOffsetDb);
+        return RxNoiseFloor::shapedDisplayDbmToFloor(
+            dbm, state.floorDbm, m_rxNoiseFloorThresholdDb, targetRaw);
     }
     return RxNoiseFloor::shapedDisplayDbm(
         dbm, state.floorDbm,
@@ -8684,7 +8808,7 @@ const QVector<float>& SpectrumWidget::measurementPixels() const
     if (m_undentedPixels.size() == m_renderedPixels.size()) {
         return m_undentedPixels;
     }
-    if (m_rxNoiseFloorDisplay && m_rxNoiseFloorDepthDb > 0
+    if (rxNoiseFloorShapingActive()
         && m_rxNoiseFloorRawPixels.size() == m_renderedPixels.size()) {
         return m_rxNoiseFloorRawPixels;
     }
@@ -9598,8 +9722,17 @@ void SpectrumWidget::paintNoiseFloorOverlay(QPainter& p, const QRect& specRect)
     //   yPixelActual= dBToPixel(m_fFFTBinAverageRX1 + _fNFshiftDBM, H);
     // m_nfFftBinAverage / m_nfLerpAverage are the byte-for-byte ports of
     // those Thetis statics maintained per-frame in processNoiseFloor().
-    const float lerp   = m_noiseFloor.lerpAverage()   + m_nfShiftDbm;
-    const float actual = m_noiseFloor.fftBinAverage() + m_nfShiftDbm;
+    // NereusSDR opt-in calibrated-floor mode: the trace floor is pinned at
+    // S0 and the line must sit on that same displayed value. dbmToY adds
+    // the display calibration + 1 Hz shift, so convert the S0 dBm target
+    // to the raw trace domain and drop the actual/lerp connector.
+    const bool zeroFloor = rxNoiseFloorZeroViewActive();
+    const float zeroRawAnchor = static_cast<float>(RxNoiseFloor::kS0Dbm)
+        - displayCalOffsetDb() - normalizeShiftDb();
+    const float lerp   = zeroFloor
+        ? zeroRawAnchor : m_noiseFloor.lerpAverage() + m_nfShiftDbm;
+    const float actual = zeroFloor
+        ? zeroRawAnchor : m_noiseFloor.fftBinAverage() + m_nfShiftDbm;
 
     const int yPLerp   = dbmToY(lerp,   specRect);
     const int yPActual = dbmToY(actual, specRect);
@@ -9655,7 +9788,9 @@ void SpectrumWidget::paintNoiseFloorOverlay(QPainter& p, const QRect& specRect)
     //                  nf_box.X + nf_box.Width, nf_box.Y - 6);
     // F1 format only; Thetis omits the "dBm" suffix (the dBm scale is
     // adjacent on the spectrum strip).
-    const QString nfText = QString::number(static_cast<double>(lerp), 'f', 1);
+    const double labelDbm = zeroFloor
+        ? RxNoiseFloor::kS0Dbm : static_cast<double>(lerp);
+    const QString nfText = QString::number(labelDbm, 'f', 1);
     QFont nfFont = WorkspacePreview::readableFont(p.font(), p.device());
     nfFont.setPixelSize(WorkspacePreview::readableTextPixelSize(11));
     nfFont.setBold(true);
