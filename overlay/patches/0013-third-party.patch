@@ -14898,7 +14898,7 @@ index d770a6a27..e6172058d 100644
  
  #endif
 diff --git a/third_party/wdsp/src/calcc.c b/third_party/wdsp/src/calcc.c
-index 1d1a83618..3fce71057 100644
+index 1d1a83618..39d0f2f80 100644
 --- a/third_party/wdsp/src/calcc.c
 +++ b/third_party/wdsp/src/calcc.c
 @@ -1,70 +1,3 @@
@@ -16168,7 +16168,7 @@ index 1d1a83618..3fce71057 100644
  #endif
  
  static void prepare_correction_stop_locked(CALCC a)
-@@ -2586,6 +2851,146 @@ int ApplyPSCorrection (int channel)
+@@ -2586,6 +2851,147 @@ int ApplyPSCorrection (int channel)
  	return applied;
  }
  
@@ -16282,8 +16282,9 @@ index 1d1a83618..3fce71057 100644
 +	cy = a->util.c_prev_y_snapshot;
 +	sy = a->util.s_prev_y_snapshot;
 +	was_running = _InterlockedAnd(&a->ctrl.running, 1) ? 1 : 0;
-+	/* Retire any in-flight calculation result that predates this snapshot. */
-+	InterlockedBitTestAndSet(&a->correction_suspended, 0);
++	/* Retire any in-flight calculation result that predates this snapshot.
++	   The epoch fence is enough; do not touch correction_suspended here or a
++	   concurrent Off/session stop that raised it could be cleared. */
 +	++a->correction_epoch;
 +	if (InterlockedBitTestAndReset(&a->ctrl.calcdone, 0))
 +		a->ctrl.calcinprogress = 0;
@@ -16296,13 +16297,13 @@ index 1d1a83618..3fce71057 100644
 +	if (!accepted)
 +	{
 +		ns_free(m); ns_free(c); ns_free(s);
-+		InterlockedBitTestAndReset(&a->correction_suspended, 0);
 +		LeaveCriticalSection(&txa[channel].calcc.cs_update);
 +		return 0;
 +	}
-+	InterlockedBitTestAndReset(&a->correction_suspended, 0);
 +	InterlockedBitTestAndSet(&a->ctrl.running, 0);
 +	a->ctrl.reset = 0;
++	a->ctrl.mancal = 0;
++	a->ctrl.automode = 0;
 +	a->ctrl.turnon = 0;
 +	a->ctrl.state = LSTAYON;
 +	InterlockedExchange(&a->ctrl.current_state, LSTAYON);
@@ -16315,7 +16316,7 @@ index 1d1a83618..3fce71057 100644
  PORT
  int GetPSCorrectionAvailable (int channel, int* available)
  {
-@@ -2609,31 +3014,33 @@ int GetPSCorrectionAvailable (int channel, int* available)
+@@ -2609,31 +3015,33 @@ int GetPSCorrectionAvailable (int channel, int* available)
  }
  
  PORT
@@ -16358,7 +16359,7 @@ index 1d1a83618..3fce71057 100644
  	CALCC a = txa[channel].calcc.p;;
  	if (mox)
  		InterlockedBitTestAndSet (&a->mox, 0);
-@@ -2644,6 +3051,7 @@ void SetPSMox (int channel, int mox)
+@@ -2644,6 +3052,7 @@ void SetPSMox (int channel, int mox)
  PORT
  void GetPSInfo (int channel, int *info)
  {
@@ -16366,7 +16367,7 @@ index 1d1a83618..3fce71057 100644
  	CALCC a;
  	EnterCriticalSection (&txa[channel].calcc.cs_update);
  	a = txa[channel].calcc.p;
-@@ -2654,6 +3062,7 @@ void GetPSInfo (int channel, int *info)
+@@ -2654,6 +3063,7 @@ void GetPSInfo (int channel, int *info)
  PORT
  void SetPSReset (int channel, int reset)
  {
@@ -16374,7 +16375,7 @@ index 1d1a83618..3fce71057 100644
  	CALCC a;
  	EnterCriticalSection (&txa[channel].calcc.cs_update);
  	a = txa[channel].calcc.p;
-@@ -2664,6 +3073,7 @@ void SetPSReset (int channel, int reset)
+@@ -2664,6 +3074,7 @@ void SetPSReset (int channel, int reset)
  PORT
  void SetPSMancal (int channel, int mancal)
  {
@@ -16382,7 +16383,7 @@ index 1d1a83618..3fce71057 100644
  	EnterCriticalSection (&txa[channel].calcc.cs_update);
  	txa[channel].calcc.p->ctrl.mancal = mancal;
  	if (mancal)
-@@ -2674,6 +3084,7 @@ void SetPSMancal (int channel, int mancal)
+@@ -2674,6 +3085,7 @@ void SetPSMancal (int channel, int mancal)
  PORT
  void SetPSAutomode (int channel, int automode)
  {
@@ -16390,7 +16391,7 @@ index 1d1a83618..3fce71057 100644
  	EnterCriticalSection (&txa[channel].calcc.cs_update);
  	txa[channel].calcc.p->ctrl.automode = automode;
  	if (automode)
-@@ -2684,6 +3095,7 @@ void SetPSAutomode (int channel, int automode)
+@@ -2684,6 +3096,7 @@ void SetPSAutomode (int channel, int automode)
  PORT
  void SetPSTurnon (int channel, int turnon)
  {
@@ -16398,7 +16399,7 @@ index 1d1a83618..3fce71057 100644
  	EnterCriticalSection (&txa[channel].calcc.cs_update);
  	txa[channel].calcc.p->ctrl.turnon = turnon;
  	LeaveCriticalSection (&txa[channel].calcc.cs_update);
-@@ -2692,6 +3104,7 @@ void SetPSTurnon (int channel, int turnon)
+@@ -2692,6 +3105,7 @@ void SetPSTurnon (int channel, int turnon)
  PORT
  void SetPSControl (int channel, int reset, int mancal, int automode, int turnon)
  {
@@ -16406,7 +16407,7 @@ index 1d1a83618..3fce71057 100644
  	CALCC a;
  	EnterCriticalSection (&txa[channel].calcc.cs_update);
  	a = txa[channel].calcc.p;
-@@ -2707,6 +3120,7 @@ void SetPSControl (int channel, int reset, int mancal, int automode, int turnon)
+@@ -2707,6 +3121,7 @@ void SetPSControl (int channel, int reset, int mancal, int automode, int turnon)
  PORT
  void SetPSLoopDelay (int channel, double delay)
  {
@@ -16414,7 +16415,7 @@ index 1d1a83618..3fce71057 100644
  	CALCC a;
  	EnterCriticalSection (&txa[channel].calcc.cs_update);
  	a = txa[channel].calcc.p;
-@@ -2718,6 +3132,7 @@ void SetPSLoopDelay (int channel, double delay)
+@@ -2718,6 +3133,7 @@ void SetPSLoopDelay (int channel, double delay)
  PORT
  void SetPSMoxDelay (int channel, double delay)
  {
@@ -16422,7 +16423,7 @@ index 1d1a83618..3fce71057 100644
  	CALCC a;
  	EnterCriticalSection (&txa[channel].calcc.cs_update);
  	a = txa[channel].calcc.p;
-@@ -2729,6 +3144,7 @@ void SetPSMoxDelay (int channel, double delay)
+@@ -2729,6 +3145,7 @@ void SetPSMoxDelay (int channel, double delay)
  PORT
  double SetPSTXDelay (int channel, double delay)
  {
@@ -16430,7 +16431,7 @@ index 1d1a83618..3fce71057 100644
  	CALCC a;
  	double adelay;
  	EnterCriticalSection (&txa[channel].calcc.cs_update);
-@@ -2751,6 +3167,7 @@ double SetPSTXDelay (int channel, double delay)
+@@ -2751,6 +3168,7 @@ double SetPSTXDelay (int channel, double delay)
  PORT
  void SetPSHWPeak (int channel, double peak)
  {
@@ -16438,7 +16439,7 @@ index 1d1a83618..3fce71057 100644
  	CALCC a;
  	EnterCriticalSection (&txa[channel].calcc.cs_update);
  	a = txa[channel].calcc.p;
-@@ -2761,6 +3178,7 @@ void SetPSHWPeak (int channel, double peak)
+@@ -2761,6 +3179,7 @@ void SetPSHWPeak (int channel, double peak)
  PORT
  void GetPSHWPeak (int channel, double* peak)
  {
@@ -16446,7 +16447,7 @@ index 1d1a83618..3fce71057 100644
  	EnterCriticalSection (&txa[channel].calcc.cs_update);
  	*peak = 1.0 / txa[channel].calcc.p->hw_scale;
  	LeaveCriticalSection (&txa[channel].calcc.cs_update);
-@@ -2769,6 +3187,7 @@ void GetPSHWPeak (int channel, double* peak)
+@@ -2769,6 +3188,7 @@ void GetPSHWPeak (int channel, double* peak)
  PORT
  void GetPSMaxTX (int channel, double* maxtx)
  {
@@ -16454,7 +16455,7 @@ index 1d1a83618..3fce71057 100644
  	EnterCriticalSection (&txa[channel].calcc.cs_update);
  	*maxtx = txa[channel].calcc.p->ctrl.env_maxtx;
  	LeaveCriticalSection (&txa[channel].calcc.cs_update);
-@@ -2808,6 +3227,7 @@ void GetPSDisp (int channel, double* x, double* ym, double* yc, double* ys,
+@@ -2808,6 +3228,7 @@ void GetPSDisp (int channel, double* x, double* ym, double* yc, double* ys,
  PORT
  void SetPSFeedbackRate (int channel, int rate)
  {
@@ -16462,7 +16463,7 @@ index 1d1a83618..3fce71057 100644
  	CALCC a = txa[channel].calcc.p;
  	EnterCriticalSection (&txa[channel].calcc.cs_update);
  	a->rate = rate;
-@@ -2822,7 +3242,7 @@ void SetPSFeedbackRate (int channel, int rate)
+@@ -2822,7 +3243,7 @@ void SetPSFeedbackRate (int channel, int rate)
  		0,
  		a->rate,
  		20.0e-09,
@@ -16471,7 +16472,7 @@ index 1d1a83618..3fce71057 100644
  	a->txdelay = create_delay (
  		1,
  		0,
-@@ -2830,7 +3250,163 @@ void SetPSFeedbackRate (int channel, int rate)
+@@ -2830,7 +3251,163 @@ void SetPSFeedbackRate (int channel, int rate)
  		0,
  		a->rate,
  		20.0e-09,
@@ -16636,7 +16637,7 @@ index 1d1a83618..3fce71057 100644
  	LeaveCriticalSection (&txa[channel].calcc.cs_update);
  }
  
-@@ -3026,6 +3602,35 @@ void print_OriginalAndFitSamples (CALCC a)
+@@ -3026,6 +3603,35 @@ void print_OriginalAndFitSamples (CALCC a)
  	}
  }
  
@@ -16672,7 +16673,7 @@ index 1d1a83618..3fce71057 100644
  void print_EQ_Samples(CALCC a)
  {
  	FILE* f = NULL;
-@@ -3042,3 +3647,18 @@ void print_EQ_Samples(CALCC a)
+@@ -3042,3 +3648,18 @@ void print_EQ_Samples(CALCC a)
  		fclose(f);
  	}
  }
