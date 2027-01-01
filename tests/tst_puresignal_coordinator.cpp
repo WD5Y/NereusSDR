@@ -2939,7 +2939,7 @@ private slots:
             mox.setMox(true);
             stepAtt.setAttOnTxValue(att);
             PureSignalSettings* settings = ps.settings();
-            if (!settings) return 0;
+            if (!settings) return qsizetype(0);
             QSignalSpy complete(&ps, &PureSignal::calibrationComplete);
             settings->setRecalibrateOnlyWhenNeeded(true);
             settings->setAutoCalEnabled(true);
