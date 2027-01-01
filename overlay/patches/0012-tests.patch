@@ -25563,7 +25563,7 @@ index 0dd1a3370..5b5a5623e 100644
  QTEST_MAIN(TstPureSignalCaps)
  #include "tst_puresignal_caps.moc"
 diff --git a/tests/tst_puresignal_coordinator.cpp b/tests/tst_puresignal_coordinator.cpp
-index a8f0a4bea..b7c6e731f 100644
+index a8f0a4bea..c851d0f5b 100644
 --- a/tests/tst_puresignal_coordinator.cpp
 +++ b/tests/tst_puresignal_coordinator.cpp
 @@ -52,6 +52,7 @@
@@ -26746,7 +26746,7 @@ index a8f0a4bea..b7c6e731f 100644
 +            mox.setMox(true);
 +            stepAtt.setAttOnTxValue(att);
 +            PureSignalSettings* settings = ps.settings();
-+            if (!settings) return 0;
++            if (!settings) return qsizetype(0);
 +            QSignalSpy complete(&ps, &PureSignal::calibrationComplete);
 +            settings->setRecalibrateOnlyWhenNeeded(true);
 +            settings->setAutoCalEnabled(true);
