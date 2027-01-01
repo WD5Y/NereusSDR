@@ -96,7 +96,7 @@ index 1784fddfb..29a07c052 100644
      QLabel*      m_amCarLabel{nullptr};
  
 diff --git a/src/gui/applets/RxApplet.cpp b/src/gui/applets/RxApplet.cpp
-index 218011bc3..e4e839051 100644
+index 218011bc3..f4c53e0a2 100644
 --- a/src/gui/applets/RxApplet.cpp
 +++ b/src/gui/applets/RxApplet.cpp
 @@ -9,6 +9,11 @@
@@ -496,7 +496,7 @@ index 218011bc3..e4e839051 100644
      }
  
      // ── Two-column area ───────────────────────────────────────────────────
-@@ -1136,6 +1336,55 @@ void RxApplet::buildUi()
+@@ -1136,6 +1336,54 @@ void RxApplet::buildUi()
          rightCol->addLayout(row);
      }
  
@@ -510,8 +510,8 @@ index 218011bc3..e4e839051 100644
 +        m_nflToggle->setToolTip(QStringLiteral(
 +            "RX Noise Floor (receive only): lowers the receive noise floor by the "
 +            "selected depth and restores full audio when a signal is present. "
-+            "Shows on the panadapter and S-meter too. Right-click for depth, "
-+            "threshold and the optional zero-floor-at-S0 calibrated display."));
++            "Shows on the panadapter and S-meter too, and RX ATT moves the floor "
++            "and every S-meter source with it. Right-click for depth/threshold."));
 +        m_nflToggle->setContextMenuPolicy(Qt::CustomContextMenu);
 +        connect(m_nflToggle, &QWidget::customContextMenuRequested, this,
 +                [this](const QPoint& pos) {
@@ -532,8 +532,7 @@ index 218011bc3..e4e839051 100644
 +        m_nflDepthSpin->setFixedHeight(20);
 +        m_nflDepthSpin->setToolTip(QStringLiteral(
 +            "How far the receive noise floor is lowered while no signal is "
-+            "present. With Zero floor at S0 on, the display/S-meter floor is "
-+            "pinned to S0 and this depth still sets the audio gate."));
++            "present."));
 +        m_nflDepthSpin->setContextMenuPolicy(Qt::CustomContextMenu);
 +        connect(m_nflDepthSpin, &QWidget::customContextMenuRequested, this,
 +                [this](const QPoint& pos) {
@@ -552,7 +551,7 @@ index 218011bc3..e4e839051 100644
      // NB controls intentionally absent from RxApplet per strict Thetis parity:
      // Thetis never puts NB controls on a per-slice applet. The valid Thetis
      // surfaces are (1) chkNB tri-state on the VFO flag, (2) Setup → DSP →
-@@ -1262,7 +1511,7 @@ void RxApplet::buildUi()
+@@ -1262,7 +1510,7 @@ void RxApplet::buildUi()
  
          headerRow->addStretch(1);
  
@@ -561,7 +560,7 @@ index 218011bc3..e4e839051 100644
          m_agcTLabel->setStyleSheet(QStringLiteral("color: %1; font-size: 11px;").arg(Style::kTextPrimary));
          m_agcTLabel->setFixedWidth(32);
          m_agcTLabel->setAlignment(Qt::AlignRight);
-@@ -1306,6 +1555,20 @@ void RxApplet::buildUi()
+@@ -1306,6 +1554,20 @@ void RxApplet::buildUi()
          headerRow->addWidget(m_agcAutoLabel);
  
          containerLayout->addLayout(headerRow);
@@ -582,7 +581,7 @@ index 218011bc3..e4e839051 100644
  
          // Slider row: full container width — no sibling widgets.
          // From Thetis Project Files/Source/Console/console.cs:46048-46049 [v2.10.3.15] — agc_thresh_point, -160..+2
-@@ -1314,27 +1577,93 @@ void RxApplet::buildUi()
+@@ -1314,27 +1576,93 @@ void RxApplet::buildUi()
          m_agcTSlider->setRange(ControlRanges::kAgcThresholdMinDb,
                                 ControlRanges::kAgcThresholdMaxDb);
          m_agcTSlider->setSingleStep(ControlRanges::kAgcThresholdStepDb);
@@ -686,7 +685,7 @@ index 218011bc3..e4e839051 100644
              m_slice->setAgcThreshold(v);
          });
  
-@@ -1663,18 +1992,17 @@ void RxApplet::updateFilterButtons()
+@@ -1663,18 +1991,17 @@ void RxApplet::updateFilterButtons()
      const int curHigh = m_slice->filterHigh();
  
      // Highlight the button matching current (low, high) within ±50 Hz tolerance per edge.
@@ -712,7 +711,7 @@ index 218011bc3..e4e839051 100644
      }
      pushStateToCopies();
  }
-@@ -1703,9 +2031,27 @@ QString RxApplet::formatFilterWidth(int low, int high)
+@@ -1703,9 +2030,27 @@ QString RxApplet::formatFilterWidth(int low, int high)
  void RxApplet::setSlice(SliceModel* slice)
  {
      if (m_slice == slice) { return; }
@@ -740,7 +739,7 @@ index 218011bc3..e4e839051 100644
      syncFromModel();
      // R-R3-46 / R-R3-11: this slice's own ADC's attenuator, enable and
      // auto-attenuate.
-@@ -1714,7 +2060,7 @@ void RxApplet::setSlice(SliceModel* slice)
+@@ -1714,7 +2059,7 @@ void RxApplet::setSlice(SliceModel* slice)
      // AUTO and its noise floor line follow the slice shown. The floor comes
      // from the window (MainWindow::refreshAutoAgcVisuals), which listens for
      // sliceChanged; with no slice there is nothing to light.
@@ -749,7 +748,7 @@ index 218011bc3..e4e839051 100644
      emit sliceChanged();
  }
  
-@@ -1766,6 +2112,7 @@ QList<QWidget*> RxApplet::listeningHeldControls() const
+@@ -1766,6 +2111,7 @@ QList<QWidget*> RxApplet::listeningHeldControls() const
      QList<QWidget*> held{
          m_lockBtn, m_rxAntBtn, m_txAntBtn, m_modeCombo, m_stepDown, m_stepUp,
          m_filterPassband, m_panSlider, m_sqlBtn, m_sqlSlider,
@@ -757,7 +756,7 @@ index 218011bc3..e4e839051 100644
          m_agcCombo, m_agcTSlider, m_agcAutoLabel,
          m_ritOnBtn, m_ritZero, m_ritMinus, m_ritPlus,
          m_xitOnBtn, m_xitZero, m_xitMinus, m_xitPlus,
-@@ -2146,14 +2493,19 @@ void RxApplet::syncFromModel()
+@@ -2146,14 +2492,19 @@ void RxApplet::syncFromModel()
      if (!m_slice) { return; }
  
      m_updatingFromModel = true;
@@ -783,7 +782,7 @@ index 218011bc3..e4e839051 100644
  
      // AGC combo
      {
-@@ -2244,13 +2596,15 @@ void RxApplet::connectSlice(SliceModel* s)
+@@ -2244,13 +2595,15 @@ void RxApplet::connectSlice(SliceModel* s)
  {
      if (!s) { return; }
  
@@ -802,7 +801,7 @@ index 218011bc3..e4e839051 100644
          m_updatingFromModel = false;
          // Rebuild filter buttons for the new mode (canonical preset list from SliceModel)
          rebuildFilterButtons(mode);
-@@ -2293,6 +2647,19 @@ void RxApplet::connectSlice(SliceModel* s)
+@@ -2293,6 +2646,19 @@ void RxApplet::connectSlice(SliceModel* s)
          m_sqlSlider->setValue(qRound(thresh));
          pushStateToCopies();
      });
@@ -822,7 +821,7 @@ index 218011bc3..e4e839051 100644
  
      // AGC-T slider model→UI sync (§B1 fix-up).
      // The B1 alignment commits added AGC-T writing (m_slice->setAgcThreshold)
-@@ -2310,6 +2677,32 @@ void RxApplet::connectSlice(SliceModel* s)
+@@ -2310,6 +2676,32 @@ void RxApplet::connectSlice(SliceModel* s)
          pushStateToCopies();
      });
  
@@ -855,7 +854,7 @@ index 218011bc3..e4e839051 100644
      // Filter change → update label + buttons + passband widget
      connect(s, &SliceModel::filterChanged, this, [this](int lo, int hi) {
          updateFilterLabel();
-@@ -2542,8 +2935,8 @@ void RxApplet::disconnectSlice(SliceModel* s)
+@@ -2542,8 +2934,8 @@ void RxApplet::disconnectSlice(SliceModel* s)
  }
  
  // --- Auto AGC-T visual update (Task 7 — exact match of VfoWidget) ---
@@ -866,7 +865,7 @@ index 218011bc3..e4e839051 100644
  {
      m_autoAgcActive = autoOn;
      m_noiseFloorDbm = noiseFloorDbm;
-@@ -2563,14 +2956,23 @@ void RxApplet::updateAgcAutoVisuals(bool autoOn, float noiseFloorDbm, double off
+@@ -2563,14 +2955,23 @@ void RxApplet::updateAgcAutoVisuals(bool autoOn, float noiseFloorDbm, double off
                                  "QPushButton:hover { background: #2a3a2a; }");
              setStyleSheetIfChanged(m_agcAutoLabel, style);
          }
@@ -892,7 +891,7 @@ index 218011bc3..e4e839051 100644
                      : QStringLiteral("NF awaiting measurement"));
              m_agcInfoLabel->show();
          }
-@@ -2587,6 +2989,8 @@ void RxApplet::updateAgcAutoVisuals(bool autoOn, float noiseFloorDbm, double off
+@@ -2587,6 +2988,8 @@ void RxApplet::updateAgcAutoVisuals(bool autoOn, float noiseFloorDbm, double off
          if (m_agcInfoLabel) {
              m_agcInfoLabel->hide();
          }
@@ -901,7 +900,7 @@ index 218011bc3..e4e839051 100644
      }
      pushStateToCopies();
  }
-@@ -2651,6 +3055,58 @@ void RxApplet::populateAntennaButtons(Band band)
+@@ -2651,6 +3054,51 @@ void RxApplet::populateAntennaButtons(Band band)
      pushStateToCopies();
  }
  
@@ -919,12 +918,6 @@ index 218011bc3..e4e839051 100644
 +        slice->rxNoiseFloorEnabled(),
 +        [slice](bool on) {
 +            if (slice) { slice->setRxNoiseFloorEnabled(on); }
-+        });
-+    popup->addCheckbox(
-+        QStringLiteral("Zero floor at S0 (calibrated signals)"),
-+        slice->rxNoiseFloorZeroAtS0(),
-+        [slice](bool on) {
-+            if (slice) { slice->setRxNoiseFloorZeroAtS0(on); }
 +        });
 +    popup->addSlider(
 +        QStringLiteral("Lower noise floor"),
@@ -952,7 +945,6 @@ index 218011bc3..e4e839051 100644
 +        slice->setRxNoiseFloorEnabled(false);
 +        slice->setRxNoiseFloorDepthDb(RxNoiseFloor::kDefaultDepthDb);
 +        slice->setRxNoiseFloorThresholdDb(RxNoiseFloor::kDefaultThresholdDb);
-+        slice->setRxNoiseFloorZeroAtS0(false);
 +    });
 +    popup->showAt(globalPos);
 +}
@@ -960,7 +952,7 @@ index 218011bc3..e4e839051 100644
  void RxApplet::showRxAntennaMenu(QPushButton* anchor)
  {
      if (!anchor || isListening()) { return; }  // Task 15: another device controls it
-@@ -2766,12 +3222,36 @@ void RxApplet::wireAntennasSection(RxAntennasSection* section)
+@@ -2766,12 +3214,36 @@ void RxApplet::wireAntennasSection(RxAntennasSection* section)
      });
  }
  
@@ -999,7 +991,7 @@ index 218011bc3..e4e839051 100644
      });
  }
  
-@@ -3172,8 +3652,10 @@ void RxApplet::syncCopy(RxAntennasSection* section)
+@@ -3172,8 +3644,10 @@ void RxApplet::syncCopy(RxAntennasSection* section)
      section->rxButton()->setText(m_rxAntBtn->text());
      section->txButton()->setText(m_txAntBtn->text());
      // Through the parts: a copy that hides a button keeps it hidden.
@@ -1012,7 +1004,7 @@ index 218011bc3..e4e839051 100644
  }
  
  void RxApplet::syncCopy(RxModeSection* section)
-@@ -3231,7 +3713,7 @@ void RxApplet::syncCopy(RxAttenuatorSection* section)
+@@ -3231,7 +3705,7 @@ void RxApplet::syncCopy(RxAttenuatorSection* section)
          section->stepSpin()->setValue(m_stepAttSpin->value());
      }
      if (section->rx1Preamp()) {
@@ -1021,7 +1013,7 @@ index 218011bc3..e4e839051 100644
          section->parts().setDynamicVisible(section->rx1Preamp(), show);
          if (m_rx1PreampToggle) {
              QSignalBlocker block(section->rx1Preamp());
-@@ -3256,7 +3738,7 @@ void RxApplet::syncCopy(RxAgcSection* section)
+@@ -3256,7 +3730,7 @@ void RxApplet::syncCopy(RxAgcSection* section)
      }
      if (m_agcInfoLabel && section->infoLabel()) {
          section->infoLabel()->setText(m_agcInfoLabel->text());
@@ -1030,7 +1022,7 @@ index 218011bc3..e4e839051 100644
      }
  }
  
-@@ -3377,4 +3859,409 @@ QString RxApplet::attLabelTextForTest() const
+@@ -3377,4 +3851,409 @@ QString RxApplet::attLabelTextForTest() const
  }
  #endif
  
