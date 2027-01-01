@@ -2559,8 +2559,12 @@ void PureSignal::processNewInfo(const int newInfo[16], std::uint64_t controlSeri
     // WD5Y overlay: a new applied calibration begins a fresh best-IMD3
     // evaluation window, scoped to the current band / TX ATT / xPA condition.
     if (m_settings && m_settings->keepBestImd3Correction()) {
+        // Preserve the last seen WDSP calibration count across a condition
+        // refresh: clearing on a band/ATT/xPA change reseeds the tracker from
+        // m_calCount, which already holds this tick's newInfo[5].
+        const int previouslyObservedCalCount = m_bestCorrectionObservedCalCount;
         refreshBestCorrectionCondition();
-        if (newInfo[5] != m_bestCorrectionObservedCalCount) {
+        if (newInfo[5] != previouslyObservedCalCount) {
             m_bestCorrectionObservedCalCount = newInfo[5];
             if (newInfo[14] == 1 && newInfo[6] == 0
                 && m_autoTunePhase == AutoTunePhase::Idle
