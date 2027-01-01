@@ -20,6 +20,20 @@ The Thetis work is older still, starting 2023-01-14.
 
 ---
 
+## 2027.01.01-wd5y-r2 (calibrated noise floor at S0 and S-meter alignment)
+
+- Added opt-in **Zero floor at S0 (calibrated signals)** inside RX Noise
+  Floor (Setup > DSP > AGC/ALC and the NFL right-click popup; per-receiver
+  additive key `RxNoiseFloorZeroAtS0`, default Off).
+- Every S-meter source zeros its own tracked quiet floor to S0 (-127 dBm);
+  the panadapter trace/waterfall floor and Noise Floor line sit at S0, and
+  the receive display bottom is held at S0 minus 3 dB while active so the
+  line stays visible (restored when released). Signals above the threshold
+  return to true calibrated dBm (S9 = -73 dBm). Audio gate depth is unchanged.
+- Display `2027.01.01-wd5y-r2`, MSI `2.1.1.2`; see
+  `RELEASE-2027.01.01-wd5y-r2.md`. Schema remains v11; all settings, earlier
+  tags and artifacts preserved.
+
 ## 2027.01.01-wd5y-r1 (restore WD5Y panadapter and fix release title)
 
 - Reverted the upstream 2027-01-01 sync's `5b261f72f` spectrum level-scale

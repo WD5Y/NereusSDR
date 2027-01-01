@@ -33,6 +33,14 @@ history. This inventory is the feature map used by the overlay.
 
 ## Release timeline
 
+- **2027.01.01-wd5y-r2 - calibrated noise floor at S0 and S-meter alignment.**
+  Added opt-in **Zero floor at S0 (calibrated signals)** in RX Noise Floor:
+  per-source tracked floors map to S0 (-127 dBm), panadapter/waterfall and
+  Noise Floor line sit at S0, receive bottom held at S0 minus 3 dB, and
+  calibrated signals above threshold return to true dBm. Audio gate depth
+  unchanged. Display `2027.01.01-wd5y-r2`, MSI `2.1.1.2`; release note
+  `RELEASE-2027.01.01-wd5y-r2.md`; earlier notes/tags preserved. Overlay
+  groups `0001`-`0015`.
 - **2027.01.01-wd5y-r1 - restore WD5Y panadapter and fix release title.**
   Reverted the `5b261f72f` spectrum level-scale port from the initial sync;
   kept remote pan redraw (`a1437ef15`) and Roundtable band grouping

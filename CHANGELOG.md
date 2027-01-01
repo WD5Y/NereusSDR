@@ -1,5 +1,18 @@
 # Changelog
 
+## [2027.01.01-wd5y-r2] - 2027-01-01
+
+### WD5Y overlay
+
+- **Calibrated noise floor at S0 and S-meter alignment.** Added the opt-in
+  **Zero floor at S0 (calibrated signals)** RX Noise Floor mode. Each source's
+  tracked quiet floor maps to S0 (-127 dBm), the Noise Floor line is drawn at
+  S0, and the receive display bottom is held at S0 minus 3 dB so the line
+  stays visible; calibrated signals above the threshold return to true dBm
+  (S9 -73 dBm). Audio gate depth is unchanged and Depth 0 can be used for
+  display/S-meter-only calibration. Display `2027.01.01-wd5y-r2`, MSI
+  `2.1.1.2`; schema remains v11. See `RELEASE-2027.01.01-wd5y-r2.md`.
+
 ## [2027.01.01-wd5y-r1] - 2027-01-01
 
 ### WD5Y overlay

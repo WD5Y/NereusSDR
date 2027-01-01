@@ -313,7 +313,7 @@ index d4149f323..2c32edaa3 100644
      // What Reset to Smooth Defaults asks before it runs. The Setup
      // description's row carries the same question (its `confirm`).
 diff --git a/src/gui/setup/DspSetupPages.cpp b/src/gui/setup/DspSetupPages.cpp
-index 1fa31f82a..560be6b1c 100644
+index 1fa31f82a..32cfd8c2a 100644
 --- a/src/gui/setup/DspSetupPages.cpp
 +++ b/src/gui/setup/DspSetupPages.cpp
 @@ -108,6 +108,8 @@
@@ -325,17 +325,18 @@ index 1fa31f82a..560be6b1c 100644
  // =================================================================
  
  //=================================================================
-@@ -386,6 +388,9 @@ void AgcAlcSetupPage::rebuildForActiveSlice()
+@@ -386,6 +388,10 @@ void AgcAlcSetupPage::rebuildForActiveSlice()
      m_rxLevelerRelease = nullptr;
      m_rxLevelerMaxCut = nullptr;
      m_rxLevelerBoostLbl = nullptr;
 +    m_rxNoiseFloorChk = nullptr;
 +    m_rxNoiseFloorDepth = nullptr;
 +    m_rxNoiseFloorThreshold = nullptr;
++    m_rxNoiseFloorZeroAtS0 = nullptr;
      RadioModel* model = this->model();
      SliceModel* slice = selectedSlice();
      if (!slice) {
-@@ -537,6 +542,18 @@ void AgcAlcSetupPage::rebuildForActiveSlice()
+@@ -537,6 +543,18 @@ void AgcAlcSetupPage::rebuildForActiveSlice()
      m_autoAgcOffset->setToolTip(QStringLiteral("dB shift from noise floor"));
      addLabeledSpinner(autoAgcLay, "± Offset", m_autoAgcOffset);
  
@@ -354,7 +355,7 @@ index 1fa31f82a..560be6b1c 100644
      connect(m_autoAgcChk, &QCheckBox::toggled,
              slice, &SliceModel::setAutoAgcEnabled);
  
-@@ -544,6 +561,16 @@ void AgcAlcSetupPage::rebuildForActiveSlice()
+@@ -544,6 +562,16 @@ void AgcAlcSetupPage::rebuildForActiveSlice()
              this, [slice](int val) {
          slice->setAutoAgcOffset(static_cast<double>(val));
      });
@@ -371,7 +372,7 @@ index 1fa31f82a..560be6b1c 100644
  
      // ── Custom-mode gating ───────────────────────────────────────────────────
      // From Thetis v2.10.3.13 setup.cs:5046-5076 — CustomRXAGCEnabled
-@@ -686,6 +713,67 @@ void AgcAlcSetupPage::rebuildForActiveSlice()
+@@ -686,6 +714,86 @@ void AgcAlcSetupPage::rebuildForActiveSlice()
      updateRxLevelerGating(slice->rxLevelerMode());
      refreshRxLevelerBoost();
  
@@ -411,6 +412,17 @@ index 1fa31f82a..560be6b1c 100644
 +        "full audio and the true display level."));
 +    addLabeledSpinner(nfLay, "Threshold", m_rxNoiseFloorThreshold);
 +
++    m_rxNoiseFloorZeroAtS0 = new QCheckBox("Zero floor at S0 (calibrated signals)");
++    m_rxNoiseFloorZeroAtS0->setProperty("nereusSetupId", "dsp.agcAlc.rxNoiseFloorZeroAtS0");
++    m_rxNoiseFloorZeroAtS0->setChecked(slice->rxNoiseFloorZeroAtS0());
++    m_rxNoiseFloorZeroAtS0->setToolTip(QStringLiteral(
++        "Pins each S-meter source's tracked noise floor to S0 (-127 dBm) and "
++        "holds the panadapter bottom at S0 minus 3 dB so the floor line stays "
++        "visible. Signals above the threshold return to their true calibrated "
++        "level; the audio gate depth is unchanged. Works with Depth 0 for a "
++        "display/S-meter-only calibration."));
++    nfLay->addWidget(m_rxNoiseFloorZeroAtS0);
++
 +    connect(m_rxNoiseFloorChk, &QCheckBox::toggled,
 +            slice, &SliceModel::setRxNoiseFloorEnabled);
 +    connect(slice, &SliceModel::rxNoiseFloorEnabledChanged,
@@ -435,11 +447,19 @@ index 1fa31f82a..560be6b1c 100644
 +        QSignalBlocker b(m_rxNoiseFloorThreshold);
 +        m_rxNoiseFloorThreshold->setValue(dB);
 +    });
++    connect(m_rxNoiseFloorZeroAtS0, &QCheckBox::toggled,
++            slice, &SliceModel::setRxNoiseFloorZeroAtS0);
++    connect(slice, &SliceModel::rxNoiseFloorZeroAtS0Changed,
++            m_rxNoiseFloorZeroAtS0, [this](bool on) {
++        if (!m_rxNoiseFloorZeroAtS0) { return; }
++        QSignalBlocker b(m_rxNoiseFloorZeroAtS0);
++        m_rxNoiseFloorZeroAtS0->setChecked(on);
++    });
 +
      // ══════════════════════════════════════════════════════════════════════════
      // ── TX Leveler ────────────────────────────────────────────────────────────
      // ══════════════════════════════════════════════════════════════════════════
-@@ -1955,6 +2043,8 @@ void NrAnfSetupPage::rebuildForActiveSlice()
+@@ -1955,6 +2063,8 @@ void NrAnfSetupPage::rebuildForActiveSlice()
                                      QStringLiteral("dsp.nrAnf.nnrRunning")}},
              {"nnrModelsReadback", {QStringLiteral("dsp.nrAnf.nnrStandardAvailable"),
                                     QStringLiteral("dsp.nrAnf.nnrPremiumAvailable"),
@@ -448,7 +468,7 @@ index 1fa31f82a..560be6b1c 100644
                                     QStringLiteral("dsp.nrAnf.nnrActualModelSlot")}},
              {"nnrRateLatencyReadback", {QStringLiteral("dsp.nrAnf.nnrDspRateHz"),
                                          QStringLiteral("dsp.nrAnf.nnrNetworkRateHz"),
-@@ -1980,7 +2070,7 @@ void NrAnfSetupPage::rebuildForActiveSlice()
+@@ -1980,7 +2090,7 @@ void NrAnfSetupPage::rebuildForActiveSlice()
          auto [tabPage, tabLay] = makeTab(tabs, "ANF");
          Q_UNUSED(tabPage)
  
@@ -457,7 +477,7 @@ index 1fa31f82a..560be6b1c 100644
  
          // Note: NrSlot::Off means ANF is included as part of the NR selector
          // but ANF itself doesn't have a dedicated NrSlot — in Thetis ANF is a
-@@ -2754,16 +2844,19 @@ void CwSetupPage::buildTransmitGroups(RadioModel* model)
+@@ -2754,16 +2864,19 @@ void CwSetupPage::buildTransmitGroups(RadioModel* model)
  
      // ── Model to page ────────────────────────────────────────────────────────
      const auto show = [this]() { showFromModel(); };
@@ -488,7 +508,7 @@ index 1fa31f82a..560be6b1c 100644
                          &TransmitModel::cwStrictSpacingChanged,
                          &TransmitModel::cwSidetoneChanged,
 diff --git a/src/gui/setup/DspSetupPages.h b/src/gui/setup/DspSetupPages.h
-index d8c860ac2..f7504bdfe 100644
+index d8c860ac2..4a0110f46 100644
 --- a/src/gui/setup/DspSetupPages.h
 +++ b/src/gui/setup/DspSetupPages.h
 @@ -156,7 +156,7 @@ private:
@@ -508,13 +528,14 @@ index d8c860ac2..f7504bdfe 100644
  
      QComboBox*  m_rxLevelerMode{nullptr};
      QSpinBox*   m_rxLevelerTarget{nullptr};
-@@ -198,6 +199,9 @@ private:
+@@ -198,6 +199,10 @@ private:
      QSpinBox*   m_rxLevelerRelease{nullptr};
      QSpinBox*   m_rxLevelerMaxCut{nullptr};
      QLabel*     m_rxLevelerBoostLbl{nullptr};
 +    QCheckBox*  m_rxNoiseFloorChk{nullptr};
 +    QSpinBox*   m_rxNoiseFloorDepth{nullptr};
 +    QSpinBox*   m_rxNoiseFloorThreshold{nullptr};
++    QCheckBox*  m_rxNoiseFloorZeroAtS0{nullptr};
  
      // ── Phase 3M-3a-i Batch 2 Task 2 (D): TX Leveler + TX ALC controls ──
      // Wired bidirectionally to RadioModel::transmitModel() — see

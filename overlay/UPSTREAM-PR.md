@@ -9,7 +9,7 @@ PureSignal Auto-tune reliability fix, adjusted-item yellow highlight and Save
 tuning action; 2026.12.27 adds verified Thetis v2.10.4 dev19 PureSignal and
 audio host updates by Richard Samphire (MW0LGE) and Thetis contributors.
 
-- Current release: `2027.01.01-wd5y-r1` (base `2026.12.26-wd5y`; r1 restores the WD5Y panadapter by reverting the level-scale port from the 2027-01-01 sync and fixes the release title; keeps remote pan redraw and Roundtable band grouping)
+- Current release: `2027.01.01-wd5y-r2` (base `2026.12.26-wd5y`; r2 adds opt-in calibrated zero-floor-at-S0 display/S-meter alignment; keeps the r1 WD5Y panadapter restore, remote pan redraw and Roundtable band grouping)
 - Previous releases kept intact: `2026.12.25-wd5y`, `2026.12.24-wd5y`
   (`wd5y-2026.12.25`, `wd5y-2026.12.24` tags), `2026.12.21-wd5y` and
   `2026.12.20-wd5y`
