@@ -845,7 +845,7 @@ if (-not $patches) {
     Check-Contains "overlay\patches\0001-version-and-packaging.patch" "RELEASE-2027.01.01-wd5y-r5.md" "2027.01.01-wd5y-r5 release note in group 0001"
     Check-Contains "overlay\patches\0001-version-and-packaging.patch" "2.1.1.5" "2027.01.01-wd5y-r5 MSI version in group 0001"
     Check-Contains "overlay\patches\0012-tests.patch" "lblPSDemandModeNote" "Demand-mode note test in group 0012"
-    Check-Contains "overlay\patches\0014-docs.patch" "low-power note for PS-A demand mode" "Demand-mode low-power manual note in group 0014"
+    Check-Contains "overlay\patches\0014-docs.patch" "At low power (for example 5 W)" "Demand-mode low-power manual note in group 0014"
     Check-Contains "overlay\patches\0015-misc-gui-and-root.patch" "lblPSDemandModeNote" "Demand-mode low-power UI note in group 0015"
     Check-Contains "overlay\patches\0009-models-and-core.patch" "autoAttFreshAttempt" "StayOn AutoAtt pipeline hold in group 0009"
     Check-Contains "overlay\patches\0012-tests.patch" "autoAttentionTick_stayOnKeepsPipelineUntilResetAcknowledged" "AutoAtt StayOn reset handshake regression in group 0012"
