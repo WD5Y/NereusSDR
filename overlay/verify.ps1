@@ -272,9 +272,10 @@ Check-Contains "src/models/RadioModel.cpp" "withDiscoveredWireFacts" "Anvelina w
 
 # --- 2027.01.01 release version and packaging ------------------------------
 Check-Contains "CMakeLists.txt" "VERSION 2027.01.01" "CMake project version 2027.01.01"
-Check-Contains "CMakeLists.txt" "2027.01.01-wd5y" "Display version 2027.01.01-wd5y"
+Check-Contains "CMakeLists.txt" "2027.01.01-wd5y-r1" "Display version 2027.01.01-wd5y-r1"
 Check-Contains "packaging/windows/build-msi.ps1" '"2027.01.01"' "MSI release version 2027.01.01"
-Check-Contains "packaging/windows/build-msi.ps1" '"2.1.1.0"' "MSI product version 2.1.1.0"
+Check-Contains "packaging/windows/build-msi.ps1" '"2.1.1.1"' "MSI product version 2.1.1.1"
+Check-Contains "packaging/windows/build-msi.ps1" "RELEASE-2027.01.01-wd5y-r1.md" "MSI docs stage 2027.01.01-wd5y-r1 release note"
 Check-Contains "packaging/windows/build-msi.ps1" "RELEASE-2027.01.01-wd5y.md" "MSI docs stage 2027.01.01-wd5y release note"
 Check-Contains "packaging/windows/build-msi.ps1" "RELEASE-2026.12.29-wd5y-r11.md" "MSI docs stage 2026.12.29-wd5y-r11 release note"
 Check-Contains "packaging/windows/build-msi.ps1" "RELEASE-2026.12.29-wd5y-r10.md" "MSI docs stage 2026.12.29-wd5y-r10 release note"
@@ -349,12 +350,12 @@ Check-Contains "RELEASE-2027.01.01-wd5y.md" "bae29519e" "2027.01.01-wd5y release
 Check-Contains "RELEASE-2027.01.01-wd5y.md" "schema remains" "2027.01.01-wd5y release note schema"
 Check-Contains "RELEASE-2027.01.01-wd5y.md" "transverter-support" "2027.01.01-wd5y release note deferred transverter branch"
 Check-Contains "RELEASE-2027.01.01-wd5y.md" "digital-voice-modes" "2027.01.01-wd5y release note deferred digital voice branch"
+Check-Contains "RELEASE-2027.01.01-wd5y-r1.md" "2.1.1.1" "2027.01.01-wd5y-r1 release note MSI version"
+Check-Contains "RELEASE-2027.01.01-wd5y-r1.md" "Reverted" "2027.01.01-wd5y-r1 release note panadapter revert"
+Check-Contains "RELEASE-2027.01.01-wd5y-r1.md" "schema remains" "2027.01.01-wd5y-r1 release note schema"
 Check-Contains "src/gui/RemoteMediaController.cpp" "askAgainForViewsNowCovered" "Remote pan refused-redraw fix"
 Check-Contains "src/core/session/StationClient.cpp" "coreReceiverOf" "Core receiver readback for remote pan fix"
-Check-Contains "src/gui/SpectrumWidget.cpp" "rawToYf" "Spectrum level scale fixed helper"
-Check-Contains "src/gui/SpectrumWidget.cpp" "levelScaleBottomDbm" "Spectrum level scale bottom helper"
 Check-Contains "src/gui/roundtable/RoundtableWindow.cpp" "RoundtableWire::bandOf" "Roundtable frequency band grouping"
-Check-Contains "tests/tst_spectrum_level_scale.cpp" "tst_spectrum_level_scale" "Spectrum level scale regression test file"
 Check-Contains "tests/tst_puresignal_coordinator.cpp" "demandMode_rearmsAfterUnkeyReset" "PS-A demand re-arm regression test"
 Check-Contains "src/core/PureSignal.cpp" "MOX keyed" "PS-A demand key-down re-arm"
 Check-Contains "src/gui/PureSignalInstruments.h" "setTxAttStatus" "PureSignal applet TX ATT readout method"
@@ -550,10 +551,10 @@ if (-not $patches) {
                           "PS-A start refresh", "persist the settled per-band TX ATT",
                           "RELEASE-2026.12.29-wd5y-r11.md",
                           "RELEASE-2027.01.01-wd5y.md",
+                          "RELEASE-2027.01.01-wd5y-r1.md",
                           "demandMode_rearmsAfterUnkeyReset", "MOX keyed",
                           "askAgainForViewsNowCovered", "coreReceiverOf",
-                          "rawToYf", "levelScaleBottomDbm",
-                          "RoundtableWire::bandOf", "tst_spectrum_level_scale",
+                          "RoundtableWire::bandOf",
                           "realWdspFailedCalculationPublishesAmpViewSamples",
                           "displayStatusShowsFitPassFailFromNativeInfo",
                           "autoAttentionTick_anvelinaDefaultMatchesThetis31To20",
@@ -787,11 +788,11 @@ if (-not $patches) {
     Check-Contains "overlay\patches\0001-version-and-packaging.patch" "2027.01.01-wd5y" "2027.01.01-wd5y display version in group 0001"
     Check-Contains "overlay\patches\0001-version-and-packaging.patch" "2.1.1.0" "2027.01.01-wd5y MSI version in group 0001"
     Check-Contains "overlay\patches\0001-version-and-packaging.patch" "RELEASE-2027.01.01-wd5y.md" "2027.01.01-wd5y release note in group 0001"
+    Check-Contains "overlay\patches\0001-version-and-packaging.patch" "RELEASE-2027.01.01-wd5y-r1.md" "2027.01.01-wd5y-r1 release note in group 0001"
+    Check-Contains "overlay\patches\0001-version-and-packaging.patch" "2.1.1.1" "2027.01.01-wd5y-r1 MSI version in group 0001"
     Check-Contains "overlay\patches\0009-models-and-core.patch" "coreReceiverOf" "Remote pan core receiver readback in group 0009"
     Check-Contains "overlay\patches\0015-misc-gui-and-root.patch" "askAgainForViewsNowCovered" "Remote pan refused-redraw fix in group 0015"
-    Check-Contains "overlay\patches\0015-misc-gui-and-root.patch" "rawToYf" "Spectrum level scale helper in group 0015"
     Check-Contains "overlay\patches\0015-misc-gui-and-root.patch" "RoundtableWire::bandOf" "Roundtable frequency band grouping in group 0015"
-    Check-Contains "overlay\patches\0012-tests.patch" "tst_spectrum_level_scale" "Spectrum level scale regression test in group 0012"
     Check-Contains "overlay\patches\0012-tests.patch" "aViewRefusedBeforeTheReceiverMovedIsAskedForAgain" "Remote pan refused-redraw test in group 0012"
 }
 

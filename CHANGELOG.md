@@ -1,5 +1,18 @@
 # Changelog
 
+## [2027.01.01-wd5y-r1] - 2027-01-01
+
+### WD5Y overlay
+
+- **Restore WD5Y panadapter behavior.** Reverted the upstream `5b261f72f`
+  level-scale/trace rendering change from the initial 2027-01-01 sync; it
+  changed the panadapter scale/grid appearance and was reported as choppy.
+  The remote pan redraw (`a1437ef15`) and Roundtable band grouping
+  (`bae29519e`) fixes remain. Also fixed the stale r11 display title by
+  regenerating the CMake build cache and verifying the packaged display
+  string. Display `2027.01.01-wd5y-r1`, MSI `2.1.1.1`; schema remains v11.
+  See `RELEASE-2027.01.01-wd5y-r1.md`.
+
 ## [2027.01.01-wd5y] - 2027-01-01
 
 ### WD5Y overlay

@@ -33,6 +33,13 @@ history. This inventory is the feature map used by the overlay.
 
 ## Release timeline
 
+- **2027.01.01-wd5y-r1 - restore WD5Y panadapter and fix release title.**
+  Reverted the `5b261f72f` spectrum level-scale port from the initial sync;
+  kept remote pan redraw (`a1437ef15`) and Roundtable band grouping
+  (`bae29519e`); fixed stale r11 display title via CMake regeneration.
+  Display `2027.01.01-wd5y-r1`, MSI `2.1.1.1`; release note
+  `RELEASE-2027.01.01-wd5y-r1.md`; earlier notes/tags preserved. Overlay
+  groups `0001`-`0015`.
 - **2027.01.01-wd5y - 2027-01-01 upstream hybrid sync.** Thetis `dev`
   unchanged at dev22. Ported standalone Nereus upstream fixes: remote pan
   redraw after receiver move (`a1437ef15`), still spectrum level scale with

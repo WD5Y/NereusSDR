@@ -20,6 +20,18 @@ The Thetis work is older still, starting 2023-01-14.
 
 ---
 
+## 2027.01.01-wd5y-r1 (restore WD5Y panadapter and fix release title)
+
+- Reverted the upstream 2027-01-01 sync's `5b261f72f` spectrum level-scale
+  port, restoring the previous WD5Y/Thetis panadapter scale, grid and trace
+  rendering. The remote pan redraw and Roundtable band grouping fixes remain.
+- Fixed the stale `2026.12.29-wd5y-r11` title in the first 2027-01-01
+  package by regenerating the CMake build cache; the built installer and
+  shortcuts now carry `2027.01.01-wd5y-r1`.
+- Display `2027.01.01-wd5y-r1`, MSI `2.1.1.1`; see
+  `RELEASE-2027.01.01-wd5y-r1.md`. Schema remains v11; all settings, earlier
+  tags and artifacts preserved.
+
 ## 2027.01.01-wd5y (2027-01-01 upstream hybrid sync)
 
 - Thetis `dev` unchanged at `ece3269` (2.10.4 dev22): no new Thetis ports.
