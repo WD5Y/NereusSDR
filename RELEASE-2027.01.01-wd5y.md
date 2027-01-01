@@ -102,11 +102,30 @@ schema v11.
 
 ## Verification
 
-- Focused tests are being built and run for the ported changes and
-  preserved PureSignal/display/remote behavior; results are recorded in the
-  build hand-off notes.
-- `overlay/verify.ps1` and the 15-patch overlay re-export are updated for
-  `2027.01.01-wd5y`.
+- **New upstream tests passed on Windows Release/offscreen:**
+  - `tst_remote_media_controller aViewRefusedBeforeTheReceiverMovedIsAskedForAgain`
+    — 8 passed (all 6 data rows plus init/cleanup).
+  - `tst_spectrum_level_scale` — 14 passed.
+  - `tst_spectrum_trace_on_grid` — 8 passed.
+  - `tst_grid_follows_display_noise_floor` — 24 passed.
+  - `tst_pan_display_settings_inherit` — 58 passed.
+  - `tst_roundtable_panel_rebuild` — 4 passed.
+- **Preserved WD5Y/PureSignal regression tests passed:** `tst_smeter_signal_maxbin`
+  11, `tst_imd_rail_controls` 6, `tst_psform` 25 (1 skipped: capture env),
+  `tst_applet_ps_wiring` 17, `tst_puresignal_coordinator` 96,
+  `tst_ps3_lifecycle` 15, `tst_step_att_tx_path` 39,
+  `tst_step_att_on_tx_value` 7, `tst_step_attenuator_controller` 32.
+- **Pre-existing MSVC private-symbol test-link expectations (not regressions):**
+  tests that use `#define private public` and call private `SpectrumWidget`
+  / `RoundtableApplet` non-inline methods do not link against the DLL's
+  private-mangled symbols on MSVC (`tst_spectrum_widget_cal_offset`,
+  `tst_display_duplex`, `tst_remote_spectrum_render`, `tst_roundtable_panel`,
+  and previously `tst_mox_display_controller`). The new public-seam
+  `tst_spectrum_level_scale` and the remaining display tests build and pass;
+  the behavior is covered by those passing tests.
+- Overlay re-exported for `2027.01.01-wd5y`; `overlay/verify.ps1` passed
+  **791 checks**, and all 15 patches applied cleanly to a fresh
+  `9cf603d51` worktree with `overlay/apply.ps1`.
 
 ## Artifacts and install
 
