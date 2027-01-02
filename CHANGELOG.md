@@ -1,5 +1,18 @@
 # Changelog
 
+## [2027.01.01-wd5y-r7] - 2027-01-01
+
+### WD5Y overlay
+
+- **One-shot IMD3 Auto-tune (auto-unchecks).** Auto-tune IMD3 now arms one
+  sweep per check and automatically unchecks itself when the sweep completes,
+  fails or is automatically canceled, preserving the outcome status and
+  returning to Manual so a later two-tone test does not repeat the sweep
+  without a fresh check. The checkbox label, tooltip, status lines, Manual /
+  Auto test steps dialog and manual document the one-shot behavior. Display
+  `2027.01.01-wd5y-r7`, MSI `2.1.1.7`; schema remains v11. See
+  `RELEASE-2027.01.01-wd5y-r7.md`.
+
 ## [2027.01.01-wd5y-r6] - 2027-01-01
 
 ### WD5Y overlay

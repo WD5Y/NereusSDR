@@ -33,6 +33,16 @@ history. This inventory is the feature map used by the overlay.
 
 ## Release timeline
 
+- **2027.01.01-wd5y-r7 - one-shot IMD3 Auto-tune (auto-unchecks).**
+  Auto-tune IMD3 now arms one sweep per check and automatically unchecks its
+  persisted preference after successful completion, failure/timeout or
+  automatic cancellation, retaining the outcome status and returning to
+  Manual so another two-tone test never repeats the sweep without a fresh
+  check. The checkbox label, tooltip, status lines, Manual / Auto test steps
+  dialog, manual and protected-marker list document the one-shot behavior.
+  Display `2027.01.01-wd5y-r7`, MSI `2.1.1.7`; release note
+  `RELEASE-2027.01.01-wd5y-r7.md`; earlier notes/tags preserved. Overlay
+  groups `0001`-`0015`.
 - **2027.01.01-wd5y-r6 - keep best IMD3 correction (condition-scoped).**
   Added optional PureSignal bench memory that stores the best measured
   two-tone IMD3 correction for the current band / TX ATT / xPA state and
@@ -382,6 +392,7 @@ PureSignal control model remains Richard Samphire (MW0LGE)/Thetis contributors.
 | Auto-Attenuate StayOn reset fix (r4) | `src/core/PureSignal.cpp` (`autoAttFreshAttempt`, StayOn case) | Keeps PSRunCal/PSEnabled alive while Auto-Attenuate owns a reset/ATT transaction or a fresh attempt awaits timer2, so WDSP acknowledges LRESET and TX ATT steps from 31 dB instead of stalling. Group `0009`. |
 | Demand-mode low-power refinement and xPA trigger (r5) | `src/core/PureSignal.cpp` (`shouldRefineDemandLowFeedback`, `noteDemandExternalPaChanged`), `src/models/RadioModel.cpp`, `src/gui/PsForm.cpp` | Up to 8 bounded Single-Cal refinement passes when feedback <=128 at minimum TX ATT; xPA transitions arm a demand snapshot; visible 5 W/0 dB note, tooltip and manual guidance. Groups `0009`/`0015`. |
 | Keep best IMD3 correction (r6) | `third_party/wdsp/src/calcc.c`/`ps3_abi.h` (in-memory snapshot ABI), `src/core/TxChannel.*`, `src/core/PureSignal.*`, `src/models/PureSignalSettings.*`, `src/gui/PsForm.*` | Optional session-scoped checkbox; stores the applied correction with the best measured two-tone IMD3 for the current band/TX ATT/xPA condition and restores it after a >2 dB worse calibration; safe local two-tone/MOX/feedback/solution gates; cleared on condition change; never changes saved files. Groups `0007`/`0009`/`0012`/`0013`/`0015`. |
+| One-shot IMD3 Auto-tune (r7) | `src/core/PureSignal.cpp` (`disarmImd3AutoTuneAfterSweep`, completion/fail/cancel paths), `src/gui/PsForm.cpp`, `docs/manual/18-puresignal-diversity.md` | Checkbox label/tooltip/status notation (`one sweep; auto-unchecks`); a completed, failed/timeout or automatically canceled sweep unchecks the persisted preference and preserves the outcome status, so subsequent two-tone tests stay Manual until the operator checks it again; manual uncheck during a sweep still cancels and restores baseline. Groups `0009`/`0012`/`0014`/`0015`. |
 
 ### Audio, EQ/CFC and TX behaviour
 
@@ -528,9 +539,11 @@ Do not remove or reword these while syncing upstream:
   setting; the in-memory snapshot ABI names `CapturePSCorrectionSnapshot`,
   `RestorePSCorrectionSnapshot`, `GetPSCorrectionSnapshotAvailable` and
   `ClearPSCorrectionSnapshot`; the PureSignal bench controls
-  `chkPSKeepBestImd3` / `lblPSBestCorrectionStatus`; the r4/r5/r6 release
-  notes and their `overlay/verify.ps1` checks. A future sync must carry these
-  forward, not replace them with stock upstream code.
+  `chkPSKeepBestImd3` / `lblPSBestCorrectionStatus`; the r7 one-shot Auto-tune
+  names `disarmImd3AutoTuneAfterSweep`, `m_autoTuneAutoDisarming` and the
+  `one sweep; auto-unchecks` checkbox/status notation; the r4/r5/r6/r7
+  release notes and their `overlay/verify.ps1` checks. A future sync must
+  carry these forward, not replace them with stock upstream code.
 - `Helpers/*` settings keys and helper endpoint GUIDs.
 - `Zjjg` (WaveNode) and `QxG4` (HF-Auto) four-character MMIO endpoints.
 - `Helpers/WaveNodeFace`, `Helpers/HfAutoFace`, `Helpers/WaveNodePanel`,

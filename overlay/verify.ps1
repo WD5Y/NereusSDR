@@ -272,9 +272,10 @@ Check-Contains "src/models/RadioModel.cpp" "withDiscoveredWireFacts" "Anvelina w
 
 # --- 2027.01.01 release version and packaging ------------------------------
 Check-Contains "CMakeLists.txt" "VERSION 2027.01.01" "CMake project version 2027.01.01"
-Check-Contains "CMakeLists.txt" "2027.01.01-wd5y-r6" "Display version 2027.01.01-wd5y-r6"
+Check-Contains "CMakeLists.txt" "2027.01.01-wd5y-r7" "Display version 2027.01.01-wd5y-r7"
 Check-Contains "packaging/windows/build-msi.ps1" '"2027.01.01"' "MSI release version 2027.01.01"
-Check-Contains "packaging/windows/build-msi.ps1" '"2.1.1.6"' "MSI product version 2.1.1.6"
+Check-Contains "packaging/windows/build-msi.ps1" '"2.1.1.7"' "MSI product version 2.1.1.7"
+Check-Contains "packaging/windows/build-msi.ps1" "RELEASE-2027.01.01-wd5y-r7.md" "MSI docs stage 2027.01.01-wd5y-r7 release note"
 Check-Contains "packaging/windows/build-msi.ps1" "RELEASE-2027.01.01-wd5y-r6.md" "MSI docs stage 2027.01.01-wd5y-r6 release note"
 Check-Contains "packaging/windows/build-msi.ps1" "RELEASE-2027.01.01-wd5y-r5.md" "MSI docs stage 2027.01.01-wd5y-r5 release note"
 Check-Contains "packaging/windows/build-msi.ps1" "RELEASE-2027.01.01-wd5y-r4.md" "MSI docs stage 2027.01.01-wd5y-r4 release note"
@@ -378,7 +379,19 @@ Check-Contains "RELEASE-2027.01.01-wd5y-r6.md" "Keep best IMD3 correction" "2027
 Check-Contains "RELEASE-2027.01.01-wd5y-r6.md" "WD5Y overlay item" "2027.01.01-wd5y-r6 release note WD5Y overlay item"
 Check-Contains "RELEASE-2027.01.01-wd5y-r6.md" "session-scoped" "2027.01.01-wd5y-r6 release note session scope"
 Check-Contains "RELEASE-2027.01.01-wd5y-r6.md" "schema remains" "2027.01.01-wd5y-r6 release note schema"
+Check-Contains "RELEASE-2027.01.01-wd5y-r7.md" "2.1.1.7" "2027.01.01-wd5y-r7 release note MSI version"
+Check-Contains "RELEASE-2027.01.01-wd5y-r7.md" "WD5Y overlay item" "2027.01.01-wd5y-r7 release note WD5Y overlay item"
+Check-Contains "RELEASE-2027.01.01-wd5y-r7.md" "one-shot" "2027.01.01-wd5y-r7 release note one-shot"
+Check-Contains "RELEASE-2027.01.01-wd5y-r7.md" "auto-unchecks" "2027.01.01-wd5y-r7 release note auto-unchecks"
+Check-Contains "RELEASE-2027.01.01-wd5y-r7.md" "schema remains" "2027.01.01-wd5y-r7 release note schema"
 Check-Contains "overlay/INVENTORY.md" "KeepBestImd3Correction" "Best-correction protected WD5Y marker"
+Check-Contains "overlay/INVENTORY.md" "disarmImd3AutoTuneAfterSweep" "One-shot Auto-tune protected WD5Y marker"
+Check-Contains "src/core/PureSignal.cpp" "disarmImd3AutoTuneAfterSweep" "One-shot Auto-tune disarm helper"
+Check-Contains "src/core/PureSignal.cpp" "Auto-tune unchecked" "One-shot Auto-tune outcome notation"
+Check-Contains "src/gui/PsForm.cpp" "one sweep; auto-unchecks" "One-shot Auto-tune visible checkbox notation"
+Check-Contains "docs/manual/18-puresignal-diversity.md" "Auto-tune IMD3 (one sweep; auto-unchecks)" "One-shot Auto-tune manual notation"
+Check-Contains "tests/tst_puresignal_coordinator.cpp" "imd3AutoTune_oneShotUnchecksAndRequiresFreshCheckForAnotherSweep" "One-shot Auto-tune coordinator test"
+Check-Contains "tests/tst_psform.cpp" "auto-unchecks" "One-shot Auto-tune form notation test"
 Check-Contains "third_party/wdsp/src/ps3_abi.h" "CapturePSCorrectionSnapshot" "Native best-correction snapshot ABI"
 Check-Contains "third_party/wdsp/src/calcc.c" "RestorePSCorrectionSnapshot" "Native best-correction restore"
 Check-Contains "src/core/TxChannel.cpp" "capturePsBestCorrectionSnapshot" "TxChannel snapshot wrapper"
@@ -616,6 +629,12 @@ if (-not $patches) {
                           "RELEASE-2027.01.01-wd5y-r4.md",
                           "RELEASE-2027.01.01-wd5y-r5.md",
                           "RELEASE-2027.01.01-wd5y-r6.md",
+                          "RELEASE-2027.01.01-wd5y-r7.md",
+                          "disarmImd3AutoTuneAfterSweep",
+                          "m_autoTuneAutoDisarming",
+                          "one sweep; auto-unchecks",
+                          "Auto-tune unchecked",
+                          "imd3AutoTune_oneShotUnchecksAndRequiresFreshCheckForAnotherSweep",
                           "CapturePSCorrectionSnapshot",
                           "RestorePSCorrectionSnapshot",
                           "keepBestImd3Correction",
@@ -904,6 +923,13 @@ if (-not $patches) {
     Check-Contains "overlay\patches\0013-third-party.patch" "CapturePSCorrectionSnapshot" "Best-correction native snapshot ABI in group 0013"
     Check-Contains "overlay\patches\0014-docs.patch" "Keep best IMD3 correction" "Best-correction manual guidance in group 0014"
     Check-Contains "overlay\patches\0015-misc-gui-and-root.patch" "chkPSKeepBestImd3" "Best-correction checkbox in group 0015"
+    Check-Contains "overlay\patches\0001-version-and-packaging.patch" "RELEASE-2027.01.01-wd5y-r7.md" "2027.01.01-wd5y-r7 release note in group 0001"
+    Check-Contains "overlay\patches\0001-version-and-packaging.patch" "2.1.1.7" "2027.01.01-wd5y-r7 MSI version in group 0001"
+    Check-Contains "overlay\patches\0009-models-and-core.patch" "disarmImd3AutoTuneAfterSweep" "One-shot Auto-tune disarm helper in group 0009"
+    Check-Contains "overlay\patches\0009-models-and-core.patch" "Auto-tune unchecked" "One-shot Auto-tune outcome notation in group 0009"
+    Check-Contains "overlay\patches\0012-tests.patch" "imd3AutoTune_oneShotUnchecksAndRequiresFreshCheckForAnotherSweep" "One-shot Auto-tune coordinator test in group 0012"
+    Check-Contains "overlay\patches\0014-docs.patch" "Auto-tune IMD3 (one sweep; auto-unchecks)" "One-shot Auto-tune manual notation in group 0014"
+    Check-Contains "overlay\patches\0015-misc-gui-and-root.patch" "one sweep; auto-unchecks" "One-shot Auto-tune checkbox notation in group 0015"
     Check-Contains "overlay\patches\0009-models-and-core.patch" "autoAttFreshAttempt" "StayOn AutoAtt pipeline hold in group 0009"
     Check-Contains "overlay\patches\0012-tests.patch" "autoAttentionTick_stayOnKeepsPipelineUntilResetAcknowledged" "AutoAtt StayOn reset handshake regression in group 0012"
     Check-Contains "overlay\patches\0009-models-and-core.patch" "rxStepAttOffsetDbForSlice" "Step-ATT offset per slice in group 0009"

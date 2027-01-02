@@ -20,6 +20,21 @@ The Thetis work is older still, starting 2023-01-14.
 
 ---
 
+## 2027.01.01-wd5y-r7 (one-shot IMD3 Auto-tune, auto-unchecks)
+
+- **Auto-tune IMD3 is now one-shot.** Checking
+  **Auto-tune IMD3 (one sweep; auto-unchecks)** arms one sweep for the next
+  local two-tone bench test. When the sweep completes, fails or is
+  automatically canceled, the box unchecks itself and the persisted
+  Auto-tune preference returns to Manual, so starting another two-tone test
+  does not repeat the sweep unless the operator explicitly checks it again.
+- Completion/failure/cancel status lines retain the outcome and report that
+  Auto-tune was unchecked; the tooltip, Manual / Auto test steps dialog,
+  manual and WD5Y overlay inventory document the one-shot behavior.
+- Display `2027.01.01-wd5y-r7`, MSI `2.1.1.7`; see
+  `RELEASE-2027.01.01-wd5y-r7.md`. Schema remains v11; all settings, earlier
+  tags and artifacts preserved.
+
 ## 2027.01.01-wd5y-r6 (keep best IMD3 correction)
 
 - Added optional **Keep best IMD3 correction (same band / ATT / xPA)** in the
