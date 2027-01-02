@@ -214,8 +214,11 @@ private slots:
         QCOMPARE(form.findChild<QCheckBox*>(QStringLiteral("chkPSFBTargetOffsetOverride"))->isChecked(), false);
         QCOMPARE(form.findChild<QSpinBox*>(QStringLiteral("udPSFBTargetOffset"))->value(), 0);
 
-        // WD5Y overlay: optional manual/auto IMD3 auto-tune, Manual default.
-        QCOMPARE(form.findChild<QCheckBox*>(QStringLiteral("chkPSImd3AutoTune"))->isChecked(), false);
+        // WD5Y overlay: optional one-shot manual/auto IMD3 auto-tune, Manual default.
+        auto* autoTune = form.findChild<QCheckBox*>(QStringLiteral("chkPSImd3AutoTune"));
+        QVERIFY(autoTune);
+        QCOMPARE(autoTune->isChecked(), false);
+        QVERIFY(autoTune->text().contains(QStringLiteral("auto-unchecks")));
         auto* autoTuneStatus = form.findChild<QLabel*>(QStringLiteral("lblPSImd3AutoTuneStatus"));
         QVERIFY(autoTuneStatus);
         QVERIFY(autoTuneStatus->text().contains(QStringLiteral("Manual")));
@@ -840,6 +843,9 @@ private slots:
         QVERIFY(!ps.isImd3AutoTuneRunning());
         QVERIFY(status->text().contains(QStringLiteral("complete")));
         QVERIFY(status->text().contains(QStringLiteral("DCB low-level anchor")));
+        QVERIFY(status->text().contains(QStringLiteral("Auto-tune unchecked")));
+        QCOMPARE(settings->imd3AutoTuneEnabled(), false);
+        QVERIFY(!autoTune->isChecked());
         QVERIFY(dcb->property("imd3AutoTuneAdjusted").toBool());
         QVERIFY(!dcb->styleSheet().isEmpty());
         QVERIFY(!stbl->property("imd3AutoTuneAdjusted").toBool());

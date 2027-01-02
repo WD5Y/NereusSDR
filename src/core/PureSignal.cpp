@@ -490,9 +490,11 @@ void PureSignal::bindSettingsSignals()
     connect(m_settings, &PureSignalSettings::dcbCapChanged,
             this, [applyTuning](double) { applyTuning(); });
     // WD5Y overlay: manual/auto IMD3 auto-tune preference.  Manual (false)
-    // is the default; enabling arms one sweep for the next local bench
-    // two-tone with MOX and valid IMD3 frames.  Disabling cancels and
-    // restores baseline tuning.
+    // is the default; enabling arms ONE sweep for the next local bench
+    // two-tone with MOX and valid IMD3 frames.  A completed, failed or
+    // automatically canceled sweep unchecks the preference so a later
+    // two-tone test does not repeat the sweep without a fresh operator
+    // check.  Manual disabling during a sweep cancels and restores baseline.
     m_autoTuneArmed = m_settings && m_settings->imd3AutoTuneEnabled();
     connect(m_settings, &PureSignalSettings::imd3AutoTuneEnabledChanged,
             this, &PureSignal::onImd3AutoTunePreferenceChanged);
@@ -532,7 +534,7 @@ void PureSignal::bindSettingsSignals()
     if (m_autoTunePhase == AutoTunePhase::Idle) {
         setImd3AutoTuneStatus(
             m_settings->imd3AutoTuneEnabled()
-                ? QStringLiteral("IMD3 auto-tune: Auto armed; starts with a local two-tone test, MOX and a valid IMD3 reading.")
+                ? QStringLiteral("IMD3 auto-tune: Auto armed for one sweep; starts with a local two-tone test, MOX and a valid IMD3 reading; unchecks when done.")
                 : QStringLiteral("IMD3 auto-tune: Manual (safe default)."));
     }
 }
@@ -3282,6 +3284,10 @@ void PureSignal::completeImd3AutoTuneRecalibration()
     m_autoTuneArmed = false;
     m_autoTuneWinnerFreshCalibration = false;
     updateImd3AutoTuneAdjustedSettings();
+    // WD5Y overlay: one-shot checkbox.  Complete first, then clear the
+    // persisted preference so the next two-tone test stays Manual until the
+    // operator explicitly checks Auto-tune again.
+    disarmImd3AutoTuneAfterSweep();
 
     const QString winnerName =
         (m_autoTuneIndex >= 0 && m_autoTuneIndex < m_autoTuneCandidateNames.size())
@@ -3297,7 +3303,7 @@ void PureSignal::completeImd3AutoTuneRecalibration()
         ? QStringLiteral("Baseline retained; no tuning items changed.")
         : QStringLiteral("Adjusted: %1.").arg(labels.join(QStringLiteral(", ")));
     setImd3AutoTuneStatus(
-        QStringLiteral("IMD3 auto-tune complete: %1, best IMD3 %2 dBc (baseline %3 dBc). %4 Tuning applied and saved automatically for this radio; uncheck Auto-tune to stay Manual.")
+        QStringLiteral("IMD3 auto-tune complete: %1, best IMD3 %2 dBc (baseline %3 dBc). %4 Tuning applied and saved automatically for this radio; Auto-tune unchecked for Manual operation. Check it again to run another sweep.")
             .arg(winnerName)
             .arg(reportedBest, 0, 'f', 2)
             .arg(m_autoTuneBaselineAvg, 0, 'f', 2)
@@ -3443,6 +3449,18 @@ void PureSignal::restoreImd3AutoTuneBaseline()
     m_settings->apply(values);
 }
 
+bool PureSignal::disarmImd3AutoTuneAfterSweep()
+{
+    m_autoTuneArmed = false;
+    if (!m_settings || !m_settings->imd3AutoTuneEnabled()) {
+        return false;
+    }
+    m_autoTuneAutoDisarming = true;
+    m_settings->setImd3AutoTuneEnabled(false);
+    m_autoTuneAutoDisarming = false;
+    return true;
+}
+
 void PureSignal::failImd3AutoTune(const QString& reason)
 {
     if (m_autoTunePhase == AutoTunePhase::Idle) {
@@ -3456,8 +3474,14 @@ void PureSignal::failImd3AutoTune(const QString& reason)
     m_autoTuneSampleSum = 0.0;
     m_autoTuneSampleCount = 0;
     m_autoTuneSettleRemaining = 0;
-    setImd3AutoTuneStatus(reason);
-    qCInfo(lcDsp).nospace() << "PureSignal: IMD3 auto-tune failed: " << reason;
+    const bool autoUnchecked = disarmImd3AutoTuneAfterSweep();
+    QString message = reason;
+    if (autoUnchecked) {
+        if (!message.endsWith(QLatin1Char('.'))) message += QLatin1Char('.');
+        message += QStringLiteral(" Auto-tune unchecked; check again to retry.");
+    }
+    setImd3AutoTuneStatus(message);
+    qCInfo(lcDsp).nospace() << "PureSignal: IMD3 auto-tune failed: " << message;
     resumeCalibrationAfterImd3AutoTune();
     emit imd3AutoTuneStateChanged();
 }
@@ -3475,9 +3499,15 @@ void PureSignal::cancelImd3AutoTune(const QString& reason, bool resumeCalibratio
     m_autoTuneSampleSum = 0.0;
     m_autoTuneSampleCount = 0;
     m_autoTuneSettleRemaining = 0;
-    setImd3AutoTuneStatus(reason.isEmpty()
+    const bool autoUnchecked = disarmImd3AutoTuneAfterSweep();
+    QString message = reason.isEmpty()
         ? QStringLiteral("IMD3 auto-tune canceled; baseline tuning restored.")
-        : reason);
+        : reason;
+    if (autoUnchecked) {
+        if (!message.endsWith(QLatin1Char('.'))) message += QLatin1Char('.');
+        message += QStringLiteral(" Auto-tune unchecked for Manual operation.");
+    }
+    setImd3AutoTuneStatus(message);
     if (resumeCalibration && m_enabled) {
         resumeCalibrationAfterImd3AutoTune();
     }
@@ -3486,11 +3516,16 @@ void PureSignal::cancelImd3AutoTune(const QString& reason, bool resumeCalibratio
 
 void PureSignal::onImd3AutoTunePreferenceChanged(bool enabled)
 {
+    if (!enabled && m_autoTuneAutoDisarming) {
+        // Internal one-shot uncheck: the sweep result owns the final status.
+        m_autoTuneArmed = false;
+        return;
+    }
     if (enabled) {
         m_autoTuneArmed = true;
         if (m_autoTunePhase == AutoTunePhase::Idle) {
             setImd3AutoTuneStatus(QStringLiteral(
-                "IMD3 auto-tune: Auto armed; starts with a local two-tone test, MOX and a valid IMD3 reading."));
+                "IMD3 auto-tune: Auto armed for one sweep; starts with a local two-tone test, MOX and a valid IMD3 reading; unchecks when done."));
         }
         return;
     }
@@ -3506,7 +3541,8 @@ void PureSignal::onImd3AutoTunePreferenceChanged(bool enabled)
 void PureSignal::onTwoToneActiveChangedForAutoTune(bool active)
 {
     if (!active) {
-        if (m_autoTunePhase != AutoTunePhase::Idle) {
+        const bool wasRunning = m_autoTunePhase != AutoTunePhase::Idle;
+        if (wasRunning) {
             cancelImd3AutoTune(QStringLiteral(
                 "Two-tone test ended; auto-tune canceled and baseline tuning restored."));
         }
@@ -3516,22 +3552,26 @@ void PureSignal::onTwoToneActiveChangedForAutoTune(bool active)
             // unless a new sweep has a different status to show.
             if (m_autoTuneAdjustedSettings.isEmpty()) {
                 setImd3AutoTuneStatus(QStringLiteral(
-                    "IMD3 auto-tune: Auto armed; starts with a local two-tone test, MOX and a valid IMD3 reading."));
+                    "IMD3 auto-tune: Auto armed for one sweep; starts with a local two-tone test, MOX and a valid IMD3 reading; unchecks when done."));
             }
         } else {
             m_autoTuneArmed = false;
-            if (m_autoTuneAdjustedSettings.isEmpty()) {
+            // One-shot completion/failure/cancellation owns its outcome
+            // status; do not overwrite it with a generic Manual note.
+            if (!wasRunning && m_autoTuneAdjustedSettings.isEmpty()
+                && m_autoTuneStatus.isEmpty()) {
                 setImd3AutoTuneStatus(QStringLiteral("IMD3 auto-tune: Manual (safe default)."));
             }
         }
         return;
     }
-    // A fresh two-tone test starts a fresh sweep when Auto is enabled.
+    // A fresh two-tone test starts a fresh sweep only when Auto has been
+    // freshly checked; one-shot completion leaves the preference false.
     if (m_settings && m_settings->imd3AutoTuneEnabled()
         && m_autoTunePhase == AutoTunePhase::Idle) {
         m_autoTuneArmed = true;
         setImd3AutoTuneStatus(QStringLiteral(
-            "IMD3 auto-tune: Auto armed; waiting for MOX and a valid IMD3 reading."));
+            "IMD3 auto-tune: Auto armed for one sweep; waiting for MOX and a valid IMD3 reading; unchecks when done."));
     }
 }
 

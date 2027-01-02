@@ -2364,8 +2364,13 @@ private slots:
                  QStringList{QStringLiteral("dcbEnabled")});
         QCOMPARE(settings->autoCalEnabled(), true);
 
-        // The sweep is consumed: later valid frames do not restart it until a
-        // new two-tone test or an explicit Manual->Auto toggle re-arms.
+        // The one-shot preference unchecks at completion so a later two-tone
+        // test cannot repeat the sweep without an explicit fresh check.
+        QCOMPARE(settings->imd3AutoTuneEnabled(), false);
+        QVERIFY(!ps.isImd3AutoTuneArmed());
+        QVERIFY(ps.imd3AutoTuneStatus().contains(QStringLiteral("Auto-tune unchecked")));
+
+        // Later valid frames do not restart it while the box is unchecked.
         ps.reportImd3Measurement(true, 75.0);
         QVERIFY(!ps.isImd3AutoTuneRunning());
         ps.clearImd3AutoTuneTestOverrides();
@@ -2403,7 +2408,51 @@ private slots:
         QCOMPARE(after.stabilize, baseline.stabilize);
         QCOMPARE(after.emaAlpha, baseline.emaAlpha);
         QCOMPARE(after.dcbEnabled, baseline.dcbEnabled);
-        QCOMPARE(after.imd3AutoTuneEnabled, true);
+        QCOMPARE(after.imd3AutoTuneEnabled, false);
+        QVERIFY(!ps.isImd3AutoTuneArmed());
+        QVERIFY(ps.imd3AutoTuneStatus().contains(QStringLiteral("Auto-tune unchecked")));
+        ps.clearImd3AutoTuneTestOverrides();
+    }
+
+    void imd3AutoTune_oneShotUnchecksAndRequiresFreshCheckForAnotherSweep()
+    {
+        TxChannel tx(kTxChannelId);
+        PureSignal ps(nullptr, &tx, nullptr, nullptr, nullptr, nullptr);
+        ps.setTimersEnabled(false);
+        PureSignalSettings* settings = ps.settings();
+        settings->setImd3AutoTuneEnabled(true);
+        ps.setImd3AutoTuneConditionsForTest(true, true);
+        ps.setImd3AutoTuneNowForTest(1000);
+
+        ps.reportImd3Measurement(true, 50.0);
+        QVERIFY(ps.isImd3AutoTuneRunning());
+        int calibrationCount = 1;
+        for (int index = 0; index < PureSignal::kImd3AutoTuneCandidateCount; ++index) {
+            // Keep baseline: every candidate is worse.
+            feedImd3AutoTuneCandidate(ps, calibrationCount++,
+                                      index == 0 ? 60.0 : 58.0);
+        }
+        QVERIFY(ps.isImd3AutoTuneRunning());
+        completeImd3AutoTuneWinnerRecalibration(ps, calibrationCount++);
+        QVERIFY(!ps.isImd3AutoTuneRunning());
+        QCOMPARE(settings->imd3AutoTuneEnabled(), false);
+        QVERIFY(!ps.isImd3AutoTuneArmed());
+        QVERIFY(ps.imd3AutoTuneStatus().contains(QStringLiteral("Auto-tune unchecked")));
+
+        // Next two-tone bench must stay Manual until Auto-tune is checked
+        // again: toggling the gate off/on and feeding a frame does not start.
+        ps.setImd3AutoTuneConditionsForTest(false, true);
+        ps.reportImd3Measurement(true, 70.0);
+        ps.setImd3AutoTuneConditionsForTest(true, true);
+        ps.reportImd3Measurement(true, 55.0);
+        QVERIFY(!ps.isImd3AutoTuneRunning());
+
+        // A fresh explicit check arms exactly one new sweep.
+        settings->setImd3AutoTuneEnabled(true);
+        QVERIFY(ps.isImd3AutoTuneArmed());
+        ps.reportImd3Measurement(true, 55.0);
+        QVERIFY(ps.isImd3AutoTuneRunning());
+        QCOMPARE(ps.imd3AutoTuneCandidateIndex(), 0);
         ps.clearImd3AutoTuneTestOverrides();
     }
 
@@ -2565,6 +2614,8 @@ private slots:
         QVERIFY(!ps.isImd3AutoTuneRunning());
         QCOMPARE(settings->tintIndex(), baseline.tintIndex);
         QVERIFY(ps.imd3AutoTuneStatus().contains(QStringLiteral("overdrive")));
+        QCOMPARE(settings->imd3AutoTuneEnabled(), false);
+        QVERIFY(ps.imd3AutoTuneStatus().contains(QStringLiteral("Auto-tune unchecked")));
         ps.clearImd3AutoTuneTestOverrides();
     }
 
@@ -2588,8 +2639,10 @@ private slots:
         ps.reportImd3Measurement(true, 60.0);
         QVERIFY(!ps.isImd3AutoTuneRunning());
         QCOMPARE(settings->tintIndex(), baseline.tintIndex);
-        QCOMPARE(settings->imd3AutoTuneEnabled(), true);
+        QCOMPARE(settings->imd3AutoTuneEnabled(), false);
+        QVERIFY(!ps.isImd3AutoTuneArmed());
         QVERIFY(ps.imd3AutoTuneStatus().contains(QStringLiteral("baseline")));
+        QVERIFY(ps.imd3AutoTuneStatus().contains(QStringLiteral("Auto-tune unchecked")));
         ps.clearImd3AutoTuneTestOverrides();
     }
 
@@ -2620,6 +2673,8 @@ private slots:
         QCOMPARE(after.emaAlpha, baseline.emaAlpha);
         QCOMPARE(after.tintIndex, baseline.tintIndex);
         QCOMPARE(after.dcbEnabled, baseline.dcbEnabled);
+        QCOMPARE(after.imd3AutoTuneEnabled, false);
+        QVERIFY(ps.imd3AutoTuneStatus().contains(QStringLiteral("Auto-tune unchecked")));
         ps.clearImd3AutoTuneTestOverrides();
     }
 
@@ -2724,6 +2779,8 @@ private slots:
         QVERIFY(settings->autoCalEnabled());
         QVERIFY(ps.imd3AutoTuneAdjustedSettings().isEmpty());
         QVERIFY(ps.imd3AutoTuneStatus().contains(QStringLiteral("winner recalibration timed out")));
+        QCOMPARE(settings->imd3AutoTuneEnabled(), false);
+        QVERIFY(ps.imd3AutoTuneStatus().contains(QStringLiteral("Auto-tune unchecked")));
 
         QSignalSpy psEnabled(&ps, &PureSignal::psEnabledChanged);
         int info[16] = {};

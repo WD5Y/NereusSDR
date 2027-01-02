@@ -817,14 +817,19 @@ void PsForm::buildUi()
         auto* autoTuneBench = new QHBoxLayout();
         autoTuneBench->setContentsMargins(0, 0, 0, 0);
         autoTuneBench->setSpacing(6);
-        m_chkImd3AutoTune = new QCheckBox(tr("Auto-tune IMD3 (two-tone bench)"), this);
+        m_chkImd3AutoTune =
+            new QCheckBox(tr("Auto-tune IMD3 (one sweep; auto-unchecks)"), this);
         m_chkImd3AutoTune->setObjectName(QStringLiteral("chkPSImd3AutoTune"));
         m_chkImd3AutoTune->setChecked(false);
         m_chkImd3AutoTune->setToolTip(tr(
-            "Manual is the safe default. Check to let PureSignal tune IMD3 on "
-            "the next local two-tone bench test: each candidate is calibrated "
-            "and scored, the best result is applied and recalibrated, and the "
-            "baseline tuning is restored on cancel or failure. Uncheck to cancel."));
+            "Manual is the safe default. Check to arm ONE IMD3 tuning sweep "
+            "for the next local two-tone bench test: each candidate is "
+            "calibrated and scored, the best result is applied and "
+            "recalibrated, and baseline tuning is restored if canceled or "
+            "failed. When the sweep completes, fails or is automatically "
+            "canceled, this box unchecks itself so a later two-tone test will "
+            "not repeat the sweep; check it again to run another sweep. "
+            "Uncheck during a sweep to cancel."));
         autoTuneBench->addWidget(m_chkImd3AutoTune);
         m_chkKeepBestImd3 = new QCheckBox(
             tr("Keep best IMD3 correction (same band / ATT / xPA)"), this);
@@ -2073,22 +2078,25 @@ void PsForm::showAutoTuneTestSteps()
         "calibrations advances, raw feedback settles in the green range "
         "(about 128-152) with TX ATT around 20-21 dB, and IMD3 is about "
         "-58 to -60 dBc.\n\n"
-        "AUTO-TUNE IMD3\n"
+        "AUTO-TUNE IMD3 (ONE SWEEP; AUTO-UNCHECKS)\n"
         "1. From that working manual baseline, unkey and tick Auto-tune IMD3 "
-        "(two-tone bench).\n"
+        "(one sweep; auto-unchecks).\n"
         "2. Turn on Two-tone and key MOX. Keep MOX keyed through the whole "
         "sweep: Baseline, each candidate, then 'Recalibrating winner, keep MOX "
         "keyed...'.\n"
-        "3. Wait for 'IMD3 auto-tune complete: ... Adjusted: ...'.\n"
+        "3. Wait for 'IMD3 auto-tune complete: ...' and confirm Auto-tune has "
+        "unchecked itself.\n"
         "4. Confirm CO is yellow/green, Successful calibrations is advancing, "
         "and the adjusted tuning control is highlighted yellow.\n"
-        "5. Click Save tuning, uncheck Auto-tune to return to Manual, unkey "
-        "and turn Two-tone off. Reopen NereusSDR and confirm the tuning values "
+        "5. Click Save tuning, unkey and turn Two-tone off. The checkbox stays "
+        "unchecked for Manual operation; re-check Auto-tune only when you want "
+        "another single sweep. Reopen NereusSDR and confirm the tuning values "
         "persisted.\n\n"
-        "RECOVERY: On timeout or failure the baseline tuning is restored "
-        "automatically. If CO is black or feedback stays near 1 raw, unkey, "
-        "keep PS-A ON, toggle PS-A off/on (or restart), check TX attenuation "
-        "is not stuck at 31 dB, and repeat Two-tone/MOX.");
+        "RECOVERY: On timeout, failure or automatic cancellation the baseline "
+        "tuning is restored and Auto-tune unchecks itself; check it again to "
+        "retry. If CO is black or feedback stays near 1 raw, unkey, keep PS-A "
+        "ON, toggle PS-A off/on (or restart), check TX attenuation is not stuck "
+        "at 31 dB, and repeat Two-tone/MOX.");
     QMessageBox::information(this, tr("PureSignal Manual / Auto Test Steps"), text);
 }
 
@@ -2099,8 +2107,8 @@ void PsForm::refreshImd3AutoTuneStatus()
     if (text.isEmpty()) {
         const bool autoOn = m_settings && m_settings->imd3AutoTuneEnabled();
         text = autoOn
-            ? tr("IMD3 auto-tune: Auto armed; starts with a local two-tone test, "
-                 "MOX and a valid IMD3 reading.")
+            ? tr("IMD3 auto-tune: Auto armed for one sweep; starts with a local "
+                 "two-tone test, MOX and a valid IMD3 reading; unchecks when done.")
             : tr("IMD3 auto-tune: Manual (safe default).");
     }
     if (m_lblImd3AutoTuneStatus->text() != text) {

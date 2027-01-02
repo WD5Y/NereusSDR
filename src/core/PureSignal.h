@@ -695,6 +695,7 @@ private:
     void onImd3AutoTuneCalibrationObserved();
     void onImd3AutoTuneCandidateComplete(double averageImd3Dbc);
     void completeImd3AutoTuneRecalibration();
+    bool disarmImd3AutoTuneAfterSweep();
     void onImd3AutoTunePreferenceChanged(bool enabled);
     void onTwoToneActiveChangedForAutoTune(bool active);
     void pollImd3AutoTune();
@@ -944,6 +945,9 @@ private:
     OperationalPredicate m_imd3AutoTuneLocalGate;
     AutoTunePhase m_autoTunePhase{AutoTunePhase::Idle};
     bool m_autoTuneArmed{false};
+    // WD5Y overlay: one-shot auto-tune unchecks its persisted preference
+    // after the sweep finishes/fails/cancels, without overwriting the outcome.
+    bool m_autoTuneAutoDisarming{false};
     PureSignalSettingsValues m_autoTuneBaseline;
     QStringList m_autoTuneCandidateNames;
     int m_autoTuneIndex{0};
