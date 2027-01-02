@@ -33,6 +33,18 @@ history. This inventory is the feature map used by the overlay.
 
 ## Release timeline
 
+- **2027.01.01-wd5y-r9 - one-shot arm hardening, Keep-best across Single Cal.**
+  One-shot Auto-tune clears both its persisted preference and explicit arm
+  token at completion/failure/cancel so a later two-tone stop/start cannot
+  re-arm from a stale enabled value; only a fresh operator check arms another
+  sweep, with arm/start/clear logging. Single Cal's PS-A-off forced 31 dB
+  safety TX ATT is remembered and restored when PS-A re-engages, persisted as
+  the operator value, and excluded from Keep-best condition clearing and
+  evaluation; after returning to the operator condition a clean two-tone
+  calibration >2 dB worse restores the kept best. Display
+  `2027.01.01-wd5y-r9`, MSI `2.1.1.9`; release note
+  `RELEASE-2027.01.01-wd5y-r9.md`; earlier notes/tags preserved. Overlay
+  groups `0001`-`0015`.
 - **2027.01.01-wd5y-r8 - IMD3 auto-enable, panadapter Smooth trackbar, exit script.**
   One-shot Auto-tune automatically turns on IMD3 measurements/overlay when
   the bench starts/arms if the IMD3 button was off and leaves them on for the
@@ -408,6 +420,8 @@ PureSignal control model remains Richard Samphire (MW0LGE)/Thetis contributors.
 | Auto-enable IMD3 measurements for Auto-tune (r8) | `src/core/PureSignal.cpp` (`ensureImd3MeasurementsShownForAutoTune`, preference/two-tone/start paths), `src/gui/PsForm.cpp`, `docs/manual/18-puresignal-diversity.md` | If IMD3 measurements/overlay are off when the bench starts or Auto-tune is armed during an active two-tone test, turns `show2ToneMeasurements` on before valid frames are needed and leaves it on to inspect the result; individual controls and all buttons follow the existing signal path. Groups `0009`/`0012`/`0014`/`0015`. |
 | Panadapter Smooth trackbar / PTB (r8) | `src/gui/SpectrumOverlayPanel.h/.cpp` (`DisplayPanadapterSmoothing`, `kPanadapterSmoothingProfiles`), `src/gui/DisplayPillWiring.h/.cpp`, `src/gui/MainWindow.cpp` (`applySmoothing` hook), `docs/manual/10-customize.md` | Display pill FFT page trackbar with Off/Light/Medium/Smooth/Extra profiles; applies this pan's Spectrum Detector/Averaging/Avg Time plus station Fixed FFT Size/Window/FPS; Smooth = 32768 Hann Average Log Recursive 350 ms 30 FPS; seeds from current smoothing values and follows individual changes. Groups `0008`/`0012`/`0014`/`0015`. |
 | Reliable Denkovi exit script (r8) | `src/gui/ScriptRunner.cpp/.h` (`m_stopRun`, 15 s wait, logs), `src/gui/MainWindow.cpp` (closeEvent early call), `tests/tst_script_runner.cpp` | Runs the configured stop script at the start of normal window close before audio/WDSP/radio teardown, once per app exit; the aboutToQuit fallback skips if already started; logs start/finish/timeout. Groups `0008`/`0012`/`0015`. |
+| One-shot Auto-tune arm token hardening (r9) | `src/core/PureSignal.cpp` (`explicitly armed by operator check`, `consuming one-shot arm`, `onTwoToneActiveChangedForAutoTune`), `src/core/PureSignal.h`, `tests/tst_puresignal_coordinator.cpp` | Completion/failure/cancel clears persisted preference and explicit arm token; two-tone stop/start never recreates the token from a stale preference; fresh check arms exactly one sweep; logs arm/start/clear and honest completion-clearing outcome. Groups `0009`/`0012`/`0014`. |
+| Keep-best across Single Cal forced 31 dB (r9) | `src/core/StepAttenuatorController.cpp/.h` (`operatorAttOnTxValue`, `isForced31TxAttActive`, pre-force memory/restore), `src/core/PureSignal.cpp` (Keep-best condition/gates), `tests/tst_step_att_tx_path.cpp`, `tests/tst_puresignal_coordinator.cpp` | Single Cal's PS-A-off forced 31 dB safety TX ATT no longer clears or evaluates Keep-best; PS-A re-engage restores the operator's prior TX ATT and persistence saves the operator value; after returning to the operator condition, a >2 dB worse clean two-tone calibration restores the stored best correction. Groups `0009`/`0012`/`0014`. |
 
 ### Audio, EQ/CFC and TX behaviour
 
@@ -559,9 +573,11 @@ Do not remove or reword these while syncing upstream:
   `one sweep; auto-unchecks` checkbox/status notation; the r8 names
   `ensureImd3MeasurementsShownForAutoTune`, `DisplayPanadapterSmoothing`,
   `kPanadapterSmoothingProfiles`, `smoothingRequested`, `applySmoothing`,
-  `m_stopRun`, `tst_script_runner`, and the r4/r5/r6/r7/r8 release notes and
-  their `overlay/verify.ps1` checks. A future sync must carry these forward,
-  not replace them with stock upstream code.
+  `m_stopRun`, `tst_script_runner`, the r9 names `operatorAttOnTxValue`,
+  `isForced31TxAttActive`, `m_preForce31TxAttValid`, the explicit arm-token
+  log/status phrases, and the r4/r5/r6/r7/r8/r9 release notes and their
+  `overlay/verify.ps1` checks. A future sync must carry these forward, not
+  replace them with stock upstream code.
 - `Helpers/*` settings keys and helper endpoint GUIDs.
 - `Zjjg` (WaveNode) and `QxG4` (HF-Auto) four-character MMIO endpoints.
 - `Helpers/WaveNodeFace`, `Helpers/HfAutoFace`, `Helpers/WaveNodePanel`,

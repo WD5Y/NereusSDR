@@ -1,5 +1,25 @@
 # Changelog
 
+## [2027.01.01-wd5y-r9] - 2027-01-01
+
+### WD5Y overlay
+
+- **One-shot Auto-tune arm token hardening.** Completion/failure/cancel clears
+  both the persisted Auto-tune preference and an explicit arm token; a later
+  two-tone stop/start cannot recreate the token from a stale enabled value, and
+  only a fresh operator check arms another sweep. Logs now record arm, start
+  and completion clearing, and completion reports if the preference could not
+  be cleared.
+- **Keep-best IMD3 correction survives Single Cal's forced 31 dB safety TX
+  ATT.** The PS-A-off/Single-Cal force-31 safety path now remembers the
+  operator's TX ATT and restores it when PS-A re-engages, without clearing
+  Keep-best on the transient forced value or evaluating under it. Once back in
+  the operator condition, a later clean two-tone calibration >2 dB worse
+  restores the kept best as before (plain Single Cal alone still needs valid
+  two-tone IMD3 frames to evaluate).
+- Display `2027.01.01-wd5y-r9`, MSI `2.1.1.9`; schema remains v11. See
+  `RELEASE-2027.01.01-wd5y-r9.md`.
+
 ## [2027.01.01-wd5y-r8] - 2027-01-01
 
 ### WD5Y overlay

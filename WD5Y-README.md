@@ -20,6 +20,27 @@ The Thetis work is older still, starting 2023-01-14.
 
 ---
 
+## 2027.01.01-wd5y-r9 (one-shot arm hardening, Keep-best across Single Cal)
+
+- **One-shot Auto-tune arm token hardening.** A completed, failed or canceled
+  sweep clears both the persisted preference and the explicit one-shot arm
+  token; a later two-tone stop/start cannot re-arm the sweep from a stale
+  preference value. Only a fresh operator check starts another sweep. Arm,
+  start and completion clearing are logged.
+- **Keep-best IMD3 correction across Single Cal's forced 31 dB safety state.**
+  Single Cal turns PS-A off, which arms the key-down force-31 dB safety TX
+  ATT and can leave the band's TX ATT slot at 31 dB. The step attenuator now
+  remembers the operator's pre-force TX ATT and restores it when PS-A
+  re-engages (and persists the operator value, not the transient 31). Keep-best
+  uses the operator TX ATT for its band/TX ATT/xPA condition and skips
+  evaluation while forced 31 dB is active, so the saved best is not cleared;
+  after returning to the operator condition, a later clean two-tone
+  calibration that measures >2 dB worse restores the kept best correction.
+  A plain Single Cal alone still needs valid two-tone IMD3 frames to evaluate.
+- Display `2027.01.01-wd5y-r9`, MSI `2.1.1.9`; see
+  `RELEASE-2027.01.01-wd5y-r9.md`. Schema remains v11; all settings, earlier
+  tags and artifacts preserved.
+
 ## 2027.01.01-wd5y-r8 (IMD3 auto-enable, Smooth trackbar, exit script)
 
 - **One-shot Auto-tune and IMD3 measurement auto-enable.** If IMD3

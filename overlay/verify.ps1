@@ -272,9 +272,10 @@ Check-Contains "src/models/RadioModel.cpp" "withDiscoveredWireFacts" "Anvelina w
 
 # --- 2027.01.01 release version and packaging ------------------------------
 Check-Contains "CMakeLists.txt" "VERSION 2027.01.01" "CMake project version 2027.01.01"
-Check-Contains "CMakeLists.txt" "2027.01.01-wd5y-r8" "Display version 2027.01.01-wd5y-r8"
+Check-Contains "CMakeLists.txt" "2027.01.01-wd5y-r9" "Display version 2027.01.01-wd5y-r9"
 Check-Contains "packaging/windows/build-msi.ps1" '"2027.01.01"' "MSI release version 2027.01.01"
-Check-Contains "packaging/windows/build-msi.ps1" '"2.1.1.8"' "MSI product version 2.1.1.8"
+Check-Contains "packaging/windows/build-msi.ps1" '"2.1.1.9"' "MSI product version 2.1.1.9"
+Check-Contains "packaging/windows/build-msi.ps1" "RELEASE-2027.01.01-wd5y-r9.md" "MSI docs stage 2027.01.01-wd5y-r9 release note"
 Check-Contains "packaging/windows/build-msi.ps1" "RELEASE-2027.01.01-wd5y-r8.md" "MSI docs stage 2027.01.01-wd5y-r8 release note"
 Check-Contains "packaging/windows/build-msi.ps1" "RELEASE-2027.01.01-wd5y-r7.md" "MSI docs stage 2027.01.01-wd5y-r7 release note"
 Check-Contains "packaging/windows/build-msi.ps1" "RELEASE-2027.01.01-wd5y-r6.md" "MSI docs stage 2027.01.01-wd5y-r6 release note"
@@ -390,7 +391,25 @@ Check-Contains "RELEASE-2027.01.01-wd5y-r8.md" "WD5Y overlay item" "2027.01.01-w
 Check-Contains "RELEASE-2027.01.01-wd5y-r8.md" "Smooth" "2027.01.01-wd5y-r8 release note Smooth trackbar"
 Check-Contains "RELEASE-2027.01.01-wd5y-r8.md" "exit script" "2027.01.01-wd5y-r8 release note exit script"
 Check-Contains "RELEASE-2027.01.01-wd5y-r8.md" "schema remains" "2027.01.01-wd5y-r8 release note schema"
+Check-Contains "RELEASE-2027.01.01-wd5y-r9.md" "2.1.1.9" "2027.01.01-wd5y-r9 release note MSI version"
+Check-Contains "RELEASE-2027.01.01-wd5y-r9.md" "WD5Y overlay item" "2027.01.01-wd5y-r9 release note WD5Y overlay item"
+Check-Contains "RELEASE-2027.01.01-wd5y-r9.md" "one-shot arm token" "2027.01.01-wd5y-r9 release note one-shot arm token"
+Check-Contains "RELEASE-2027.01.01-wd5y-r9.md" "forced 31" "2027.01.01-wd5y-r9 release note Single Cal forced 31"
+Check-Contains "RELEASE-2027.01.01-wd5y-r9.md" "schema remains" "2027.01.01-wd5y-r9 release note schema"
 Check-Contains "overlay/INVENTORY.md" "KeepBestImd3Correction" "Best-correction protected WD5Y marker"
+Check-Contains "overlay/INVENTORY.md" "operatorAttOnTxValue" "Single-Cal operator TX ATT protected WD5Y marker"
+Check-Contains "overlay/INVENTORY.md" "isForced31TxAttActive" "Forced-31 state protected WD5Y marker"
+Check-Contains "overlay/INVENTORY.md" "explicitly armed by operator check" "One-shot arm-token protected WD5Y marker"
+Check-Contains "src/core/StepAttenuatorController.cpp" "operatorAttOnTxValue" "Operator TX ATT helper"
+Check-Contains "src/core/StepAttenuatorController.cpp" "isForced31TxAttActive" "Forced-31 state helper"
+Check-Contains "src/core/StepAttenuatorController.cpp" "m_preForce31TxAttValid" "Pre-force-31 TX ATT memory"
+Check-Contains "src/core/PureSignal.cpp" "explicitly armed by operator check" "Explicit Auto-tune arm logging"
+Check-Contains "src/core/PureSignal.cpp" "consuming one-shot arm" "One-shot arm consumption marker"
+Check-Contains "src/core/PureSignal.cpp" "IMD3 auto-tune preference cleared for one-shot completion" "One-shot completion clear marker"
+Check-Contains "tests/tst_puresignal_coordinator.cpp" "imd3AutoTune_completedSweepStaysDisarmedAcrossTwoToneReactivation" "One-shot two-tone reactivation regression test"
+Check-Contains "tests/tst_puresignal_coordinator.cpp" "keepBestCorrection_singleCalForced31PreservesAndRestoresBest" "Keep-best Single-Cal forced-31 regression test"
+Check-Contains "tests/tst_step_att_tx_path.cpp" "operatorAttOnTxValue" "Step-ATT operator TX ATT test marker"
+Check-Contains "docs/manual/18-puresignal-diversity.md" "transient forced value does not clear Keep-best" "Keep-best Single-Cal manual guidance"
 Check-Contains "overlay/INVENTORY.md" "kPanadapterSmoothingProfiles" "Smooth trackbar protected WD5Y marker"
 Check-Contains "overlay/INVENTORY.md" "m_stopRun" "Exit script protected WD5Y marker"
 Check-Contains "src/core/PureSignal.cpp" "ensureImd3MeasurementsShownForAutoTune" "Auto-tune IMD3 measurement auto-enable"
@@ -650,6 +669,12 @@ if (-not $patches) {
                           "RELEASE-2027.01.01-wd5y-r6.md",
                           "RELEASE-2027.01.01-wd5y-r7.md",
                           "RELEASE-2027.01.01-wd5y-r8.md",
+                          "RELEASE-2027.01.01-wd5y-r9.md",
+                          "operatorAttOnTxValue",
+                          "isForced31TxAttActive",
+                          "m_preForce31TxAttValid",
+                          "imd3AutoTune_completedSweepStaysDisarmedAcrossTwoToneReactivation",
+                          "keepBestCorrection_singleCalForced31PreservesAndRestoresBest",
                           "ensureImd3MeasurementsShownForAutoTune",
                           "DisplayPanadapterSmoothing",
                           "kPanadapterSmoothingProfiles",
@@ -952,6 +977,13 @@ if (-not $patches) {
     Check-Contains "overlay\patches\0015-misc-gui-and-root.patch" "chkPSKeepBestImd3" "Best-correction checkbox in group 0015"
     Check-Contains "overlay\patches\0001-version-and-packaging.patch" "RELEASE-2027.01.01-wd5y-r8.md" "2027.01.01-wd5y-r8 release note in group 0001"
     Check-Contains "overlay\patches\0001-version-and-packaging.patch" "2.1.1.8" "2027.01.01-wd5y-r8 MSI version in group 0001"
+    Check-Contains "overlay\patches\0001-version-and-packaging.patch" "RELEASE-2027.01.01-wd5y-r9.md" "2027.01.01-wd5y-r9 release note in group 0001"
+    Check-Contains "overlay\patches\0001-version-and-packaging.patch" "2.1.1.9" "2027.01.01-wd5y-r9 MSI version in group 0001"
+    Check-Contains "overlay\patches\0009-models-and-core.patch" "operatorAttOnTxValue" "Operator TX ATT helper in group 0009"
+    Check-Contains "overlay\patches\0009-models-and-core.patch" "isForced31TxAttActive" "Forced-31 state helper in group 0009"
+    Check-Contains "overlay\patches\0009-models-and-core.patch" "explicitly armed by operator check" "Explicit Auto-tune arm in group 0009"
+    Check-Contains "overlay\patches\0012-tests.patch" "imd3AutoTune_completedSweepStaysDisarmedAcrossTwoToneReactivation" "One-shot two-tone reactivation test in group 0012"
+    Check-Contains "overlay\patches\0012-tests.patch" "keepBestCorrection_singleCalForced31PreservesAndRestoresBest" "Keep-best forced-31 test in group 0012"
     Check-Contains "overlay\patches\0005-helpers-and-scripts.patch" "m_stopRun" "Exit script idempotence in group 0005"
     Check-Contains "overlay\patches\0008-chrome-and-status.patch" "applySmoothing" "Smooth trackbar window hook in group 0008"
     Check-Contains "overlay\patches\0008-chrome-and-status.patch" "runStopScript" "Exit script early closeEvent call in group 0008"
