@@ -3636,7 +3636,7 @@ index e791354ad..dd4daf662 100644
      bool    m_duplex{true};
      bool    m_diversity{false};
 diff --git a/src/core/P2RadioConnection.cpp b/src/core/P2RadioConnection.cpp
-index 26c5b5c7b..fca197b3e 100644
+index 26c5b5c7b..1c0d6ab5a 100644
 --- a/src/core/P2RadioConnection.cpp
 +++ b/src/core/P2RadioConnection.cpp
 @@ -40,6 +40,8 @@
@@ -3648,7 +3648,23 @@ index 26c5b5c7b..fca197b3e 100644
  //   2026-11-01 - Keep radio-speaker audio clocked with zero PCM when the
  //                mixer has no output, independently of computer sidetone.
  //                NereusSDR-original transport repair; J.J. Boyd KG4VCF,
-@@ -1091,6 +1093,7 @@ void P2RadioConnection::connectToRadio(const RadioInfo& info)
+@@ -968,6 +970,15 @@ void P2RadioConnection::connectToRadio(const RadioInfo& info)
+     m_ddcMaskOwnedByCodec = false;
+ 
+     m_rx[primaryDdc].enable = 1;
++    // 2027-01-01 KG4VCF: RadioModel queues setSampleRate before the board is
++    // known and before any DDC is enabled. SendStart must already carry the
++    // primary rate. From Thetis console.cs:8249 [v2.10.3.14] and
++    // network.c:1135-1136 [v2.10.3.14]:
++    //   if (p1) Rate[0] = rx1_rate; // [2.10.3.13]MW0LGE p1 !
++    if (m_pendingRxRateKhz > 0) {
++        m_rx[primaryDdc].samplingRate = m_pendingRxRateKhz;
++        m_pendingRxRateKhz = 0;
++    }
+     // Phase 3P-I-a bench-bug fix (KG4VCF 2026-04-22):
+     // RadioModel::connectToRadio queues setReceiverFrequency BEFORE
+     // this method in the worker-thread FIFO — so by the time we run,
+@@ -1091,6 +1102,7 @@ void P2RadioConnection::connectToRadio(const RadioInfo& info)
  
  void P2RadioConnection::disconnect()
  {
@@ -3656,7 +3672,17 @@ index 26c5b5c7b..fca197b3e 100644
      m_intentionalDisconnect = true;
      m_linkLossLatched = true;
      ++m_connectionGeneration;
-@@ -1930,6 +1933,15 @@ void P2RadioConnection::setAntennaRouting(AntennaRouting r)
+@@ -1518,6 +1530,9 @@ void P2RadioConnection::setSampleRate(int sampleRate)
+     // RX4..6 may be what's blocking PureSignal calcc convergence by
+     // perturbing the firmware's PS-engaged DDC validation.
+     int rateKhz = sampleRate / 1000;
++    if (!m_running) {
++        m_pendingRxRateKhz = rateKhz;
++    }
+ 
+     // 2026-05-23 review fix (PR #280 review): the prior bound at 4 only
+     // covered the Hermes-class nddc=4 boards.  Saturn / OrionMKII / Angelia
+@@ -1930,6 +1945,15 @@ void P2RadioConnection::setAntennaRouting(AntennaRouting r)
                            << "rxOut=" << m_alex.rxOut
                            << "running=" << m_running;
      if (m_running) {
@@ -3672,7 +3698,7 @@ index 26c5b5c7b..fca197b3e 100644
          sendCmdHighPriority();
      }
  }
-@@ -2323,6 +2335,31 @@ quint8 P2RadioConnection::composedOcByte() const
+@@ -2323,6 +2347,31 @@ quint8 P2RadioConnection::composedOcByte() const
      return 0;
  }
  
@@ -3704,7 +3730,7 @@ index 26c5b5c7b..fca197b3e 100644
  // ---------------------------------------------------------------------------
  // pushBandOutputsIfChanged: send a high-priority packet when the OC byte it
  // would carry differs from the one last sent (plan Task 14 fix wave, M2 and
-@@ -2344,13 +2381,15 @@ void P2RadioConnection::pushBandOutputsIfChanged()
+@@ -2344,13 +2393,15 @@ void P2RadioConnection::pushBandOutputsIfChanged()
          return;
      }
      const quint8 byte = (m_useLegacyP2Codec || !m_codec) ? quint8(0) : composedOcByte();
@@ -3721,7 +3747,7 @@ index 26c5b5c7b..fca197b3e 100644
  }
  
  // ---------------------------------------------------------------------------
-@@ -3036,7 +3075,13 @@ int P2RadioConnection::serviceRadioAudioSend(qint64 nowNs, TxIqFrameSink sink, v
+@@ -3036,7 +3087,13 @@ int P2RadioConnection::serviceRadioAudioSend(qint64 nowNs, TxIqFrameSink sink, v
      int sent = 0;
      float lr[2 * kRadioAudioSpp];
      char packet[kRadioAudioPacketBytes];
@@ -3735,7 +3761,7 @@ index 26c5b5c7b..fca197b3e 100644
          // Keep the radio codec clocked even when no mixer source contributes
          // PCM (for example, the only slice is transmitting with MON off).
          // ANAN-200D P2 v1.8 gates hardware sidetone's I2S output on the host
-@@ -3045,7 +3090,7 @@ int P2RadioConnection::serviceRadioAudioSend(qint64 nowNs, TxIqFrameSink sink, v
+@@ -3045,7 +3102,7 @@ int P2RadioConnection::serviceRadioAudioSend(qint64 nowNs, TxIqFrameSink sink, v
          // powered: console.cs:27749-27771 [v2.10.3.15]. This is an original
          // sender-side repair; the mixer, key state and audio ownership stay
          // unchanged. takeRadioAudio retains its cushion/re-prime contract.
@@ -3744,7 +3770,7 @@ index 26c5b5c7b..fca197b3e 100644
              std::fill_n(lr, 2 * kRadioAudioSpp, 0.0f);
          }
          composeRadioAudioPacket(lr, packet);
-@@ -4481,6 +4526,13 @@ CodecContext P2RadioConnection::buildCodecContext() const
+@@ -4481,6 +4538,13 @@ CodecContext P2RadioConnection::buildCodecContext() const
      ctx.p2Running  = m_running;
      // The transmit cut (2026-10-15) reads as unkeyed on the wire.
      ctx.p2PttOut   = wireMox() ? 1 : 0;    // 3M-1a E.7: was m_tx[0].pttOut (latent bug)
@@ -3758,7 +3784,7 @@ index 26c5b5c7b..fca197b3e 100644
      // CW transmit (2026-10-26): the key bits read 0 while the transmit is
      // cut, as the PTT bit does.
      const bool cut = cwOutputSuppressed();
-@@ -4504,6 +4556,12 @@ CodecContext P2RadioConnection::buildCodecContext() const
+@@ -4504,6 +4568,12 @@ CodecContext P2RadioConnection::buildCodecContext() const
      ctx.mox        = wireMox();
      ctx.trxRelay   = m_trxRelay;
  
@@ -3771,7 +3797,7 @@ index 26c5b5c7b..fca197b3e 100644
      // ADC / DAC counts
      ctx.p2NumAdc   = m_numAdc;
      ctx.p2NumDac   = m_numDac;
-@@ -4750,7 +4808,7 @@ CodecContext P2RadioConnection::buildCodecContext() const
+@@ -4750,7 +4820,7 @@ CodecContext P2RadioConnection::buildCodecContext() const
      // carries it, as byte 1401 carries the OC byte. The codec's gate reads
      // the model, which this context did not carry before (no compose read
      // it; the DDC assignment takes RadioModel::currentCodecContext's).
@@ -3780,7 +3806,7 @@ index 26c5b5c7b..fca197b3e 100644
      ctx.model        = m_hardwareProfile.model;
  
      // The speaker amplifier mute, high-priority byte 1400 bit 1, only on a
-@@ -4806,6 +4864,7 @@ void P2RadioConnection::composeCmdHighPriority(char buf[kBufLen]) const
+@@ -4806,6 +4876,7 @@ void P2RadioConnection::composeCmdHighPriority(char buf[kBufLen]) const
      m_codec->composeCmdHighPriority(ctx, tmp);
      memcpy(buf, tmp, kBufLen);
      publishBandOutputs(ctx.ocByte, band, m_mox);
@@ -3788,7 +3814,7 @@ index 26c5b5c7b..fca197b3e 100644
  }
  
  void P2RadioConnection::composeCmdRx(char buf[kBufLen]) const
-@@ -5076,6 +5135,13 @@ void P2RadioConnection::sendCmdGeneral()
+@@ -5076,6 +5147,13 @@ void P2RadioConnection::sendCmdGeneral()
      m_socket->writeDatagram(pkt, m_radioInfo.address, m_baseOutboundPort);
  }
  
@@ -3802,7 +3828,7 @@ index 26c5b5c7b..fca197b3e 100644
  QByteArray P2RadioConnection::buildCmdHighPriorityPacket()
  {
      char buf[kBufLen];
-@@ -5083,6 +5149,13 @@ QByteArray P2RadioConnection::buildCmdHighPriorityPacket()
+@@ -5083,6 +5161,13 @@ QByteArray P2RadioConnection::buildCmdHighPriorityPacket()
      // TAPR openHPSDR Ethernet Protocol v4.4, High Priority Packet p34 [@e7c6584].
      writeBE32(buf, 0, kCommandSequence);
      composeCmdHighPriority(buf);
@@ -3816,7 +3842,7 @@ index 26c5b5c7b..fca197b3e 100644
      if (cwOutputSuppressed()) { buf[5] = 0; } // late captured-context fence
      QByteArray pkt(buf, sizeof(buf));
      return pkt;
-@@ -5416,7 +5489,6 @@ void P2RadioConnection::onConnectTimeout()
+@@ -5416,7 +5501,6 @@ void P2RadioConnection::onConnectTimeout()
      // TX-IQ, heartbeat, and reconnect timers, close the socket, and clear
      // m_running. m_intentionalDisconnect is set so any straggling datagrams
      // drained later are dropped without re-arming the state machine.
@@ -3824,7 +3850,7 @@ index 26c5b5c7b..fca197b3e 100644
      m_intentionalDisconnect = true;
      m_linkLossLatched = true;
      ++m_connectionGeneration;
-@@ -5428,7 +5500,17 @@ void P2RadioConnection::onConnectTimeout()
+@@ -5428,7 +5512,17 @@ void P2RadioConnection::onConnectTimeout()
      if (m_p2HeartbeatTimer) { m_p2HeartbeatTimer->stop(); }
      if (m_reconnectTimer) { m_reconnectTimer->stop(); }
      if (m_establishedSilenceTimer) { m_establishedSilenceTimer->stop(); }
@@ -3844,7 +3870,7 @@ index 26c5b5c7b..fca197b3e 100644
  
      emit connectFailed(ConnectFailure::Timeout,
 diff --git a/src/core/P2RadioConnection.h b/src/core/P2RadioConnection.h
-index 4cce7bc45..8e51c78b7 100644
+index 4cce7bc45..a987b0135 100644
 --- a/src/core/P2RadioConnection.h
 +++ b/src/core/P2RadioConnection.h
 @@ -451,6 +451,9 @@ public:
@@ -3873,7 +3899,16 @@ index 4cce7bc45..8e51c78b7 100644
      quint16 m_radioAudioDestPort{0};
      std::atomic<quint64> m_radioAudioPacketsSent{0};
      std::atomic<quint64> m_radioAudioSendErrors{0};
-@@ -1287,6 +1292,11 @@ private:
+@@ -1117,6 +1122,8 @@ private:
+         quint32 rxInSeqErr{0};       // prn->rx[i].rx_in_seq_err
+     };
+     std::array<RxState, kMaxRxStreams> m_rx;
++    // 2027-01-01 KG4VCF: Hold the pre-connect RX rate until board selection.
++    int m_pendingRxRateKhz{0};  // No pending request until setSampleRate runs.
+ 
+     // --- TX state (from Thetis _radionet._tx, network.h:215-236) ---
+     struct TxState {
+@@ -1287,6 +1294,11 @@ private:
      };
      AlexState m_alex;
  
@@ -3885,7 +3920,7 @@ index 4cce7bc45..8e51c78b7 100644
      // Build Alex0 and Alex1 32-bit register values from current state.
      quint32 buildAlex0() const;
      quint32 buildAlex1() const;
-@@ -1341,6 +1351,9 @@ private:
+@@ -1341,6 +1353,9 @@ private:
      quint64 ocBandFrequencyHz() const;
      // The OC byte byte 1401 carries (buildCodecContext's ctx.ocByte).
      quint8 composedOcByte() const;

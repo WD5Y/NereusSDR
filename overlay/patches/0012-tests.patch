@@ -1,5 +1,5 @@
 diff --git a/tests/CMakeLists.txt b/tests/CMakeLists.txt
-index ba37a9d30..b1ca6537e 100644
+index ba37a9d30..e99e8295c 100644
 --- a/tests/CMakeLists.txt
 +++ b/tests/CMakeLists.txt
 @@ -585,6 +585,18 @@ nereus_add_test(tst_dsp_asset_store EXTRA_LABELS core)
@@ -132,7 +132,17 @@ index ba37a9d30..b1ca6537e 100644
  
  # ── Phase 3P-H Task 5a: Alex-2 Filters live LED selection ────────────────────
  # Verifies AntennaAlexAlex2Tab::updateActiveLeds() follows Thetis
-@@ -3816,6 +3857,8 @@ nereus_add_test(tst_nf_aware_grid)
+@@ -3763,6 +3804,9 @@ nereus_add_test(tst_waterfall_scrollback)
+ # A burst of rows after a screen-thread stall is shown over the next
+ # frames, at most two rows a frame, and steady running holds nothing back.
+ nereus_add_test(tst_waterfall_catchup)
++# The spectrum shown by itself on Windows, and the spacing of the window's own
++# refreshes around it (SpectrumDirectPresent.h).
++nereus_add_test(tst_spectrum_direct_present NATIVE_WINDOW EXTRA_LABELS gpu)
+ 
+ # ── Waterfall history through a width drag ───────────────────────────────
+ # Dragging a dock edge changes the spectrum's width on every mouse move
+@@ -3816,6 +3860,8 @@ nereus_add_test(tst_nf_aware_grid)
  # 12 table-driven tests cover US/UK/Japan 60m channelization, extended bypass,
  # different-band guard, and 20m in/out-of-band cases.
  nereus_add_test(tst_band_plan_guard)
@@ -141,7 +151,7 @@ index ba37a9d30..b1ca6537e 100644
  
  # ── Phase 3M-1b Task K.1: BandPlanGuard SSB-mode allow-list for TX ─────────
  # isModeAllowedForTx: allowed (LSB/USB/DIGL/DIGU/AM/SAM/DSB/CWL/CWU) and
-@@ -4045,10 +4088,15 @@ target_compile_definitions(tst_tx_mic_latency PRIVATE NEREUS_BUILD_TESTS)
+@@ -4045,10 +4091,15 @@ target_compile_definitions(tst_tx_mic_latency PRIVATE NEREUS_BUILD_TESTS)
  # WDSP channels: the Setup > DSP filter type reaches TXASetMP / RXASetMP as
  # Thetis sends it (Low Latency is minimum phase).
  nereus_add_test(tst_tx_latency_dsp)
@@ -157,7 +167,7 @@ index ba37a9d30..b1ca6537e 100644
  # Leveler lane (2026-10-01): remote microphone audio (the phone's Opus, a
  # desktop remote window's Opus or L16, the local microphone) through the real
  # WDSP TX channel with the Leveler and PROC, offline; the measurement matrix
-@@ -4110,8 +4158,16 @@ nereus_add_test(tst_pa_scaling)
+@@ -4110,8 +4161,16 @@ nereus_add_test(tst_pa_scaling)
  # (computeAlexFwdPower) — RadioModel.cpp call-site migration deferred to
  # Phase 4 Agent 4A.
  nereus_add_test(tst_pa_telemetry_scaling)
@@ -174,7 +184,7 @@ index ba37a9d30..b1ca6537e 100644
  
  # ── Phase 3M-0 Task 8: SpectrumWidget "HIGH SWR" overlay state ───────────────
  # Verifies setHighSwrOverlay(active, foldback) stores state, foldback flag
-@@ -4175,6 +4231,23 @@ endif()
+@@ -4175,6 +4234,23 @@ endif()
  # and a fake spectrum: offsets, refusals, cancel and full restore.
  nereus_add_test(tst_level_calibration_run)
  
@@ -198,7 +208,7 @@ index ba37a9d30..b1ca6537e 100644
  # ── Phase 3M-1a H.3: TxApplet wiring model-layer contracts ───────────────────
  # Verifies TransmitModel::setPower/tunePowerForBand round-trips, powerChanged
  # and tunePowerByBandChanged signals, MoxController default states,
-@@ -4295,6 +4368,9 @@ nereus_add_test(tst_phone_applet_vax_toggle)
+@@ -4295,6 +4371,9 @@ nereus_add_test(tst_phone_applet_vax_toggle)
  # default values from TransmitModel, bidirectional binding (UI → model
  # and model → UI), the m_updatingFromModel echo guard, and the
  # instance() singleton pattern.
@@ -208,7 +218,7 @@ index ba37a9d30..b1ca6537e 100644
  nereus_add_test(tst_tx_eq_dialog)
  
  # R-R3-49 (parity Task 4, group A fix wave): the TX EQ arrays the TX
-@@ -4960,6 +5036,13 @@ if(TEST tst_rade_v2_link_gate)
+@@ -4960,6 +5039,13 @@ if(TEST tst_rade_v2_link_gate)
          ENVIRONMENT "${_rade_link_on_env};NEREUS_ENABLE_RADE_V2=1"
          ENVIRONMENT_MODIFICATION "QT_QPA_PLATFORM=set:offscreen"
          TIMEOUT 120 LABELS "${_rade_link_labels}")
@@ -222,7 +232,7 @@ index ba37a9d30..b1ca6537e 100644
  endif()
  
  # The immutable process switch is exercised in separate processes.
-@@ -5122,6 +5205,11 @@ nereus_add_test(tst_radio_model_dexp_routing)
+@@ -5122,6 +5208,11 @@ nereus_add_test(tst_radio_model_dexp_routing)
  # all-steps-fire, slot connectable via QObject::connect.
  nereus_add_test(tst_radio_model_mox_hardware_flip)
  target_compile_definitions(tst_radio_model_mox_hardware_flip PRIVATE NEREUS_BUILD_TESTS)
@@ -234,7 +244,7 @@ index ba37a9d30..b1ca6537e 100644
  
  # Task 33 (R-IOS-03): RadioModel::stopAllTx, ported from Thetis console.cs
  # StopAllTx. MOX, TUNE and two-tone each end with all four keying states
-@@ -5523,6 +5611,7 @@ target_compile_definitions(tst_tx_worker_rade_path_enum PRIVATE NEREUS_BUILD_TES
+@@ -5523,6 +5614,7 @@ target_compile_definitions(tst_tx_worker_rade_path_enum PRIVATE NEREUS_BUILD_TES
  # RADE branch.  Unit-tested here in isolation to pin the DSP
  # correctness contract.
  nereus_add_test(tst_rade_tx_filters)
@@ -242,7 +252,7 @@ index ba37a9d30..b1ca6537e 100644
  
  # ── Phase 3M-1c TX pump v3 — TxMicSource (Thetis Inbound/cm_main port) ──
  # Verifies the ring + semaphore primitives that source the worker's
-@@ -6402,6 +6491,8 @@ nereus_add_test(tst_system_tile)
+@@ -6402,6 +6494,8 @@ nereus_add_test(tst_system_tile)
  # reading in the warning colour, and shows this computer only (with the
  # reason) when the Core's reading is unavailable.
  nereus_add_test(tst_cpu_row_cycler)
@@ -251,7 +261,7 @@ index ba37a9d30..b1ca6537e 100644
  
  # ── Shell-Chrome Redesign sub-PR-1: StationBlock widget ───────────────────
  # 5 tests: default/setRadioName/empty-name appearance switching, click +
-@@ -7392,6 +7483,8 @@ nereus_add_test(tst_pota_client)
+@@ -7392,6 +7486,8 @@ nereus_add_test(tst_pota_client)
  # rejectsMalformedLine. Source: AetherSDR src/core/DxClusterClient.cpp
  # [@0cd4559].
  nereus_add_test(tst_dx_cluster_parser)
@@ -260,7 +270,7 @@ index ba37a9d30..b1ca6537e 100644
  
  # ── Phase 3J-2 Task B4: WsjtxClient binary protocol parser ──────────────────
  # Pins the contract that WsjtxClient parses big-endian QDataStream Status
-@@ -7985,6 +8078,18 @@ nereus_add_test(tst_spot_auto_start)
+@@ -7985,6 +8081,18 @@ nereus_add_test(tst_spot_auto_start)
  # follows freedv-gui src/pipeline/RADE{Receive,Transmit}Step.{h,cpp}
  # [@77e793a]. I1 ships skeleton bodies only; no DSP yet.
  nereus_add_test(tst_rade_channel)
@@ -279,7 +289,7 @@ index ba37a9d30..b1ca6537e 100644
  if(TEST tst_rade_channel)
      set_property(TEST tst_rade_channel APPEND PROPERTY ENVIRONMENT "NEREUS_ENABLE_RADE_V2=1")
  endif()
-@@ -8073,11 +8178,8 @@ nereus_add_test(tst_rade_channel_model_wiring)
+@@ -8073,11 +8181,8 @@ nereus_add_test(tst_rade_channel_model_wiring)
  #   wdspPathStillReachesSendTxIq      With TxPath::Wdsp the worker still
  #                                     drives the WDSP TXA chain.  RADE
  #                                     branch must be opt-in.
@@ -293,7 +303,7 @@ index ba37a9d30..b1ca6537e 100644
  nereus_add_test(tst_rade_tx_pump)
  target_compile_definitions(tst_rade_tx_pump PRIVATE NEREUS_BUILD_TESTS)
  
-@@ -8155,6 +8257,15 @@ nereus_add_test(tst_smeter_widget_context_menu)
+@@ -8155,6 +8260,15 @@ nereus_add_test(tst_smeter_widget_context_menu)
  # NereusSDR-native test; no upstream equivalent.
  nereus_add_test(tst_smeter_widget_face)
  
@@ -309,7 +319,7 @@ index ba37a9d30..b1ca6537e 100644
  # ── Phase 3P-II Phase 3 (Connection robustness) ──────────────────────────
  # Tasks 55+56: amplifierCreate frame format + flexradioPair accept/reject.
  # Wire formats from FlexRadio PowerGenius Ethernet API wiki spec (design §6.4).
-@@ -8524,6 +8635,10 @@ nereus_add_test(tst_settings_schema_v9_migration)
+@@ -8524,6 +8638,10 @@ nereus_add_test(tst_settings_schema_v9_migration)
  # at the retired -6 dB default to Thetis's 0 dB, once.
  nereus_add_test(tst_settings_schema_v10_migration)
  
@@ -320,7 +330,7 @@ index ba37a9d30..b1ca6537e 100644
  # Phase 3F Sub-Epic B Task 1: SliceConfig + DdcAssignment shared structs.
  # 2 tests: slice_config_struct_has_required_fields,
  #          ddc_assignment_struct_has_required_fields.
-@@ -10279,6 +10394,11 @@ nereus_add_test(tst_antenna_kept
+@@ -10279,6 +10397,11 @@ nereus_add_test(tst_antenna_kept
      fakes/LoopbackTransport.cpp
      EXTRA_LABELS session)
  target_compile_definitions(tst_antenna_kept PRIVATE NEREUS_BUILD_TESTS)
@@ -332,7 +342,7 @@ index ba37a9d30..b1ca6537e 100644
  nereus_add_test(tst_radio_bound_antenna_rows
      fakes/LoopbackTransport.cpp
      EXTRA_LABELS session)
-@@ -10415,12 +10535,6 @@ nereus_add_test(tst_roundtable_panel_rebuild)
+@@ -10415,12 +10538,6 @@ nereus_add_test(tst_roundtable_panel_rebuild)
  # own window stays on its own arrow), the container snaps, and a rooms
  # refresh leaves the saved workspace alone (offscreen).
  nereus_add_test(tst_roundtable_containers fakes/RemoteWindowHarness.cpp)
@@ -345,7 +355,7 @@ index ba37a9d30..b1ca6537e 100644
  # Roundtable plan Task 14: the Roundtable tags on a panadapter: where they
  # go, which fold into +N (your room and rooms that name you never do, a
  # lone neighbor moves aside, folds widen only when the tags don't fit),
-@@ -10793,18 +10907,6 @@ nereus_add_test(tst_bandstack_link
+@@ -10793,18 +10910,6 @@ nereus_add_test(tst_bandstack_link
  target_compile_definitions(tst_bandstack_link PRIVATE
      NEREUS_TEST_DATA_DIR="${CMAKE_SOURCE_DIR}/tests/data")
  
@@ -364,7 +374,7 @@ index ba37a9d30..b1ca6537e 100644
  # Band stack plan Task 7: the panel shell and its place beside the pans, both
  # looks, real MainWindow offscreen.
  nereus_add_test(tst_bandstack_panel
-@@ -11327,6 +11429,11 @@ nereus_add_test(tst_remote_spectrum_render)
+@@ -11327,6 +11432,11 @@ nereus_add_test(tst_remote_spectrum_render)
  nereus_add_test(tst_remote_media_controller
      fakes/LoopbackTransport.cpp
      fakes/FakeCaptureChild.cpp)
@@ -376,7 +386,7 @@ index ba37a9d30..b1ca6537e 100644
  # R-DISP-HOLD: the window holds the dBm range it asked the Core for, and a
  # context for the same picture blanks nothing.
  nereus_add_test(tst_remote_display_hold
-@@ -11386,31 +11493,8 @@ endif()
+@@ -11386,31 +11496,8 @@ endif()
  # the audio functions as _audio and _audio2, every other function as the
  # rest, _part2 and _part3 (the test's main() places them; the limit is not
  # raised).
@@ -409,7 +419,7 @@ index ba37a9d30..b1ca6537e 100644
  
  # iPhone app plan, desktop remote transmit (R-IOS-13, R-R3-42): the window's
  # side of the transmit verbs (copies, epochs, releases) on its own.
-@@ -12063,6 +12147,7 @@ nereus_add_test(tst_display_popup_binding)
+@@ -12063,6 +12150,7 @@ nereus_add_test(tst_display_popup_binding)
  nereus_add_test(tst_display_setup_binding)
  nereus_add_test(tst_display_setup_assembly)
  nereus_add_test(tst_display_band_edges)
@@ -417,7 +427,7 @@ index ba37a9d30..b1ca6537e 100644
  
  # ── 3D stacked-trace spectrum plan, Task 22: DisplayApplet ───────────────
  # Pins the left-panel display-controls applet: RadioModel::
-@@ -12140,13 +12225,6 @@ if(Qt6WebSockets_FOUND)
+@@ -12140,13 +12228,6 @@ if(Qt6WebSockets_FOUND)
          fakes/RemoteWindowHarness.cpp fakes/LoopbackTransport.cpp fakes/FakeCaptureChild.cpp)
      target_compile_definitions(tst_hot_key_transmit PRIVATE NEREUS_BUILD_TESTS)
      target_link_libraries(tst_hot_key_transmit PRIVATE Qt6::WebSockets)
@@ -431,7 +441,7 @@ index ba37a9d30..b1ca6537e 100644
  endif()
  nereus_add_test(tst_cw_soft_paddle)
  nereus_add_test(tst_hot_key_router fakes/RemoteWindowHarness.cpp)
-@@ -12162,13 +12240,6 @@ if(Qt6WebSockets_FOUND)
+@@ -12162,13 +12243,6 @@ if(Qt6WebSockets_FOUND)
          fakes/RemoteWindowHarness.cpp fakes/LoopbackTransport.cpp fakes/FakeCaptureChild.cpp)
      target_compile_definitions(tst_hot_key_cw PRIVATE NEREUS_BUILD_TESTS)
      target_link_libraries(tst_hot_key_cw PRIVATE Qt6::WebSockets)
@@ -445,7 +455,7 @@ index ba37a9d30..b1ca6537e 100644
  endif()
  nereus_add_test(tst_cat_settings CORE_ONLY)
  nereus_add_test(tst_cat_headless CORE_ONLY)
-@@ -12240,6 +12311,19 @@ nereus_add_test(tst_recording_store CORE_ONLY)
+@@ -12240,6 +12314,19 @@ nereus_add_test(tst_recording_store CORE_ONLY)
  # The quiet rule for "stop by itself when it goes quiet" (spec V4;
  # src/core/recordings/QuietRule.h).
  nereus_add_test(tst_recording_quiet_rule CORE_ONLY)
@@ -465,7 +475,7 @@ index ba37a9d30..b1ca6537e 100644
  # The contact recorder and the recording service: 24 kHz files, your voice
  # together or apart, start and stop from any device, start and stop by
  # themselves, a full disk, MP3 without an encoder, the taps' copy-only
-@@ -12307,6 +12391,15 @@ nereus_add_test(tst_dsr_desktop_rewind)
+@@ -12307,6 +12394,15 @@ nereus_add_test(tst_dsr_desktop_rewind)
  # disabled with the reason, and the Recordings window's whole-pan rows
  # (src/core/recordings/, src/gui/recordings/DsrSaveBox.cpp, DsrHoursMap.cpp).
  nereus_add_test(tst_dsr_save)
@@ -11955,29 +11965,34 @@ index 84c37fb54..7b75a2dea 100644
      // rows fit the view when they can, and a view too short for every row
      // holds a whole number of them, never a half row at its bottom edge.
 diff --git a/tests/tst_container_content_host_native.cpp b/tests/tst_container_content_host_native.cpp
-index 350eba1ab..bcc283031 100644
+index 350eba1ab..858519cc2 100644
 --- a/tests/tst_container_content_host_native.cpp
 +++ b/tests/tst_container_content_host_native.cpp
-@@ -1,5 +1,7 @@
+@@ -1,5 +1,9 @@
  // no-port-check: NereusSDR-original native mixed-host and Main wiring evidence.
  // Modification history (NereusSDR):
++//   2027-01-01 - Exercise stacked D3D11 meters across dock and display changes.
++//                 J.J. Boyd (KG4VCF), AI-assisted via OpenAI Codex.
 +//   2026-12-13 - Isolate the docked filter pane on Metal.
 +//                 J.J. Boyd (KG4VCF), assisted by OpenAI Codex.
  //   2026-10-26 — Skip the GPU frame cases where QRhi is unavailable by
  //                 J.J. Boyd (KG4VCF), AI-assisted via Anthropic Claude Code.
  //   2026-10-26 - The VFO display's frequency request names its slice
-@@ -14,6 +16,10 @@
+@@ -14,6 +18,13 @@
  #include <QDir>
  #include <QLoggingCategory>
  #include <QWindow>
 +#include <QScrollArea>
 +#include <QScrollBar>
++#include <QScreen>
++#include "gui/containers/EdgeDockStrip.h"
++#include "gui/styles/WorkspacePreview.h"
 +#include "gui/instruments/LongpathContent.h"
 +#include "gui/widgets/BandwidthFilterPane.h"
  #include "core/AppSettings.h"
  #include "core/RadioDiscovery.h"
  #include "gui/MainWindow.h"
-@@ -44,7 +50,7 @@ class TstContainerContentHostNative : public QObject {
+@@ -44,7 +55,7 @@ class TstContainerContentHostNative : public QObject {
      void capture(MeterWidget* meter, const QString& name)
      {
          QVERIFY(meter && meter->isVisible());
@@ -11986,10 +12001,92 @@ index 350eba1ab..bcc283031 100644
          QSignalSpy frames(meter,&QRhiWidget::frameSubmitted);
          NEREUS_VERIFY_FRAME(NativeWindowFrames::requestFrame(*meter,frames,3000));
          const QImage image=meter->grabFramebuffer();
-@@ -64,6 +70,48 @@ private slots:
+@@ -64,6 +75,130 @@ private slots:
          RadioDiscovery discovery; discovery.holdOffScans(std::chrono::minutes(5));
      }
      void cleanupTestCase() { QFile::remove(AppSettings::instance().filePath()); RadioDiscovery::clearHoldOffForTest(); }
++#if defined(Q_OS_WIN) && defined(NEREUS_METER_GPU)
++    void windowsMeterStackResizes()
++    {
++        NEREUS_SKIP_WITHOUT_QRHI();
++        QTest::failOnWarning(QRegularExpression("Failed to create .*swapchain.*"));
++        const bool preview = WorkspacePreview::enabled();
++        WorkspacePreview::setEnabledForTest(true);
++        const auto restore = qScopeGuard([preview] { WorkspacePreview::setEnabledForTest(preview); });
++        ContainerContentRegistry registry;
++        ContainerDocument document;
++        document.id = "stack";
++        document.layout = ContentLayout::VerticalStack;
++        for (const QString& type : {"meter.leveler", "meter.alcGain", "meter.mic", "meter.alc"}) {
++            document.contents.append(registry.makeEntry(type));
++        }
++        // Different source contexts split the four bars into two GPU surfaces.
++        document.contents[0].context["rxSourceMode"] = "followSelectedRx";
++        QTemporaryDir dir;
++        QVERIFY(dir.isValid());
++        AppSettings settings(dir.filePath("workspace.xml"));
++        ContainerWorkspaceStore store(settings);
++        QMainWindow dock;
++        dock.setAttribute(Qt::WA_ShowWithoutActivating);
++        dock.resize(970, 400);
++        auto* middle = new EdgeDockSplitter(Qt::Horizontal, &dock);
++        auto* center = new QWidget(middle);
++        // The spectrum has a native window even with the radio disconnected.
++        center->setAttribute(Qt::WA_NativeWindow);
++        middle->addWidget(center);
++        auto* area = new EdgeDockArea(middle, center, &dock);
++        dock.setCentralWidget(area);
++        ContainerManager manager(center, middle);
++        manager.setEdgeDockArea(area);
++        manager.setWorkspaceAdapter(&store, &registry);
++        dock.show();
++        QVERIFY(QTest::qWaitForWindowExposed(&dock));
++        ContainerDocument main;
++        main.id = "main";
++        main.contents = {registry.makeEntry("meter.ananMulti")};
++        document.geometry = QRect(100, 100, 326, 257);
++        struct Placement { DockMode mode; DockEdge edge; };
++        const Placement placements[] = {
++            {DockMode::PanelDocked, DockEdge::Left},
++            {DockMode::PanelDocked, DockEdge::Bottom},
++            {DockMode::Floating, DockEdge::Left},
++            {DockMode::PanelDocked, DockEdge::Left}
++        };
++        for (const Placement placement : placements) {
++            document.dockMode = placement.mode;
++            document.edge = placement.edge;
++            WorkspaceDocument draft = store.snapshot();
++            draft.mainContainerId = main.id;
++            draft.containers = {main, document};
++            QCOMPARE(manager.commitWorkspace(draft, draft.revision).status, CommitStatus::Saved);
++            auto* host = manager.contentHost(document.id);
++            QVERIFY(host);
++            QCOMPARE(host->window() != &dock, placement.mode == DockMode::Floating);
++            QVERIFY(QTest::qWaitForWindowExposed(host->window()));
++            auto* scroll = host->findChild<QScrollArea*>(QString(), Qt::FindDirectChildrenOnly);
++            QVERIFY(scroll);
++            const auto meters = host->meterSurfaces();
++            QCOMPARE(meters.size(), 2);
++            for (QScreen* screen : QGuiApplication::screens()) {
++                host->window()->move(screen->availableGeometry().topLeft() + QPoint(50, 50));
++                QTRY_COMPARE(host->window()->screen(), screen);
++                for (int width : {326, 375, 419, 312, 326}) {
++                    if (placement.mode == DockMode::Floating) {
++                        host->window()->resize(width, 257);
++                    } else {
++                        area->setThickness(placement.edge, width);
++                        area->refreshLayout();
++                    }
++                    QCoreApplication::processEvents();
++                    scroll->verticalScrollBar()->setValue(0);
++                    capture(meters.first(), "top");
++                    scroll->verticalScrollBar()->setValue(scroll->verticalScrollBar()->maximum());
++                    capture(meters.last(), "bottom");
++                }
++            }
++        }
++    }
++#endif
 +#if defined(Q_OS_MAC) && defined(NEREUS_METER_GPU)
 +    void filterStackOwnsItsSurfaceAndScrollClip()
 +    {
@@ -12035,7 +12132,7 @@ index 350eba1ab..bcc283031 100644
      void independentControlsNativeStateScopePlacementAndLifecycle()
      {
          NEREUS_SKIP_WITHOUT_QRHI();
-@@ -84,13 +132,12 @@ private slots:
+@@ -84,7 +219,7 @@ private slots:
          QTest::mouseClick(monMeter,Qt::LeftButton,Qt::NoModifier,QPoint(55,20));
          QCOMPARE(changed.count(),1);QCOMPARE(model->transmitModel().monEnabled(),!before);QVERIFY(mon->buttonState(OtherButtonItem::ButtonId::Mon));
          const auto buttonPixel=[&] {
@@ -12044,14 +12141,7 @@ index 350eba1ab..bcc283031 100644
              const QImage frame=monMeter->grabFramebuffer();
  #else
              const QImage frame=monMeter->grab().toImage();
- #endif
--            const double scale=monMeter->width()>0 ? double(frame.width())/monMeter->width() : 1.0;
--            return frame.pixelColor(QPoint(qRound(10*scale),qRound(20*scale)));
-+            return frame.pixelColor(QPoint(10,20)*monMeter->devicePixelRatioF());
-         };
-         QTRY_COMPARE_WITH_TIMEOUT(buttonPixel(),mon->button(mon->indexOf(OtherButtonItem::ButtonId::Mon)).onColour,500);
-         capture(monMeter,"single-monitor-on");capture(qobject_cast<MeterWidget*>(host->entryRows()[0].widget.data()),"single-mox-unavailable");capture(qobject_cast<MeterWidget*>(host->entryRows()[3].widget.data()),"legacy-other-buttons");
-@@ -151,7 +198,7 @@ private slots:
+@@ -151,7 +286,7 @@ private slots:
          qInfo()<<"TASK6 phase: offline frames";
          auto* clockMeter=host->meterSurfaces()[0];
          QSignalSpy cadence(poller,&MeterPoller::frameAdvanced);
@@ -23313,6 +23403,65 @@ index 46b21c809..a86556afb 100644
      void repeatedConstruction_data()
      {
          QTest::addColumn<QString>("path");
+diff --git a/tests/tst_p2_ddc_mask_ownership.cpp b/tests/tst_p2_ddc_mask_ownership.cpp
+index 6afc23bc3..bc0044db0 100644
+--- a/tests/tst_p2_ddc_mask_ownership.cpp
++++ b/tests/tst_p2_ddc_mask_ownership.cpp
+@@ -31,6 +31,8 @@
+ 
+ #include <QCoreApplication>
+ #include <QThread>
++#include <QUdpSocket>
++#include <QtEndian>
+ 
+ #include "core/DdcAssignment.h"
+ #include "core/P2RadioConnection.h"
+@@ -163,6 +165,45 @@ class TestP2DdcMaskOwnership : public QObject {
+     Q_OBJECT
+ 
+ private slots:
++    void firstReceiverPacket_data()
++    {
++        QTest::addColumn<int>("board");
++        QTest::addColumn<int>("ddc");
++        QTest::addColumn<int>("rateHz");
++        QTest::newRow("G2") << int(HPSDRHW::Saturn) << 2 << 1536000;
++        QTest::newRow("G2E") << int(HPSDRHW::HermesC10) << 0 << 768000;
++        QTest::newRow("default") << int(HPSDRHW::Saturn) << 2 << 0;
++    }
++
++    void firstReceiverPacket()
++    {
++        QFETCH(int, board);
++        QFETCH(int, ddc);
++        QFETCH(int, rateHz);
++        QUdpSocket receiver;
++        QVERIFY(receiver.bind(QHostAddress::LocalHost, 0));
++        P2RadioConnection conn;
++        conn.setPortBasesForTest(receiver.localPort() - 1, 46000);
++        conn.init();
++        RadioInfo info;
++        info.protocol = ProtocolVersion::Protocol2;
++        info.address = QHostAddress::LocalHost;
++        info.boardType = static_cast<HPSDRHW>(board);
++        // RadioModel queues the rate before connect, without a P2 receiver count.
++        if (rateHz != 0) {
++            conn.setSampleRate(rateHz);
++        }
++        conn.connectToRadio(info);
++        QVERIFY(receiver.hasPendingDatagrams() || receiver.waitForReadyRead(1000));
++        QByteArray packet(1444, '\0');
++        QCOMPARE(receiver.readDatagram(packet.data(), packet.size()), packet.size());
++        conn.disconnect();
++        QCOMPARE(quint8(packet.at(kCmdRxEnableByte)), 1 << ddc);
++        for (int slot = 0; slot < 7; ++slot) {
++            const int expected = slot == ddc && rateHz != 0 ? rateHz / 1000 : 48;
++            QCOMPARE(qFromBigEndian<quint16>(packet.constData() + 18 + 6 * slot), expected);
++        }
++    }
+ 
+     // ═══════════════════════════════════════════════════════════════════
+     // Section 1 — ownership at the connection boundary.
 diff --git a/tests/tst_pa_reading_smoother.cpp b/tests/tst_pa_reading_smoother.cpp
 new file mode 100644
 index 000000000..fdb9c3678
@@ -39583,6 +39732,258 @@ index b3947958b..43982cf3a 100644
          QTest::addRow("%s, -400", mode) << QString(mode) << -400.0f;
          QTest::addRow("%s, -1000", mode) << QString(mode) << -1000.0f;
          QTest::addRow("%s, NaN", mode) << QString(mode) << nan;
+diff --git a/tests/tst_spectrum_direct_present.cpp b/tests/tst_spectrum_direct_present.cpp
+new file mode 100644
+index 000000000..35e44d2dd
+--- /dev/null
++++ b/tests/tst_spectrum_direct_present.cpp
+@@ -0,0 +1,246 @@
++// no-port-check: NereusSDR-original.
++// Modification history (NereusSDR):
++//   2027-01-01 - J.J. Boyd (KG4VCF), AI-assisted via Anthropic Claude Code.
++//
++// The spectrum shown by itself on Windows (SpectrumDirectPresent.h): it draws
++// without painting its neighbors, keeps the controls that lie over it, and
++// goes on after a resize, a move to another window and a hide. The governor
++// that spaces out the window's own refreshes is checked on every platform.
++#include "NativeWindowFrames.h"
++#include "core/AppSettings.h"
++#include "gui/MainWindow.h"
++#include "gui/PanadapterApplet.h"
++#include "gui/PanadapterStack.h"
++#include "gui/SpectrumDirectPresent.h"
++#include "gui/SpectrumWidget.h"
++
++#include <QElapsedTimer>
++#include <QHBoxLayout>
++#include <QLabel>
++#include <QPointer>
++#include <QScreen>
++#include <QtTest>
++
++using namespace NereusSDR;
++
++namespace {
++
++class CountingWidget : public QWidget {
++public:
++    using QWidget::QWidget;
++    int paints{0};
++
++protected:
++    void paintEvent(QPaintEvent*) override { ++paints; }
++};
++
++// Until the widget's pending paints are done, so a count starts from rest.
++void settle()
++{
++    QTest::qWait(250);
++}
++
++} // namespace
++
++class TstSpectrumDirectPresent : public QObject {
++    Q_OBJECT
++private slots:
++    void gapFollowsTheRefreshAndIsBounded()
++    {
++        QCOMPARE(WindowRefreshGovernor::gapAfterMs(0), qint64(0));
++        QCOMPARE(WindowRefreshGovernor::gapAfterMs(12), qint64(12));
++        QCOMPARE(WindowRefreshGovernor::gapAfterMs(900), WindowRefreshGovernor::kMaxGapMs);
++    }
++
++    void aRefreshInTheGapWaitsAndIsNotLost()
++    {
++        CountingWidget top;
++        top.resize(200, 120);
++        top.show();
++        QVERIFY(QTest::qWaitForWindowExposed(&top));
++        settle();
++        WindowRefreshGovernor* governor = WindowRefreshGovernor::forWindow(&top);
++        QCOMPARE(WindowRefreshGovernor::forWindow(&top), governor);
++
++        QElapsedTimer sinceGap;
++        sinceGap.start();
++        governor->noteSpectrumPresented();
++        governor->startGapForTest(400);
++        const int before = top.paints;
++        top.update();
++        QTest::qWait(60);
++        // Only a wait that ended inside the gap says anything.
++        if (sinceGap.elapsed() < 350) {
++            QCOMPARE(top.paints, before);
++        }
++        QTRY_COMPARE_WITH_TIMEOUT(top.paints, before + 1, 2000);
++    }
++
++    // The plugin cover: repaint(), and then the thread is held.
++    void refreshNowPaintsInsideTheGap()
++    {
++        CountingWidget top;
++        top.resize(200, 120);
++        top.show();
++        QVERIFY(QTest::qWaitForWindowExposed(&top));
++        settle();
++        WindowRefreshGovernor* governor = WindowRefreshGovernor::forWindow(&top);
++        governor->noteSpectrumPresented();
++        governor->startGapForTest(60'000);
++        const int before = top.paints;
++        top.repaint();
++        WindowRefreshGovernor::refreshNow(&top);
++        QCOMPARE(top.paints, before + 1);
++    }
++
++    void withoutTheSpectrumNothingWaits()
++    {
++        CountingWidget top;
++        top.resize(200, 120);
++        top.show();
++        QVERIFY(QTest::qWaitForWindowExposed(&top));
++        settle();
++        WindowRefreshGovernor::forWindow(&top)->startGapForTest(60'000);
++        const int before = top.paints;
++        top.update();
++        QTRY_VERIFY_WITH_TIMEOUT(top.paints > before, 2000);
++    }
++
++#if defined(Q_OS_WIN) && defined(NEREUS_GPU_SPECTRUM)
++    void spectrumDrawsAloneAndSurvivesItsWindow()
++    {
++        NEREUS_SKIP_WITHOUT_QRHI();
++        QTest::failOnWarning(QRegularExpression(QStringLiteral("QRhi|swapchain|Failed to")));
++        // The comparison switch: the same moves with the window's refresh.
++        const bool alone = qEnvironmentVariableIntValue("NEREUS_SPECTRUM_WINDOW_REFRESH") == 0;
++        QWidget first;
++        auto* row = new QHBoxLayout(&first);
++        auto* spectrum = new SpectrumWidget(&first);
++        spectrum->setWaterfallTickerPausedForTest(true);
++        auto* neighbor = new CountingWidget(&first);
++        row->addWidget(spectrum, 3);
++        row->addWidget(neighbor, 1);
++        // Stands for the flag: an ordinary control on top of the spectrum.
++        auto* flag = new QLabel(spectrum);
++        flag->setAutoFillBackground(true);
++        QPalette red;
++        red.setColor(QPalette::Window, QColor(230, 20, 20));
++        flag->setPalette(red);
++        flag->setGeometry(40, 40, 60, 40);
++        first.resize(800, 480);
++        first.show();
++        QVERIFY(QTest::qWaitForWindowExposed(&first));
++        QSignalSpy frames(spectrum, &QRhiWidget::frameSubmitted);
++        NEREUS_VERIFY_FRAME(NativeWindowFrames::requestFrame(*spectrum, frames, 5000));
++        settle();
++
++        const auto presentsAlone = [&](const char* when) {
++            qInfo() << "stage:" << when;
++            if (!alone) {
++                QVERIFY2(!presentSpectrumDirectly(spectrum), when);
++                NEREUS_VERIFY_FRAME(NativeWindowFrames::requestFrame(*spectrum, frames, 5000));
++                return;
++            }
++            // A refresh still owed to the window draws the spectrum first.
++            const qsizetype owed = frames.count();
++            QTRY_VERIFY_WITH_TIMEOUT(
++                presentSpectrumDirectly(spectrum) && frames.count() > owed, 3000);
++            const int paintsBefore = neighbor->paints;
++            const qsizetype framesBefore = frames.count();
++            for (int i = 0; i < 5; ++i) {
++                QVERIFY2(presentSpectrumDirectly(spectrum), when);
++            }
++            QCOMPARE(neighbor->paints, paintsBefore);
++            QCOMPARE(frames.count(), framesBefore + 5);
++        };
++        const auto flagIsOnScreen = [&] {
++            const QPoint middle = flag->mapToGlobal(flag->rect().center());
++            const QImage shot = flag->screen()->grabWindow(
++                0, middle.x(), middle.y(), 1, 1).toImage();
++            const QColor seen = shot.isNull() ? QColor() : shot.pixelColor(0, 0);
++            return seen.red() > 180 && seen.green() < 80 && seen.blue() < 80;
++        };
++        presentsAlone("at rest");
++        if (QTest::currentTestFailed()) { return; }
++        QTRY_VERIFY_WITH_TIMEOUT(flagIsOnScreen(), 3000);
++
++        // A control changed over the spectrum reaches the screen, and stays
++        // there when the spectrum next shows itself.
++        // Moved, it goes with the window's refresh, which does not wait.
++        if (alone) {
++            WindowRefreshGovernor* governor = WindowRefreshGovernor::forWindow(&first);
++            governor->noteSpectrumPresented();
++            governor->startGapForTest(60'000);
++        }
++        const qsizetype framesBeforeMove = frames.count();
++        flag->move(120, 90);
++        if (alone) {
++            QVERIFY(presentSpectrumDirectly(spectrum));
++            QCOMPARE(frames.count(), framesBeforeMove);
++        }
++        QTRY_VERIFY_WITH_TIMEOUT(frames.count() > framesBeforeMove, 2000);
++        settle();
++        presentsAlone("after the flag moved");
++        if (QTest::currentTestFailed()) { return; }
++        QTRY_VERIFY_WITH_TIMEOUT(flagIsOnScreen(), 3000);
++
++        first.resize(1000, 600);
++        settle();
++        presentsAlone("after a resize");
++        if (QTest::currentTestFailed()) { return; }
++
++        spectrum->hide();
++        QVERIFY(!presentSpectrumDirectly(spectrum));
++        spectrum->show();
++        settle();
++        presentsAlone("shown again");
++    }
++
++    // Out to a window of its own and back, twice, in the app's main window.
++    void aPanadapterFloatsAndDocks()
++    {
++        NEREUS_SKIP_WITHOUT_QRHI();
++        const bool alone = qEnvironmentVariableIntValue("NEREUS_SPECTRUM_WINDOW_REFRESH") == 0;
++        AppSettings::instance().clear();
++        MainWindow window({}, nullptr, MainWindow::ConnectionStartup::Deferred);
++        window.resize(980, 660);
++        window.show();
++        QVERIFY(QTest::qWaitForWindowExposed(&window));
++        auto* stack = window.findChild<PanadapterStack*>();
++        QVERIFY(stack && !stack->allApplets().isEmpty());
++        PanadapterApplet* moved = stack->allApplets().constFirst();
++        const QString id = moved->panId();
++
++        // Says whether the spectrum reaches the screen, and by which way.
++        const auto draws = [&](const char* when) {
++            SpectrumWidget* spectrum = moved->spectrumWidget();
++            QSignalSpy frames(spectrum, &QRhiWidget::frameSubmitted);
++            const bool any = NativeWindowFrames::requestFrame(*spectrum, frames, 5000)
++                == NativeWindowFrames::FrameWait::Submitted;
++            settle();
++            bool byItself = false;
++            for (int i = 0; i < 100 && any && !byItself; ++i) {
++                const qsizetype before = frames.count();
++                byItself = presentSpectrumDirectly(spectrum) && frames.count() > before;
++                QTest::qWait(10);
++            }
++            qInfo() << "stage:" << when << "draws" << any << "by itself" << byItself;
++            return any && byItself == alone;
++        };
++        QVERIFY(draws("docked"));
++        // Floated, the spectrum stays blank on Windows (Qt 6.8.3: the new
++        // window gets no QRhi), with the window's refresh as well, so that
++        // stage is logged and not required. Docked again, it has to draw.
++        for (int i = 0; i < 2; ++i) {
++            stack->floatPanadapter(id);
++            QVERIFY(stack->floatingWindowForTest(id));
++            draws("floated");
++            stack->dockPanadapter(id);
++            QVERIFY(draws("docked again"));
++        }
++    }
++#endif
++};
++
++QTEST_MAIN(TstSpectrumDirectPresent)
++#include "tst_spectrum_direct_present.moc"
 diff --git a/tests/tst_spectrum_receiver_grab.cpp b/tests/tst_spectrum_receiver_grab.cpp
 index b8f73e6b7..c4eaadf3e 100644
 --- a/tests/tst_spectrum_receiver_grab.cpp
@@ -43226,6 +43627,146 @@ index 6b47d7d18..5ec26a100 100644
      // The station's own radio model logs its PA readings while the box is
      // on, on a board that reads both volts and amps.
      void radioModelLogsItsPaReadingsWhileTheBoxIsOn()
+diff --git a/tests/tst_waterfall_catchup.cpp b/tests/tst_waterfall_catchup.cpp
+index 598ecc4d4..dba167943 100644
+--- a/tests/tst_waterfall_catchup.cpp
++++ b/tests/tst_waterfall_catchup.cpp
+@@ -15,6 +15,9 @@
+ //             ring's margin rows at its bottom edge, not the oldest row
+ //             repeated (heldBackPictureShowsTheMarginRows); the margin
+ //             covers the longest catch-up.
++//
++// 2027-01-02  J.J. Boyd (KG4VCF), AI-assisted via Anthropic Claude Code:
++//             fast rows keep their speed in a window that draws slowly.
+ // =================================================================
+ #include "gui/spectrum/WaterfallCatchUp.h"
+ #include "gui/SpectrumWidget.h"
+@@ -25,6 +28,7 @@
+ 
+ #include <algorithm>
+ #include <cmath>
++#include <iterator>
+ 
+ using namespace NereusSDR;
+ 
+@@ -118,6 +122,9 @@ private slots:
+     void steadyRunningHoldsNothingBack_data();
+     void steadyRunningHoldsNothingBack();
+     void aBacklogOverHalfASecondSnaps();
++    void heldTickerRowsMoveByTheClock();
++    void aHeldRowAfterARestDoesNotStepBack();
++    void fastRowsKeepTheirSpeedInASlowWindow();
+     void resetClearsTheDebt();
+     void theRingMarginCoversTheLongestCatchUp();
+     void heldBackPictureShowsTheMarginRows();
+@@ -258,6 +265,107 @@ void TstWaterfallCatchUp::aBacklogOverHalfASecondSnaps()
+     QVERIFY((1.0 + pic.catchUp.debtRows()) * pic.periodMs <= WaterfallCatchUp::kMaxTrailMs);
+ }
+ 
++// 2027-01-01: rows of a busy screen thread, each written 0 to 36 ms after
++// its tick was due. Held to the tick's own time the picture moves by the
++// clock alone; started when each row was written it rests and jumps.
++void TstWaterfallCatchUp::heldTickerRowsMoveByTheClock()
++{
++    constexpr int kPeriodMs = 30;
++    constexpr int kLateMs[] = {3, 36, 0, 28, 11, 36, 7, 19};
++    const auto worstStepError = [&](bool held) {
++        Picture pic;
++        pic.periodMs = kPeriodMs;
++        pic.timerMs = 16.0;
++        int next = 1;
++        double last = 0.0;
++        double worst = 0.0;
++        for (qint64 nowMs = 1000; nowMs <= 5000; ++nowMs) {
++            for (;;) {
++                const qint64 slotMs = 1000 + qint64(next) * kPeriodMs;
++                if (nowMs < slotMs + kLateMs[next % 8]) {
++                    break;
++                }
++                pic.row(held ? slotMs + WaterfallCatchUp::kTickerRowHoldMs : nowMs);
++                ++next;
++            }
++            if (nowMs % 16 == 0) {
++                const double shown = pic.frame(nowMs);
++                if (nowMs > 1500) {
++                    worst = std::max(worst, std::abs(shown - last - 16.0 / kPeriodMs));
++                }
++                last = shown;
++            }
++        }
++        return worst;
++    };
++    QVERIFY2(worstStepError(true) < 1e-6, "a held row moved off the clock");
++    QVERIFY(worstStepError(false) > 0.3);
++}
++
++// 2027-01-01: rows stop for a second (an un-key) and start again, held. The
++// picture waits for the clock instead of stepping back up, and it is on the
++// clock again afterwards.
++void TstWaterfallCatchUp::aHeldRowAfterARestDoesNotStepBack()
++{
++    for (const int periodMs : {10, 30, 33}) {
++        Picture pic;
++        pic.periodMs = periodMs;
++        pic.timerMs = 16.0;
++        double last = 0.0;
++        double worstBack = 0.0;
++        for (qint64 nowMs = 1000; nowMs <= 4000; ++nowMs) {
++            const bool resting = nowMs > 2000 && nowMs < 3000;
++            if (nowMs % periodMs == 0 && !resting) {
++                pic.row(nowMs + WaterfallCatchUp::kTickerRowHoldMs);
++            }
++            if (nowMs % 16 == 0) {
++                const double shown = pic.frame(nowMs);
++                if (nowMs > 1200) {
++                    worstBack = std::max(worstBack, last - shown);
++                }
++                last = shown;
++            }
++        }
++        QVERIFY2(worstBack < 1e-6, qPrintable(QStringLiteral("%1 ms rows: back %2 rows")
++                                                  .arg(periodMs).arg(worstBack)));
++        // 4000 - 16 * k: the last frame is at 4000, its picture on the clock.
++        const double glide = 1.0 - WaterfallCatchUp::glideProgress(4000, pic.lastRowMs, periodMs);
++        QVERIFY(std::abs(last - (double(pic.rows) - glide)) < 1e-6);
++    }
++}
++
++// 2027-01-02: 10 ms rows in a window that draws every 7 to 83 ms with a
++// 16 ms timer, as JJ's G2 window did. Every frame moves the picture by the
++// time since the last one: it never falls behind, and so never snaps.
++void TstWaterfallCatchUp::fastRowsKeepTheirSpeedInASlowWindow()
++{
++    constexpr int kPeriodMs = 10;
++    constexpr int kGapMs[] = {25, 46, 18, 62, 31, 83, 25, 7, 54, 40, 28, 74};
++    Picture pic;
++    pic.periodMs = kPeriodMs;
++    pic.timerMs = 16.0;
++    int next = 1;
++    double last = 0.0;
++    qint64 nowMs = 1000;
++    for (int i = 0; nowMs < 21000; ++i) {
++        const int gapMs = kGapMs[i % std::size(kGapMs)];
++        nowMs += gapMs;
++        // The screen thread writes every row that is due, then draws.
++        for (; 1000 + qint64(next) * kPeriodMs <= nowMs; ++next) {
++            pic.row(1000 + qint64(next) * kPeriodMs + WaterfallCatchUp::kTickerRowHoldMs);
++        }
++        const double shown = pic.frame(nowMs);
++        if (i > 12) {
++            const double step = shown - last;
++            QVERIFY2(std::abs(step - double(gapMs) / kPeriodMs) < 1e-6,
++                     qPrintable(QStringLiteral("moved %1 rows in %2 ms at %3 ms")
++                                    .arg(step).arg(gapMs).arg(nowMs)));
++            QCOMPARE(pic.catchUp.debtRows(), 0.0);
++        }
++        last = shown;
++    }
++}
++
+ void TstWaterfallCatchUp::resetClearsTheDebt()
+ {
+     Picture pic;
 diff --git a/tests/tst_waveform_native.cpp b/tests/tst_waveform_native.cpp
 index 97850e373..7e4ad51b8 100644
 --- a/tests/tst_waveform_native.cpp

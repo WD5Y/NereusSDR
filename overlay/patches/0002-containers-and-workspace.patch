@@ -876,7 +876,7 @@ index 96d1b8dd9..9a6befee8 100644
      case Id::StackDown:
          // From Thetis console.cs:51615-51616 [v2.10.3.15]:
 diff --git a/src/gui/containers/ContainerContentHost.cpp b/src/gui/containers/ContainerContentHost.cpp
-index 36c38b35a..fd1fadaff 100644
+index 36c38b35a..490c1e517 100644
 --- a/src/gui/containers/ContainerContentHost.cpp
 +++ b/src/gui/containers/ContainerContentHost.cpp
 @@ -1,5 +1,56 @@
@@ -1290,10 +1290,20 @@ index 36c38b35a..fd1fadaff 100644
                  attachFade(widget, effective, row.context);
                  row.widget = widget; addContentWidget(m_layout, widget);
                  widget->setVisible(row.effectiveVisible);
-@@ -622,7 +864,10 @@ void ContainerContentHost::reconcile(const ContainerDocument& document)
+@@ -621,8 +863,19 @@ void ContainerContentHost::reconcile(const ContainerDocument& document)
+             // A native sibling can promote children inside QWidget's base
              // constructor, before QRhiWidget selects its API. Configure the
              // leaf fully, then attach it to its final host before any paint.
-             run = new MeterWidget(); run->setParent(m_body); runContext = row.context;
+-            run = new MeterWidget(); run->setParent(m_body); runContext = row.context;
++            run = new MeterWidget();
++#if defined(Q_OS_WIN) && defined(NEREUS_METER_GPU)
++            // 2027-01-01 KG4VCF: Let Qt composite the stack into its host. A
++            // native window per run also promotes the scroll body and viewport
++            // to HWNDs that outlive the meters when the stack moves to a
++            // floating window.
++            run->setAttribute(Qt::WA_NativeWindow, false);
++#endif
++            run->setParent(m_body); runContext = row.context;
 +            // The host sizes meter runs itself; container zoom leaves them.
 +            run->setProperty("zoomExempt", true);
              m_meters.append(run);
@@ -1301,7 +1311,7 @@ index 36c38b35a..fd1fadaff 100644
          }
          MeterItem* item = m_registry.createMeterItem(entry, run);
          if (!item) {
-@@ -642,7 +887,7 @@ void ContainerContentHost::reconcile(const ContainerDocument& document)
+@@ -642,7 +895,7 @@ void ContainerContentHost::reconcile(const ContainerDocument& document)
          item->setProperty("containerSourceContext", row.context);
          item->setProperty("containerEntryId", entry.id);
          connectItemConfigNotifier(item, entry.id);
@@ -1310,7 +1320,7 @@ index 36c38b35a..fd1fadaff 100644
          const QSize stackSize=document.layout==ContentLayout::VerticalStack ? containerStackButtonSize(item) : QSize();
          item->setProperty("containerStackGrid",!stackSize.isEmpty());
          if (!stackSize.isEmpty()) {
-@@ -676,17 +921,28 @@ void ContainerContentHost::reconcile(const ContainerDocument& document)
+@@ -676,17 +929,28 @@ void ContainerContentHost::reconcile(const ContainerDocument& document)
          runHeight += headerGap + height; runRows.append(m_rows.size()); m_rows.append(row);
          run->addItem(item);
      }
@@ -1341,7 +1351,7 @@ index 36c38b35a..fd1fadaff 100644
      emit reconciled();
  }
  void ContainerContentHost::reconcileFreeCanvas(const ContainerDocument& document)
-@@ -700,13 +956,14 @@ void ContainerContentHost::reconcileFreeCanvas(const ContainerDocument& document
+@@ -700,13 +964,14 @@ void ContainerContentHost::reconcileFreeCanvas(const ContainerDocument& document
      m_canvas->show();
      for(const auto& entry:document.contents) {
          EntryRow row;row.entryId=entry.id;row.context=effectiveContext(document,entry);
@@ -1358,7 +1368,7 @@ index 36c38b35a..fd1fadaff 100644
                  const QSize minimum=m_registry.singletonCanvasMinimum(entry.typeId);
                  singleton->setProperty("freeCanvasHint",m_registry.singletonCanvasSizeHint(entry.typeId));
                  singleton->setProperty("freeCanvasMinimum",QSizeF(minimum));singleton->setMinimumSize(0,0);singleton->setMaximumSize(QWIDGETSIZE_MAX,QWIDGETSIZE_MAX);
-@@ -753,7 +1010,7 @@ void ContainerContentHost::reconcileFreeCanvas(const ContainerDocument& document
+@@ -753,7 +1018,7 @@ void ContainerContentHost::reconcileFreeCanvas(const ContainerDocument& document
                      item->clearStackMetadata();item->setRect(0,0,1,1);
                      item->setProperty("containerEntryId",entry.id);item->setProperty("containerSourceContext",row.context);
                      connectItemConfigNotifier(item,entry.id);
@@ -1367,7 +1377,7 @@ index 36c38b35a..fd1fadaff 100644
                      if(auto* face=qobject_cast<BarPresetItem*>(item)) {minimum=face->minimumFaceSize();}
                      if (auto* face = qobject_cast<WaveformMeterItem*>(item)) {
                          minimum = face->minimumFaceSize();
-@@ -765,6 +1022,7 @@ void ContainerContentHost::reconcileFreeCanvas(const ContainerDocument& document
+@@ -765,6 +1030,7 @@ void ContainerContentHost::reconcileFreeCanvas(const ContainerDocument& document
                      meter->setMinimumSize(0,0);meter->setMaximumSize(QWIDGETSIZE_MAX,QWIDGETSIZE_MAX);
                      meter->setProperty("freeCanvasMinimum",QSizeF(minimum));meter->setProperty("containerSourceContext",row.context);
                      meter->addItem(item);meter->setParent(m_canvas);row.widget=meter.get();row.item=item;
@@ -1375,7 +1385,7 @@ index 36c38b35a..fd1fadaff 100644
                      emit meterSurfaceReady(meter.release(),row.context);
                  }
              }
-@@ -791,8 +1049,13 @@ void ContainerContentHost::reconcileFreeCanvas(const ContainerDocument& document
+@@ -791,8 +1057,13 @@ void ContainerContentHost::reconcileFreeCanvas(const ContainerDocument& document
          else {delete row.widget.data();}
      }
      auto sceneDocument=document;sceneDocument.locked=document.locked || !m_arrange;
@@ -1389,7 +1399,7 @@ index 36c38b35a..fd1fadaff 100644
      emit reconciled();
  }
  void ContainerContentHost::connectConfigNotifier(QWidget* widget, const QString& entryId)
-@@ -835,6 +1098,45 @@ void ContainerContentHost::connectItemConfigNotifier(MeterItem* item, const QStr
+@@ -835,6 +1106,45 @@ void ContainerContentHost::connectItemConfigNotifier(MeterItem* item, const QStr
          }
      }, Qt::QueuedConnection);
  }
@@ -1435,7 +1445,7 @@ index 36c38b35a..fd1fadaff 100644
  void ContainerContentHost::attachFade(QWidget* widget, const ContentEntry& entry, const QJsonObject& context)
  {
      // The host builds live content only; the settings preview builds its
-@@ -1048,6 +1350,13 @@ void ContainerContentHost::updateContentMinimumWidth()
+@@ -1048,6 +1358,13 @@ void ContainerContentHost::updateContentMinimumWidth()
          minimum = m_surfaceMinimumWidth;
          const QMargins margins = m_layout->contentsMargins();
          const int body = m_body->minimumSizeHint().width();
@@ -1449,7 +1459,7 @@ index 36c38b35a..fd1fadaff 100644
          if (body > margins.left() + margins.right()) {
              const int bar = verticalBarExtent();
              // Workspace preview: the right margin and the bar share one place.
-@@ -1057,8 +1366,11 @@ void ContainerContentHost::updateContentMinimumWidth()
+@@ -1057,8 +1374,11 @@ void ContainerContentHost::updateContentMinimumWidth()
              minimum = qMax(minimum, need);
          }
      }
@@ -1463,7 +1473,7 @@ index 36c38b35a..fd1fadaff 100644
      }
      if (m_contentMinimumWidth != minimum) {
          m_contentMinimumWidth = minimum;
-@@ -1101,6 +1413,23 @@ void ContainerContentHost::scheduleStackProjection()
+@@ -1101,6 +1421,23 @@ void ContainerContentHost::scheduleStackProjection()
          projectStackRows();
      });
  }
@@ -1487,7 +1497,7 @@ index 36c38b35a..fd1fadaff 100644
  void ContainerContentHost::projectStackRows()
  {
      if (!m_materialized || m_document.layout != ContentLayout::VerticalStack) { return; }
-@@ -1110,11 +1439,73 @@ void ContainerContentHost::projectStackRows()
+@@ -1110,11 +1447,73 @@ void ContainerContentHost::projectStackRows()
      const QMargins margins = m_layout->contentsMargins();
      const int usableWidth = qMax(0, m_scroll->viewport()->width() - margins.left() - margins.right());
      if (usableWidth <= 0) { return; }
@@ -1561,7 +1571,7 @@ index 36c38b35a..fd1fadaff 100644
          if (!row.widget || !row.presentationVisible) { continue; }
          fixedHeight += headerGap;
          if (row.item) {
-@@ -1127,7 +1518,10 @@ void ContainerContentHost::projectStackRows()
+@@ -1127,7 +1526,10 @@ void ContainerContentHost::projectStackRows()
                      fixedWidgets.insert(row.widget);
                      fixedHeight += 1;
                  }
@@ -1572,7 +1582,7 @@ index 36c38b35a..fd1fadaff 100644
                  fixedHeight += row.baseHeight;
              }
          } else if (!fixedWidgets.contains(row.widget)) {
-@@ -1143,23 +1537,45 @@ void ContainerContentHost::projectStackRows()
+@@ -1143,23 +1545,45 @@ void ContainerContentHost::projectStackRows()
      // the grid's rows fit the view (containerStackGridHeight), so its last
      // shown row is never cut in half. Auto height keeps the preferred rows,
      // the height it grows to.
@@ -1631,7 +1641,7 @@ index 36c38b35a..fd1fadaff 100644
      double scale = 1.0;
      if (responsiveBaseHeight > 0) {
          // Workspace preview, auto height: the bars scale by the width the
-@@ -1181,6 +1597,16 @@ void ContainerContentHost::projectStackRows()
+@@ -1181,6 +1605,16 @@ void ContainerContentHost::projectStackRows()
          // when an imported calibration is huge; the stored value remains intact.
          scale = qMin(desiredScale, double(QWIDGETSIZE_MAX) / responsiveBaseHeight);
      }
@@ -1648,7 +1658,7 @@ index 36c38b35a..fd1fadaff 100644
      // Carry fractional rounding across all runs, so their combined allocation
      // fits the available height without one rounding pixel per row/run causing
      // a scrollbar to appear, shrink the width, then disappear again.
-@@ -1193,11 +1619,10 @@ void ContainerContentHost::projectStackRows()
+@@ -1193,11 +1627,10 @@ void ContainerContentHost::projectStackRows()
          for (auto& row : m_rows) {
              if (row.widget != meter || !row.item) { continue; }
              int height = row.baseHeight;
@@ -1664,7 +1674,7 @@ index 36c38b35a..fd1fadaff 100644
                  const int bottom = qRound(responsiveOffset);
                  height = qMax(1, bottom - responsiveBottom);
                  responsiveBottom += height;
-@@ -1225,7 +1650,61 @@ void ContainerContentHost::projectStackRows()
+@@ -1225,7 +1658,61 @@ void ContainerContentHost::projectStackRows()
      // QScrollArea otherwise chooses the layout's minimum, which can reduce a
      // borrowed Preferred widget or word-wrapped placeholder to zero height in
      // a scrolling body. Reserve their measured hints without changing the views.
@@ -1727,7 +1737,7 @@ index 36c38b35a..fd1fadaff 100644
      updateGrips();
      const int preferred = preferredContentHeight();
      if (preferred != m_lastPreferredHeight) {
-@@ -1294,15 +1773,14 @@ int ContainerContentHost::preferredContentHeight() const
+@@ -1294,15 +1781,14 @@ int ContainerContentHost::preferredContentHeight() const
          height += m_document.layout == ContentLayout::VerticalStack ? preferredWidgetHeight(row.widget, usableWidth)
              : qBound(row.widget->minimumHeight(), row.widget->sizeHint().height(), row.widget->maximumHeight());
      }
@@ -1746,7 +1756,7 @@ index 36c38b35a..fd1fadaff 100644
  }
  QRect ContainerContentHost::gripGeometry(const QString &id) const
  {
-@@ -1318,12 +1796,72 @@ QRect ContainerContentHost::gripGeometry(const QString &id) const
+@@ -1318,12 +1804,72 @@ QRect ContainerContentHost::gripGeometry(const QString &id) const
      }
      return {};
  }
@@ -1819,7 +1829,7 @@ index 36c38b35a..fd1fadaff 100644
      updateEntryHeaders();
  }
  void ContainerContentHost::setTopOverlayInset(int px)
-@@ -1377,8 +1915,10 @@ void ContainerContentHost::updateEntryHeaders()
+@@ -1377,8 +1923,10 @@ void ContainerContentHost::updateEntryHeaders()
          return;
      }
      // A single entry's title is the container's header, so it never gets a
@@ -1832,7 +1842,7 @@ index 36c38b35a..fd1fadaff 100644
          && m_document.contents.size() > 1
          && (m_containerHeaderMode == HeaderMode::Shown || m_arrangeActive);
      const bool reserve = shown && entryHeaderReserve() > 0;
-@@ -1486,6 +2026,170 @@ int ContainerContentHost::insertionIndex(const QPoint &position) const
+@@ -1486,6 +2034,170 @@ int ContainerContentHost::insertionIndex(const QPoint &position) const
      }
      return m_rows.size();
  }
@@ -2003,7 +2013,7 @@ index 36c38b35a..fd1fadaff 100644
  void ContainerContentHost::addEntryActions(QMenu &menu, const QString &id)
  {
      if (!m_arrange) {
-@@ -1501,11 +2205,27 @@ void ContainerContentHost::addEntryActions(QMenu &menu, const QString &id)
+@@ -1501,11 +2213,27 @@ void ContainerContentHost::addEntryActions(QMenu &menu, const QString &id)
      if (index < 0) {
          return;
      }
@@ -2031,7 +2041,7 @@ index 36c38b35a..fd1fadaff 100644
      auto *up = menu.addAction(tr("Move Up"), this, [this, id, index, invoke] {
          invoke(m_arrange->move(id, m_document.id, index - 1));
      });
-@@ -1540,17 +2260,84 @@ void ContainerContentHost::addEntryActions(QMenu &menu, const QString &id)
+@@ -1540,17 +2268,84 @@ void ContainerContentHost::addEntryActions(QMenu &menu, const QString &id)
          });
          duplicate->setEnabled(!m_document.locked);
      }
@@ -2116,7 +2126,7 @@ index 36c38b35a..fd1fadaff 100644
      if (watched == m_scroll->verticalScrollBar()) {
          // Workspace preview: the bar showing or hiding moves the body's
          // right margin.
-@@ -1578,6 +2365,28 @@ bool ContainerContentHost::eventFilter(QObject *watched, QEvent *event)
+@@ -1578,6 +2373,28 @@ bool ContainerContentHost::eventFilter(QObject *watched, QEvent *event)
      if (!widget) {
          return false;
      }
@@ -15839,10 +15849,10 @@ index 72762d28f..e3dfc43d5 100644
      static bool removeProfile(WorkspaceProfiles* profiles, QWidget* parent, const QString& id);
 diff --git a/src/gui/containers/WorkspaceSwitchCover.cpp b/src/gui/containers/WorkspaceSwitchCover.cpp
 new file mode 100644
-index 000000000..c9a54a7e0
+index 000000000..cbce67524
 --- /dev/null
 +++ b/src/gui/containers/WorkspaceSwitchCover.cpp
-@@ -0,0 +1,496 @@
+@@ -0,0 +1,498 @@
 +// =================================================================
 +// src/gui/containers/WorkspaceSwitchCover.cpp  (NereusSDR)
 +// =================================================================
@@ -15868,6 +15878,7 @@ index 000000000..c9a54a7e0
 +#include "WorkspaceSwitchCover.h"
 +
 +#include "core/LogCategories.h"
++#include "gui/SpectrumDirectPresent.h"
 +
 +#include <QApplication>
 +#include <QEasingCurve>
@@ -16100,6 +16111,7 @@ index 000000000..c9a54a7e0
 +        auto* window = new QtCoverWindow(covered, std::move(snapshot)); // parent: the covered window
 +        window->show();
 +        window->repaint();
++        WindowRefreshGovernor::refreshNow(window);
 +        return std::make_unique<QtCover>(window);
 +    }
 +
