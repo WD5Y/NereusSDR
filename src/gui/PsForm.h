@@ -289,6 +289,7 @@ private:
     void buildUi();
     QGroupBox* buildCalibrationInfoGroup(QWidget* parent);
     void wireToPureSignal();
+    void bindPureSignal(PureSignal* coordinator);
     void syncFromPureSignal();
     void setAdvancedMode(bool collapsed);
     void persistAdvancedMode() const;
@@ -298,6 +299,7 @@ private:
 
     RadioModel* m_radioModel{nullptr}; // non-owning; may be null in tests
     PureSignal* m_pureSignal{nullptr}; // non-owning; may be null in tests
+    bool m_pureSignalWired{false};
     QPointer<PureSignalSessionFacade> m_facade;
     QPointer<PureSignalSettings> m_settings;
 

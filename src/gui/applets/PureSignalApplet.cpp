@@ -152,12 +152,18 @@ PureSignalApplet::PureSignalApplet(RadioModel* model, QWidget* parent)
         }
         connect(m_model, &RadioModel::pureSignalCoordinatorReady, this,
                 &PureSignalApplet::setPureSignal);
+        if (PureSignal* coordinator = m_model->pureSignal()) {
+            setPureSignal(coordinator);
+        }
     }
     refreshFromFacade();
 }
 
 void PureSignalApplet::setPureSignal(PureSignal* coordinator)
 {
+    if (m_coordinator && m_coordinator != coordinator) {
+        disconnect(m_coordinator, nullptr, this, nullptr);
+    }
     m_coordinator = coordinator;
     if (m_facade) {
         m_facade->setCoordinator(coordinator);

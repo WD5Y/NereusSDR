@@ -3069,7 +3069,34 @@ void TxApplet::setPureSignal(NereusSDR::PureSignal* coordinator)
     if (m_psFacade) {
         m_psFacade->setCoordinator(coordinator);
     }
+    if (m_imd3ButtonConnection) {
+        disconnect(m_imd3ButtonConnection);
+    }
+    if (coordinator) {
+        // One connection for every current and future Processing copy.  The
+        // TxApplet is commonly built before PureSignal exists, so binding
+        // here also covers rows created before radio connect.
+        m_imd3ButtonConnection = connect(
+            coordinator, &PureSignal::show2ToneMeasurementsChanged, this,
+            [this](bool) { syncImd3ButtonsFromCoordinator(); });
+    }
+    syncImd3ButtonsFromCoordinator();
     syncPsaFromFacade();
+}
+
+void TxApplet::syncImd3ButtonsFromCoordinator()
+{
+    PureSignal* ps = m_model ? m_model->pureSignal() : nullptr;
+    for (TxProcessingSection* s : allProcessingSections()) {
+        if (!s || !s->imd3Button()) { continue; }
+        const QSignalBlocker block(s->imd3Button());
+        s->imd3Button()->setEnabled(m_model != nullptr);
+        s->imd3Button()->setChecked(ps && ps->show2ToneMeasurements());
+        if (ps && ps->show2ToneMeasurements() && s->dupButton()
+            && s->dupButton()->isEnabled() && !s->dupButton()->isChecked()) {
+            s->dupButton()->click();
+        }
+    }
 }
 
 void TxApplet::syncPsaFromFacade()
@@ -4473,24 +4500,8 @@ void TxApplet::wireProcessingSection(TxProcessingSection* s)
                 s->dupButton()->click();
             }
         });
-        PureSignal* localPs = m_model ? m_model->pureSignal() : nullptr;
         s->imd3Button()->setEnabled(m_model != nullptr);
-        if (localPs) {
-            connectRow(s, localPs, &PureSignal::show2ToneMeasurementsChanged,
-                    [s](bool on) {
-                const QSignalBlocker block(s->imd3Button());
-                s->imd3Button()->setChecked(on);
-            });
-            // WD5Y overlay: each launch starts with IMD3 measurements off.
-            // Ignore the previous session's saved value so the TxApplet
-            // button, PureSignal applet button and panadapter rail agree.
-            const QSignalBlocker block(s->imd3Button());
-            s->imd3Button()->setChecked(localPs->show2ToneMeasurements());
-            if (s->imd3Button()->isChecked() && s->dupButton()
-                && !s->dupButton()->isChecked()) {
-                s->dupButton()->click();
-            }
-        }
+        syncImd3ButtonsFromCoordinator();
     }
 
 

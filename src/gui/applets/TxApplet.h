@@ -811,6 +811,7 @@ private:
     void wireChainSection(TxChainSection* section);
     void wireVoxSection(TxVoxSection* section);
     void wireProcessingSection(TxProcessingSection* section);
+    void syncImd3ButtonsFromCoordinator();
     void wireKeyingSection(TxKeyingSection* section);
     // Connects a signal to a handler for one row.  The connection ends with
     // whichever goes first: the row, which a container may close while the
@@ -855,6 +856,7 @@ private:
     // Shared session facade owned by RadioModel. setPureSignal() changes its
     // local coordinator only for the established standalone test seam.
     QPointer<NereusSDR::PureSignalSessionFacade> m_psFacade;
+    QMetaObject::Connection m_imd3ButtonConnection;
     // ── Plan 4 Cluster C (Task 4 / D2+D3+D9-status): TX BW spinbox row ─────────
     // Low/High cutoff spinboxes (Hz) — bidirectional with TransmitModel::filterLow
     // and filterHigh via the filterChanged(int,int) signal.

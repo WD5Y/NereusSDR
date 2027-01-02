@@ -653,6 +653,29 @@ private slots:
         QVERIFY(!twoTone->isChecked());
     }
 
+    void lateBoundCoordinatorSyncsImd3CheckboxAfterConstruction()
+    {
+        RadioModel radio;
+        TxChannel tx(kTxChannelId);
+        PsForm form(&radio, nullptr);
+        auto* check = form.findChild<QCheckBox*>(
+            QStringLiteral("chkShow2ToneMeasurements"));
+        QVERIFY(check);
+        QVERIFY(!check->isChecked());
+
+        PureSignal* coordinator = radio.installPureSignalForTest(&tx);
+        QVERIFY(coordinator);
+        QVERIFY(!check->isChecked());
+
+        // Auto-tune's ensureImd3MeasurementsShownForAutoTune() calls this
+        // coordinator setter directly.  A bench built before connect must
+        // still mirror the live flag.
+        coordinator->setShow2ToneMeasurements(true);
+        QVERIFY(check->isChecked());
+        coordinator->setShow2ToneMeasurements(false);
+        QVERIFY(!check->isChecked());
+    }
+
     void remoteAssetManagerEntryDoesNotRequireTransmitPermission()
     {
         RadioModel radio(RadioModel::Role::Remote);

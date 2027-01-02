@@ -229,6 +229,17 @@ PsForm::PsForm(RadioModel* radioModel, PureSignal* pureSignal, QWidget* parent,
     m_settings = m_facade ? m_facade->settings()
                           : m_pureSignal ? m_pureSignal->settings() : nullptr;
     wireToPureSignal();
+    if (m_radioModel) {
+        // A bench (especially one embedded in a workspace container) may be
+        // built before the radio has created its PureSignal coordinator.
+        // Late-bind when it becomes ready so auto-enabled IMD3 measurements
+        // update this form's checkbox and status controls too.
+        connect(m_radioModel, &RadioModel::pureSignalCoordinatorReady,
+                this, &PsForm::bindPureSignal);
+        if (PureSignal* coordinator = m_radioModel->pureSignal()) {
+            bindPureSignal(coordinator);
+        }
+    }
     syncFromPureSignal();
     if (isEmbedded()) {
         // None of the window's saved geometry, Always On Top or Advanced
@@ -1303,20 +1314,45 @@ void PsForm::wireToPureSignal()
             }
         });
     }
-    if (m_pureSignal) {
-        connect(m_pureSignal, &PureSignal::show2ToneMeasurementsChanged,
-                this, &PsForm::setShowTwoToneMeasurements);
-        connect(m_pureSignal, &PureSignal::imd3AutoTuneStateChanged,
-                this, &PsForm::refreshFacadeStatus);
-        connect(m_pureSignal, &PureSignal::bestCorrectionStatusChanged,
-                this, &PsForm::refreshBestCorrectionStatus);
-        connect(m_pureSignal, &PureSignal::feedbackError,
-                this, [this](const QString& message) {
-            if (m_lblActionStatus && !message.isEmpty()) {
-                m_lblActionStatus->setText(message);
-            }
-        });
+    if (m_pureSignal && !m_radioModel) {
+        bindPureSignal(m_pureSignal);
     }
+}
+
+void PsForm::bindPureSignal(PureSignal* coordinator)
+{
+    if (coordinator == m_pureSignal && m_pureSignalWired) {
+        if (coordinator) {
+            setShowTwoToneMeasurements(coordinator->show2ToneMeasurements());
+            refreshImd3AutoTuneStatus();
+            refreshBestCorrectionStatus();
+        }
+        return;
+    }
+    if (m_pureSignal && m_pureSignal != coordinator) {
+        disconnect(m_pureSignal, nullptr, this, nullptr);
+    }
+    m_pureSignal = coordinator;
+    m_pureSignalWired = false;
+    if (!m_pureSignal) {
+        return;
+    }
+    connect(m_pureSignal, &PureSignal::show2ToneMeasurementsChanged,
+            this, &PsForm::setShowTwoToneMeasurements, Qt::UniqueConnection);
+    connect(m_pureSignal, &PureSignal::imd3AutoTuneStateChanged,
+            this, &PsForm::refreshFacadeStatus, Qt::UniqueConnection);
+    connect(m_pureSignal, &PureSignal::bestCorrectionStatusChanged,
+            this, &PsForm::refreshBestCorrectionStatus, Qt::UniqueConnection);
+    connect(m_pureSignal, &PureSignal::feedbackError,
+            this, [this](const QString& message) {
+        if (m_lblActionStatus && !message.isEmpty()) {
+            m_lblActionStatus->setText(message);
+        }
+    });
+    m_pureSignalWired = true;
+    setShowTwoToneMeasurements(m_pureSignal->show2ToneMeasurements());
+    refreshImd3AutoTuneStatus();
+    refreshBestCorrectionStatus();
 }
 
 void PsForm::syncFromPureSignal()

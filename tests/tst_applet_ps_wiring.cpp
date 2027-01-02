@@ -447,6 +447,42 @@ private slots:
         QCOMPARE(harness.requests.size(), 0);
     }
 
+    void imd3ButtonsFollowCoordinatorWhenLateBoundOrConstructedAfterReady()
+    {
+        {
+            RadioModel radio;
+            TxApplet txApplet(&radio);
+            PureSignalApplet psApplet(&radio);
+            auto* txImd = button(txApplet, "TxAppletImd3Btn");
+            auto* psImd = button(psApplet, "PsAppletImd3Btn");
+            QVERIFY(txImd);
+            QVERIFY(psImd);
+            QVERIFY(!txImd->isChecked());
+            QVERIFY(!psImd->isChecked());
+
+            TxChannel tx(1);
+            PureSignal* coordinator = radio.installPureSignalForTest(&tx);
+            QVERIFY(coordinator);
+            coordinator->setShow2ToneMeasurements(true);
+            QVERIFY(txImd->isChecked());
+            QVERIFY(psImd->isChecked());
+            coordinator->setShow2ToneMeasurements(false);
+            QVERIFY(!txImd->isChecked());
+            QVERIFY(!psImd->isChecked());
+        }
+        {
+            RadioModel radio;
+            TxChannel tx(1);
+            PureSignal* coordinator = radio.installPureSignalForTest(&tx);
+            QVERIFY(coordinator);
+            coordinator->setShow2ToneMeasurements(true);
+            PureSignalApplet psApplet(&radio);
+            TxApplet txApplet(&radio);
+            QVERIFY(button(psApplet, "PsAppletImd3Btn")->isChecked());
+            QVERIFY(button(txApplet, "TxAppletImd3Btn")->isChecked());
+        }
+    }
+
     void setPureSignal_reusesRadioModelsFacade()
     {
         RadioModel radio;
