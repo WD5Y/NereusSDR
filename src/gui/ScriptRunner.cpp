@@ -2,6 +2,7 @@
 #include "ScriptRunner.h"
 #include "HelperApps.h"
 #include "core/AppSettings.h"
+#include "core/LogCategories.h"
 #include <QCoreApplication>
 #include <QDir>
 #include <QDirIterator>
@@ -198,7 +199,7 @@ void ScriptRunner::runStartScript()
 
 void ScriptRunner::runStopScript()
 {
-    if (!stopEnabled()) { return; }
+    if (!stopEnabled() || m_stopRun) { return; }
     if (!QFileInfo::exists(stopScriptPath())) { seed(); }
     QString file;
     QString arguments;
@@ -218,10 +219,24 @@ void ScriptRunner::runStopScript()
         if (!arguments.isEmpty()) { command << arguments; }
         process.start(file, command);
     }
-    // Wait for the relay-off script, as Thetis does (10 s).
-    if (process.waitForStarted(5000)) {
-        process.waitForFinished(10000);
+    // Wait for the relay-off script, as Thetis does (15 s; two Denkovi Java
+    // invocations plus the inter-relay delay on a cold runtime can exceed 10).
+    if (!process.waitForStarted(5000)) {
+        qCWarning(lcApp) << "Exit script did not start:" << stopScriptPath()
+                         << process.errorString();
+        return;
     }
+    m_stopRun = true;
+    qCInfo(lcApp) << "Exit script started:" << stopScriptPath();
+    if (!process.waitForFinished(15000)) {
+        qCWarning(lcApp) << "Exit script did not finish within 15 s; stopping it:"
+                         << stopScriptPath();
+        process.kill();
+        process.waitForFinished(1000);
+        return;
+    }
+    qCInfo(lcApp) << "Exit script finished with code" << process.exitCode()
+                  << stopScriptPath();
 }
 
 bool ScriptRunner::holdAutoConnect(QObject* context, std::function<void()> callback)

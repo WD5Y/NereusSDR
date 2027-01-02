@@ -18,6 +18,7 @@
 #include <QtTest/QtTest>
 
 #include <QAbstractButton>
+#include <QLabel>
 #include <QList>
 #include <QLoggingCategory>
 #include <QPushButton>
@@ -58,6 +59,7 @@ class TestDisplayPillWiring : public QObject {
         QList<ControlRanges::DisplayFftSizingMode> modes;
         QList<double> modeTargets;
         QList<int> decimations;
+        QList<int> smoothing;
         QList<bool> clarity;
         int retunes{0};
         QList<int> dbMax;
@@ -118,6 +120,7 @@ class TestDisplayPillWiring : public QObject {
                 decimations.append(value);
                 if (!refuse) { station.decimation = value; }
             };
+            h.applySmoothing = [this](int level) { smoothing.append(level); };
             h.fftState = [this]() {
                 ++stateReads;
                 return station;
@@ -226,6 +229,29 @@ private slots:
         QCOMPARE(h.window.windows.size(), 1);
         QCOMPARE(h.window.targets.size(), 1);
         QCOMPARE(h.window.decimations.size(), 1);
+    }
+
+    void smoothingTrackbarUsesTheRegisteredProfilesAndReachesItsHook()
+    {
+        QCOMPARE(int(kPanadapterSmoothingProfiles.size()), 5);
+        QCOMPARE(QString::fromLatin1(kPanadapterSmoothingProfiles[0].name), QStringLiteral("Off"));
+        QCOMPARE(QString::fromLatin1(kPanadapterSmoothingProfiles[3].name), QStringLiteral("Smooth"));
+        QCOMPARE(kPanadapterSmoothingProfiles[3].fftSize, 32768);
+        QCOMPARE(kPanadapterSmoothingProfiles[3].fftWindow, 2);
+        QCOMPARE(kPanadapterSmoothingProfiles[3].spectrumDetector, 2);
+        QCOMPARE(kPanadapterSmoothingProfiles[3].spectrumAveraging, 3);
+        QCOMPARE(kPanadapterSmoothingProfiles[3].averageTimeMs, 350);
+
+        Harness h;
+        h.panel->setDisplayPillTab(SpectrumOverlayPanel::DisplayPillTab::Fft);
+        h.panel->openDisplayPill();
+        QSlider* smooth = h.slider("pillDisplayPanadapterSmoothing");
+        QVERIFY(smooth);
+        smooth->setValue(3);
+        QCOMPARE(h.window.smoothing, QList<int>{3});
+        auto* value = h.pan.findChild<QLabel*>(QStringLiteral("pillDisplayPanadapterSmoothingValue"));
+        QVERIFY(value);
+        QCOMPARE(value->text(), QStringLiteral("Smooth"));
     }
 
     // The operator's own move of a row asks once: reading the station back

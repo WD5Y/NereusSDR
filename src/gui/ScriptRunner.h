@@ -59,6 +59,10 @@ private:
     QProcess* m_startScript = nullptr;
     bool m_startLaunched = false;
     bool m_finishedNotified = false;
+    // The exit script runs once per app exit: closeEvent starts it early so a
+    // later shutdown abort/crash cannot skip the Denkovi relay-off, and the
+    // aboutToQuit fallback must not launch it a second time.
+    bool m_stopRun = false;
 };
 
 } // namespace NereusSDR

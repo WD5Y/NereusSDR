@@ -37,6 +37,8 @@ struct DisplayPillHooks {
     /// The FFT tab's six requests. Each applies the value to the station
     /// (every pan and every stream), not to this pan alone.
     std::function<void(int)> applyFftBaseline;
+    /// WD5Y overlay: the Display pill's Smoothing trackbar preset.
+    std::function<void(int)> applySmoothing;
     /// The "Sizing:" row (design D38): the mode, and the Hz/bin target to
     /// start from when the station remembers none.
     std::function<void(ControlRanges::DisplayFftSizingMode, double)> applyFftSizingMode;

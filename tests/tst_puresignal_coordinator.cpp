@@ -2456,6 +2456,48 @@ private slots:
         ps.clearImd3AutoTuneTestOverrides();
     }
 
+    void imd3AutoTune_autoEnablesImd3MeasurementsForSweep()
+    {
+        TxChannel tx(kTxChannelId);
+        PureSignal ps(nullptr, &tx, nullptr, nullptr, nullptr, nullptr);
+        ps.setTimersEnabled(false);
+        PureSignalSettings* settings = ps.settings();
+        QVERIFY(!ps.show2ToneMeasurements());
+
+        // Checking Auto-tune while no two-tone test is active leaves the IMD3
+        // presentation off until the bench starts.
+        settings->setImd3AutoTuneEnabled(true);
+        QVERIFY(!ps.show2ToneMeasurements());
+
+        // Arming while the local two-tone bench is already active turns IMD3
+        // measurements/overlay on so valid frames can start the sweep.
+        ps.setImd3AutoTuneConditionsForTest(true, true);
+        settings->setImd3AutoTuneEnabled(false);
+        settings->setImd3AutoTuneEnabled(true);
+        QVERIFY(ps.show2ToneMeasurements());
+
+        // Even if IMD3 is switched off before the sweep begins, starting the
+        // one-shot sweep turns it back on for the bench and leaves it on so
+        // the result can be inspected.
+        ps.setShow2ToneMeasurements(false);
+        ps.setImd3AutoTuneNowForTest(1000);
+        ps.reportImd3Measurement(true, 50.0);
+        QVERIFY(ps.isImd3AutoTuneRunning());
+        QVERIFY(ps.show2ToneMeasurements());
+
+        int calibrationCount = 1;
+        for (int index = 0; index < PureSignal::kImd3AutoTuneCandidateCount; ++index) {
+            feedImd3AutoTuneCandidate(ps, calibrationCount++,
+                                      index == 0 ? 60.0 : 58.0);
+        }
+        completeImd3AutoTuneWinnerRecalibration(ps, calibrationCount++);
+        QVERIFY(!ps.isImd3AutoTuneRunning());
+        QCOMPARE(settings->imd3AutoTuneEnabled(), false);
+        QVERIFY(!ps.isImd3AutoTuneArmed());
+        QVERIFY(ps.show2ToneMeasurements());
+        ps.clearImd3AutoTuneTestOverrides();
+    }
+
     void imd3AutoTune_cancelPrefRestoresBaselineTuning()
     {
         TxChannel tx(kTxChannelId);

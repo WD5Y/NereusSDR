@@ -74,6 +74,11 @@ void wireDisplayPill(SpectrumOverlayPanel* panel, SpectrumWidget* widget,
         if (kept->applyFftBaseline) { kept->applyFftBaseline(size); }
         showFftState();
     });
+    QObject::connect(panel, &SpectrumOverlayPanel::smoothingRequested, panel,
+                     [kept, showFftState](int level) {
+        if (kept->applySmoothing) { kept->applySmoothing(level); }
+        showFftState();
+    });
     QObject::connect(panel, &SpectrumOverlayPanel::fftSizingModeRequested, panel,
                      [kept, showFftState](ControlRanges::DisplayFftSizingMode mode,
                                           double hzPerBinIfNoneRemembered) {

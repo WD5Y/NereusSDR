@@ -10966,6 +10966,26 @@ void MainWindow::wirePanDisplayFlyout(SpectrumOverlayPanel* panel, SpectrumWidge
     hooks.applyFftBaseline = [this](int size) {
         if (stationSettingsAvailable()) { applyFftBaseline(size); }
     };
+    // WD5Y overlay: one Smoothing trackbar applies a coordinated combination
+    // of Spectrum and FFT & Engine settings to this pan/station.
+    hooks.applySmoothing = [this, pan = QPointer<SpectrumWidget>(sw)](int level) {
+        const auto& profiles = kPanadapterSmoothingProfiles;
+        const int index = qBound(0, level, int(profiles.size()) - 1);
+        const PanadapterSmoothingProfile& profile = profiles[index];
+        if (stationSettingsAvailable()) {
+            applyFftBaseline(profile.fftSize);
+            applyDisplayFftWindow(profile.fftWindow);
+            applyDisplayPillFps(profile.fps);
+            applyDisplayFftSizingMode(ControlRanges::DisplayFftSizingMode::Fixed, 0.0);
+        }
+        if (pan) {
+            pan->setSpectrumDetector(static_cast<SpectrumDetector>(profile.spectrumDetector));
+            pan->setSpectrumAveraging(
+                static_cast<SpectrumAveraging>(profile.spectrumAveraging));
+            pan->setSpectrumAverageTimeMs(profile.averageTimeMs);
+        }
+        refreshDisplayPillFftStates();
+    };
     hooks.applyFftSizingMode =
         [this](ControlRanges::DisplayFftSizingMode mode, double hzPerBinIfNoneRemembered) {
             applyDisplayFftSizingMode(mode, hzPerBinIfNoneRemembered);
@@ -26521,6 +26541,13 @@ void MainWindow::closeEvent(QCloseEvent* event)
     // ConnectionPanel on Disconnect" slot below doesn't re-trigger
     // discovery via ConnectionPanel's ctor while teardown runs.
     m_shuttingDown = true;
+    // WD5Y overlay: run the exit script (Denkovi relays off) before the audio,
+    // WDSP and radio teardown. A shutdown abort/crash later in this handler
+    // must not leave the radio and tuner powered on; ScriptRunner runs it
+    // once and the aboutToQuit fallback skips if already started.
+    if (!m_retiringSession) {
+        ScriptRunner::instance().runStopScript();
+    }
     if (m_clarityRegistry) { m_clarityRegistry->retireAll(); }
     if (m_desktopStationController) { m_desktopStationController->stop(); }
     m_autoReconnectInProgress = false;

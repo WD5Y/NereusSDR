@@ -696,6 +696,7 @@ private:
     void onImd3AutoTuneCandidateComplete(double averageImd3Dbc);
     void completeImd3AutoTuneRecalibration();
     bool disarmImd3AutoTuneAfterSweep();
+    void ensureImd3MeasurementsShownForAutoTune();
     void onImd3AutoTunePreferenceChanged(bool enabled);
     void onTwoToneActiveChangedForAutoTune(bool active);
     void pollImd3AutoTune();

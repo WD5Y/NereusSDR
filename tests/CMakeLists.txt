@@ -1160,6 +1160,10 @@ target_compile_definitions(tst_puresignal_coordinator PRIVATE NEREUS_BUILD_TESTS
 # routes to the PureSignal coordinator (Task 7).  Save button gating mirrors
 # Thetis PSForm.cs:574-590 [v2.10.3.13] CorrectionsBeingApplied predicate.
 nereus_add_test(tst_psform)
+# WD5Y overlay: start/exit scripts (Denkovi) run once per app exit; closeEvent
+# starts the exit script before fragile shutdown teardown and aboutToQuit skips
+# if already started.
+nereus_add_test(tst_script_runner)
 nereus_add_test(tst_puresignal_refresh_state NATIVE_WINDOW)
 
 # ── Phase 3M-4 Task 9: AmpViewWindow modeless dialog ─────────────────────────

@@ -829,6 +829,8 @@ void PsForm::buildUi()
             "failed. When the sweep completes, fails or is automatically "
             "canceled, this box unchecks itself so a later two-tone test will "
             "not repeat the sweep; check it again to run another sweep. "
+            "If IMD3 measurements are off when the bench starts, they turn on "
+            "automatically for the sweep and stay on to show the result. "
             "Uncheck during a sweep to cancel."));
         autoTuneBench->addWidget(m_chkImd3AutoTune);
         m_chkKeepBestImd3 = new QCheckBox(
@@ -2080,7 +2082,8 @@ void PsForm::showAutoTuneTestSteps()
         "-58 to -60 dBc.\n\n"
         "AUTO-TUNE IMD3 (ONE SWEEP; AUTO-UNCHECKS)\n"
         "1. From that working manual baseline, unkey and tick Auto-tune IMD3 "
-        "(one sweep; auto-unchecks).\n"
+        "(one sweep; auto-unchecks). If IMD3 measurements are off, they turn "
+        "on automatically for the bench.\n"
         "2. Turn on Two-tone and key MOX. Keep MOX keyed through the whole "
         "sweep: Baseline, each candidate, then 'Recalibrating winner, keep MOX "
         "keyed...'.\n"

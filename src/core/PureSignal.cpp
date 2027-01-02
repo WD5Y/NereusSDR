@@ -3089,6 +3089,10 @@ void PureSignal::startImd3AutoTune()
     if (!m_settings) {
         return;
     }
+    // WD5Y overlay: a one-shot sweep must be observable even if the operator
+    // left the IMD3 measurements/overlay button off.  Turn it on for the bench
+    // (and leave it on afterwards so the final measurement/result can be read).
+    ensureImd3MeasurementsShownForAutoTune();
     // Keep the checkbox true during the sweep and snapshot every accepted
     // value so cancel/failure can restore the operator's tuning exactly.
     m_autoTuneBaseline = m_settings->values();
@@ -3461,6 +3465,13 @@ bool PureSignal::disarmImd3AutoTuneAfterSweep()
     return true;
 }
 
+void PureSignal::ensureImd3MeasurementsShownForAutoTune()
+{
+    if (!m_show2Tone) {
+        setShow2ToneMeasurements(true);
+    }
+}
+
 void PureSignal::failImd3AutoTune(const QString& reason)
 {
     if (m_autoTunePhase == AutoTunePhase::Idle) {
@@ -3523,6 +3534,20 @@ void PureSignal::onImd3AutoTunePreferenceChanged(bool enabled)
     }
     if (enabled) {
         m_autoTuneArmed = true;
+        bool twoToneActive = false;
+#ifdef NEREUS_BUILD_TESTS
+        if (m_autoTuneTestTwoToneActive) {
+            twoToneActive = *m_autoTuneTestTwoToneActive;
+        } else
+#endif
+        {
+            twoToneActive = m_twoTone && m_twoTone->isActive();
+        }
+        if (twoToneActive) {
+            // Arming during an active local bench test must enable the IMD3
+            // presentation before the first valid frame can start the sweep.
+            ensureImd3MeasurementsShownForAutoTune();
+        }
         if (m_autoTunePhase == AutoTunePhase::Idle) {
             setImd3AutoTuneStatus(QStringLiteral(
                 "IMD3 auto-tune: Auto armed for one sweep; starts with a local two-tone test, MOX and a valid IMD3 reading; unchecks when done."));
@@ -3570,6 +3595,9 @@ void PureSignal::onTwoToneActiveChangedForAutoTune(bool active)
     if (m_settings && m_settings->imd3AutoTuneEnabled()
         && m_autoTunePhase == AutoTunePhase::Idle) {
         m_autoTuneArmed = true;
+        // Enable the IMD3 measurement presentation before frames are needed
+        // so a forgotten IMD3 button cannot leave the sweep waiting forever.
+        ensureImd3MeasurementsShownForAutoTune();
         setImd3AutoTuneStatus(QStringLiteral(
             "IMD3 auto-tune: Auto armed for one sweep; waiting for MOX and a valid IMD3 reading; unchecks when done."));
     }

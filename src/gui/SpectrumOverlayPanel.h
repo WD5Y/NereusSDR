@@ -113,6 +113,7 @@
 #include <QStringList>
 #include <QWidget>
 #include <QVector>
+#include <array>
 #include <functional>
 #include <utility>
 
@@ -134,6 +135,29 @@ struct BoardCapabilities;
 class RadioModel;
 class SliceModel;
 class SpectrumWidget;
+
+// WD5Y overlay: one panadapter Smoothing trackbar applies a coordinated
+// combination of the Spectrum and FFT & Engine display settings.  Values are
+// stored as plain ints matching ControlRanges/SpectrumWidget enums:
+//   detector: 0 Peak, 2 Average
+//   averaging: 0 None, 3 Log Recursive
+//   window: 1 Blackman-Harris 4T, 2 Hann
+struct PanadapterSmoothingProfile {
+    const char* name;
+    int fftSize;
+    int fftWindow;
+    int spectrumDetector;
+    int spectrumAveraging;
+    int averageTimeMs;
+    int fps;
+};
+inline constexpr std::array<PanadapterSmoothingProfile, 5> kPanadapterSmoothingProfiles{{
+    {"Off",    4096,  1, 0, 3,  30, 30},
+    {"Light",  8192,  2, 2, 3, 120, 30},
+    {"Medium", 16384, 2, 2, 3, 250, 30},
+    {"Smooth", 32768, 2, 2, 3, 350, 30},
+    {"Extra",  32768, 2, 2, 3, 650, 30},
+}};
 
 /// What the Display pill's FFT tab shows (display pill plan Task 17). These
 /// are the station's settings, shared by every pan and window on the Core:
@@ -304,6 +328,9 @@ signals:
     /// The FFT Size slider asks once per drag (on release) and once per run
     /// of keyboard steps (300 ms after the last).
     void fftBaselineRequested(int size);
+    /// WD5Y overlay: the Display pill's Smoothing trackbar moved to a
+    /// kPanadapterSmoothingProfiles index.
+    void smoothingRequested(int level);
     /// One of the three "Sizing:" buttons was chosen (design D38). The
     /// second value is the Hz/bin target to start from when the station
     /// remembers none: the bin width this pan runs now, rounded up to the

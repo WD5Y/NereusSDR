@@ -2743,6 +2743,11 @@ void SpectrumOverlayPanel::bindDisplayPill()
             return;
         }
         seedPillRow(keyBase);
+        if (keyBase == QStringLiteral("DisplaySpectrumDetector")
+            || keyBase == QStringLiteral("DisplaySpectrumAveraging")
+            || keyBase == QStringLiteral("DisplaySpectrumAverageTimeMs")) {
+            seedPillRow(QStringLiteral("DisplayPanadapterSmoothing"));
+        }
         seedPillRow(QStringLiteral("WaterfallLevelsMode"));
         seedPillRow(QStringLiteral("SpectrumScaleMode"));
         if (keyBase == QStringLiteral("DisplayWfUpdatePeriodMs")
@@ -3887,6 +3892,45 @@ void SpectrumOverlayPanel::buildPillFftPage()
 {
     PillPage page = beginPillPage(DisplayPillTab::Fft, QStringLiteral("FFT"),
                                   QStringLiteral("CORE"));
+
+    // WD5Y overlay: one Smoothing trackbar combines the Spectrum and
+    // FFT & Engine settings used for a smoother panadapter.  The profile table
+    // lives in the header so MainWindow applies the same values and tests can
+    // inspect the expected combination.
+    const PillFormat smoothingName = [](int v) {
+        const auto& profiles = kPanadapterSmoothingProfiles;
+        return QString::fromLatin1(profiles[qBound(0, v, int(profiles.size()) - 1)].name);
+    };
+    const auto smoothingLevelFor = [](const SpectrumWidget* w) {
+        if (!w) { return 0; }
+        const int detector = static_cast<int>(w->spectrumDetector());
+        const int averaging = static_cast<int>(w->spectrumAveraging());
+        const int timeMs = w->spectrumAverageTimeMs();
+        if (detector == 0 && timeMs <= 40) { return 0; }
+        if (detector == 2 && averaging == 3) {
+            if (timeMs <= 150) { return 1; }
+            if (timeMs <= 300) { return 2; }
+            if (timeMs <= 500) { return 3; }
+            return 4;
+        }
+        if (timeMs <= 150) { return 1; }
+        if (timeMs <= 300) { return 2; }
+        if (timeMs <= 500) { return 3; }
+        return 4;
+    };
+    addPillSlider(
+        page, QStringLiteral("DisplayPanadapterSmoothing"),
+        QStringLiteral("Smooth:"), 0, int(kPanadapterSmoothingProfiles.size()) - 1, 1,
+        QStringLiteral(
+            "One-control panadapter smoothing. Sets this pan's Spectrum Detector, "
+            "Averaging and Avg Time together with the station's FFT Size (Fixed), "
+            "Window and FPS. Off: Peak/Log Recursive/30 ms/4096/Blackman-Harris 4T; "
+            "Light: Average/Log Recursive/120 ms/8192/Hann; "
+            "Medium: 250 ms/16384/Hann; Smooth: 350 ms/32768/Hann; "
+            "Extra: 650 ms/32768/Hann. FPS is 30 for each profile."),
+        smoothingName,
+        smoothingLevelFor,
+        [this](SpectrumWidget*, int level) { emit smoothingRequested(level); });
 
     m_fftState.baselineSize = ControlRanges::kDisplayFftSizeDefault;
     m_fftState.fps = ControlRanges::kDisplaySpectrumFpsDefault;
