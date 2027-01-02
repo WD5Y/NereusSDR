@@ -870,6 +870,11 @@ void StepAttenuatorController::setAttOnTxValue(int dB)
     int idx = perBandStateSlot(m_txBand);
     int oldValue = 0;
     if (idx >= 0) {
+        if (!m_storingForced31TxAtt) {
+            // An explicit operator or Auto-Attenuate write supersedes any
+            // pending restore of the pre-force-31 value.
+            m_preForce31TxAttValid[static_cast<size_t>(idx)] = false;
+        }
         oldValue = m_txAttByBand[static_cast<size_t>(idx)];
         m_txAttByBand[static_cast<size_t>(idx)] = dB;
     }
@@ -1000,6 +1005,23 @@ int StepAttenuatorController::attOnTxValue() const
     return applyTxAttenuationForBand(m_txBand);
 }
 
+int StepAttenuatorController::operatorAttOnTxValue() const
+{
+    const int idx = perBandStateSlot(m_txBand);
+    if (idx >= 0 && m_preForce31TxAttValid[static_cast<size_t>(idx)]
+        && m_txAttByBand[static_cast<size_t>(idx)] == 31) {
+        return m_preForce31TxAttByBand[static_cast<size_t>(idx)];
+    }
+    return applyTxAttenuationForBand(m_txBand);
+}
+
+bool StepAttenuatorController::isForced31TxAttActive() const noexcept
+{
+    const int idx = perBandStateSlot(m_txBand);
+    return idx >= 0 && m_preForce31TxAttValid[static_cast<size_t>(idx)]
+        && m_txAttByBand[static_cast<size_t>(idx)] == 31;
+}
+
 // Private helper — used by onMoxHardwareFlipped and the test seam.
 int StepAttenuatorController::applyTxAttenuationForBand(Band band) const
 {
@@ -1059,17 +1081,33 @@ void StepAttenuatorController::setPsActive(bool on)
     if (!on) {
         return;
     }
+    // WD5Y overlay: if the PS-A-off key-down safety gate left 31 dB in this
+    // band's TX slot, put the operator's pre-force value back before
+    // publishing the PS-A start refresh.  No RF has been emitted for this
+    // restore; the next key-down reads the restored band value.
+    const int idx = perBandStateSlot(m_txBand);
+    bool restoredPreForceAtt = false;
+    if (idx >= 0) {
+        const auto slot = static_cast<size_t>(idx);
+        if (m_preForce31TxAttValid[slot] && m_txAttByBand[slot] == 31) {
+            m_txAttByBand[slot] = m_preForce31TxAttByBand[slot];
+            restoredPreForceAtt = true;
+        }
+        m_preForce31TxAttValid[slot] = false;
+    }
     // WD5Y overlay: PS-A start refresh.  The "Force ATT on TX to 31 when
     // PS-A is off" gate can leave the TX ATT readout showing the forced
     // 31 dB after startup.  Re-publish the controller's current TX ATT
     // readback so the Setup spinbox, mirrored facade and PureSignal applet
-    // resync when PS-A engages.  This is readback-only: it never changes
-    // the stored value, never pushes attenuation to the radio and never
-    // changes the force-31 safety gate; normal keyed Auto-Attenuate still
-    // performs any actual step adjustment.
+    // resync when PS-A engages.  This is readback-only: it never pushes
+    // attenuation to the radio and never changes the force-31 safety gate;
+    // normal keyed Auto-Attenuate still performs any actual step adjustment.
     emit attOnTxEnabledChanged(m_attOnTxEnabled);
     emit attOnTxValueChanged(attOnTxValue());
     emit forceAttWhenPsOffChanged(m_forceAttWhenPsOff);
+    if (restoredPreForceAtt) {
+        scheduleSave();
+    }
 }
 
 bool StepAttenuatorController::shouldForce31Db(DSPMode dspMode, bool isPsOff) const
@@ -1174,7 +1212,21 @@ void StepAttenuatorController::onMoxHardwareFlipped(bool isTx)
             //   SetupForm.ATTOnTX = txAtt; //[2.10.3.6]MW0LGE att_fixes NOTE: this will eventually call Display.TXAttenuatorOffset with the value
             int txAtt = applyTxAttenuationForBand(m_txBand);
             const bool psOff = !m_psActive;
-            if (shouldForce31Db(m_currentDspMode, psOff)) {
+            const bool force31 = shouldForce31Db(m_currentDspMode, psOff);
+            if (force31) {
+                // WD5Y overlay: remember the operator's TX ATT before the
+                // safety gate stores 31 in the band slot (Thetis store-through
+                // below).  PS-A re-engage restores it; Keep-best ignores the
+                // transient safety value as an operating-condition change.
+                const int idx = perBandStateSlot(m_txBand);
+                if (idx >= 0) {
+                    const auto slot = static_cast<size_t>(idx);
+                    if (m_txAttByBand[slot] != 31
+                        && !m_preForce31TxAttValid[slot]) {
+                        m_preForce31TxAttByBand[slot] = m_txAttByBand[slot];
+                        m_preForce31TxAttValid[slot] = true;
+                    }
+                }
                 txAtt = 31; // reset when PS is OFF or in CW mode
             }
 
@@ -1230,7 +1282,9 @@ void StepAttenuatorController::onMoxHardwareFlipped(bool isTx)
             // thread; m_attOnTxEnabled is true on this branch) and sets the
             // TX attenuator offset.  scheduleSave skips it, as m_isMox is
             // already set above.
+            m_storingForced31TxAtt = force31;
             setAttOnTxValue(txAtt);
+            m_storingForced31TxAtt = false;
         }
     } else {
         // TX→RX transition: restore RX state.
@@ -2632,9 +2686,14 @@ bool StepAttenuatorController::storeSettings(const QString& mac)
     for (int b = 0; b < kPerBandStateCount; ++b) {
         Band band = bandFromPerBandStateSlot(b);
         QString key = bandKeyName(band);
+        const auto slot = static_cast<size_t>(b);
+        const int persistedTxAtt =
+            (m_preForce31TxAttValid[slot] && m_txAttByBand[slot] == 31)
+                ? m_preForce31TxAttByBand[slot]
+                : m_txAttByBand[slot];
         s.setHardwareValue(mac,
             QStringLiteral("options/stepAtt/txBand/") + key,
-            QString::number(m_txAttByBand[static_cast<size_t>(b)]));
+            QString::number(persistedTxAtt));
     }
 
     return true;
@@ -2802,7 +2861,10 @@ void StepAttenuatorController::loadSettings(const QString& mac)
     m_forceAttWhenPsOff = s.hardwareValue(mac, QStringLiteral("options/stepAtt/forceAttWhenPsOff"),
                                           QStringLiteral("True")).toString() == QStringLiteral("True");
 
-    // Per-band TX ATT values.
+    // Per-band TX ATT values.  Loaded values are operator values; discard
+    // any transient pre-force-31 memory from an earlier session/radio.
+    m_preForce31TxAttValid.fill(false);
+    m_storingForced31TxAtt = false;
     for (int b = 0; b < kPerBandStateCount; ++b) {
         Band band = bandFromPerBandStateSlot(b);
         QString key = bandKeyName(band);

@@ -2456,6 +2456,61 @@ private slots:
         ps.clearImd3AutoTuneTestOverrides();
     }
 
+    void imd3AutoTune_completedSweepStaysDisarmedAcrossTwoToneReactivation()
+    {
+        TxChannel tx(kTxChannelId);
+        PureSignal ps(nullptr, &tx, nullptr, nullptr, nullptr, nullptr);
+        ps.setTimersEnabled(false);
+        PureSignalSettings* settings = ps.settings();
+        settings->setImd3AutoTuneEnabled(true);
+        ps.setImd3AutoTuneConditionsForTest(true, true);
+        ps.setImd3AutoTuneNowForTest(1000);
+
+        ps.reportImd3Measurement(true, 50.0);
+        QVERIFY(ps.isImd3AutoTuneRunning());
+        int calibrationCount = 1;
+        for (int index = 0; index < PureSignal::kImd3AutoTuneCandidateCount; ++index) {
+            feedImd3AutoTuneCandidate(ps, calibrationCount++,
+                                      index == 0 ? 60.0 : 58.0);
+        }
+        completeImd3AutoTuneWinnerRecalibration(ps, calibrationCount++);
+        QVERIFY(!ps.isImd3AutoTuneRunning());
+        QCOMPARE(settings->imd3AutoTuneEnabled(), false);
+        QVERIFY(!ps.isImd3AutoTuneArmed());
+
+        // End and restart the two-tone bench through the real signal path:
+        // a completed one-shot sweep must not re-arm.
+        ps.setImd3AutoTuneConditionsForTest(false, false);
+        ps.setTwoToneBenchActiveForTest(false);
+        ps.setImd3AutoTuneConditionsForTest(true, true);
+        ps.setTwoToneBenchActiveForTest(true);
+        ps.reportImd3Measurement(true, 70.0);
+        QVERIFY(!ps.isImd3AutoTuneRunning());
+        QVERIFY(!ps.isImd3AutoTuneArmed());
+
+        // Even a stale true preference notification without the operator's
+        // fresh arm token cannot restart the sweep.
+        {
+            const QSignalBlocker blocker(settings);
+            settings->setImd3AutoTuneEnabled(true);
+        }
+        ps.setImd3AutoTuneConditionsForTest(false, false);
+        ps.setTwoToneBenchActiveForTest(false);
+        ps.setImd3AutoTuneConditionsForTest(true, true);
+        ps.setTwoToneBenchActiveForTest(true);
+        ps.reportImd3Measurement(true, 70.0);
+        QVERIFY(!ps.isImd3AutoTuneRunning());
+        QVERIFY(!ps.isImd3AutoTuneArmed());
+
+        // An explicit new check still arms one new sweep.
+        settings->setImd3AutoTuneEnabled(false);
+        settings->setImd3AutoTuneEnabled(true);
+        QVERIFY(ps.isImd3AutoTuneArmed());
+        ps.reportImd3Measurement(true, 55.0);
+        QVERIFY(ps.isImd3AutoTuneRunning());
+        ps.clearImd3AutoTuneTestOverrides();
+    }
+
     void imd3AutoTune_autoEnablesImd3MeasurementsForSweep()
     {
         TxChannel tx(kTxChannelId);
@@ -3141,6 +3196,80 @@ private slots:
         QVERIFY(!ps.hasBestCorrectionSnapshotForTest());
         QCOMPARE(clearCount, 1);
         QVERIFY(ps.bestCorrectionStatus().contains(QStringLiteral("cleared")));
+        ps.clearBestCorrectionSnapshotCallbacksForTest();
+    }
+
+    void keepBestCorrection_singleCalForced31PreservesAndRestoresBest()
+    {
+        TxChannel tx(kTxChannelId);
+        StepAttenuatorController stepAtt;
+        stepAtt.setTickTimerEnabled(false);
+        stepAtt.setAttOnTxEnabled(true);
+        stepAtt.setForceAttWhenPsOff(true);
+        stepAtt.setCurrentDspMode(DSPMode::USB);
+        stepAtt.setBand(Band::Band20m);
+        stepAtt.setTxAttenuationForBand(Band::Band20m, 0);
+        stepAtt.setPsActive(true);
+        MoxController mox;
+        PureSignal ps(nullptr, &tx, nullptr, &mox, &stepAtt, nullptr);
+        ps.setTimersEnabled(false);
+        ps.setEnabled(true);
+        ps.setImd3AutoTuneConditionsForTest(true, true);
+        int captureCount = 0;
+        int restoreCount = 0;
+        bool nativeSlotValid = false;
+        ps.setBestCorrectionSnapshotCallbacksForTest(
+            [&]() { ++captureCount; nativeSlotValid = true; return true; },
+            [&]() { if (!nativeSlotValid) return false; ++restoreCount; return true; },
+            [&]() { nativeSlotValid = false; });
+        ps.settings()->setKeepBestImd3Correction(true);
+
+        const auto feedCalibrationAndFrames = [&](int calCount, double score) {
+            int info[16] = {};
+            info[4] = 44;
+            info[5] = calCount;
+            info[7] = calCount;
+            info[14] = 1;
+            info[15] = 8;
+            ps.processNewInfo(info);
+            for (int i = 0; i < 8; ++i) {
+                ps.reportImd3Measurement(true, score);
+            }
+        };
+
+        // Best captured in the operator's 0 dB condition.
+        feedCalibrationAndFrames(1, 60.0);
+        QVERIFY(ps.hasBestCorrectionSnapshotForTest());
+        QCOMPARE(captureCount, 1);
+
+        // Single Cal disables PS-A, so its key-down forces 31 dB into the TX
+        // slot.  That transient safety value must not clear the 0 dB best.
+        stepAtt.setPsActive(false);
+        stepAtt.onMoxHardwareFlipped(true);
+        QCOMPARE(stepAtt.attOnTxValue(), 31);
+        QCOMPARE(stepAtt.operatorAttOnTxValue(), 0);
+        QVERIFY(stepAtt.isForced31TxAttActive());
+        ps.reportImd3Measurement(false, 0.0);
+        QVERIFY(ps.hasBestCorrectionSnapshotForTest());
+        QCOMPARE(captureCount, 1);
+
+        // No evaluation/restore happens while the forced 31 dB value is live.
+        feedCalibrationAndFrames(2, 40.0);
+        QVERIFY(ps.hasBestCorrectionSnapshotForTest());
+        QCOMPARE(captureCount, 1);
+        QCOMPARE(restoreCount, 0);
+        stepAtt.onMoxHardwareFlipped(false);
+
+        // Re-engaging PS-A restores the operator's 0 dB and a worse measured
+        // calibration in that same condition restores the stored best.
+        stepAtt.setPsActive(true);
+        QCOMPARE(stepAtt.attOnTxValue(), 0);
+        QVERIFY(!stepAtt.isForced31TxAttActive());
+        feedCalibrationAndFrames(3, 50.0);
+        QCOMPARE(captureCount, 1);
+        QCOMPARE(restoreCount, 1);
+        QCOMPARE(ps.bestCorrectionScoreForTest(), 60.0);
+        QVERIFY(ps.bestCorrectionStatus().contains(QStringLiteral("Restored best")));
         ps.clearBestCorrectionSnapshotCallbacksForTest();
     }
 

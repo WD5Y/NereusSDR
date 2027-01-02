@@ -3089,6 +3089,8 @@ void PureSignal::startImd3AutoTune()
     if (!m_settings) {
         return;
     }
+    qCInfo(lcDsp).nospace()
+        << "PureSignal: IMD3 auto-tune starting; consuming one-shot arm.";
     // WD5Y overlay: a one-shot sweep must be observable even if the operator
     // left the IMD3 measurements/overlay button off.  Turn it on for the bench
     // (and leave it on afterwards so the final measurement/result can be read).
@@ -3291,7 +3293,10 @@ void PureSignal::completeImd3AutoTuneRecalibration()
     // WD5Y overlay: one-shot checkbox.  Complete first, then clear the
     // persisted preference so the next two-tone test stays Manual until the
     // operator explicitly checks Auto-tune again.
-    disarmImd3AutoTuneAfterSweep();
+    const bool autoUnchecked = disarmImd3AutoTuneAfterSweep();
+    const QString oneShotNote = autoUnchecked
+        ? QStringLiteral("Auto-tune unchecked for Manual operation. Check it again to run another sweep.")
+        : QStringLiteral("Auto-tune preference could not be cleared; uncheck it before the next sweep.");
 
     const QString winnerName =
         (m_autoTuneIndex >= 0 && m_autoTuneIndex < m_autoTuneCandidateNames.size())
@@ -3307,11 +3312,12 @@ void PureSignal::completeImd3AutoTuneRecalibration()
         ? QStringLiteral("Baseline retained; no tuning items changed.")
         : QStringLiteral("Adjusted: %1.").arg(labels.join(QStringLiteral(", ")));
     setImd3AutoTuneStatus(
-        QStringLiteral("IMD3 auto-tune complete: %1, best IMD3 %2 dBc (baseline %3 dBc). %4 Tuning applied and saved automatically for this radio; Auto-tune unchecked for Manual operation. Check it again to run another sweep.")
+        QStringLiteral("IMD3 auto-tune complete: %1, best IMD3 %2 dBc (baseline %3 dBc). %4 Tuning applied and saved automatically for this radio; %5")
             .arg(winnerName)
             .arg(reportedBest, 0, 'f', 2)
             .arg(m_autoTuneBaselineAvg, 0, 'f', 2)
-            .arg(summary));
+            .arg(summary)
+            .arg(oneShotNote));
     qCInfo(lcDsp).nospace()
         << "PureSignal: IMD3 auto-tune complete: winner=" << winnerName
         << " best=" << reportedBest
@@ -3459,10 +3465,17 @@ bool PureSignal::disarmImd3AutoTuneAfterSweep()
     if (!m_settings || !m_settings->imd3AutoTuneEnabled()) {
         return false;
     }
+    PureSignalSettingsValues values = m_settings->values();
+    values.imd3AutoTuneEnabled = false;
     m_autoTuneAutoDisarming = true;
-    m_settings->setImd3AutoTuneEnabled(false);
+    const bool applied = m_settings->apply(values);
     m_autoTuneAutoDisarming = false;
-    return true;
+    if (!applied) {
+        qCWarning(lcDsp)
+            << "PureSignal: IMD3 auto-tune could not clear its persisted "
+               "Auto-tune preference.";
+    }
+    return applied;
 }
 
 void PureSignal::ensureImd3MeasurementsShownForAutoTune()
@@ -3530,10 +3543,18 @@ void PureSignal::onImd3AutoTunePreferenceChanged(bool enabled)
     if (!enabled && m_autoTuneAutoDisarming) {
         // Internal one-shot uncheck: the sweep result owns the final status.
         m_autoTuneArmed = false;
+        qCInfo(lcDsp) << "PureSignal: IMD3 auto-tune preference cleared for one-shot completion.";
         return;
     }
     if (enabled) {
+        if (m_autoTunePhase != AutoTunePhase::Idle) {
+            // A sweep is already running; never re-arm a second one from a
+            // redundant setting notification.
+            m_autoTuneArmed = false;
+            return;
+        }
         m_autoTuneArmed = true;
+        qCInfo(lcDsp) << "PureSignal: IMD3 auto-tune explicitly armed by operator check.";
         bool twoToneActive = false;
 #ifdef NEREUS_BUILD_TESTS
         if (m_autoTuneTestTwoToneActive) {
@@ -3571,15 +3592,7 @@ void PureSignal::onTwoToneActiveChangedForAutoTune(bool active)
             cancelImd3AutoTune(QStringLiteral(
                 "Two-tone test ended; auto-tune canceled and baseline tuning restored."));
         }
-        if (m_settings && m_settings->imd3AutoTuneEnabled()) {
-            m_autoTuneArmed = true;
-            // Keep the completion note (and its adjusted-item summary) visible
-            // unless a new sweep has a different status to show.
-            if (m_autoTuneAdjustedSettings.isEmpty()) {
-                setImd3AutoTuneStatus(QStringLiteral(
-                    "IMD3 auto-tune: Auto armed for one sweep; starts with a local two-tone test, MOX and a valid IMD3 reading; unchecks when done."));
-            }
-        } else {
+        if (!m_settings || !m_settings->imd3AutoTuneEnabled()) {
             m_autoTuneArmed = false;
             // One-shot completion/failure/cancellation owns its outcome
             // status; do not overwrite it with a generic Manual note.
@@ -3587,19 +3600,31 @@ void PureSignal::onTwoToneActiveChangedForAutoTune(bool active)
                 && m_autoTuneStatus.isEmpty()) {
                 setImd3AutoTuneStatus(QStringLiteral("IMD3 auto-tune: Manual (safe default)."));
             }
+        } else if (m_autoTunePhase == AutoTunePhase::Idle && m_autoTuneArmed) {
+            // An explicit pending operator check stays armed for the next
+            // two-tone test.  Never recreate the arm token here: a completed
+            // one-shot sweep must stay finished even if the preference is
+            // still true for any reason.
+            if (m_autoTuneAdjustedSettings.isEmpty()) {
+                setImd3AutoTuneStatus(QStringLiteral(
+                    "IMD3 auto-tune: Auto armed for one sweep; starts with a local two-tone test, MOX and a valid IMD3 reading; unchecks when done."));
+            }
         }
         return;
     }
-    // A fresh two-tone test starts a fresh sweep only when Auto has been
-    // freshly checked; one-shot completion leaves the preference false.
+    // A fresh two-tone test starts a sweep only when an explicit operator
+    // check left the one-shot arm token set and the preference is still on.
     if (m_settings && m_settings->imd3AutoTuneEnabled()
+        && m_autoTuneArmed
         && m_autoTunePhase == AutoTunePhase::Idle) {
-        m_autoTuneArmed = true;
+        qCInfo(lcDsp) << "PureSignal: IMD3 auto-tune armed for local two-tone test.";
         // Enable the IMD3 measurement presentation before frames are needed
         // so a forgotten IMD3 button cannot leave the sweep waiting forever.
         ensureImd3MeasurementsShownForAutoTune();
         setImd3AutoTuneStatus(QStringLiteral(
             "IMD3 auto-tune: Auto armed for one sweep; waiting for MOX and a valid IMD3 reading; unchecks when done."));
+    } else if (!m_settings || !m_settings->imd3AutoTuneEnabled()) {
+        m_autoTuneArmed = false;
     }
 }
 
@@ -3612,7 +3637,7 @@ bool PureSignal::bestCorrectionConditionMatches() const noexcept
 {
     if (!m_bestCorrectionConditionValid) return false;
     const int band = m_stepAtt ? static_cast<int>(m_stepAtt->txBand()) : 0;
-    const int att = m_stepAtt ? m_stepAtt->attOnTxValue() : 0;
+    const int att = m_stepAtt ? m_stepAtt->operatorAttOnTxValue() : 0;
     return band == m_bestCorrectionBand
         && att == m_bestCorrectionAtt
         && m_externalPaEnabled == m_bestCorrectionExternalPa;
@@ -3645,6 +3670,12 @@ bool PureSignal::bestCorrectionGatesOk() const
         return false;
     }
     if (m_pendingFileOperation) {
+        return false;
+    }
+    // WD5Y overlay: the PS-A-off / Single-Cal safety gate temporarily stores
+    // 31 dB in the TX slot.  Do not compare or restore best corrections under
+    // that forced value; it is not the operator's configured condition.
+    if (m_stepAtt && m_stepAtt->isForced31TxAttActive()) {
         return false;
     }
     bool twoToneActive = false;
@@ -3700,7 +3731,7 @@ void PureSignal::refreshBestCorrectionCondition()
 {
     if (!bestCorrectionEnabled()) return;
     const int band = m_stepAtt ? static_cast<int>(m_stepAtt->txBand()) : 0;
-    const int att = m_stepAtt ? m_stepAtt->attOnTxValue() : 0;
+    const int att = m_stepAtt ? m_stepAtt->operatorAttOnTxValue() : 0;
     if (!m_bestCorrectionConditionValid) {
         m_bestCorrectionBand = band;
         m_bestCorrectionAtt = att;

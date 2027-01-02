@@ -558,6 +558,14 @@ public:
     void setAttOnTxValue(int dB);
     int  attOnTxValue() const;
 
+    // WD5Y overlay: the PS-A-off safety gate can temporarily replace the
+    // band's TX ATT with 31 dB (for example while Single Cal is pending).
+    // Keep the operator's configured value across that forced state so
+    // re-engaging PS-A restores it and Keep-best IMD3 correction does not
+    // mistake the safety 31 for a real condition change.
+    int  operatorAttOnTxValue() const;
+    bool isForced31TxAttActive() const noexcept;
+
     /// Parity Task 31 (A11): Thetis Display.TXAttenuatorOffset
     /// (display.cs:1365-1370 [v2.10.3.15]): the TX step attenuation last
     /// applied to the radio, set beside each NetworkIO.SetTxAttenData call
@@ -855,6 +863,13 @@ private:
     // of the SWL slice you tune to.  Sized by the per-band state slots
     // (15: 160m .. XVTR and 2 m, Band.h).
     std::array<int, static_cast<size_t>(kPerBandStateCount)> m_txAttByBand{};  // per-band state slots, 2 m at 14
+    // WD5Y overlay: per-band operator TX ATT saved just before the PS-A-off
+    // force-31 safety path overwrote the slot.  Used only for display,
+    // persistence and Keep-best condition keying; cleared on restore,
+    // explicit setter use, band-settings load, or PS-A re-engage.
+    std::array<int, static_cast<size_t>(kPerBandStateCount)> m_preForce31TxAttByBand{};
+    std::array<bool, static_cast<size_t>(kPerBandStateCount)> m_preForce31TxAttValid{};
+    bool m_storingForced31TxAtt{false};
 
     // MOX state mirror — set by onMoxHardwareFlipped().  Auto-att (Classic +
     // Adaptive) reads this to skip overload-driven ATT bumps during TX, since

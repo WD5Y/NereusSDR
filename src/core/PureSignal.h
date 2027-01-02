@@ -443,6 +443,9 @@ public:
     // the bounded sweep, timeout and restore paths run without hardware.
     void setImd3AutoTuneConditionsForTest(bool twoToneActive, bool mox);
     void setImd3AutoTuneNowForTest(qint64 nowMs);
+    void setTwoToneBenchActiveForTest(bool active) {
+        onTwoToneActiveChangedForAutoTune(active);
+    }
     void clearImd3AutoTuneTestOverrides();
     // Let a deterministic Auto-Attenuate settling test cross the 100 ms wait.
     void finishAutoAttenuationSettleForTest() { m_aaSettleExpiredForTest = true; }

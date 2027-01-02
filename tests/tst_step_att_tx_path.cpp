@@ -334,6 +334,14 @@ private slots:
         QCOMPARE(ctrl->txAttByBandForTest(Band::Band20m), 31);
         QCOMPARE(changed.count(), 1);
         QCOMPARE(changed.takeFirst().at(0).toInt(), 31);
+        // WD5Y overlay: the operator value and forced state are tracked
+        // separately for Keep-best and restored when PS-A re-engages.
+        QCOMPARE(ctrl->operatorAttOnTxValue(), stored);
+        QVERIFY(ctrl->isForced31TxAttActive());
+        ctrl->setPsActive(true);
+        QCOMPARE(ctrl->attOnTxValue(), stored);
+        QCOMPARE(ctrl->operatorAttOnTxValue(), stored);
+        QVERIFY(!ctrl->isForced31TxAttActive());
 
         ctrl->setRadioConnection(nullptr);
     }
