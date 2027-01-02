@@ -1,5 +1,5 @@
 diff --git a/tests/CMakeLists.txt b/tests/CMakeLists.txt
-index ba37a9d30..b0482c39f 100644
+index ba37a9d30..b1ca6537e 100644
 --- a/tests/CMakeLists.txt
 +++ b/tests/CMakeLists.txt
 @@ -585,6 +585,18 @@ nereus_add_test(tst_dsp_asset_store EXTRA_LABELS core)
@@ -45,7 +45,18 @@ index ba37a9d30..b0482c39f 100644
  endif()
  nereus_add_test(tst_workspace_spectrum_font_minimum)
  
-@@ -1723,14 +1744,6 @@ nereus_add_test(tst_vfo_level_bar_gpu NATIVE_WINDOW)
+@@ -1139,6 +1160,10 @@ target_compile_definitions(tst_puresignal_coordinator PRIVATE NEREUS_BUILD_TESTS
+ # routes to the PureSignal coordinator (Task 7).  Save button gating mirrors
+ # Thetis PSForm.cs:574-590 [v2.10.3.13] CorrectionsBeingApplied predicate.
+ nereus_add_test(tst_psform)
++# WD5Y overlay: start/exit scripts (Denkovi) run once per app exit; closeEvent
++# starts the exit script before fragile shutdown teardown and aboutToQuit skips
++# if already started.
++nereus_add_test(tst_script_runner)
+ nereus_add_test(tst_puresignal_refresh_state NATIVE_WINDOW)
+ 
+ # ── Phase 3M-4 Task 9: AmpViewWindow modeless dialog ─────────────────────────
+@@ -1723,14 +1748,6 @@ nereus_add_test(tst_vfo_level_bar_gpu NATIVE_WINDOW)
  nereus_add_test(tst_scrollable_label)
  nereus_add_test(tst_vfo_mode_containers)
  nereus_add_test(tst_vfo_tooltip_coverage)
@@ -60,7 +71,7 @@ index ba37a9d30..b0482c39f 100644
  
  # Regression test for issue #73 — VfoWidget frequency-entry parser
  nereus_add_test(tst_vfo_frequency_parser)
-@@ -2822,6 +2835,8 @@ nereus_add_test(tst_preamp_mode)
+@@ -2822,6 +2839,8 @@ nereus_add_test(tst_preamp_mode)
  # (Thetis enums.cs:443 TXPinActions [@501e3f5]), and AppSettings round-trip
  # under hardware/<mac>/oc/{rx,tx}/<band>/pin<n> and .../actions/pin<n>/action.
  nereus_add_test(tst_oc_matrix)
@@ -69,7 +80,7 @@ index ba37a9d30..b0482c39f 100644
  
  # ── Anvelina PRO3 DX open collector outputs (DX OUT 7..10) ───────────────────
  # Wire byte (bits 1-4, kDxWireMask 0x1E), per-MAC persistence under
-@@ -3288,6 +3303,10 @@ nereus_add_test(tst_fft_router_topology)
+@@ -3288,6 +3307,10 @@ nereus_add_test(tst_fft_router_topology)
  # console.cs:31913-31925 [v2.10.3.15]; promoting to a free DDC instead of
  # disabling Multi-RX is a documented divergence (design doc §3).
  nereus_add_test(tst_slice_stream_allocator)
@@ -80,7 +91,7 @@ index ba37a9d30..b0482c39f 100644
  
  # ── Phase 3F Sub-Epic I Tasks 5-6: DDC stream pool + slice binding ─────────
  # RadioModel-level coverage of the pool the allocator sizes: pool sizing per
-@@ -3401,11 +3420,27 @@ nereus_add_test(tst_fft_topology)
+@@ -3401,11 +3424,27 @@ nereus_add_test(tst_fft_topology)
  # [@0cd4559]; see docs/attribution/aethersdr-reconciliation.md Bucket A.
  nereus_add_test(tst_pan_floating_window)
  
@@ -108,7 +119,7 @@ index ba37a9d30..b0482c39f 100644
  
  # ── Phase 3P-F Task 5b: PennyLaneController model ────────────────────────────
  # Smoke test: default extCtrlEnabled = true (matches Thetis penny_ext_ctrl_enabled=true),
-@@ -3593,8 +3628,10 @@ target_compile_definitions(tst_pa_gain_by_band_page_editor PRIVATE NEREUS_BUILD_
+@@ -3593,8 +3632,10 @@ target_compile_definitions(tst_pa_gain_by_band_page_editor PRIVATE NEREUS_BUILD_
  # user cancel halts cleanly (no partial writes), completion writes profile
  # via PaProfileManager, settle timer dispatches readings, cancel during
  # initialization, HF-only sweep skips VHF/GEN/WWV/XVTR.
@@ -121,7 +132,7 @@ index ba37a9d30..b0482c39f 100644
  
  # ── Phase 3P-H Task 5a: Alex-2 Filters live LED selection ────────────────────
  # Verifies AntennaAlexAlex2Tab::updateActiveLeds() follows Thetis
-@@ -3816,6 +3853,8 @@ nereus_add_test(tst_nf_aware_grid)
+@@ -3816,6 +3857,8 @@ nereus_add_test(tst_nf_aware_grid)
  # 12 table-driven tests cover US/UK/Japan 60m channelization, extended bypass,
  # different-band guard, and 20m in/out-of-band cases.
  nereus_add_test(tst_band_plan_guard)
@@ -130,7 +141,7 @@ index ba37a9d30..b0482c39f 100644
  
  # ── Phase 3M-1b Task K.1: BandPlanGuard SSB-mode allow-list for TX ─────────
  # isModeAllowedForTx: allowed (LSB/USB/DIGL/DIGU/AM/SAM/DSB/CWL/CWU) and
-@@ -4045,10 +4084,15 @@ target_compile_definitions(tst_tx_mic_latency PRIVATE NEREUS_BUILD_TESTS)
+@@ -4045,10 +4088,15 @@ target_compile_definitions(tst_tx_mic_latency PRIVATE NEREUS_BUILD_TESTS)
  # WDSP channels: the Setup > DSP filter type reaches TXASetMP / RXASetMP as
  # Thetis sends it (Low Latency is minimum phase).
  nereus_add_test(tst_tx_latency_dsp)
@@ -146,7 +157,7 @@ index ba37a9d30..b0482c39f 100644
  # Leveler lane (2026-10-01): remote microphone audio (the phone's Opus, a
  # desktop remote window's Opus or L16, the local microphone) through the real
  # WDSP TX channel with the Leveler and PROC, offline; the measurement matrix
-@@ -4110,8 +4154,16 @@ nereus_add_test(tst_pa_scaling)
+@@ -4110,8 +4158,16 @@ nereus_add_test(tst_pa_scaling)
  # (computeAlexFwdPower) — RadioModel.cpp call-site migration deferred to
  # Phase 4 Agent 4A.
  nereus_add_test(tst_pa_telemetry_scaling)
@@ -163,7 +174,7 @@ index ba37a9d30..b0482c39f 100644
  
  # ── Phase 3M-0 Task 8: SpectrumWidget "HIGH SWR" overlay state ───────────────
  # Verifies setHighSwrOverlay(active, foldback) stores state, foldback flag
-@@ -4175,6 +4227,23 @@ endif()
+@@ -4175,6 +4231,23 @@ endif()
  # and a fake spectrum: offsets, refusals, cancel and full restore.
  nereus_add_test(tst_level_calibration_run)
  
@@ -187,7 +198,7 @@ index ba37a9d30..b0482c39f 100644
  # ── Phase 3M-1a H.3: TxApplet wiring model-layer contracts ───────────────────
  # Verifies TransmitModel::setPower/tunePowerForBand round-trips, powerChanged
  # and tunePowerByBandChanged signals, MoxController default states,
-@@ -4295,6 +4364,9 @@ nereus_add_test(tst_phone_applet_vax_toggle)
+@@ -4295,6 +4368,9 @@ nereus_add_test(tst_phone_applet_vax_toggle)
  # default values from TransmitModel, bidirectional binding (UI → model
  # and model → UI), the m_updatingFromModel echo guard, and the
  # instance() singleton pattern.
@@ -197,7 +208,7 @@ index ba37a9d30..b0482c39f 100644
  nereus_add_test(tst_tx_eq_dialog)
  
  # R-R3-49 (parity Task 4, group A fix wave): the TX EQ arrays the TX
-@@ -4960,6 +5032,13 @@ if(TEST tst_rade_v2_link_gate)
+@@ -4960,6 +5036,13 @@ if(TEST tst_rade_v2_link_gate)
          ENVIRONMENT "${_rade_link_on_env};NEREUS_ENABLE_RADE_V2=1"
          ENVIRONMENT_MODIFICATION "QT_QPA_PLATFORM=set:offscreen"
          TIMEOUT 120 LABELS "${_rade_link_labels}")
@@ -211,7 +222,7 @@ index ba37a9d30..b0482c39f 100644
  endif()
  
  # The immutable process switch is exercised in separate processes.
-@@ -5122,6 +5201,11 @@ nereus_add_test(tst_radio_model_dexp_routing)
+@@ -5122,6 +5205,11 @@ nereus_add_test(tst_radio_model_dexp_routing)
  # all-steps-fire, slot connectable via QObject::connect.
  nereus_add_test(tst_radio_model_mox_hardware_flip)
  target_compile_definitions(tst_radio_model_mox_hardware_flip PRIVATE NEREUS_BUILD_TESTS)
@@ -223,7 +234,7 @@ index ba37a9d30..b0482c39f 100644
  
  # Task 33 (R-IOS-03): RadioModel::stopAllTx, ported from Thetis console.cs
  # StopAllTx. MOX, TUNE and two-tone each end with all four keying states
-@@ -5523,6 +5607,7 @@ target_compile_definitions(tst_tx_worker_rade_path_enum PRIVATE NEREUS_BUILD_TES
+@@ -5523,6 +5611,7 @@ target_compile_definitions(tst_tx_worker_rade_path_enum PRIVATE NEREUS_BUILD_TES
  # RADE branch.  Unit-tested here in isolation to pin the DSP
  # correctness contract.
  nereus_add_test(tst_rade_tx_filters)
@@ -231,7 +242,7 @@ index ba37a9d30..b0482c39f 100644
  
  # ── Phase 3M-1c TX pump v3 — TxMicSource (Thetis Inbound/cm_main port) ──
  # Verifies the ring + semaphore primitives that source the worker's
-@@ -6402,6 +6487,8 @@ nereus_add_test(tst_system_tile)
+@@ -6402,6 +6491,8 @@ nereus_add_test(tst_system_tile)
  # reading in the warning colour, and shows this computer only (with the
  # reason) when the Core's reading is unavailable.
  nereus_add_test(tst_cpu_row_cycler)
@@ -240,7 +251,7 @@ index ba37a9d30..b0482c39f 100644
  
  # ── Shell-Chrome Redesign sub-PR-1: StationBlock widget ───────────────────
  # 5 tests: default/setRadioName/empty-name appearance switching, click +
-@@ -7392,6 +7479,8 @@ nereus_add_test(tst_pota_client)
+@@ -7392,6 +7483,8 @@ nereus_add_test(tst_pota_client)
  # rejectsMalformedLine. Source: AetherSDR src/core/DxClusterClient.cpp
  # [@0cd4559].
  nereus_add_test(tst_dx_cluster_parser)
@@ -249,7 +260,7 @@ index ba37a9d30..b0482c39f 100644
  
  # ── Phase 3J-2 Task B4: WsjtxClient binary protocol parser ──────────────────
  # Pins the contract that WsjtxClient parses big-endian QDataStream Status
-@@ -7985,6 +8074,18 @@ nereus_add_test(tst_spot_auto_start)
+@@ -7985,6 +8078,18 @@ nereus_add_test(tst_spot_auto_start)
  # follows freedv-gui src/pipeline/RADE{Receive,Transmit}Step.{h,cpp}
  # [@77e793a]. I1 ships skeleton bodies only; no DSP yet.
  nereus_add_test(tst_rade_channel)
@@ -268,7 +279,7 @@ index ba37a9d30..b0482c39f 100644
  if(TEST tst_rade_channel)
      set_property(TEST tst_rade_channel APPEND PROPERTY ENVIRONMENT "NEREUS_ENABLE_RADE_V2=1")
  endif()
-@@ -8073,11 +8174,8 @@ nereus_add_test(tst_rade_channel_model_wiring)
+@@ -8073,11 +8178,8 @@ nereus_add_test(tst_rade_channel_model_wiring)
  #   wdspPathStillReachesSendTxIq      With TxPath::Wdsp the worker still
  #                                     drives the WDSP TXA chain.  RADE
  #                                     branch must be opt-in.
@@ -282,7 +293,7 @@ index ba37a9d30..b0482c39f 100644
  nereus_add_test(tst_rade_tx_pump)
  target_compile_definitions(tst_rade_tx_pump PRIVATE NEREUS_BUILD_TESTS)
  
-@@ -8155,6 +8253,15 @@ nereus_add_test(tst_smeter_widget_context_menu)
+@@ -8155,6 +8257,15 @@ nereus_add_test(tst_smeter_widget_context_menu)
  # NereusSDR-native test; no upstream equivalent.
  nereus_add_test(tst_smeter_widget_face)
  
@@ -298,7 +309,7 @@ index ba37a9d30..b0482c39f 100644
  # ── Phase 3P-II Phase 3 (Connection robustness) ──────────────────────────
  # Tasks 55+56: amplifierCreate frame format + flexradioPair accept/reject.
  # Wire formats from FlexRadio PowerGenius Ethernet API wiki spec (design §6.4).
-@@ -8524,6 +8631,10 @@ nereus_add_test(tst_settings_schema_v9_migration)
+@@ -8524,6 +8635,10 @@ nereus_add_test(tst_settings_schema_v9_migration)
  # at the retired -6 dB default to Thetis's 0 dB, once.
  nereus_add_test(tst_settings_schema_v10_migration)
  
@@ -309,7 +320,7 @@ index ba37a9d30..b0482c39f 100644
  # Phase 3F Sub-Epic B Task 1: SliceConfig + DdcAssignment shared structs.
  # 2 tests: slice_config_struct_has_required_fields,
  #          ddc_assignment_struct_has_required_fields.
-@@ -10279,6 +10390,11 @@ nereus_add_test(tst_antenna_kept
+@@ -10279,6 +10394,11 @@ nereus_add_test(tst_antenna_kept
      fakes/LoopbackTransport.cpp
      EXTRA_LABELS session)
  target_compile_definitions(tst_antenna_kept PRIVATE NEREUS_BUILD_TESTS)
@@ -321,7 +332,7 @@ index ba37a9d30..b0482c39f 100644
  nereus_add_test(tst_radio_bound_antenna_rows
      fakes/LoopbackTransport.cpp
      EXTRA_LABELS session)
-@@ -10415,12 +10531,6 @@ nereus_add_test(tst_roundtable_panel_rebuild)
+@@ -10415,12 +10535,6 @@ nereus_add_test(tst_roundtable_panel_rebuild)
  # own window stays on its own arrow), the container snaps, and a rooms
  # refresh leaves the saved workspace alone (offscreen).
  nereus_add_test(tst_roundtable_containers fakes/RemoteWindowHarness.cpp)
@@ -334,7 +345,7 @@ index ba37a9d30..b0482c39f 100644
  # Roundtable plan Task 14: the Roundtable tags on a panadapter: where they
  # go, which fold into +N (your room and rooms that name you never do, a
  # lone neighbor moves aside, folds widen only when the tags don't fit),
-@@ -10793,18 +10903,6 @@ nereus_add_test(tst_bandstack_link
+@@ -10793,18 +10907,6 @@ nereus_add_test(tst_bandstack_link
  target_compile_definitions(tst_bandstack_link PRIVATE
      NEREUS_TEST_DATA_DIR="${CMAKE_SOURCE_DIR}/tests/data")
  
@@ -353,7 +364,7 @@ index ba37a9d30..b0482c39f 100644
  # Band stack plan Task 7: the panel shell and its place beside the pans, both
  # looks, real MainWindow offscreen.
  nereus_add_test(tst_bandstack_panel
-@@ -11327,6 +11425,11 @@ nereus_add_test(tst_remote_spectrum_render)
+@@ -11327,6 +11429,11 @@ nereus_add_test(tst_remote_spectrum_render)
  nereus_add_test(tst_remote_media_controller
      fakes/LoopbackTransport.cpp
      fakes/FakeCaptureChild.cpp)
@@ -365,7 +376,7 @@ index ba37a9d30..b0482c39f 100644
  # R-DISP-HOLD: the window holds the dBm range it asked the Core for, and a
  # context for the same picture blanks nothing.
  nereus_add_test(tst_remote_display_hold
-@@ -11386,31 +11489,8 @@ endif()
+@@ -11386,31 +11493,8 @@ endif()
  # the audio functions as _audio and _audio2, every other function as the
  # rest, _part2 and _part3 (the test's main() places them; the limit is not
  # raised).
@@ -398,7 +409,7 @@ index ba37a9d30..b0482c39f 100644
  
  # iPhone app plan, desktop remote transmit (R-IOS-13, R-R3-42): the window's
  # side of the transmit verbs (copies, epochs, releases) on its own.
-@@ -12063,6 +12143,7 @@ nereus_add_test(tst_display_popup_binding)
+@@ -12063,6 +12147,7 @@ nereus_add_test(tst_display_popup_binding)
  nereus_add_test(tst_display_setup_binding)
  nereus_add_test(tst_display_setup_assembly)
  nereus_add_test(tst_display_band_edges)
@@ -406,7 +417,7 @@ index ba37a9d30..b0482c39f 100644
  
  # ── 3D stacked-trace spectrum plan, Task 22: DisplayApplet ───────────────
  # Pins the left-panel display-controls applet: RadioModel::
-@@ -12140,13 +12221,6 @@ if(Qt6WebSockets_FOUND)
+@@ -12140,13 +12225,6 @@ if(Qt6WebSockets_FOUND)
          fakes/RemoteWindowHarness.cpp fakes/LoopbackTransport.cpp fakes/FakeCaptureChild.cpp)
      target_compile_definitions(tst_hot_key_transmit PRIVATE NEREUS_BUILD_TESTS)
      target_link_libraries(tst_hot_key_transmit PRIVATE Qt6::WebSockets)
@@ -420,7 +431,7 @@ index ba37a9d30..b0482c39f 100644
  endif()
  nereus_add_test(tst_cw_soft_paddle)
  nereus_add_test(tst_hot_key_router fakes/RemoteWindowHarness.cpp)
-@@ -12162,13 +12236,6 @@ if(Qt6WebSockets_FOUND)
+@@ -12162,13 +12240,6 @@ if(Qt6WebSockets_FOUND)
          fakes/RemoteWindowHarness.cpp fakes/LoopbackTransport.cpp fakes/FakeCaptureChild.cpp)
      target_compile_definitions(tst_hot_key_cw PRIVATE NEREUS_BUILD_TESTS)
      target_link_libraries(tst_hot_key_cw PRIVATE Qt6::WebSockets)
@@ -434,7 +445,7 @@ index ba37a9d30..b0482c39f 100644
  endif()
  nereus_add_test(tst_cat_settings CORE_ONLY)
  nereus_add_test(tst_cat_headless CORE_ONLY)
-@@ -12240,6 +12307,19 @@ nereus_add_test(tst_recording_store CORE_ONLY)
+@@ -12240,6 +12311,19 @@ nereus_add_test(tst_recording_store CORE_ONLY)
  # The quiet rule for "stop by itself when it goes quiet" (spec V4;
  # src/core/recordings/QuietRule.h).
  nereus_add_test(tst_recording_quiet_rule CORE_ONLY)
@@ -454,7 +465,7 @@ index ba37a9d30..b0482c39f 100644
  # The contact recorder and the recording service: 24 kHz files, your voice
  # together or apart, start and stop from any device, start and stop by
  # themselves, a full disk, MP3 without an encoder, the taps' copy-only
-@@ -12307,6 +12387,15 @@ nereus_add_test(tst_dsr_desktop_rewind)
+@@ -12307,6 +12391,15 @@ nereus_add_test(tst_dsr_desktop_rewind)
  # disabled with the reason, and the Recordings window's whole-pan rows
  # (src/core/recordings/, src/gui/recordings/DsrSaveBox.cpp, DsrHoursMap.cpp).
  nereus_add_test(tst_dsr_save)
@@ -14398,6 +14409,64 @@ index 1470ea8b3..e6f7e3f57 100644
  }
  
  } // namespace
+diff --git a/tests/tst_display_pill_wiring.cpp b/tests/tst_display_pill_wiring.cpp
+index 23070c6f2..7674ad2fc 100644
+--- a/tests/tst_display_pill_wiring.cpp
++++ b/tests/tst_display_pill_wiring.cpp
+@@ -18,6 +18,7 @@
+ #include <QtTest/QtTest>
+ 
+ #include <QAbstractButton>
++#include <QLabel>
+ #include <QList>
+ #include <QLoggingCategory>
+ #include <QPushButton>
+@@ -58,6 +59,7 @@ class TestDisplayPillWiring : public QObject {
+         QList<ControlRanges::DisplayFftSizingMode> modes;
+         QList<double> modeTargets;
+         QList<int> decimations;
++        QList<int> smoothing;
+         QList<bool> clarity;
+         int retunes{0};
+         QList<int> dbMax;
+@@ -118,6 +120,7 @@ class TestDisplayPillWiring : public QObject {
+                 decimations.append(value);
+                 if (!refuse) { station.decimation = value; }
+             };
++            h.applySmoothing = [this](int level) { smoothing.append(level); };
+             h.fftState = [this]() {
+                 ++stateReads;
+                 return station;
+@@ -228,6 +231,29 @@ private slots:
+         QCOMPARE(h.window.decimations.size(), 1);
+     }
+ 
++    void smoothingTrackbarUsesTheRegisteredProfilesAndReachesItsHook()
++    {
++        QCOMPARE(int(kPanadapterSmoothingProfiles.size()), 5);
++        QCOMPARE(QString::fromLatin1(kPanadapterSmoothingProfiles[0].name), QStringLiteral("Off"));
++        QCOMPARE(QString::fromLatin1(kPanadapterSmoothingProfiles[3].name), QStringLiteral("Smooth"));
++        QCOMPARE(kPanadapterSmoothingProfiles[3].fftSize, 32768);
++        QCOMPARE(kPanadapterSmoothingProfiles[3].fftWindow, 2);
++        QCOMPARE(kPanadapterSmoothingProfiles[3].spectrumDetector, 2);
++        QCOMPARE(kPanadapterSmoothingProfiles[3].spectrumAveraging, 3);
++        QCOMPARE(kPanadapterSmoothingProfiles[3].averageTimeMs, 350);
++
++        Harness h;
++        h.panel->setDisplayPillTab(SpectrumOverlayPanel::DisplayPillTab::Fft);
++        h.panel->openDisplayPill();
++        QSlider* smooth = h.slider("pillDisplayPanadapterSmoothing");
++        QVERIFY(smooth);
++        smooth->setValue(3);
++        QCOMPARE(h.window.smoothing, QList<int>{3});
++        auto* value = h.pan.findChild<QLabel*>(QStringLiteral("pillDisplayPanadapterSmoothingValue"));
++        QVERIFY(value);
++        QCOMPARE(value->text(), QStringLiteral("Smooth"));
++    }
++
+     // The operator's own move of a row asks once: reading the station back
+     // into the row does not ask again.
+     void movingARowAsksOnceWithNoEcho()
 diff --git a/tests/tst_display_setup_assembly.cpp b/tests/tst_display_setup_assembly.cpp
 index 1d9bca7e0..cdb3c906a 100644
 --- a/tests/tst_display_setup_assembly.cpp
@@ -25583,7 +25652,7 @@ index 0dd1a3370..5b5a5623e 100644
  QTEST_MAIN(TstPureSignalCaps)
  #include "tst_puresignal_caps.moc"
 diff --git a/tests/tst_puresignal_coordinator.cpp b/tests/tst_puresignal_coordinator.cpp
-index a8f0a4bea..39cb809ab 100644
+index a8f0a4bea..9635c5059 100644
 --- a/tests/tst_puresignal_coordinator.cpp
 +++ b/tests/tst_puresignal_coordinator.cpp
 @@ -52,6 +52,7 @@
@@ -26051,7 +26120,7 @@ index a8f0a4bea..39cb809ab 100644
              ps.processNewInfo(info);
  
              return completeSpy.count() >= 2;
-@@ -1986,6 +2228,927 @@ private slots:
+@@ -1986,6 +2228,969 @@ private slots:
                   "FB=182 must retry (fails IsFeedbackLevelOKRange's <=181)");
      }
  
@@ -26280,6 +26349,48 @@ index a8f0a4bea..39cb809ab 100644
 +        ps.reportImd3Measurement(true, 55.0);
 +        QVERIFY(ps.isImd3AutoTuneRunning());
 +        QCOMPARE(ps.imd3AutoTuneCandidateIndex(), 0);
++        ps.clearImd3AutoTuneTestOverrides();
++    }
++
++    void imd3AutoTune_autoEnablesImd3MeasurementsForSweep()
++    {
++        TxChannel tx(kTxChannelId);
++        PureSignal ps(nullptr, &tx, nullptr, nullptr, nullptr, nullptr);
++        ps.setTimersEnabled(false);
++        PureSignalSettings* settings = ps.settings();
++        QVERIFY(!ps.show2ToneMeasurements());
++
++        // Checking Auto-tune while no two-tone test is active leaves the IMD3
++        // presentation off until the bench starts.
++        settings->setImd3AutoTuneEnabled(true);
++        QVERIFY(!ps.show2ToneMeasurements());
++
++        // Arming while the local two-tone bench is already active turns IMD3
++        // measurements/overlay on so valid frames can start the sweep.
++        ps.setImd3AutoTuneConditionsForTest(true, true);
++        settings->setImd3AutoTuneEnabled(false);
++        settings->setImd3AutoTuneEnabled(true);
++        QVERIFY(ps.show2ToneMeasurements());
++
++        // Even if IMD3 is switched off before the sweep begins, starting the
++        // one-shot sweep turns it back on for the bench and leaves it on so
++        // the result can be inspected.
++        ps.setShow2ToneMeasurements(false);
++        ps.setImd3AutoTuneNowForTest(1000);
++        ps.reportImd3Measurement(true, 50.0);
++        QVERIFY(ps.isImd3AutoTuneRunning());
++        QVERIFY(ps.show2ToneMeasurements());
++
++        int calibrationCount = 1;
++        for (int index = 0; index < PureSignal::kImd3AutoTuneCandidateCount; ++index) {
++            feedImd3AutoTuneCandidate(ps, calibrationCount++,
++                                      index == 0 ? 60.0 : 58.0);
++        }
++        completeImd3AutoTuneWinnerRecalibration(ps, calibrationCount++);
++        QVERIFY(!ps.isImd3AutoTuneRunning());
++        QCOMPARE(settings->imd3AutoTuneEnabled(), false);
++        QVERIFY(!ps.isImd3AutoTuneArmed());
++        QVERIFY(ps.show2ToneMeasurements());
 +        ps.clearImd3AutoTuneTestOverrides();
 +    }
 +
@@ -37737,6 +37848,60 @@ index a18c0455c..ee48ff093 100644
          QCOMPARE(ch->minNotchWidthHz(), 100.0);
  #endif
      }
+diff --git a/tests/tst_script_runner.cpp b/tests/tst_script_runner.cpp
+new file mode 100644
+index 000000000..f3365dff0
+--- /dev/null
++++ b/tests/tst_script_runner.cpp
+@@ -0,0 +1,48 @@
++// no-port-check: NereusSDR-original unit test for the start/exit script runner.
++
++#include <QtTest/QtTest>
++#include <QDir>
++#include <QFile>
++#include <QTemporaryDir>
++
++#include "core/AppSettings.h"
++#include "gui/ScriptRunner.h"
++
++using namespace NereusSDR;
++
++class TstScriptRunner : public QObject {
++    Q_OBJECT
++private slots:
++    void init() { AppSettings::instance().clear(); }
++    void stopScriptRunsOncePerAppExit();
++};
++
++void TstScriptRunner::stopScriptRunsOncePerAppExit()
++{
++    QTemporaryDir dir;
++    QVERIFY(dir.isValid());
++    const QString marker = QDir::toNativeSeparators(dir.filePath(QStringLiteral("stop-ran.txt")));
++    const QString script = dir.filePath(QStringLiteral("stop-test.bat"));
++
++    QFile bat(script);
++    QVERIFY(bat.open(QIODevice::WriteOnly | QIODevice::Truncate));
++    const QByteArray body = "@echo off\r\necho run>>\"" + marker.toUtf8() + "\"\r\n";
++    QCOMPARE(bat.write(body), body.size());
++    bat.close();
++
++    AppSettings::instance().setValue(QStringLiteral("Scripts/StopEnabled"), true);
++    AppSettings::instance().setValue(QStringLiteral("Scripts/StopPath"), script);
++
++    ScriptRunner& runner = ScriptRunner::instance();
++    runner.runStopScript();
++    // The second attempt models closeEvent followed by aboutToQuit: the exit
++    // script must not run twice and must not wait again.
++    runner.runStopScript();
++
++    QFile ran(marker);
++    QVERIFY2(ran.open(QIODevice::ReadOnly), qPrintable(marker));
++    QCOMPARE(ran.readAll().trimmed(), QByteArrayLiteral("run"));
++}
++
++QTEST_MAIN(TstScriptRunner)
++#include "tst_script_runner.moc"
 diff --git a/tests/tst_settings_schema_v11_migration.cpp b/tests/tst_settings_schema_v11_migration.cpp
 new file mode 100644
 index 000000000..527a8b861

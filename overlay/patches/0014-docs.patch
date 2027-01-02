@@ -3413,10 +3413,19 @@ index 8392c98ed..6da3439c8 100644
 +
  For RADE receive and FreeDV Reporter, see [chapter 15](15-rade-freedv.md). For Spot Hub sources, see [chapter 16](16-spots-reporters.md). For receiver noise reduction and filter setup, see [chapter 13](13-receiver-dsp.md).
 diff --git a/docs/manual/10-customize.md b/docs/manual/10-customize.md
-index 1b92576ef..d3a89070a 100644
+index 1b92576ef..66829ce31 100644
 --- a/docs/manual/10-customize.md
 +++ b/docs/manual/10-customize.md
-@@ -47,6 +47,12 @@ Open **File > Settings... > Display > Levels** for the waterfall's levels and **
+@@ -29,6 +29,8 @@ Open **File > Settings... > Display > FFT & Engine**, or the **FFT** tab of the
+ 
+ **FPS** (on **FFT & Engine**, and the pill's **FFT** tab; 10 to 60) sets the approximate redraw rate, trading animation smoothness against CPU work. In a window signed in to a Core, the pill's **FPS** is this window's own rate and does not change other windows or phones; **FPS** on **FFT & Engine** is the Core's shared rate, which a window or phone follows until its own pill's **FPS** has been moved. **Detector** (on **Spectrum**, in the **Trace** group) selects how input bins become display pixels: **Peak** keeps the maximum, **Rosenfell** alternates max/min for a classic trace, **Average** averages bins, **Sample** selects one bin, and **RMS** computes root-mean-square power. **Averaging** is time smoothing across frames: **None** shows each frame; **Recursive** smooths linear power; **Time Window** approximates a sliding window; **Log Recursive** smooths in dB. **Avg Time** sets the smoothing time constant (1 to 9999 ms in Setup; the pill's slider stops at 500 ms); longer time smooths more and responds more slowly. Try a detector for the view shape first, then choose averaging and time based on how quickly you want the trace to follow changes.
+ 
++**Smooth** on the Display pill's **FFT** page is a single panadapter smoothing trackbar combining these controls: **Off** (Peak/Log Recursive/30 ms, 4096 FFT, Blackman-Harris 4T, 30 FPS), **Light** (Average/Log Recursive/120 ms, 8192 FFT, Hann, 30 FPS), **Medium** (250 ms, 16384 FFT, Hann, 30 FPS), **Smooth** (350 ms, 32768 FFT, Hann, 30 FPS), and **Extra** (650 ms, 32768 FFT, Hann, 30 FPS). It sets this pan's Detector, Averaging and Avg Time together with the station's Fixed sizing, FFT Size, Window and FPS; the individual controls remain available for finer adjustment.
++
+ **Normalize to 1 Hz** is available for Average, Sample, or RMS detectors. It scales displayed noise power to a 1 Hz reference bandwidth; it is not a receiver calibration adjustment. The checkbox is grayed, with the reason, when the chosen detector does not support it. **Decimation** (on **FFT & Engine**) reduces display resolution as its value increases. Decimation is applied to the FFT engines across this window's pans and is remembered on this computer; on a Core, each window and phone has its own. Use it only when lower display detail is acceptable to reduce processing load. **Cal Offset** (Spectrum page, **Calibration** group) shifts displayed levels on a local radio, but is disabled in a remote window because the Core already calibrates its radio data. **Peak Hold** and **Peak Delay** (Spectrum page, **Peak hold** group) are a separate whole-trace maximum hold; the delay controls when the held trace starts to decay. For the peak trace with decay and the labeled peak markers, use **Configure peaks →** to open **Peaks & Markers**.
+ 
+ The **Noise Floor (NF)** overlay is a visual estimate. Its shift moves the rendered line, line width changes its visibility, and color controls change its appearance. It is not a calibrated measurement or receiver threshold. **Cursor Freq** is under **Readouts** on **Spectrum**. **Bin Width**, **Peak Value** and **Noise Floor** are on **Peaks & Markers**: **Peak Value** can be placed in a corner and given an update interval (the corner list and the ms box beside it), and **Noise Floor** has **NF shift**, line width and color settings. These overlays are presentation aids, not receiver thresholds or calibrated measurements.
+@@ -47,6 +49,12 @@ Open **File > Settings... > Display > Levels** for the waterfall's levels and **
  
  In the **Smoothing** group on **Waterfall**, **WF Detector** offers **Peak**, **Rosenfell**, **Average**, and **Sample** (waterfall has no RMS choice). These reduce FFT bins into each waterfall pixel/column. **WF Averaging** uses **None**, **Recursive**, **Time Window**, or **Log Recursive** to smooth successive waterfall frames/rows; its **WF Avg Time** is independent from the spectrum averaging time. Longer time suppresses rapid change and leaves more temporal persistence. Choose the detector for how narrow signals render, then adjust averaging while comparing a changing signal so detail does not smear more than you intend.
  
@@ -3429,7 +3438,7 @@ index 1b92576ef..d3a89070a 100644
  In **Overlays**, enable RX filter edges, TX filter edges on the RX waterfall, and/or RX/TX zero lines to compare passbands and center-frequency references against stored history. In the **Time** group, **Timestamp Position** chooses **None**, **Left**, or **Right** for each row; **Timestamp Mode** chooses **UTC** or **Local** (the pill says **Timestamp**; the phone says **Timestamp** and **Time Zone**). Enable a side and select the time basis, then compare a newly painted row to the desktop clock. Historical rows retain their own time; the label is not a live tuning indicator. **Depth** (the pill and phone say **Rewind**) requests 60 seconds, 5, 15, or 20 minutes. Read the rewind line under **Depth** ("Keeps ... at this Rate") after changing depth or update period: the ring is capped at 16,384 rows, so faster updates can shorten actual history. Update period also changes the waterfall's temporal detail. Set the requested depth, then adjust update period and check the effective readback again.
  
  Both waterfalls have a custom gradient editor. For the receive waterfall, choose **Custom** as the **Color Scheme** on **File > Settings... > Display > Waterfall**, then click **Edit Custom gradient…** (it is grayed, with a reason, until Custom is chosen). For the transmit waterfall, do the same on **Transmit Display**. In the editor, click to add a stop, drag a stop to move it, double-click it to change its color, or right-click a middle stop to remove it. The two end stops stay in place. Confirm the scheme remains **Custom** and inspect the live waterfall before relying on the gradient. The receive and transmit gradients are separate, and each is kept on this computer.
-@@ -88,9 +94,12 @@ A container can hold meters, existing applets and individual controls. Its
+@@ -88,9 +96,12 @@ A container can hold meters, existing applets and individual controls. Its
  layout arranges those views; it does not create a receiver or grant transmit
  rights. **View > Pan Layout** separately arranges panadapter windows.
  
@@ -3445,7 +3454,7 @@ index 1b92576ef..d3a89070a 100644
  
  ### Create and configure a source-associated container
  
-@@ -143,6 +152,18 @@ current committed state while retaining unrelated draft edits. Inspect the
+@@ -143,6 +154,18 @@ current committed state while retaining unrelated draft edits. Inspect the
  result and retry Apply. A storage/save failure leaves a reason and is not a
  successful commit; do not assume the preview is now the persisted layout.
  
@@ -3464,7 +3473,7 @@ index 1b92576ef..d3a89070a 100644
  ### Put TX applet rows or a large frequency readout in a container
  
  **Available** also lists the TX applet's rows as separate items: **TX
-@@ -182,6 +203,11 @@ button. It has the same settings as **Band Buttons**, plus a **Nereus colours**
+@@ -182,6 +205,11 @@ button. It has the same settings as **Band Buttons**, plus a **Nereus colours**
  group: **Button text**, **Background top**, **Background bottom**, **Selected
  top** and **Selected bottom**.
  
@@ -3476,7 +3485,7 @@ index 1b92576ef..d3a89070a 100644
  **Frequency (Custom)** is a frequency readout you can size and style, beside
  the fixed **Frequency (Longpath)** item. Its properties are **Font size** (12
  to 160), **Fit font to the width**, **Font color**, **Center in the box**, and
-@@ -246,6 +272,29 @@ specific operating procedure. **Presets…**, **Copy settings** and **Paste
+@@ -246,6 +274,29 @@ specific operating procedure. **Presets…**, **Copy settings** and **Paste
  settings** from the earlier editor are hidden in this draft editor;
  choose its offered faces or duplicate a compatible ordinary object instead.
  
@@ -3506,7 +3515,7 @@ index 1b92576ef..d3a89070a 100644
  ### Choose Classic or Modern bar meters
  
  Bar meters in a container have two faces. **Classic** is the familiar bar and is
-@@ -300,6 +349,40 @@ The workspace look is how the main window opens. Its container headers, Arrange
+@@ -300,6 +351,40 @@ The workspace look is how the main window opens. Its container headers, Arrange
  
  **Recordings and Voice keyer.** **Containers > Applets** also shows or hides the **Recordings** panel and the **Voice keyer** panel. Both start hidden. See [Recordings](21-recordings.md).
  
@@ -3547,7 +3556,7 @@ index 1b92576ef..d3a89070a 100644
  ### Copy a container item layout between containers
  
  Use **Save… / Load…** for the selected container's portable file, including
-@@ -353,6 +436,36 @@ or the optional second-axis selector does not provide missing telemetry.
+@@ -353,6 +438,36 @@ or the optional second-axis selector does not provide missing telemetry.
  
  **Microphone waveform** and **Decoded speech waveform** are meters for RADE digital voice. In **Containers > Edit Container**, set the container's **Slice** to a slice that is in a RADE mode, select the meter in **Available**, press **Add →**, and set its **Time span**, **Face Height** and **Trace Color** under **Appearance and waveform**. The microphone meter also has **Microphone stage**. They watch audio that is already running and change nothing. A meter on a slice that is not in a RADE mode reads "Select a RADE slice for this waveform". The full procedure, and what each waiting message means, is in [chapter 15](15-rade-freedv.md#watch-the-rade-audio-in-a-container).
  
@@ -3584,7 +3593,7 @@ index 1b92576ef..d3a89070a 100644
  ### Add and tune a Filter Display
  
  **Filter Display** is implemented and can be added from **Available > FilterDisplay** in the catalog (older editors group it under **Special**). It is a compact receiver display that draws a panadapter, waterfall, or both, with the current receive/transmit filter edges and notch markers. It needs live analyzer frames to show signal detail; without a feed it can still appear as a blank configured item. The display follows its effective source: the container's **Slice** unless **Advanced bindings > Source** overrides it. Check both before tuning its item.
-@@ -368,7 +481,11 @@ This item is a visual aid; it does not edit filter edges or notch frequencies. M
+@@ -368,7 +483,11 @@ This item is a visual aid; it does not edit filter edges or notch frequencies. M
  
  A **Rotator** item can render azimuth, elevation, or both. It shows the rotor of the window it sits in, which is set up under **File > Settings... > CAT & Network > Rotor** (see [chapter 8](08-shared-core.md#play-the-core-speaker) for how that rotor is shared). Drag the pointer to a new heading and let go to turn the rotor; the turn is sent on release, not while you drag. Set its display mode to **Azimuth**, **Elevation**, or **Both**. If no rotor is set up, the item stays a visual object with no live value.
  
@@ -3597,7 +3606,7 @@ index 1b92576ef..d3a89070a 100644
  
  The MMIO endpoint editor configures a data connection and exposes received variable values. It does not certify that a sender is connected or that arbitrary external devices are compatible. Start with a non-critical test value and confirm the value readback before relying on it at the operating position.
  
-@@ -412,7 +529,7 @@ On a Mac, Ctrl in this list is the Command key.
+@@ -412,7 +531,7 @@ On a Mac, Ctrl in this list is the Command key.
  | Comma / period (hold) | CW dot and dash, in CW mode. |
  | Slash (hold) | CW straight key, in CW mode. |
  
@@ -4004,7 +4013,7 @@ index 8ccc79580..d7178abef 100644
  
  Open **File > Settings... > PA > PA Gain** when a supported internal PA profile is available. The profile selector identifies the active profile. **New** creates an empty profile seeded from the connected radio's factory gain row; **Copy** duplicates the selected profile under a new name; **Delete** removes the selected profile but is disabled for the last remaining profile; **Reset Defaults** asks for confirmation and reseeds the active profile from factory values, clearing its drive-step adjustments and max-power columns. A warning appears when the active table differs from factory defaults. These profile lifecycle controls are disabled while the radio is transmitting.
 diff --git a/docs/manual/18-puresignal-diversity.md b/docs/manual/18-puresignal-diversity.md
-index b3b6a3ccd..2b4fc0be9 100644
+index b3b6a3ccd..a71a77c18 100644
 --- a/docs/manual/18-puresignal-diversity.md
 +++ b/docs/manual/18-puresignal-diversity.md
 @@ -34,9 +34,11 @@ Once a single calibration and its readbacks are stable, use **Start Auto** if co
@@ -4017,7 +4026,7 @@ index b3b6a3ccd..2b4fc0be9 100644
 -- **Calibration processing**: **Automatic desired** remembers whether automatic calibration should resume when the station becomes ready. It records intent; it does not override a capability, ownership or readiness gate. **Run calibration processing** controls whether calibration processing runs. **Override hardware peak** enables the hardware peak override.
 +- **Calibration processing**: **Automatic desired** remembers whether automatic calibration should resume when the station becomes ready. It records intent; it does not override a capability, ownership or readiness gate. **Run calibration processing** controls whether calibration processing runs. **Recalibrate only when needed (PS-A demand)** is off by default and preserves stock continuous PS-A; when on, it keeps the applied correction and runs a Single-Cal measurement only if correction is missing, TX step attenuation or TX band changes, or a calibration-affecting setting changes. At low power (for example 5 W), feedback can remain below the 129-181 target even with TX ATT at 0 dB; demand mode automatically adds bounded refinement passes while feedback stays low at minimum TX ATT and re-arms when the external PA (xPA) changes. Leave it off when continuous PS-A recalculation is preferred. **Override hardware peak** enables the hardware peak override.
 +- **Keep best IMD3 correction (same band / ATT / xPA)** is an optional local two-tone bench feature, off by default, session-only and separate from saved correction files. With clean successful calibration, valid feedback and valid IMD3 frames, it remembers the applied correction with the best measured two-tone IMD3 for the current band, TX ATT and xPA state. After 3 settle frames and 5 averaged frames, a >1 dB improvement updates the kept best; a later calibration >2 dB worse restores the kept best in memory. Changing band, TX ATT or xPA clears the saved best, and the status line/logs report stored, updated, restored or cleared state. It is skipped during IMD3 Auto-tune and whenever safety gates (local two-tone/MOX, valid feedback, clean solution status, no pending Auto-Attenuate reset or file operation) are not met.
-+- **Auto-tune IMD3 (one sweep; auto-unchecks)** is an optional local two-tone bench feature, off by default and persisted per radio. Checking it arms exactly one sweep: with an active two-tone test, MOX keyed, valid IMD3 frames and calibration processing available, PureSignal calibrates and scores baseline plus bounded single-variable tuning candidates, keeps baseline unless a candidate improves by a small margin, applies and recalibrates the winner, and saves the winning tuning. When the sweep completes, fails/times out or is automatically canceled, the checkbox unchecks itself and the persisted preference returns to Manual with the outcome status preserved, so a later two-tone test does not repeat the sweep; check it again to run another single sweep. Unchecking during a sweep cancels it and restores the baseline tuning. The operator's Auto-Cal preference is never changed by the tuner.
++- **Auto-tune IMD3 (one sweep; auto-unchecks)** is an optional local two-tone bench feature, off by default and persisted per radio. Checking it arms exactly one sweep: with an active two-tone test, MOX keyed, valid IMD3 frames and calibration processing available, PureSignal calibrates and scores baseline plus bounded single-variable tuning candidates, keeps baseline unless a candidate improves by a small margin, applies and recalibrates the winner, and saves the winning tuning. If the IMD3 measurement/overlay button is off when the bench starts, it turns on automatically for the sweep and stays on so the result can be inspected. When the sweep completes, fails/times out or is automatically canceled, the checkbox unchecks itself and the persisted preference returns to Manual with the outcome status preserved, so a later two-tone test does not repeat the sweep; check it again to run another single sweep. Unchecking during a sweep cancels it and restores the baseline tuning. The operator's Auto-Cal preference is never changed by the tuner.
  - **Hardware peak reference**: **GetPk** shows the hardware peak read back from the radio, **SetPk** is the expected peak you can edit (press Enter or click outside the field to apply), and **Default** returns it to the value for your board and the protocol it is using. A value you set yourself is kept, and a peak of zero or less is not applied.
  - **Display PS-RX and PS-TX spectra**, below the status lines under the tabs, is visibly disabled in this build; use **AmpView** for available diagnostics.
  - **Always On Top**, in the strip at the bottom of the Bench, changes the local form window behavior.

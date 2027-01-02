@@ -7418,6 +7418,35 @@ index a4fd29871..e33e9959b 100644
      quint64 m_nextQuestionId{0};
      quint64 m_takeInFlight{0};
      quint64 m_nextTakeId{0};
+diff --git a/src/gui/DisplayPillWiring.cpp b/src/gui/DisplayPillWiring.cpp
+index d366a6726..919a04c9e 100644
+--- a/src/gui/DisplayPillWiring.cpp
++++ b/src/gui/DisplayPillWiring.cpp
+@@ -74,6 +74,11 @@ void wireDisplayPill(SpectrumOverlayPanel* panel, SpectrumWidget* widget,
+         if (kept->applyFftBaseline) { kept->applyFftBaseline(size); }
+         showFftState();
+     });
++    QObject::connect(panel, &SpectrumOverlayPanel::smoothingRequested, panel,
++                     [kept, showFftState](int level) {
++        if (kept->applySmoothing) { kept->applySmoothing(level); }
++        showFftState();
++    });
+     QObject::connect(panel, &SpectrumOverlayPanel::fftSizingModeRequested, panel,
+                      [kept, showFftState](ControlRanges::DisplayFftSizingMode mode,
+                                           double hzPerBinIfNoneRemembered) {
+diff --git a/src/gui/DisplayPillWiring.h b/src/gui/DisplayPillWiring.h
+index 215d88f67..1fd44c56c 100644
+--- a/src/gui/DisplayPillWiring.h
++++ b/src/gui/DisplayPillWiring.h
+@@ -37,6 +37,8 @@ struct DisplayPillHooks {
+     /// The FFT tab's six requests. Each applies the value to the station
+     /// (every pan and every stream), not to this pan alone.
+     std::function<void(int)> applyFftBaseline;
++    /// WD5Y overlay: the Display pill's Smoothing trackbar preset.
++    std::function<void(int)> applySmoothing;
+     /// The "Sizing:" row (design D38): the mode, and the Hz/bin target to
+     /// start from when the station remembers none.
+     std::function<void(ControlRanges::DisplayFftSizingMode, double)> applyFftSizingMode;
 diff --git a/src/gui/DiversityDialog.cpp b/src/gui/DiversityDialog.cpp
 index 0c95760fc..6869672cd 100644
 --- a/src/gui/DiversityDialog.cpp
@@ -9606,7 +9635,7 @@ index 81ba0d664..8475e2c19 100644
      QString                                    m_activePanId;
  };
 diff --git a/src/gui/PsForm.cpp b/src/gui/PsForm.cpp
-index fa450509a..e144efd9a 100644
+index fa450509a..6c18f1a28 100644
 --- a/src/gui/PsForm.cpp
 +++ b/src/gui/PsForm.cpp
 @@ -12,6 +12,11 @@
@@ -9771,7 +9800,7 @@ index fa450509a..e144efd9a 100644
      m_chkQuickAttenuate = new QCheckBox(tr("Quick Attenuate Response"), this);
      m_chkQuickAttenuate->setObjectName(QStringLiteral("chkQuickAttenuate"));
      m_chkQuickAttenuate->setToolTip(
-@@ -575,6 +645,229 @@ void PsForm::buildUi()
+@@ -575,6 +645,231 @@ void PsForm::buildUi()
      calibrationLayout->addWidget(section(tr("Calibration processing")));
      calibrationLayout->addLayout(processing);
  
@@ -9959,6 +9988,8 @@ index fa450509a..e144efd9a 100644
 +            "failed. When the sweep completes, fails or is automatically "
 +            "canceled, this box unchecks itself so a later two-tone test will "
 +            "not repeat the sweep; check it again to run another sweep. "
++            "If IMD3 measurements are off when the bench starts, they turn on "
++            "automatically for the sweep and stay on to show the result. "
 +            "Uncheck during a sweep to cancel."));
 +        autoTuneBench->addWidget(m_chkImd3AutoTune);
 +        m_chkKeepBestImd3 = new QCheckBox(
@@ -10001,7 +10032,7 @@ index fa450509a..e144efd9a 100644
      // ── Bottom row: Loopback (left) + Always On Top (right) ───────────────
      auto* bottomRow = new QHBoxLayout();
      bottomRow->setContentsMargins(0, 0, 0, 0);
-@@ -673,6 +966,8 @@ void PsForm::buildUi()
+@@ -673,6 +968,8 @@ void PsForm::buildUi()
              this, &PsForm::onAutoCalEnabledToggled);
      connect(m_chkRunCalibrationProcessing, &QCheckBox::toggled,
              this, &PsForm::onRunCalibrationProcessingToggled);
@@ -10010,7 +10041,7 @@ index fa450509a..e144efd9a 100644
      connect(m_chkHardwarePeakOverride, &QCheckBox::toggled,
              this, &PsForm::onHardwarePeakOverrideToggled);
      connect(m_chkLoopback,             &QCheckBox::toggled,
-@@ -690,6 +985,48 @@ void PsForm::buildUi()
+@@ -690,6 +987,48 @@ void PsForm::buildUi()
      connect(m_spinAmpDelay,
              QOverload<int>::of(&QSpinBox::valueChanged),
              this, &PsForm::onAmpDelayChanged);
@@ -10059,7 +10090,7 @@ index fa450509a..e144efd9a 100644
  }
  
  // ─────────────────────────────────────────────────────────────────────────
-@@ -931,6 +1268,8 @@ void PsForm::wireToPureSignal()
+@@ -931,6 +1270,8 @@ void PsForm::wireToPureSignal()
          const auto sync = [this]() { syncAcceptedSettings(); };
          connect(m_settings, &PureSignalSettings::autoCalEnabledChanged, this, sync);
          connect(m_settings, &PureSignalSettings::runCalibrationProcessingChanged, this, sync);
@@ -10068,7 +10099,7 @@ index fa450509a..e144efd9a 100644
          connect(m_settings, &PureSignalSettings::autoAttenuateChanged, this, sync);
          connect(m_settings, &PureSignalSettings::quickAttenuateChanged, this, sync);
          connect(m_settings, &PureSignalSettings::moxDelaySecondsChanged, this, sync);
-@@ -938,6 +1277,21 @@ void PsForm::wireToPureSignal()
+@@ -938,6 +1279,21 @@ void PsForm::wireToPureSignal()
          connect(m_settings, &PureSignalSettings::requestedTxDelayNsChanged, this, sync);
          connect(m_settings, &PureSignalSettings::hardwarePeakOverrideEnabledChanged, this, sync);
          connect(m_settings, &PureSignalSettings::hardwarePeakOverrideChanged, this, sync);
@@ -10090,7 +10121,7 @@ index fa450509a..e144efd9a 100644
          connect(m_settings, &PureSignalSettings::editRejected, this,
                  [this](const QString& reason) {
              syncAcceptedSettings();
-@@ -947,23 +1301,35 @@ void PsForm::wireToPureSignal()
+@@ -947,23 +1303,35 @@ void PsForm::wireToPureSignal()
              }
          });
      }
@@ -10134,7 +10165,7 @@ index fa450509a..e144efd9a 100644
      }
      refreshFacadeStatus();
  }
-@@ -976,15 +1342,51 @@ void PsForm::syncAcceptedSettings()
+@@ -976,15 +1344,51 @@ void PsForm::syncAcceptedSettings()
      m_updatingFromModel = true;
      m_chkAutoCalEnabled->setChecked(m_settings->autoCalEnabled());
      m_chkRunCalibrationProcessing->setChecked(m_settings->runCalibrationProcessing());
@@ -10187,7 +10218,7 @@ index fa450509a..e144efd9a 100644
  }
  
  quint32 PsForm::requestAction(Ps3Action action, const QVariantMap& arguments)
-@@ -1060,6 +1462,54 @@ void PsForm::refreshFacadeStatus()
+@@ -1060,6 +1464,54 @@ void PsForm::refreshFacadeStatus()
      if (m_lblGetPSpeak) {
          m_lblGetPSpeak->setText(QString::number(status.hardwarePeak, 'f', 4));
      }
@@ -10242,7 +10273,7 @@ index fa450509a..e144efd9a 100644
      if (m_lblNativeStatus) {
          m_lblNativeStatus->setText(tr(
              "PS %1, MOX %2; RunCal %3; IQ correction run/busy %4/%5; "
-@@ -1102,21 +1552,45 @@ void PsForm::refreshFacadeStatus()
+@@ -1102,21 +1554,45 @@ void PsForm::refreshFacadeStatus()
      gateWithReason(m_btnApplyCurrent, canArm, armingRefusal);
      // The settings a Core offering arming takes only off the air.
      const QString settingsRefusal = m_facade ? m_facade->settingsRefusal() : QString();
@@ -10291,7 +10322,7 @@ index fa450509a..e144efd9a 100644
      if (m_btnTwoTone) {
          const QSignalBlocker blocker(m_btnTwoTone);
          m_btnTwoTone->setChecked(m_facade && m_facade->twoToneOn());
-@@ -1153,6 +1627,7 @@ void PsForm::refreshFacadeStatus()
+@@ -1153,6 +1629,7 @@ void PsForm::refreshFacadeStatus()
          }
      }
      refreshSaveRestoreButtons();
@@ -10299,7 +10330,7 @@ index fa450509a..e144efd9a 100644
  }
  
  // ─────────────────────────────────────────────────────────────────────────
-@@ -1250,6 +1725,11 @@ void PsForm::onResetClicked()
+@@ -1250,6 +1727,11 @@ void PsForm::onResetClicked()
      }
  }
  
@@ -10311,7 +10342,7 @@ index fa450509a..e144efd9a 100644
  void PsForm::onAmpViewClicked()
  {
      // From Thetis PSForm.cs:454-464 btnPSAmpView_Click [v2.10.3.13]:
-@@ -1264,7 +1744,8 @@ void PsForm::onAmpViewClicked()
+@@ -1264,7 +1746,8 @@ void PsForm::onAmpViewClicked()
      // the dialog alive (hide-on-close) — matches the TxEqDialog +
      // PsForm singleton pattern.
      if (!m_ampView) {
@@ -10321,7 +10352,7 @@ index fa450509a..e144efd9a 100644
      }
      m_ampView->show();
      m_ampView->raise();
-@@ -1278,6 +1759,20 @@ void PsForm::onAmpViewClicked()
+@@ -1278,6 +1761,20 @@ void PsForm::onAmpViewClicked()
      }
  }
  
@@ -10342,7 +10373,7 @@ index fa450509a..e144efd9a 100644
  void PsForm::onDefaultPeaksClicked()
  {
      // From Thetis PSForm.cs:547-550 SetDefaultPeaks [v2.10.3.13]:
-@@ -1384,6 +1879,13 @@ void PsForm::onRunCalibrationProcessingToggled(bool on)
+@@ -1384,6 +1881,13 @@ void PsForm::onRunCalibrationProcessingToggled(bool on)
      syncAcceptedSettings();
  }
  
@@ -10356,7 +10387,7 @@ index fa450509a..e144efd9a 100644
  void PsForm::onHardwarePeakOverrideToggled(bool on)
  {
      if (m_updatingFromModel || !m_settings) { return; }
-@@ -1432,6 +1934,282 @@ void PsForm::onAmpDelayChanged(int v)
+@@ -1432,6 +1936,283 @@ void PsForm::onAmpDelayChanged(int v)
      syncAcceptedSettings();
  }
  
@@ -10506,7 +10537,8 @@ index fa450509a..e144efd9a 100644
 +        "-58 to -60 dBc.\n\n"
 +        "AUTO-TUNE IMD3 (ONE SWEEP; AUTO-UNCHECKS)\n"
 +        "1. From that working manual baseline, unkey and tick Auto-tune IMD3 "
-+        "(one sweep; auto-unchecks).\n"
++        "(one sweep; auto-unchecks). If IMD3 measurements are off, they turn "
++        "on automatically for the bench.\n"
 +        "2. Turn on Two-tone and key MOX. Keep MOX keyed through the whole "
 +        "sweep: Baseline, each candidate, then 'Recalibrating winner, keep MOX "
 +        "keyed...'.\n"
@@ -10639,7 +10671,7 @@ index fa450509a..e144efd9a 100644
  // ─────────────────────────────────────────────────────────────────────────
  // PureSignal -> UI sync slots
  // ─────────────────────────────────────────────────────────────────────────
-@@ -1546,12 +2324,15 @@ void PsForm::setAdvancedMode(bool collapsed)
+@@ -1546,12 +2327,15 @@ void PsForm::setAdvancedMode(bool collapsed)
      // Adjust the dialog size so the layout reflows.  Thetis hardcodes
      // ClientSize 560x60 (collapsed) / 560x300 (expanded); we let Qt
      // recompute from the visible widgets via adjustSize() so DPI scaling
@@ -10657,7 +10689,7 @@ index fa450509a..e144efd9a 100644
      AppSettings::instance().setValue(
          QLatin1String(kAdvancedCollapsedSettingsKey),
          m_advancedCollapsed ? QStringLiteral("True") : QStringLiteral("False"));
-@@ -1605,12 +2386,23 @@ void PsForm::resizeEvent(QResizeEvent* event)
+@@ -1605,12 +2389,23 @@ void PsForm::resizeEvent(QResizeEvent* event)
      }
  }
  
@@ -12975,7 +13007,7 @@ index 1b023b01e..9d05b3069 100644
  /// The returned handles make the connection lifetime contract independently
  /// testable. MainWindow does not otherwise need to retain them.
 diff --git a/src/gui/SpectrumOverlayPanel.cpp b/src/gui/SpectrumOverlayPanel.cpp
-index a25955d5d..7a8662daf 100644
+index a25955d5d..2d02becf3 100644
 --- a/src/gui/SpectrumOverlayPanel.cpp
 +++ b/src/gui/SpectrumOverlayPanel.cpp
 @@ -21,6 +21,9 @@
@@ -13067,7 +13099,65 @@ index a25955d5d..7a8662daf 100644
          btn->setVisible(m_expanded && offered);
          if (m_expanded && offered) {
              btn->move(kPad, y);
-@@ -4291,6 +4343,11 @@ void SpectrumOverlayPanel::buildPillWaterfallPage()
+@@ -2691,6 +2743,11 @@ void SpectrumOverlayPanel::bindDisplayPill()
+             return;
+         }
+         seedPillRow(keyBase);
++        if (keyBase == QStringLiteral("DisplaySpectrumDetector")
++            || keyBase == QStringLiteral("DisplaySpectrumAveraging")
++            || keyBase == QStringLiteral("DisplaySpectrumAverageTimeMs")) {
++            seedPillRow(QStringLiteral("DisplayPanadapterSmoothing"));
++        }
+         seedPillRow(QStringLiteral("WaterfallLevelsMode"));
+         seedPillRow(QStringLiteral("SpectrumScaleMode"));
+         if (keyBase == QStringLiteral("DisplayWfUpdatePeriodMs")
+@@ -3836,6 +3893,45 @@ void SpectrumOverlayPanel::buildPillFftPage()
+     PillPage page = beginPillPage(DisplayPillTab::Fft, QStringLiteral("FFT"),
+                                   QStringLiteral("CORE"));
+ 
++    // WD5Y overlay: one Smoothing trackbar combines the Spectrum and
++    // FFT & Engine settings used for a smoother panadapter.  The profile table
++    // lives in the header so MainWindow applies the same values and tests can
++    // inspect the expected combination.
++    const PillFormat smoothingName = [](int v) {
++        const auto& profiles = kPanadapterSmoothingProfiles;
++        return QString::fromLatin1(profiles[qBound(0, v, int(profiles.size()) - 1)].name);
++    };
++    const auto smoothingLevelFor = [](const SpectrumWidget* w) {
++        if (!w) { return 0; }
++        const int detector = static_cast<int>(w->spectrumDetector());
++        const int averaging = static_cast<int>(w->spectrumAveraging());
++        const int timeMs = w->spectrumAverageTimeMs();
++        if (detector == 0 && timeMs <= 40) { return 0; }
++        if (detector == 2 && averaging == 3) {
++            if (timeMs <= 150) { return 1; }
++            if (timeMs <= 300) { return 2; }
++            if (timeMs <= 500) { return 3; }
++            return 4;
++        }
++        if (timeMs <= 150) { return 1; }
++        if (timeMs <= 300) { return 2; }
++        if (timeMs <= 500) { return 3; }
++        return 4;
++    };
++    addPillSlider(
++        page, QStringLiteral("DisplayPanadapterSmoothing"),
++        QStringLiteral("Smooth:"), 0, int(kPanadapterSmoothingProfiles.size()) - 1, 1,
++        QStringLiteral(
++            "One-control panadapter smoothing. Sets this pan's Spectrum Detector, "
++            "Averaging and Avg Time together with the station's FFT Size (Fixed), "
++            "Window and FPS. Off: Peak/Log Recursive/30 ms/4096/Blackman-Harris 4T; "
++            "Light: Average/Log Recursive/120 ms/8192/Hann; "
++            "Medium: 250 ms/16384/Hann; Smooth: 350 ms/32768/Hann; "
++            "Extra: 650 ms/32768/Hann. FPS is 30 for each profile."),
++        smoothingName,
++        smoothingLevelFor,
++        [this](SpectrumWidget*, int level) { emit smoothingRequested(level); });
++
+     m_fftState.baselineSize = ControlRanges::kDisplayFftSizeDefault;
+     m_fftState.fps = ControlRanges::kDisplaySpectrumFpsDefault;
+     m_fftState.windowType = ControlRanges::kDisplayFftWindowDefault;
+@@ -4291,6 +4387,11 @@ void SpectrumOverlayPanel::buildPillWaterfallPage()
                    QStringLiteral("Show the transmit filter's passband on the waterfall"),
                    [](const SpectrumWidget* w) { return w->showTxFilterOnRxWaterfall(); },
                    [](SpectrumWidget* w, bool on) { w->setShowTxFilterOnRxWaterfall(on); });
@@ -13079,7 +13169,7 @@ index a25955d5d..7a8662daf 100644
      fitPillLine(page, line, filters);
      line = addPillLine(page);
      QVector<QPushButton*> zeros;
-@@ -5080,13 +5137,34 @@ void SpectrumOverlayPanel::buildZoomButtons()
+@@ -5080,13 +5181,34 @@ void SpectrumOverlayPanel::buildZoomButtons()
      m_zoomOutBtn  = makeZBtn(QStringLiteral("-"));
      m_zoomInBtn   = makeZBtn(QStringLiteral("+"));
  
@@ -13117,7 +13207,7 @@ index a25955d5d..7a8662daf 100644
      connect(m_zoomOutBtn,  &QPushButton::clicked, this, &SpectrumOverlayPanel::zoomOut);
      connect(m_zoomInBtn,   &QPushButton::clicked, this, &SpectrumOverlayPanel::zoomIn);
  
-@@ -5113,9 +5191,6 @@ void SpectrumOverlayPanel::buildZoomButtons()
+@@ -5113,9 +5235,6 @@ void SpectrumOverlayPanel::buildZoomButtons()
          });
          connect(pan, &SpectrumWidget::panDisplayReset, this,
                  [this]() { repositionZoomButtons(); });
@@ -13127,7 +13217,7 @@ index a25955d5d..7a8662daf 100644
      }
  }
  
-@@ -5137,14 +5212,6 @@ void SpectrumOverlayPanel::repositionZoomButtons()
+@@ -5137,14 +5256,6 @@ void SpectrumOverlayPanel::repositionZoomButtons()
      int x = kMargin;
      int y = spectrum->height() - freqScaleH - m_zoomStrip->height() - kMargin;
      y = std::max(kMargin, y);
@@ -13143,10 +13233,48 @@ index a25955d5d..7a8662daf 100644
      // row and the row covered its lower buttons (ATT). Then the row moves to
      // just right of the column at the same height; on a tall pan, or with
 diff --git a/src/gui/SpectrumOverlayPanel.h b/src/gui/SpectrumOverlayPanel.h
-index dd370653c..3ae747d00 100644
+index dd370653c..c15f1c450 100644
 --- a/src/gui/SpectrumOverlayPanel.h
 +++ b/src/gui/SpectrumOverlayPanel.h
-@@ -159,6 +159,7 @@ class NEREUS_GUI_EXPORT SpectrumOverlayPanel : public QWidget {
+@@ -113,6 +113,7 @@
+ #include <QStringList>
+ #include <QWidget>
+ #include <QVector>
++#include <array>
+ #include <functional>
+ #include <utility>
+ 
+@@ -135,6 +136,29 @@ class RadioModel;
+ class SliceModel;
+ class SpectrumWidget;
+ 
++// WD5Y overlay: one panadapter Smoothing trackbar applies a coordinated
++// combination of the Spectrum and FFT & Engine display settings.  Values are
++// stored as plain ints matching ControlRanges/SpectrumWidget enums:
++//   detector: 0 Peak, 2 Average
++//   averaging: 0 None, 3 Log Recursive
++//   window: 1 Blackman-Harris 4T, 2 Hann
++struct PanadapterSmoothingProfile {
++    const char* name;
++    int fftSize;
++    int fftWindow;
++    int spectrumDetector;
++    int spectrumAveraging;
++    int averageTimeMs;
++    int fps;
++};
++inline constexpr std::array<PanadapterSmoothingProfile, 5> kPanadapterSmoothingProfiles{{
++    {"Off",    4096,  1, 0, 3,  30, 30},
++    {"Light",  8192,  2, 2, 3, 120, 30},
++    {"Medium", 16384, 2, 2, 3, 250, 30},
++    {"Smooth", 32768, 2, 2, 3, 350, 30},
++    {"Extra",  32768, 2, 2, 3, 650, 30},
++}};
++
+ /// What the Display pill's FFT tab shows (display pill plan Task 17). These
+ /// are the station's settings, shared by every pan and window on the Core:
+ /// the pill shows them and asks for changes, and writes none itself.
+@@ -159,6 +183,7 @@ class NEREUS_GUI_EXPORT SpectrumOverlayPanel : public QWidget {
  
  public:
      explicit SpectrumOverlayPanel(QWidget* parent = nullptr);
@@ -13154,7 +13282,17 @@ index dd370653c..3ae747d00 100644
  
      /// TX rulings (JJ, 2026-09-30, item 3): this pan's slice is one this
      /// window only listens to (another device controls it), so the ATT
-@@ -410,7 +411,12 @@ private:
+@@ -303,6 +328,9 @@ signals:
+     /// The FFT Size slider asks once per drag (on release) and once per run
+     /// of keyboard steps (300 ms after the last).
+     void fftBaselineRequested(int size);
++    /// WD5Y overlay: the Display pill's Smoothing trackbar moved to a
++    /// kPanadapterSmoothingProfiles index.
++    void smoothingRequested(int level);
+     /// One of the three "Sizing:" buttons was chosen (design D38). The
+     /// second value is the Hz/bin target to start from when the station
+     /// remembers none: the bin width this pan runs now, rounded up to the
+@@ -410,7 +438,12 @@ private:
  
      // ── Main button strip ────────────────────────────────────────────────
      QPushButton*         m_collapseBtn{nullptr};

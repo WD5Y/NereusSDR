@@ -629,14 +629,15 @@ index 000000000..91f744949
 +} // namespace NereusSDR
 diff --git a/src/gui/ScriptRunner.cpp b/src/gui/ScriptRunner.cpp
 new file mode 100644
-index 000000000..c21f8ba2b
+index 000000000..410e7c275
 --- /dev/null
 +++ b/src/gui/ScriptRunner.cpp
-@@ -0,0 +1,249 @@
+@@ -0,0 +1,264 @@
 +// no-port-check: NereusSDR-original start/exit script runner.
 +#include "ScriptRunner.h"
 +#include "HelperApps.h"
 +#include "core/AppSettings.h"
++#include "core/LogCategories.h"
 +#include <QCoreApplication>
 +#include <QDir>
 +#include <QDirIterator>
@@ -833,7 +834,7 @@ index 000000000..c21f8ba2b
 +
 +void ScriptRunner::runStopScript()
 +{
-+    if (!stopEnabled()) { return; }
++    if (!stopEnabled() || m_stopRun) { return; }
 +    if (!QFileInfo::exists(stopScriptPath())) { seed(); }
 +    QString file;
 +    QString arguments;
@@ -853,10 +854,24 @@ index 000000000..c21f8ba2b
 +        if (!arguments.isEmpty()) { command << arguments; }
 +        process.start(file, command);
 +    }
-+    // Wait for the relay-off script, as Thetis does (10 s).
-+    if (process.waitForStarted(5000)) {
-+        process.waitForFinished(10000);
++    // Wait for the relay-off script, as Thetis does (15 s; two Denkovi Java
++    // invocations plus the inter-relay delay on a cold runtime can exceed 10).
++    if (!process.waitForStarted(5000)) {
++        qCWarning(lcApp) << "Exit script did not start:" << stopScriptPath()
++                         << process.errorString();
++        return;
 +    }
++    m_stopRun = true;
++    qCInfo(lcApp) << "Exit script started:" << stopScriptPath();
++    if (!process.waitForFinished(15000)) {
++        qCWarning(lcApp) << "Exit script did not finish within 15 s; stopping it:"
++                         << stopScriptPath();
++        process.kill();
++        process.waitForFinished(1000);
++        return;
++    }
++    qCInfo(lcApp) << "Exit script finished with code" << process.exitCode()
++                  << stopScriptPath();
 +}
 +
 +bool ScriptRunner::holdAutoConnect(QObject* context, std::function<void()> callback)
@@ -884,10 +899,10 @@ index 000000000..c21f8ba2b
 +} // namespace NereusSDR
 diff --git a/src/gui/ScriptRunner.h b/src/gui/ScriptRunner.h
 new file mode 100644
-index 000000000..fca2753b4
+index 000000000..60a76f5c5
 --- /dev/null
 +++ b/src/gui/ScriptRunner.h
-@@ -0,0 +1,64 @@
+@@ -0,0 +1,68 @@
 +#pragma once
 +// NereusSDR-original start/exit script runner.
 +//
@@ -949,6 +964,10 @@ index 000000000..fca2753b4
 +    QProcess* m_startScript = nullptr;
 +    bool m_startLaunched = false;
 +    bool m_finishedNotified = false;
++    // The exit script runs once per app exit: closeEvent starts it early so a
++    // later shutdown abort/crash cannot skip the Denkovi relay-off, and the
++    // aboutToQuit fallback must not launch it a second time.
++    bool m_stopRun = false;
 +};
 +
 +} // namespace NereusSDR

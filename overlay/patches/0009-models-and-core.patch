@@ -4085,7 +4085,7 @@ index 0ee0826a2..08f44f645 100644
  
  // From AetherSDR src/core/PotaClient.cpp:37-59 [@0cd4559]
 diff --git a/src/core/PureSignal.cpp b/src/core/PureSignal.cpp
-index 5f140279e..6bb1b6beb 100644
+index 5f140279e..21cb3b43c 100644
 --- a/src/core/PureSignal.cpp
 +++ b/src/core/PureSignal.cpp
 @@ -12,6 +12,16 @@
@@ -5273,7 +5273,7 @@ index 5f140279e..6bb1b6beb 100644
          if (m_tx) {
              m_tx->setPSControl(/*reset=*/0,
                                 /*mancal=*/m_saveSingleCalOn,
-@@ -2208,4 +2958,1047 @@ void PureSignal::autoAttentionTick()
+@@ -2208,4 +2958,1075 @@ void PureSignal::autoAttentionTick()
      }
  }
  
@@ -5408,6 +5408,10 @@ index 5f140279e..6bb1b6beb 100644
 +    if (!m_settings) {
 +        return;
 +    }
++    // WD5Y overlay: a one-shot sweep must be observable even if the operator
++    // left the IMD3 measurements/overlay button off.  Turn it on for the bench
++    // (and leave it on afterwards so the final measurement/result can be read).
++    ensureImd3MeasurementsShownForAutoTune();
 +    // Keep the checkbox true during the sweep and snapshot every accepted
 +    // value so cancel/failure can restore the operator's tuning exactly.
 +    m_autoTuneBaseline = m_settings->values();
@@ -5780,6 +5784,13 @@ index 5f140279e..6bb1b6beb 100644
 +    return true;
 +}
 +
++void PureSignal::ensureImd3MeasurementsShownForAutoTune()
++{
++    if (!m_show2Tone) {
++        setShow2ToneMeasurements(true);
++    }
++}
++
 +void PureSignal::failImd3AutoTune(const QString& reason)
 +{
 +    if (m_autoTunePhase == AutoTunePhase::Idle) {
@@ -5842,6 +5853,20 @@ index 5f140279e..6bb1b6beb 100644
 +    }
 +    if (enabled) {
 +        m_autoTuneArmed = true;
++        bool twoToneActive = false;
++#ifdef NEREUS_BUILD_TESTS
++        if (m_autoTuneTestTwoToneActive) {
++            twoToneActive = *m_autoTuneTestTwoToneActive;
++        } else
++#endif
++        {
++            twoToneActive = m_twoTone && m_twoTone->isActive();
++        }
++        if (twoToneActive) {
++            // Arming during an active local bench test must enable the IMD3
++            // presentation before the first valid frame can start the sweep.
++            ensureImd3MeasurementsShownForAutoTune();
++        }
 +        if (m_autoTunePhase == AutoTunePhase::Idle) {
 +            setImd3AutoTuneStatus(QStringLiteral(
 +                "IMD3 auto-tune: Auto armed for one sweep; starts with a local two-tone test, MOX and a valid IMD3 reading; unchecks when done."));
@@ -5889,6 +5914,9 @@ index 5f140279e..6bb1b6beb 100644
 +    if (m_settings && m_settings->imd3AutoTuneEnabled()
 +        && m_autoTunePhase == AutoTunePhase::Idle) {
 +        m_autoTuneArmed = true;
++        // Enable the IMD3 measurement presentation before frames are needed
++        // so a forgotten IMD3 button cannot leave the sweep waiting forever.
++        ensureImd3MeasurementsShownForAutoTune();
 +        setImd3AutoTuneStatus(QStringLiteral(
 +            "IMD3 auto-tune: Auto armed for one sweep; waiting for MOX and a valid IMD3 reading; unchecks when done."));
 +    }
@@ -6322,7 +6350,7 @@ index 5f140279e..6bb1b6beb 100644
 +
  } // namespace NereusSDR
 diff --git a/src/core/PureSignal.h b/src/core/PureSignal.h
-index 621c3cf84..a706e944b 100644
+index 621c3cf84..ae58ec59e 100644
 --- a/src/core/PureSignal.h
 +++ b/src/core/PureSignal.h
 @@ -69,9 +69,11 @@
@@ -6499,7 +6527,7 @@ index 621c3cf84..a706e944b 100644
      void moxDelayChanged(double);
      void calDelayChanged(double);
      void ampDelayChanged(int);
-@@ -582,7 +680,56 @@ private:
+@@ -582,7 +680,57 @@ private:
  
      QColor computeFeedbackColour(int level) const;
      void bindSettingsSignals();
@@ -6519,6 +6547,7 @@ index 621c3cf84..a706e944b 100644
 +    void onImd3AutoTuneCandidateComplete(double averageImd3Dbc);
 +    void completeImd3AutoTuneRecalibration();
 +    bool disarmImd3AutoTuneAfterSweep();
++    void ensureImd3MeasurementsShownForAutoTune();
 +    void onImd3AutoTunePreferenceChanged(bool enabled);
 +    void onTwoToneActiveChangedForAutoTune(bool active);
 +    void pollImd3AutoTune();
@@ -6556,7 +6585,7 @@ index 621c3cf84..a706e944b 100644
      void requestOperationalStop();
      void requestNativeCorrectionStop();
      void cancelAutoAttenuation();
-@@ -626,6 +773,17 @@ private:
+@@ -626,6 +774,17 @@ private:
      bool m_singleCalON{false};
      bool m_restoreON{false};
      bool m_OFF{true};
@@ -6574,7 +6603,7 @@ index 621c3cf84..a706e944b 100644
      CommandState m_cmdState{CommandState::Off};
      AutoAttenuateState m_aaState{AutoAttenuateState::Monitor};
  
-@@ -639,6 +797,21 @@ private:
+@@ -639,6 +798,21 @@ private:
      std::uint64_t m_infoControlSerial{0};
      std::uint64_t m_aaResetControlSerial{0};
      bool m_aaCancelPending{false};
@@ -6596,7 +6625,7 @@ index 621c3cf84..a706e944b 100644
  
      // Phase 3M-4 Task 17 fix: track calCount across autoAttentionTick
      // invocations so we only act ONCE per calcc cycle (mirrors Thetis
-@@ -767,6 +940,50 @@ private:
+@@ -767,6 +941,50 @@ private:
      std::optional<Ps3Snapshot> m_cachedDisplaySnapshot;
  
      BoardCapabilities m_caps{};
