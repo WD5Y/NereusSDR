@@ -16,8 +16,8 @@ double WaterfallCatchUp::glideProgress(qint64 nowMs, qint64 lastRowMs, double pe
     if (periodMs <= 0.0) {
         return 1.0;
     }
-    const double elapsedMs = double(std::max<qint64>(0, nowMs - lastRowMs));
-    return std::clamp(elapsedMs / periodMs, 0.0, 1.0);
+    const double elapsedMs = double(std::max<qint64>(-kTickerRowHoldMs, nowMs - lastRowMs));
+    return std::min(elapsedMs / periodMs, 1.0);
 }
 
 double WaterfallCatchUp::todayPosition(qint64 nowMs, double periodMs) const
@@ -47,18 +47,23 @@ double WaterfallCatchUp::advance(qint64 nowMs, double periodMs, double frameMs)
         m_lastFrameMs = nowMs;
         m_lastTodayPosition = today;
         m_debtRows = 0.0;
+        m_aheadRows = 0.0;
         return 0.0;
     }
     const double elapsedMs = double(std::max<qint64>(0, nowMs - m_lastFrameMs));
     const double elapsedRows = elapsedMs / periodMs;
     // The most this frame moves: two rows, or a normal frame's rows and a
-    // margin when rows come faster than frames. A stall's frame counts one
-    // timer interval at most toward it.
-    const double cap = std::max(kMaxRowsPerFrame,
-        kNormalPaceMargin * std::min(elapsedMs, std::max(0.0, frameMs)) / periodMs);
+    // margin when rows come faster than frames. A slow window's frame counts
+    // all its time toward it, a stall's frame one timer interval at most.
+    const double timerMs = std::max(0.0, frameMs);
+    const double countedMs = elapsedMs <= std::max(timerMs, kSlowFrameMs) ? elapsedMs : timerMs;
+    const double cap = std::max(kMaxRowsPerFrame, kNormalPaceMargin * countedMs / periodMs);
     // How far today's glide moved the picture since the last frame: the
     // rows written meanwhile and the glide between them. Never backwards.
-    const double todayMove = std::max(0.0, today - m_lastTodayPosition);
+    // A move back is kept as rows ahead, and used up before the picture moves.
+    const double moveOn = today - m_lastTodayPosition - m_aheadRows;
+    m_aheadRows = moveOn < -kNoDebtRows ? -moveOn : 0.0;
+    const double todayMove = std::max(0.0, moveOn);
     const double glide = m_haveRow ? 1.0 - glideProgress(nowMs, m_lastRowMs, periodMs) : 0.0;
     // How far the picture would trail the newest row if it stayed put.
     const double trailIfStill = glide + todayMove + m_debtRows;
@@ -76,13 +81,14 @@ double WaterfallCatchUp::advance(qint64 nowMs, double periodMs, double frameMs)
     m_debtRows = debt;
     m_lastFrameMs = nowMs;
     m_lastTodayPosition = today;
-    return m_debtRows;
+    return m_debtRows - m_aheadRows;
 }
 
 void WaterfallCatchUp::reset()
 {
     m_haveFrame = false;
     m_debtRows = 0.0;
+    m_aheadRows = 0.0;
 }
 
 } // namespace NereusSDR

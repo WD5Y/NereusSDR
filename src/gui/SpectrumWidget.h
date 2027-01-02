@@ -4531,7 +4531,14 @@ private:
     // vertical streaks of the stall band, QA 2026-12-01).
     quint64 m_localFramesSubmitted{0};
     quint64 m_localFramesDrawn{0};
-    std::deque<quint64> m_wfDeferredTicks;
+    // 2027-01-01: each waiting tick keeps the time it was due (kNoTickSlot
+    // where there is none), for its row's glide.
+    static constexpr qint64 kNoTickSlot = -1;
+    struct DeferredWaterfallTick {
+        quint64 framesNeeded{0};
+        qint64 slotMs{kNoTickSlot};
+    };
+    std::deque<DeferredWaterfallTick> m_wfDeferredTicks;
     // Ticks held at once, at most. They wait one or two reduction round
     // trips, not the stall: 256 ticks is 2.56 s at the shortest row period
     // (10 ms), longer than any stall the waterfall keeps rows for. Past it
@@ -4540,7 +4547,7 @@ private:
     // Writes the deferred ticks whose frames are drawn now.
     void flushDeferredWaterfallTicks();
     // The ticker's row for a local pan: onWaterfallTick's last step.
-    void writeLocalTickerRow();
+    void writeLocalTickerRow(qint64 slotMs);
     // Pipeline state changes waiting for the next frame (an averaging
     // reset, an FFT replan): the pipeline applies them before reducing it.
     bool m_pendingSpectrumAveragingClear{false};
@@ -4998,7 +5005,7 @@ private:
     bool m_waterfallTickerPausedForTest{false};
     // setWaterfallGlideForTest(): negative leaves the glide to the clock.
     float m_wfGlideRowsForTest{-1.0f};
-    void onWaterfallTick();
+    void onWaterfallTick(qint64 slotMs = kNoTickSlot);
     void drainRemoteWaterfallRows();
     // Put the queue's oldest rows into the waterfall, at most rows of them.
     void putRemoteWaterfallRows(int rows);
@@ -5080,6 +5087,11 @@ private:
     // Set while onWaterfallTick() writes its row: only the ticker's rows
     // feed m_wfCatchUp; any other row clears it.
     bool m_wfWritingTickerRow{false};
+    // With it: when that row's tick was due, or kNoTickSlot.
+    qint64 m_wfTickerRowSlotMs{kNoTickSlot};
+    // The row before came from the ticker too; the first after a transmit or
+    // remote row starts its glide at once, from where that one rests.
+    bool m_wfLastRowFromTicker{false};
     QVector<float> reprojectedToView(const QVector<float>& pixelsDbm,
                                      double centreHz, double spanHz) const;
     void refreshRemoteTraceProjection();

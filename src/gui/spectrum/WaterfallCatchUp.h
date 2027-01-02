@@ -24,8 +24,9 @@
 //     rows, or kNormalPaceMargin times the rows of one display timer
 //     interval when rows come faster than that (10 ms rows at 30 frames a
 //     second move 3.3 rows a frame in steady running). The rest of today's
-//     move becomes debt. The time a frame counts toward its cap is at most
-//     one display timer interval, so the first frame after a stall moves
+//     move becomes debt. A frame up to kSlowFrameMs after the last one
+//     counts all of that time toward its cap; after a longer stall it counts
+//     one display timer interval, so the first frame after the stall moves
 //     no further than a normal frame may.
 //   * While there is debt, each frame moves the picture by the time since
 //     the last frame over the row period, kCatchUpRate times that while the
@@ -50,6 +51,9 @@
 //              shows real older rows at its bottom edge instead of the
 //              oldest row repeated. J.J. Boyd (KG4VCF), AI-assisted via
 //              Anthropic Claude Code.
+// 2027-01-02 - kSlowFrameMs: frames slower than the display timer are no
+//              longer taken for a stall. J.J. Boyd (KG4VCF), AI-assisted
+//              via Anthropic Claude Code.
 // =================================================================
 #pragma once
 
@@ -71,14 +75,29 @@ public:
     // A frame's cap over the rows of one display timer interval, so that the
     // jitter of rows against frames in steady running never makes debt.
     static constexpr double kNormalPaceMargin = 1.5;
+    // The longest time between frames that is a slow window and not a stall.
+    // JJ's G2 window on Windows drew every 25 ms at the median and 83 ms at
+    // most with a 16 ms timer and 10 ms rows. Counting 16 ms of each frame
+    // capped it at 2.5 rows, below the 100 rows a second it needed: the
+    // picture fell behind, its speed followed the frame rate (46 to 273 rows
+    // a second), and every few seconds it snapped 50 rows on (kMaxTrailMs).
+    static constexpr double kSlowFrameMs = 100.0;
 
-    // A row written by the ticker at nowMs.
+    // 2027-01-01 (J.J. Boyd (KG4VCF), AI-assisted via Anthropic Claude Code):
+    // a ticker row starts its glide this long after the tick was due, whenever
+    // the screen thread got to it. A tick handled up to this late no longer
+    // rests the glide and then jumps it, as RemoteWaterfallRowClock does for
+    // a remote pan. The waterfall runs this much further behind the trace.
+    static constexpr qint64 kTickerRowHoldMs = 40;
+
+    // A row whose glide starts at nowMs (ahead of the clock for a held row).
     void rowWritten(qint64 nowMs);
 
     // A drawn frame at nowMs. periodMs is the row period and frameMs the
     // display timer's interval (the longest gap between frames in steady
     // running). Returns the debt in rows: the picture is held back this
-    // many rows from today's glide. The first frame after a reset() moves
+    // many rows from today's glide, or kept ahead of it when negative (a held
+    // row after a rest, kTickerRowHoldMs). The first frame after a reset() moves
     // nothing and returns 0.
     double advance(qint64 nowMs, double periodMs, double frameMs);
 
@@ -88,9 +107,9 @@ public:
     // elsewhere, the waterfall is paused or cleared, or the pan is remote.
     void reset();
 
-    // Today's glide progress, 0 just after a row and 1 at rest: the same
-    // formula renderGpuFrame applies (elapsed since the row over the
-    // period, clamped).
+    // Today's glide progress, 0 as a row's glide starts and 1 at rest, and
+    // below 0 while a held row waits for its start (kTickerRowHoldMs at
+    // most): the formula renderGpuFrame applies.
     static double glideProgress(qint64 nowMs, qint64 lastRowMs, double periodMs);
 
 private:
@@ -104,6 +123,11 @@ private:
     qint64 m_lastFrameMs{0};
     double m_lastTodayPosition{0.0};
     double m_debtRows{0.0};
+    // 2027-01-01: how far the picture stays ahead of today's position. The
+    // first held row after the glide came to rest (an un-key, a stall) puts
+    // today's position back by the hold; the picture waits there instead of
+    // stepping up, until today's position has caught up.
+    double m_aheadRows{0.0};
     // Debt below this is none, so the glide after a catch-up is today's
     // to the bit again.
     static constexpr double kNoDebtRows = 1e-6;

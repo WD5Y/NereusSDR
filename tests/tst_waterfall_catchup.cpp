@@ -15,6 +15,9 @@
 //             ring's margin rows at its bottom edge, not the oldest row
 //             repeated (heldBackPictureShowsTheMarginRows); the margin
 //             covers the longest catch-up.
+//
+// 2027-01-02  J.J. Boyd (KG4VCF), AI-assisted via Anthropic Claude Code:
+//             fast rows keep their speed in a window that draws slowly.
 // =================================================================
 #include "gui/spectrum/WaterfallCatchUp.h"
 #include "gui/SpectrumWidget.h"
@@ -25,6 +28,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <iterator>
 
 using namespace NereusSDR;
 
@@ -118,6 +122,9 @@ private slots:
     void steadyRunningHoldsNothingBack_data();
     void steadyRunningHoldsNothingBack();
     void aBacklogOverHalfASecondSnaps();
+    void heldTickerRowsMoveByTheClock();
+    void aHeldRowAfterARestDoesNotStepBack();
+    void fastRowsKeepTheirSpeedInASlowWindow();
     void resetClearsTheDebt();
     void theRingMarginCoversTheLongestCatchUp();
     void heldBackPictureShowsTheMarginRows();
@@ -256,6 +263,107 @@ void TstWaterfallCatchUp::aBacklogOverHalfASecondSnaps()
     pic.frame(2200);
     QVERIFY(pic.catchUp.debtRows() > 0.0);
     QVERIFY((1.0 + pic.catchUp.debtRows()) * pic.periodMs <= WaterfallCatchUp::kMaxTrailMs);
+}
+
+// 2027-01-01: rows of a busy screen thread, each written 0 to 36 ms after
+// its tick was due. Held to the tick's own time the picture moves by the
+// clock alone; started when each row was written it rests and jumps.
+void TstWaterfallCatchUp::heldTickerRowsMoveByTheClock()
+{
+    constexpr int kPeriodMs = 30;
+    constexpr int kLateMs[] = {3, 36, 0, 28, 11, 36, 7, 19};
+    const auto worstStepError = [&](bool held) {
+        Picture pic;
+        pic.periodMs = kPeriodMs;
+        pic.timerMs = 16.0;
+        int next = 1;
+        double last = 0.0;
+        double worst = 0.0;
+        for (qint64 nowMs = 1000; nowMs <= 5000; ++nowMs) {
+            for (;;) {
+                const qint64 slotMs = 1000 + qint64(next) * kPeriodMs;
+                if (nowMs < slotMs + kLateMs[next % 8]) {
+                    break;
+                }
+                pic.row(held ? slotMs + WaterfallCatchUp::kTickerRowHoldMs : nowMs);
+                ++next;
+            }
+            if (nowMs % 16 == 0) {
+                const double shown = pic.frame(nowMs);
+                if (nowMs > 1500) {
+                    worst = std::max(worst, std::abs(shown - last - 16.0 / kPeriodMs));
+                }
+                last = shown;
+            }
+        }
+        return worst;
+    };
+    QVERIFY2(worstStepError(true) < 1e-6, "a held row moved off the clock");
+    QVERIFY(worstStepError(false) > 0.3);
+}
+
+// 2027-01-01: rows stop for a second (an un-key) and start again, held. The
+// picture waits for the clock instead of stepping back up, and it is on the
+// clock again afterwards.
+void TstWaterfallCatchUp::aHeldRowAfterARestDoesNotStepBack()
+{
+    for (const int periodMs : {10, 30, 33}) {
+        Picture pic;
+        pic.periodMs = periodMs;
+        pic.timerMs = 16.0;
+        double last = 0.0;
+        double worstBack = 0.0;
+        for (qint64 nowMs = 1000; nowMs <= 4000; ++nowMs) {
+            const bool resting = nowMs > 2000 && nowMs < 3000;
+            if (nowMs % periodMs == 0 && !resting) {
+                pic.row(nowMs + WaterfallCatchUp::kTickerRowHoldMs);
+            }
+            if (nowMs % 16 == 0) {
+                const double shown = pic.frame(nowMs);
+                if (nowMs > 1200) {
+                    worstBack = std::max(worstBack, last - shown);
+                }
+                last = shown;
+            }
+        }
+        QVERIFY2(worstBack < 1e-6, qPrintable(QStringLiteral("%1 ms rows: back %2 rows")
+                                                  .arg(periodMs).arg(worstBack)));
+        // 4000 - 16 * k: the last frame is at 4000, its picture on the clock.
+        const double glide = 1.0 - WaterfallCatchUp::glideProgress(4000, pic.lastRowMs, periodMs);
+        QVERIFY(std::abs(last - (double(pic.rows) - glide)) < 1e-6);
+    }
+}
+
+// 2027-01-02: 10 ms rows in a window that draws every 7 to 83 ms with a
+// 16 ms timer, as JJ's G2 window did. Every frame moves the picture by the
+// time since the last one: it never falls behind, and so never snaps.
+void TstWaterfallCatchUp::fastRowsKeepTheirSpeedInASlowWindow()
+{
+    constexpr int kPeriodMs = 10;
+    constexpr int kGapMs[] = {25, 46, 18, 62, 31, 83, 25, 7, 54, 40, 28, 74};
+    Picture pic;
+    pic.periodMs = kPeriodMs;
+    pic.timerMs = 16.0;
+    int next = 1;
+    double last = 0.0;
+    qint64 nowMs = 1000;
+    for (int i = 0; nowMs < 21000; ++i) {
+        const int gapMs = kGapMs[i % std::size(kGapMs)];
+        nowMs += gapMs;
+        // The screen thread writes every row that is due, then draws.
+        for (; 1000 + qint64(next) * kPeriodMs <= nowMs; ++next) {
+            pic.row(1000 + qint64(next) * kPeriodMs + WaterfallCatchUp::kTickerRowHoldMs);
+        }
+        const double shown = pic.frame(nowMs);
+        if (i > 12) {
+            const double step = shown - last;
+            QVERIFY2(std::abs(step - double(gapMs) / kPeriodMs) < 1e-6,
+                     qPrintable(QStringLiteral("moved %1 rows in %2 ms at %3 ms")
+                                    .arg(step).arg(gapMs).arg(nowMs)));
+            QCOMPARE(pic.catchUp.debtRows(), 0.0);
+        }
+        last = shown;
+    }
 }
 
 void TstWaterfallCatchUp::resetClearsTheDebt()
