@@ -4085,7 +4085,7 @@ index 0ee0826a2..08f44f645 100644
  
  // From AetherSDR src/core/PotaClient.cpp:37-59 [@0cd4559]
 diff --git a/src/core/PureSignal.cpp b/src/core/PureSignal.cpp
-index 5f140279e..21cb3b43c 100644
+index 5f140279e..d36ab4704 100644
 --- a/src/core/PureSignal.cpp
 +++ b/src/core/PureSignal.cpp
 @@ -12,6 +12,16 @@
@@ -5273,7 +5273,7 @@ index 5f140279e..21cb3b43c 100644
          if (m_tx) {
              m_tx->setPSControl(/*reset=*/0,
                                 /*mancal=*/m_saveSingleCalOn,
-@@ -2208,4 +2958,1075 @@ void PureSignal::autoAttentionTick()
+@@ -2208,4 +2958,1106 @@ void PureSignal::autoAttentionTick()
      }
  }
  
@@ -5408,6 +5408,8 @@ index 5f140279e..21cb3b43c 100644
 +    if (!m_settings) {
 +        return;
 +    }
++    qCInfo(lcDsp).nospace()
++        << "PureSignal: IMD3 auto-tune starting; consuming one-shot arm.";
 +    // WD5Y overlay: a one-shot sweep must be observable even if the operator
 +    // left the IMD3 measurements/overlay button off.  Turn it on for the bench
 +    // (and leave it on afterwards so the final measurement/result can be read).
@@ -5610,7 +5612,10 @@ index 5f140279e..21cb3b43c 100644
 +    // WD5Y overlay: one-shot checkbox.  Complete first, then clear the
 +    // persisted preference so the next two-tone test stays Manual until the
 +    // operator explicitly checks Auto-tune again.
-+    disarmImd3AutoTuneAfterSweep();
++    const bool autoUnchecked = disarmImd3AutoTuneAfterSweep();
++    const QString oneShotNote = autoUnchecked
++        ? QStringLiteral("Auto-tune unchecked for Manual operation. Check it again to run another sweep.")
++        : QStringLiteral("Auto-tune preference could not be cleared; uncheck it before the next sweep.");
 +
 +    const QString winnerName =
 +        (m_autoTuneIndex >= 0 && m_autoTuneIndex < m_autoTuneCandidateNames.size())
@@ -5626,11 +5631,12 @@ index 5f140279e..21cb3b43c 100644
 +        ? QStringLiteral("Baseline retained; no tuning items changed.")
 +        : QStringLiteral("Adjusted: %1.").arg(labels.join(QStringLiteral(", ")));
 +    setImd3AutoTuneStatus(
-+        QStringLiteral("IMD3 auto-tune complete: %1, best IMD3 %2 dBc (baseline %3 dBc). %4 Tuning applied and saved automatically for this radio; Auto-tune unchecked for Manual operation. Check it again to run another sweep.")
++        QStringLiteral("IMD3 auto-tune complete: %1, best IMD3 %2 dBc (baseline %3 dBc). %4 Tuning applied and saved automatically for this radio; %5")
 +            .arg(winnerName)
 +            .arg(reportedBest, 0, 'f', 2)
 +            .arg(m_autoTuneBaselineAvg, 0, 'f', 2)
-+            .arg(summary));
++            .arg(summary)
++            .arg(oneShotNote));
 +    qCInfo(lcDsp).nospace()
 +        << "PureSignal: IMD3 auto-tune complete: winner=" << winnerName
 +        << " best=" << reportedBest
@@ -5778,10 +5784,17 @@ index 5f140279e..21cb3b43c 100644
 +    if (!m_settings || !m_settings->imd3AutoTuneEnabled()) {
 +        return false;
 +    }
++    PureSignalSettingsValues values = m_settings->values();
++    values.imd3AutoTuneEnabled = false;
 +    m_autoTuneAutoDisarming = true;
-+    m_settings->setImd3AutoTuneEnabled(false);
++    const bool applied = m_settings->apply(values);
 +    m_autoTuneAutoDisarming = false;
-+    return true;
++    if (!applied) {
++        qCWarning(lcDsp)
++            << "PureSignal: IMD3 auto-tune could not clear its persisted "
++               "Auto-tune preference.";
++    }
++    return applied;
 +}
 +
 +void PureSignal::ensureImd3MeasurementsShownForAutoTune()
@@ -5849,10 +5862,18 @@ index 5f140279e..21cb3b43c 100644
 +    if (!enabled && m_autoTuneAutoDisarming) {
 +        // Internal one-shot uncheck: the sweep result owns the final status.
 +        m_autoTuneArmed = false;
++        qCInfo(lcDsp) << "PureSignal: IMD3 auto-tune preference cleared for one-shot completion.";
 +        return;
 +    }
 +    if (enabled) {
++        if (m_autoTunePhase != AutoTunePhase::Idle) {
++            // A sweep is already running; never re-arm a second one from a
++            // redundant setting notification.
++            m_autoTuneArmed = false;
++            return;
++        }
 +        m_autoTuneArmed = true;
++        qCInfo(lcDsp) << "PureSignal: IMD3 auto-tune explicitly armed by operator check.";
 +        bool twoToneActive = false;
 +#ifdef NEREUS_BUILD_TESTS
 +        if (m_autoTuneTestTwoToneActive) {
@@ -5890,15 +5911,7 @@ index 5f140279e..21cb3b43c 100644
 +            cancelImd3AutoTune(QStringLiteral(
 +                "Two-tone test ended; auto-tune canceled and baseline tuning restored."));
 +        }
-+        if (m_settings && m_settings->imd3AutoTuneEnabled()) {
-+            m_autoTuneArmed = true;
-+            // Keep the completion note (and its adjusted-item summary) visible
-+            // unless a new sweep has a different status to show.
-+            if (m_autoTuneAdjustedSettings.isEmpty()) {
-+                setImd3AutoTuneStatus(QStringLiteral(
-+                    "IMD3 auto-tune: Auto armed for one sweep; starts with a local two-tone test, MOX and a valid IMD3 reading; unchecks when done."));
-+            }
-+        } else {
++        if (!m_settings || !m_settings->imd3AutoTuneEnabled()) {
 +            m_autoTuneArmed = false;
 +            // One-shot completion/failure/cancellation owns its outcome
 +            // status; do not overwrite it with a generic Manual note.
@@ -5906,19 +5919,31 @@ index 5f140279e..21cb3b43c 100644
 +                && m_autoTuneStatus.isEmpty()) {
 +                setImd3AutoTuneStatus(QStringLiteral("IMD3 auto-tune: Manual (safe default)."));
 +            }
++        } else if (m_autoTunePhase == AutoTunePhase::Idle && m_autoTuneArmed) {
++            // An explicit pending operator check stays armed for the next
++            // two-tone test.  Never recreate the arm token here: a completed
++            // one-shot sweep must stay finished even if the preference is
++            // still true for any reason.
++            if (m_autoTuneAdjustedSettings.isEmpty()) {
++                setImd3AutoTuneStatus(QStringLiteral(
++                    "IMD3 auto-tune: Auto armed for one sweep; starts with a local two-tone test, MOX and a valid IMD3 reading; unchecks when done."));
++            }
 +        }
 +        return;
 +    }
-+    // A fresh two-tone test starts a fresh sweep only when Auto has been
-+    // freshly checked; one-shot completion leaves the preference false.
++    // A fresh two-tone test starts a sweep only when an explicit operator
++    // check left the one-shot arm token set and the preference is still on.
 +    if (m_settings && m_settings->imd3AutoTuneEnabled()
++        && m_autoTuneArmed
 +        && m_autoTunePhase == AutoTunePhase::Idle) {
-+        m_autoTuneArmed = true;
++        qCInfo(lcDsp) << "PureSignal: IMD3 auto-tune armed for local two-tone test.";
 +        // Enable the IMD3 measurement presentation before frames are needed
 +        // so a forgotten IMD3 button cannot leave the sweep waiting forever.
 +        ensureImd3MeasurementsShownForAutoTune();
 +        setImd3AutoTuneStatus(QStringLiteral(
 +            "IMD3 auto-tune: Auto armed for one sweep; waiting for MOX and a valid IMD3 reading; unchecks when done."));
++    } else if (!m_settings || !m_settings->imd3AutoTuneEnabled()) {
++        m_autoTuneArmed = false;
 +    }
 +}
 +
@@ -5931,7 +5956,7 @@ index 5f140279e..21cb3b43c 100644
 +{
 +    if (!m_bestCorrectionConditionValid) return false;
 +    const int band = m_stepAtt ? static_cast<int>(m_stepAtt->txBand()) : 0;
-+    const int att = m_stepAtt ? m_stepAtt->attOnTxValue() : 0;
++    const int att = m_stepAtt ? m_stepAtt->operatorAttOnTxValue() : 0;
 +    return band == m_bestCorrectionBand
 +        && att == m_bestCorrectionAtt
 +        && m_externalPaEnabled == m_bestCorrectionExternalPa;
@@ -5964,6 +5989,12 @@ index 5f140279e..21cb3b43c 100644
 +        return false;
 +    }
 +    if (m_pendingFileOperation) {
++        return false;
++    }
++    // WD5Y overlay: the PS-A-off / Single-Cal safety gate temporarily stores
++    // 31 dB in the TX slot.  Do not compare or restore best corrections under
++    // that forced value; it is not the operator's configured condition.
++    if (m_stepAtt && m_stepAtt->isForced31TxAttActive()) {
 +        return false;
 +    }
 +    bool twoToneActive = false;
@@ -6019,7 +6050,7 @@ index 5f140279e..21cb3b43c 100644
 +{
 +    if (!bestCorrectionEnabled()) return;
 +    const int band = m_stepAtt ? static_cast<int>(m_stepAtt->txBand()) : 0;
-+    const int att = m_stepAtt ? m_stepAtt->attOnTxValue() : 0;
++    const int att = m_stepAtt ? m_stepAtt->operatorAttOnTxValue() : 0;
 +    if (!m_bestCorrectionConditionValid) {
 +        m_bestCorrectionBand = band;
 +        m_bestCorrectionAtt = att;
@@ -6350,7 +6381,7 @@ index 5f140279e..21cb3b43c 100644
 +
  } // namespace NereusSDR
 diff --git a/src/core/PureSignal.h b/src/core/PureSignal.h
-index 621c3cf84..ae58ec59e 100644
+index 621c3cf84..d5176a462 100644
 --- a/src/core/PureSignal.h
 +++ b/src/core/PureSignal.h
 @@ -69,9 +69,11 @@
@@ -6431,7 +6462,7 @@ index 621c3cf84..ae58ec59e 100644
  #ifdef NEREUS_BUILD_TESTS
      // Test seam (PR #212 follow-up bench fix, J.J. KG4VCF, 2026-05-07):
      // simulate calcc completing a calibration cycle so unit tests can drive
-@@ -371,6 +394,72 @@ public:
+@@ -371,6 +394,75 @@ public:
      //   ampDelay        default 150    (PSForm.designer.cs:409-413)
      //   loopback        default false  (PSForm.designer.cs:466-479)
      //   show2Tone       default false  (PSForm.designer.cs:846-857)
@@ -6484,6 +6515,9 @@ index 621c3cf84..ae58ec59e 100644
 +    // the bounded sweep, timeout and restore paths run without hardware.
 +    void setImd3AutoTuneConditionsForTest(bool twoToneActive, bool mox);
 +    void setImd3AutoTuneNowForTest(qint64 nowMs);
++    void setTwoToneBenchActiveForTest(bool active) {
++        onTwoToneActiveChangedForAutoTune(active);
++    }
 +    void clearImd3AutoTuneTestOverrides();
 +    // Let a deterministic Auto-Attenuate settling test cross the 100 ms wait.
 +    void finishAutoAttenuationSettleForTest() { m_aaSettleExpiredForTest = true; }
@@ -6504,7 +6538,7 @@ index 621c3cf84..ae58ec59e 100644
      bool autoAttenuate() const noexcept;
      bool quickAttenuate() const noexcept;
      double moxDelay() const noexcept;
-@@ -423,6 +512,11 @@ public:
+@@ -423,6 +515,11 @@ public:
      // config.
      void applyBoardCapabilities(const BoardCapabilities& caps);
      void applyBoardCapabilities(const BoardCapabilities& caps, ProtocolVersion protocol);
@@ -6516,7 +6550,7 @@ index 621c3cf84..ae58ec59e 100644
  
      std::optional<Ps3Snapshot> ps3DisplaySnapshot(
          std::uint64_t sessionGeneration,
-@@ -531,6 +625,10 @@ signals:
+@@ -531,6 +628,10 @@ signals:
      // ── Calibration option change signals (Task 8) ─────────────────────────
      void autoAttenuateChanged(bool);
      void quickAttenuateChanged(bool);
@@ -6527,7 +6561,7 @@ index 621c3cf84..ae58ec59e 100644
      void moxDelayChanged(double);
      void calDelayChanged(double);
      void ampDelayChanged(int);
-@@ -582,7 +680,57 @@ private:
+@@ -582,7 +683,57 @@ private:
  
      QColor computeFeedbackColour(int level) const;
      void bindSettingsSignals();
@@ -6585,7 +6619,7 @@ index 621c3cf84..ae58ec59e 100644
      void requestOperationalStop();
      void requestNativeCorrectionStop();
      void cancelAutoAttenuation();
-@@ -626,6 +774,17 @@ private:
+@@ -626,6 +777,17 @@ private:
      bool m_singleCalON{false};
      bool m_restoreON{false};
      bool m_OFF{true};
@@ -6603,7 +6637,7 @@ index 621c3cf84..ae58ec59e 100644
      CommandState m_cmdState{CommandState::Off};
      AutoAttenuateState m_aaState{AutoAttenuateState::Monitor};
  
-@@ -639,6 +798,21 @@ private:
+@@ -639,6 +801,21 @@ private:
      std::uint64_t m_infoControlSerial{0};
      std::uint64_t m_aaResetControlSerial{0};
      bool m_aaCancelPending{false};
@@ -6625,7 +6659,7 @@ index 621c3cf84..ae58ec59e 100644
  
      // Phase 3M-4 Task 17 fix: track calCount across autoAttentionTick
      // invocations so we only act ONCE per calcc cycle (mirrors Thetis
-@@ -767,6 +941,50 @@ private:
+@@ -767,6 +944,50 @@ private:
      std::optional<Ps3Snapshot> m_cachedDisplaySnapshot;
  
      BoardCapabilities m_caps{};
@@ -10561,10 +10595,46 @@ index bcfd571ae..3a4f8af62 100644
              endHold();
              m_connection->stop();
 diff --git a/src/core/StepAttenuatorController.cpp b/src/core/StepAttenuatorController.cpp
-index e3ce0b559..f140f1a98 100644
+index e3ce0b559..09a90c0e5 100644
 --- a/src/core/StepAttenuatorController.cpp
 +++ b/src/core/StepAttenuatorController.cpp
-@@ -1050,6 +1050,28 @@ void StepAttenuatorController::restoreRxPreampMode()
+@@ -870,6 +870,11 @@ void StepAttenuatorController::setAttOnTxValue(int dB)
+     int idx = perBandStateSlot(m_txBand);
+     int oldValue = 0;
+     if (idx >= 0) {
++        if (!m_storingForced31TxAtt) {
++            // An explicit operator or Auto-Attenuate write supersedes any
++            // pending restore of the pre-force-31 value.
++            m_preForce31TxAttValid[static_cast<size_t>(idx)] = false;
++        }
+         oldValue = m_txAttByBand[static_cast<size_t>(idx)];
+         m_txAttByBand[static_cast<size_t>(idx)] = dB;
+     }
+@@ -1000,6 +1005,23 @@ int StepAttenuatorController::attOnTxValue() const
+     return applyTxAttenuationForBand(m_txBand);
+ }
+ 
++int StepAttenuatorController::operatorAttOnTxValue() const
++{
++    const int idx = perBandStateSlot(m_txBand);
++    if (idx >= 0 && m_preForce31TxAttValid[static_cast<size_t>(idx)]
++        && m_txAttByBand[static_cast<size_t>(idx)] == 31) {
++        return m_preForce31TxAttByBand[static_cast<size_t>(idx)];
++    }
++    return applyTxAttenuationForBand(m_txBand);
++}
++
++bool StepAttenuatorController::isForced31TxAttActive() const noexcept
++{
++    const int idx = perBandStateSlot(m_txBand);
++    return idx >= 0 && m_preForce31TxAttValid[static_cast<size_t>(idx)]
++        && m_txAttByBand[static_cast<size_t>(idx)] == 31;
++}
++
+ // Private helper — used by onMoxHardwareFlipped and the test seam.
+ int StepAttenuatorController::applyTxAttenuationForBand(Band band) const
+ {
+@@ -1050,6 +1072,44 @@ void StepAttenuatorController::restoreRxPreampMode()
  //   _forceATTwhenPSAoff        ≡  m_forceAttWhenPsOff
  //   isPsOff                    ≡  !m_psActive  (passed by caller)
  
@@ -10577,23 +10647,72 @@ index e3ce0b559..f140f1a98 100644
 +    if (!on) {
 +        return;
 +    }
++    // WD5Y overlay: if the PS-A-off key-down safety gate left 31 dB in this
++    // band's TX slot, put the operator's pre-force value back before
++    // publishing the PS-A start refresh.  No RF has been emitted for this
++    // restore; the next key-down reads the restored band value.
++    const int idx = perBandStateSlot(m_txBand);
++    bool restoredPreForceAtt = false;
++    if (idx >= 0) {
++        const auto slot = static_cast<size_t>(idx);
++        if (m_preForce31TxAttValid[slot] && m_txAttByBand[slot] == 31) {
++            m_txAttByBand[slot] = m_preForce31TxAttByBand[slot];
++            restoredPreForceAtt = true;
++        }
++        m_preForce31TxAttValid[slot] = false;
++    }
 +    // WD5Y overlay: PS-A start refresh.  The "Force ATT on TX to 31 when
 +    // PS-A is off" gate can leave the TX ATT readout showing the forced
 +    // 31 dB after startup.  Re-publish the controller's current TX ATT
 +    // readback so the Setup spinbox, mirrored facade and PureSignal applet
-+    // resync when PS-A engages.  This is readback-only: it never changes
-+    // the stored value, never pushes attenuation to the radio and never
-+    // changes the force-31 safety gate; normal keyed Auto-Attenuate still
-+    // performs any actual step adjustment.
++    // resync when PS-A engages.  This is readback-only: it never pushes
++    // attenuation to the radio and never changes the force-31 safety gate;
++    // normal keyed Auto-Attenuate still performs any actual step adjustment.
 +    emit attOnTxEnabledChanged(m_attOnTxEnabled);
 +    emit attOnTxValueChanged(attOnTxValue());
 +    emit forceAttWhenPsOffChanged(m_forceAttWhenPsOff);
++    if (restoredPreForceAtt) {
++        scheduleSave();
++    }
 +}
 +
  bool StepAttenuatorController::shouldForce31Db(DSPMode dspMode, bool isPsOff) const
  {
      // From Thetis console.cs:29612 [v2.10.3.15]:
-@@ -1294,6 +1316,14 @@ void StepAttenuatorController::onMoxHardwareFlipped(bool isTx)
+@@ -1152,7 +1212,21 @@ void StepAttenuatorController::onMoxHardwareFlipped(bool isTx)
+             //   SetupForm.ATTOnTX = txAtt; //[2.10.3.6]MW0LGE att_fixes NOTE: this will eventually call Display.TXAttenuatorOffset with the value
+             int txAtt = applyTxAttenuationForBand(m_txBand);
+             const bool psOff = !m_psActive;
+-            if (shouldForce31Db(m_currentDspMode, psOff)) {
++            const bool force31 = shouldForce31Db(m_currentDspMode, psOff);
++            if (force31) {
++                // WD5Y overlay: remember the operator's TX ATT before the
++                // safety gate stores 31 in the band slot (Thetis store-through
++                // below).  PS-A re-engage restores it; Keep-best ignores the
++                // transient safety value as an operating-condition change.
++                const int idx = perBandStateSlot(m_txBand);
++                if (idx >= 0) {
++                    const auto slot = static_cast<size_t>(idx);
++                    if (m_txAttByBand[slot] != 31
++                        && !m_preForce31TxAttValid[slot]) {
++                        m_preForce31TxAttByBand[slot] = m_txAttByBand[slot];
++                        m_preForce31TxAttValid[slot] = true;
++                    }
++                }
+                 txAtt = 31; // reset when PS is OFF or in CW mode
+             }
+ 
+@@ -1208,7 +1282,9 @@ void StepAttenuatorController::onMoxHardwareFlipped(bool isTx)
+             // thread; m_attOnTxEnabled is true on this branch) and sets the
+             // TX attenuator offset.  scheduleSave skips it, as m_isMox is
+             // already set above.
++            m_storingForced31TxAtt = force31;
+             setAttOnTxValue(txAtt);
++            m_storingForced31TxAtt = false;
+         }
+     } else {
+         // TX→RX transition: restore RX state.
+@@ -1294,6 +1370,14 @@ void StepAttenuatorController::onMoxHardwareFlipped(bool isTx)
              sendRx1Attenuation(m_attDb);
              applyPreampDrive();
          }
@@ -10608,8 +10727,36 @@ index e3ce0b559..f140f1a98 100644
          // R-R3-46 / R-R3-11: an ADC whose attenuator moved while keyed
          // (setAdcRouting holds its sends through MOX, when attenuatorDb()
          // may hold the TX value) takes its receive value now.
+@@ -2602,9 +2686,14 @@ bool StepAttenuatorController::storeSettings(const QString& mac)
+     for (int b = 0; b < kPerBandStateCount; ++b) {
+         Band band = bandFromPerBandStateSlot(b);
+         QString key = bandKeyName(band);
++        const auto slot = static_cast<size_t>(b);
++        const int persistedTxAtt =
++            (m_preForce31TxAttValid[slot] && m_txAttByBand[slot] == 31)
++                ? m_preForce31TxAttByBand[slot]
++                : m_txAttByBand[slot];
+         s.setHardwareValue(mac,
+             QStringLiteral("options/stepAtt/txBand/") + key,
+-            QString::number(m_txAttByBand[static_cast<size_t>(b)]));
++            QString::number(persistedTxAtt));
+     }
+ 
+     return true;
+@@ -2772,7 +2861,10 @@ void StepAttenuatorController::loadSettings(const QString& mac)
+     m_forceAttWhenPsOff = s.hardwareValue(mac, QStringLiteral("options/stepAtt/forceAttWhenPsOff"),
+                                           QStringLiteral("True")).toString() == QStringLiteral("True");
+ 
+-    // Per-band TX ATT values.
++    // Per-band TX ATT values.  Loaded values are operator values; discard
++    // any transient pre-force-31 memory from an earlier session/radio.
++    m_preForce31TxAttValid.fill(false);
++    m_storingForced31TxAtt = false;
+     for (int b = 0; b < kPerBandStateCount; ++b) {
+         Band band = bandFromPerBandStateSlot(b);
+         QString key = bandKeyName(band);
 diff --git a/src/core/StepAttenuatorController.h b/src/core/StepAttenuatorController.h
-index a63a7457d..c4f087873 100644
+index a63a7457d..bfbe7079a 100644
 --- a/src/core/StepAttenuatorController.h
 +++ b/src/core/StepAttenuatorController.h
 @@ -512,7 +512,7 @@ public:
@@ -10621,6 +10768,35 @@ index a63a7457d..c4f087873 100644
      bool psActive() const noexcept { return m_psActive; }
  
      // Current TX DSP mode (set by RadioModel from SliceModel::dspMode).
+@@ -558,6 +558,14 @@ public:
+     void setAttOnTxValue(int dB);
+     int  attOnTxValue() const;
+ 
++    // WD5Y overlay: the PS-A-off safety gate can temporarily replace the
++    // band's TX ATT with 31 dB (for example while Single Cal is pending).
++    // Keep the operator's configured value across that forced state so
++    // re-engaging PS-A restores it and Keep-best IMD3 correction does not
++    // mistake the safety 31 for a real condition change.
++    int  operatorAttOnTxValue() const;
++    bool isForced31TxAttActive() const noexcept;
++
+     /// Parity Task 31 (A11): Thetis Display.TXAttenuatorOffset
+     /// (display.cs:1365-1370 [v2.10.3.15]): the TX step attenuation last
+     /// applied to the radio, set beside each NetworkIO.SetTxAttenData call
+@@ -855,6 +863,13 @@ private:
+     // of the SWL slice you tune to.  Sized by the per-band state slots
+     // (15: 160m .. XVTR and 2 m, Band.h).
+     std::array<int, static_cast<size_t>(kPerBandStateCount)> m_txAttByBand{};  // per-band state slots, 2 m at 14
++    // WD5Y overlay: per-band operator TX ATT saved just before the PS-A-off
++    // force-31 safety path overwrote the slot.  Used only for display,
++    // persistence and Keep-best condition keying; cleared on restore,
++    // explicit setter use, band-settings load, or PS-A re-engage.
++    std::array<int, static_cast<size_t>(kPerBandStateCount)> m_preForce31TxAttByBand{};
++    std::array<bool, static_cast<size_t>(kPerBandStateCount)> m_preForce31TxAttValid{};
++    bool m_storingForced31TxAtt{false};
+ 
+     // MOX state mirror — set by onMoxHardwareFlipped().  Auto-att (Classic +
+     // Adaptive) reads this to skip overload-driven ATT bumps during TX, since
 diff --git a/src/core/SupportBundle.cpp b/src/core/SupportBundle.cpp
 index 42a5f061b..15dc10902 100644
 --- a/src/core/SupportBundle.cpp
