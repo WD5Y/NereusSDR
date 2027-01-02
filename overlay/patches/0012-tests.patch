@@ -9451,7 +9451,7 @@ index 000000000..abf83bfd8
 +QTEST_MAIN(TestAndromedaPanel)
 +#include "tst_andromeda_panel.moc"
 diff --git a/tests/tst_applet_ps_wiring.cpp b/tests/tst_applet_ps_wiring.cpp
-index c84663597..d68fdf6a7 100644
+index c84663597..e921fdabc 100644
 --- a/tests/tst_applet_ps_wiring.cpp
 +++ b/tests/tst_applet_ps_wiring.cpp
 @@ -105,7 +105,10 @@ private slots:
@@ -9523,6 +9523,49 @@ index c84663597..d68fdf6a7 100644
      void pureSignalApplet_consumesPs3StatusSemantics()
      {
          RemotePs3Harness harness;
+@@ -394,6 +447,42 @@ private slots:
+         QCOMPARE(harness.requests.size(), 0);
+     }
+ 
++    void imd3ButtonsFollowCoordinatorWhenLateBoundOrConstructedAfterReady()
++    {
++        {
++            RadioModel radio;
++            TxApplet txApplet(&radio);
++            PureSignalApplet psApplet(&radio);
++            auto* txImd = button(txApplet, "TxAppletImd3Btn");
++            auto* psImd = button(psApplet, "PsAppletImd3Btn");
++            QVERIFY(txImd);
++            QVERIFY(psImd);
++            QVERIFY(!txImd->isChecked());
++            QVERIFY(!psImd->isChecked());
++
++            TxChannel tx(1);
++            PureSignal* coordinator = radio.installPureSignalForTest(&tx);
++            QVERIFY(coordinator);
++            coordinator->setShow2ToneMeasurements(true);
++            QVERIFY(txImd->isChecked());
++            QVERIFY(psImd->isChecked());
++            coordinator->setShow2ToneMeasurements(false);
++            QVERIFY(!txImd->isChecked());
++            QVERIFY(!psImd->isChecked());
++        }
++        {
++            RadioModel radio;
++            TxChannel tx(1);
++            PureSignal* coordinator = radio.installPureSignalForTest(&tx);
++            QVERIFY(coordinator);
++            coordinator->setShow2ToneMeasurements(true);
++            PureSignalApplet psApplet(&radio);
++            TxApplet txApplet(&radio);
++            QVERIFY(button(psApplet, "PsAppletImd3Btn")->isChecked());
++            QVERIFY(button(txApplet, "TxAppletImd3Btn")->isChecked());
++        }
++    }
++
+     void setPureSignal_reusesRadioModelsFacade()
+     {
+         RadioModel radio;
 diff --git a/tests/tst_applet_visibility_controller.cpp b/tests/tst_applet_visibility_controller.cpp
 index c507403b2..b657ae485 100644
 --- a/tests/tst_applet_visibility_controller.cpp
@@ -25219,7 +25262,7 @@ index 1917b116a..ff3fe864a 100644
      {
          // Source: ucInfoBar.cs:1085-1086 [v2.10.3.13] — "Showing level, "
 diff --git a/tests/tst_psform.cpp b/tests/tst_psform.cpp
-index 3e0d33121..1f7594460 100644
+index 3e0d33121..e4121bd26 100644
 --- a/tests/tst_psform.cpp
 +++ b/tests/tst_psform.cpp
 @@ -39,6 +39,8 @@
@@ -25493,7 +25536,37 @@ index 3e0d33121..1f7594460 100644
      void showTwoTonePreferenceEmitsGuiViewIntent()
      {
          PsForm form(nullptr, nullptr);
-@@ -562,6 +748,121 @@ private slots:
+@@ -467,6 +653,29 @@ private slots:
+         QVERIFY(!twoTone->isChecked());
+     }
+ 
++    void lateBoundCoordinatorSyncsImd3CheckboxAfterConstruction()
++    {
++        RadioModel radio;
++        TxChannel tx(kTxChannelId);
++        PsForm form(&radio, nullptr);
++        auto* check = form.findChild<QCheckBox*>(
++            QStringLiteral("chkShow2ToneMeasurements"));
++        QVERIFY(check);
++        QVERIFY(!check->isChecked());
++
++        PureSignal* coordinator = radio.installPureSignalForTest(&tx);
++        QVERIFY(coordinator);
++        QVERIFY(!check->isChecked());
++
++        // Auto-tune's ensureImd3MeasurementsShownForAutoTune() calls this
++        // coordinator setter directly.  A bench built before connect must
++        // still mirror the live flag.
++        coordinator->setShow2ToneMeasurements(true);
++        QVERIFY(check->isChecked());
++        coordinator->setShow2ToneMeasurements(false);
++        QVERIFY(!check->isChecked());
++    }
++
+     void remoteAssetManagerEntryDoesNotRequireTransmitPermission()
+     {
+         RadioModel radio(RadioModel::Role::Remote);
+@@ -562,6 +771,121 @@ private slots:
          QCOMPARE(btn->isEnabled(), false);
      }
  

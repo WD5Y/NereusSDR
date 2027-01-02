@@ -1586,7 +1586,7 @@ index 0efddc14a..037ec0525 100644
      bool         m_autoAgcActive{false};
      float        m_noiseFloorDbm{-200.0f};
 diff --git a/src/gui/applets/TxApplet.cpp b/src/gui/applets/TxApplet.cpp
-index 70079b8f5..559e697f9 100644
+index 70079b8f5..3d5ad9b33 100644
 --- a/src/gui/applets/TxApplet.cpp
 +++ b/src/gui/applets/TxApplet.cpp
 @@ -12,6 +12,7 @@
@@ -2342,7 +2342,44 @@ index 70079b8f5..559e697f9 100644
  void TxApplet::requestRemoteTunePower(int watts)
  {
      if (!m_model) { return; }
-@@ -2671,6 +3268,58 @@ void TxApplet::wireMonitorSection(TxMonitorSection* s)
+@@ -2472,9 +3069,36 @@ void TxApplet::setPureSignal(NereusSDR::PureSignal* coordinator)
+     if (m_psFacade) {
+         m_psFacade->setCoordinator(coordinator);
+     }
++    if (m_imd3ButtonConnection) {
++        disconnect(m_imd3ButtonConnection);
++    }
++    if (coordinator) {
++        // One connection for every current and future Processing copy.  The
++        // TxApplet is commonly built before PureSignal exists, so binding
++        // here also covers rows created before radio connect.
++        m_imd3ButtonConnection = connect(
++            coordinator, &PureSignal::show2ToneMeasurementsChanged, this,
++            [this](bool) { syncImd3ButtonsFromCoordinator(); });
++    }
++    syncImd3ButtonsFromCoordinator();
+     syncPsaFromFacade();
+ }
+ 
++void TxApplet::syncImd3ButtonsFromCoordinator()
++{
++    PureSignal* ps = m_model ? m_model->pureSignal() : nullptr;
++    for (TxProcessingSection* s : allProcessingSections()) {
++        if (!s || !s->imd3Button()) { continue; }
++        const QSignalBlocker block(s->imd3Button());
++        s->imd3Button()->setEnabled(m_model != nullptr);
++        s->imd3Button()->setChecked(ps && ps->show2ToneMeasurements());
++        if (ps && ps->show2ToneMeasurements() && s->dupButton()
++            && s->dupButton()->isEnabled() && !s->dupButton()->isChecked()) {
++            s->dupButton()->click();
++        }
++    }
++}
++
+ void TxApplet::syncPsaFromFacade()
+ {
+     // Every copy of the processing rows, not just the applet's own.
+@@ -2671,6 +3295,58 @@ void TxApplet::wireMonitorSection(TxMonitorSection* s)
          monitorVolumeValue->setText(QString::number(uiVal));
          m_updatingFromModel = false;
      });
@@ -2401,7 +2438,7 @@ index 70079b8f5..559e697f9 100644
  }
  
  // The gap the applet's own column puts between its rows, so an independent
-@@ -2750,13 +3399,77 @@ QList<QWidget*> TxApplet::monitorOutputControls() const
+@@ -2750,13 +3426,77 @@ QList<QWidget*> TxApplet::monitorOutputControls() const
  // it (createPowerSection). Both are wired here, so both show and set the same
  // model state, and both follow the same permission gates.
  // ---------------------------------------------------------------------------
@@ -2481,7 +2518,7 @@ index 70079b8f5..559e697f9 100644
      // ── Forward-power gauge ← RadioStatus::powerChanged ─────────────────────
      // 3M-1a (2026-04-27): wire the previously-NYI fwd-power gauge to the
      // radio's reported forward power.  Pipeline:
-@@ -2863,10 +3576,10 @@ void TxApplet::wirePowerSection(TxPowerSection* s)
+@@ -2863,10 +3603,10 @@ void TxApplet::wirePowerSection(TxPowerSection* s)
      // which formats the value in -X.X dB on HL2 and bare integer on every
      // other SKU.  The old direct setText(QString::number(val)) would have
      // bypassed the dB conversion on HL2.
@@ -2494,7 +2531,7 @@ index 70079b8f5..559e697f9 100644
          // The per-band slot (Thetis ptbPWR_Scroll, console.cs:28682-28693
          // [v2.10.3.15]: `power_by_band[(int)_tx_band] = ptbPWR.Value;`) has
          // one writer: RadioModel on the radio's side, which saves PWR into
-@@ -2886,7 +3599,7 @@ void TxApplet::wirePowerSection(TxPowerSection* s)
+@@ -2886,7 +3626,7 @@ void TxApplet::wirePowerSection(TxPowerSection* s)
      connectRow(s, &tx, &TransmitModel::powerChanged, [this, s](int power) {
          QSignalBlocker b(s->rfPowerSlider());
          m_updatingFromModel = true;
@@ -2503,7 +2540,7 @@ index 70079b8f5..559e697f9 100644
          updatePowerSliderLabels();   // Issue #175 Task 7: HL2 dB / non-HL2 int
          m_updatingFromModel = false;
      });
-@@ -2907,25 +3620,26 @@ void TxApplet::wirePowerSection(TxPowerSection* s)
+@@ -2907,25 +3647,26 @@ void TxApplet::wirePowerSection(TxPowerSection* s)
      connectRow(s, s->tunePowerSlider(), &QSlider::valueChanged, [this, s, &tx](int val) {
          updatePowerSliderLabels();
          if (m_updatingFromModel) { return; }
@@ -2534,7 +2571,7 @@ index 70079b8f5..559e697f9 100644
      });
  
      // Fix round 1 (minor 2): the change answered, the slider shows the
-@@ -2933,10 +3647,11 @@ void TxApplet::wirePowerSection(TxPowerSection* s)
+@@ -2933,10 +3674,11 @@ void TxApplet::wirePowerSection(TxPowerSection* s)
      // (or a value it clamped). Not while the operator holds the slider.
      connectRow(s, &tx, &TransmitModel::tunePowerForTxBandWriteInFlightChanged,
              [this, s, &tx](bool inFlight) {
@@ -2547,7 +2584,7 @@ index 70079b8f5..559e697f9 100644
          updatePowerSliderLabels();
          m_updatingFromModel = false;
      });
-@@ -2946,6 +3661,7 @@ void TxApplet::wirePowerSection(TxPowerSection* s)
+@@ -2946,6 +3688,7 @@ void TxApplet::wirePowerSection(TxPowerSection* s)
      // transmit band's (PA on-air gate review).
      connectRow(s, &tx, &TransmitModel::tunePowerForTxBandChanged,
              [this, s, &tx](int watts) {
@@ -2555,7 +2592,7 @@ index 70079b8f5..559e697f9 100644
          if (!remoteTunePower() && !tx.tuneTxBandKnown()) { return; }
          // Fix wave GUI-I6: the Core's value does not move the slider out
          // from under the operator's hand, nor back to an older value while
-@@ -2957,7 +3673,7 @@ void TxApplet::wirePowerSection(TxPowerSection* s)
+@@ -2957,7 +3700,7 @@ void TxApplet::wirePowerSection(TxPowerSection* s)
          }
          QSignalBlocker b(s->tunePowerSlider());
          m_updatingFromModel = true;
@@ -2564,7 +2601,7 @@ index 70079b8f5..559e697f9 100644
          updatePowerSliderLabels();
          m_updatingFromModel = false;
      });
-@@ -2967,14 +3683,19 @@ void TxApplet::wirePowerSection(TxPowerSection* s)
+@@ -2967,14 +3710,19 @@ void TxApplet::wirePowerSection(TxPowerSection* s)
      // tunePowerForTxBandChanged above repaints it).
      connectRow(s, &tx, &TransmitModel::tunePowerByBandChanged,
              [this, s, &tx](Band band, int watts) {
@@ -2585,7 +2622,7 @@ index 70079b8f5..559e697f9 100644
  }
  
  // ---------------------------------------------------------------------------
-@@ -3120,6 +3841,42 @@ void TxApplet::wireChainSection(TxChainSection* s)
+@@ -3120,6 +3868,42 @@ void TxApplet::wireChainSection(TxChainSection* s)
              requestOpenCfcDialog();
          });
      }
@@ -2628,7 +2665,7 @@ index 70079b8f5..559e697f9 100644
      // ── Phase 3M-1c J.1 ─ TX Profile combo wiring ────────────────────────────
      // User-driven currentTextChanged → MicProfileManager::setActiveProfile.
      // Guarded with m_updatingFromModel so the rebuildProfileCombo() echo
-@@ -3141,6 +3898,38 @@ void TxApplet::wireChainSection(TxChainSection* s)
+@@ -3141,6 +3925,38 @@ void TxApplet::wireChainSection(TxChainSection* s)
          emit txProfileMenuRequested();
      });
  
@@ -2667,7 +2704,7 @@ index 70079b8f5..559e697f9 100644
  }
  
  // ---------------------------------------------------------------------------
-@@ -3421,7 +4210,9 @@ QList<QWidget*> TxApplet::rxOnlyLockedControls() const
+@@ -3421,7 +4237,9 @@ QList<QWidget*> TxApplet::rxOnlyLockedControls() const
      QList<QWidget*> controls;
      for (const TxKeyingSection* s : allKeyingSections()) {
          controls << s->moxButton()
@@ -2678,7 +2715,7 @@ index 70079b8f5..559e697f9 100644
      }
      for (const TxProcessingSection* s : allProcessingSections()) {
          controls << s->twoToneButton();
-@@ -3638,6 +4429,12 @@ void TxApplet::wireProcessingSection(TxProcessingSection* s)
+@@ -3638,6 +4456,12 @@ void TxApplet::wireProcessingSection(TxProcessingSection* s)
      // toggled → TwoToneController::setActive.  Echo-guarded.
      connectRow(s, s->twoToneButton(), &QPushButton::toggled, [this, s](bool on) {
          if (m_updatingFromModel) { return; }
@@ -2691,7 +2728,7 @@ index 70079b8f5..559e697f9 100644
          // Desktop remote transmit: a remote window asks the Core.
          if (m_model && m_model->remoteTransmitRouted()) {
              m_model->setTwoTone(on);
-@@ -3658,6 +4455,44 @@ void TxApplet::wireProcessingSection(TxProcessingSection* s)
+@@ -3658,6 +4482,28 @@ void TxApplet::wireProcessingSection(TxProcessingSection* s)
          m_twoToneCtrl->setActive(on);
      });
  
@@ -2713,30 +2750,14 @@ index 70079b8f5..559e697f9 100644
 +                s->dupButton()->click();
 +            }
 +        });
-+        PureSignal* localPs = m_model ? m_model->pureSignal() : nullptr;
 +        s->imd3Button()->setEnabled(m_model != nullptr);
-+        if (localPs) {
-+            connectRow(s, localPs, &PureSignal::show2ToneMeasurementsChanged,
-+                    [s](bool on) {
-+                const QSignalBlocker block(s->imd3Button());
-+                s->imd3Button()->setChecked(on);
-+            });
-+            // WD5Y overlay: each launch starts with IMD3 measurements off.
-+            // Ignore the previous session's saved value so the TxApplet
-+            // button, PureSignal applet button and panadapter rail agree.
-+            const QSignalBlocker block(s->imd3Button());
-+            s->imd3Button()->setChecked(localPs->show2ToneMeasurements());
-+            if (s->imd3Button()->isChecked() && s->dupButton()
-+                && !s->dupButton()->isChecked()) {
-+                s->dupButton()->click();
-+            }
-+        }
++        syncImd3ButtonsFromCoordinator();
 +    }
 +
  
      // ── Phase 3M-4 / WDSP 2.10: PS-A button wiring ──────────────────────────
      // Source-first port of Thetis chkFWCATUBypass:
-@@ -3753,6 +4588,58 @@ void TxApplet::wireKeyingSection(TxKeyingSection* s)
+@@ -3753,6 +4599,58 @@ void TxApplet::wireKeyingSection(TxKeyingSection* s)
          m_updatingFromModel = false;
      });
  
@@ -2796,7 +2817,7 @@ index 70079b8f5..559e697f9 100644
      // B.5 setter: drives state machine through RX→TX or TX→RX transitions.
      // From Thetis console.cs:29311-29678 [v2.10.3.13] chkMOX_CheckedChanged2.
 diff --git a/src/gui/applets/TxApplet.h b/src/gui/applets/TxApplet.h
-index 2be97f2dc..b0863f89d 100644
+index 2be97f2dc..8ed85735c 100644
 --- a/src/gui/applets/TxApplet.h
 +++ b/src/gui/applets/TxApplet.h
 @@ -14,6 +14,7 @@
@@ -2853,7 +2874,7 @@ index 2be97f2dc..b0863f89d 100644
      bool     m_micSourceBadgeAmber = false;   // native audio plan Task 20
      // 1. Forward Power gauge
      // 2. SWR gauge
-@@ -789,6 +804,9 @@ private:
+@@ -789,10 +804,14 @@ private:
      QList<QWidget*> profileGatedControls() const;
      void wireMonitorSection(TxMonitorSection* section);
      void wirePowerSection(TxPowerSection* section);
@@ -2863,7 +2884,20 @@ index 2be97f2dc..b0863f89d 100644
      void wireFilterSection(TxFilterSection* section);
      void wireChainSection(TxChainSection* section);
      void wireVoxSection(TxVoxSection* section);
-@@ -923,12 +941,29 @@ private:
+     void wireProcessingSection(TxProcessingSection* section);
++    void syncImd3ButtonsFromCoordinator();
+     void wireKeyingSection(TxKeyingSection* section);
+     // Connects a signal to a handler for one row.  The connection ends with
+     // whichever goes first: the row, which a container may close while the
+@@ -837,6 +856,7 @@ private:
+     // Shared session facade owned by RadioModel. setPureSignal() changes its
+     // local coordinator only for the established standalone test seam.
+     QPointer<NereusSDR::PureSignalSessionFacade> m_psFacade;
++    QMetaObject::Connection m_imd3ButtonConnection;
+     // ── Plan 4 Cluster C (Task 4 / D2+D3+D9-status): TX BW spinbox row ─────────
+     // Low/High cutoff spinboxes (Hz) — bidirectional with TransmitModel::filterLow
+     // and filterHigh via the filterChanged(int,int) signal.
+@@ -923,12 +943,29 @@ private:
      // Core (setTunePowerForTxBand) and shows the Core's tunePowerForTxBand.
      bool remoteTunePower() const;
      int  shownTunePower(Band band) const;
