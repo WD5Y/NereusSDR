@@ -33,6 +33,17 @@ history. This inventory is the feature map used by the overlay.
 
 ## Release timeline
 
+- **2027.01.02-wd5y - 2027-01-02 upstream hybrid sync.** Thetis `dev`
+  unchanged at `ece3269` (`2.10.4-dev22`). Ported compatible upstream
+  NereusSDR desktop/core fixes with J.J. Boyd (KG4VCF) attribution: Windows
+  spectrum direct presentation and due-time waterfall pacing (`1c16883f9`,
+  `3749945b7`), P2 pre-connect primary receiver-rate seed (`eede013ff`), and
+  composite Windows meter stacks across dock changes (`1dda102f3`). Deferred
+  temporary spectrum-own-thread test build, digital-voice/RADE feature set,
+  transverter program, main docs/iOS-only changes and README visual refresh.
+  Display `2027.01.02-wd5y`, MSI `2.1.2.0`; release note
+  `RELEASE-2027.01.02-wd5y.md`; earlier notes/tags preserved. Overlay groups
+  `0001`-`0015`.
 - **2027.01.01-wd5y-r10 - late-bound IMD3 control sync.** PureSignal Bench
   forms (including embedded container copies) late-bind to
   `pureSignalCoordinatorReady` and sync `show2ToneMeasurements` immediately;
@@ -433,6 +444,9 @@ PureSignal control model remains Richard Samphire (MW0LGE)/Thetis contributors.
 | One-shot Auto-tune arm token hardening (r9) | `src/core/PureSignal.cpp` (`explicitly armed by operator check`, `consuming one-shot arm`, `onTwoToneActiveChangedForAutoTune`), `src/core/PureSignal.h`, `tests/tst_puresignal_coordinator.cpp` | Completion/failure/cancel clears persisted preference and explicit arm token; two-tone stop/start never recreates the token from a stale preference; fresh check arms exactly one sweep; logs arm/start/clear and honest completion-clearing outcome. Groups `0009`/`0012`/`0014`. |
 | Keep-best across Single Cal forced 31 dB (r9) | `src/core/StepAttenuatorController.cpp/.h` (`operatorAttOnTxValue`, `isForced31TxAttActive`, pre-force memory/restore), `src/core/PureSignal.cpp` (Keep-best condition/gates), `tests/tst_step_att_tx_path.cpp`, `tests/tst_puresignal_coordinator.cpp` | Single Cal's PS-A-off forced 31 dB safety TX ATT no longer clears or evaluates Keep-best; PS-A re-engage restores the operator's prior TX ATT and persistence saves the operator value; after returning to the operator condition, a >2 dB worse clean two-tone calibration restores the stored best correction. Groups `0009`/`0012`/`0014`. |
 | Late-bound IMD3 control sync (r10) | `src/gui/PsForm.cpp/.h` (`bindPureSignal`, `m_pureSignalWired`), `src/gui/applets/PureSignalApplet.cpp` (existing coordinator at construction), `src/gui/applets/TxApplet.cpp/.h` (`m_imd3ButtonConnection`, `syncImd3ButtonsFromCoordinator`), `tests/tst_psform.cpp`, `tests/tst_applet_ps_wiring.cpp` | PureSignal forms, TxApplet IMD3 buttons and PureSignal applet late-bind to `pureSignalCoordinatorReady` or pick up an already-ready coordinator and immediately mirror `show2ToneMeasurements`; Auto-tune's automatic IMD3 enable updates every checkbox/button along with the panadapter display. Groups `0006`/`0012`/`0015`. |
+| Windows spectrum direct present and due-time waterfall (2027.01.02-wd5y) | `src/gui/SpectrumDirectPresent.cpp/.h`, `src/gui/SpectrumWidget.cpp/.h`, `src/gui/spectrum/WaterfallCatchUp.*`, `src/gui/spectrum/WaterfallTicker.*`, `src/gui/containers/WorkspaceSwitchCover.cpp`, `tests/tst_spectrum_direct_present.cpp`, `tests/tst_waterfall_catchup.cpp` | Upstream `1c16883f9` + `3749945b7` by J.J. Boyd (KG4VCF): Windows spectrum presents its own native window with spaced window refreshes; local waterfall rows glide from tick due time and slow frames up to 100 ms count toward catch-up. Groups `0008`/`0012`/`0015`. |
+| P2 pre-connect primary receiver rate seed (2027.01.02-wd5y) | `src/core/P2RadioConnection.cpp/.h` (`m_pendingRxRateKhz`), `tests/tst_p2_ddc_mask_ownership.cpp` (`firstReceiverPacket`) | Upstream `eede013ff` by J.J. Boyd (KG4VCF): queued pre-connect sample rate is carried by the first CmdRx after primary DDC selection. Groups `0009`/`0012`. |
+| Composite Windows meter stacks (2027.01.02-wd5y) | `src/gui/containers/ContainerContentHost.cpp`, `tests/tst_container_content_host_native.cpp` | Upstream `1dda102f3` by J.J. Boyd (KG4VCF): Windows GPU meter runs stay non-native so Qt composites the meter stack across dock/float/resize changes. Groups `0002`/`0012`. |
 
 ### Audio, EQ/CFC and TX behaviour
 
@@ -589,10 +603,13 @@ Do not remove or reword these while syncing upstream:
   log/status phrases, the r10 late-binding names `bindPureSignal`,
   `m_pureSignalWired`, `syncImd3ButtonsFromCoordinator`,
   `m_imd3ButtonConnection`, `lateBoundCoordinatorSyncsImd3CheckboxAfterConstruction`,
-  `imd3ButtonsFollowCoordinatorWhenLateBoundOrConstructedAfterReady`, and the
-  r4/r5/r6/r7/r8/r9/r10 release notes and their `overlay/verify.ps1` checks.
-  A future sync must carry these forward, not replace them with stock
-  upstream code.
+  `imd3ButtonsFollowCoordinatorWhenLateBoundOrConstructedAfterReady`, the
+  2027.01.02-wd5y names `SpectrumDirectPresent`, `WindowRefreshGovernor`,
+  `presentSpectrumDirectly`, `kTickerRowHoldMs`, `kSlowFrameMs`,
+  `m_pendingRxRateKhz`, `firstReceiverPacket`, `windowsMeterStackResizes`,
+  and the r4/r5/r6/r7/r8/r9/r10 and 2027.01.02-wd5y release notes and their
+  `overlay/verify.ps1` checks. A future sync must carry these forward, not
+  replace them with stock upstream code.
 - `Helpers/*` settings keys and helper endpoint GUIDs.
 - `Zjjg` (WaveNode) and `QxG4` (HF-Auto) four-character MMIO endpoints.
 - `Helpers/WaveNodeFace`, `Helpers/HfAutoFace`, `Helpers/WaveNodePanel`,

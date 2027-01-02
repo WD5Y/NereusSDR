@@ -20,6 +20,27 @@ The Thetis work is older still, starting 2023-01-14.
 
 ---
 
+## 2027.01.02-wd5y (upstream hybrid sync: Windows spectrum/waterfall, P2 rate, meter stacks)
+
+- **Thetis `dev` review:** still at `ece3269` (`2.10.4-dev22`), no new commits
+  to port; earlier Thetis attribution and dual-licensing notices preserved.
+- **Windows spectrum direct present + due-time waterfall rows:** ported
+  upstream `1c16883f9` and `3749945b7` by J.J. Boyd (KG4VCF), AI-assisted via
+  Anthropic Claude Code. The spectrum flushes its own native window on
+  Windows with window refreshes spaced around it; local waterfall rows glide
+  from their tick due time and slow frames up to 100 ms are paced correctly.
+- **P2 pre-connect primary receiver rate seed:** ported `eede013ff` by J.J.
+  Boyd, AI-assisted via OpenAI Codex, so the first `CmdRx` carries a queued
+  sample rate.
+- **Composite Windows meter stacks:** ported `1dda102f3` by J.J. Boyd,
+  AI-assisted via OpenAI Codex, keeping Windows GPU meter runs non-native so
+  dock/float/resize changes composite cleanly.
+- Deferred: temporary spectrum-own-thread test build, digital-voice/RADE
+  callsign program, transverter program, main docs/iOS-only changes, README
+  visual refresh. Display `2027.01.02-wd5y`, MSI `2.1.2.0`; schema remains
+  v11; all earlier tags/artifacts/settings preserved. See
+  `RELEASE-2027.01.02-wd5y.md`.
+
 ## 2027.01.01-wd5y-r10 (late-bound IMD3 control sync)
 
 - **IMD3 controls follow auto-enable after late binding.** PureSignal Bench

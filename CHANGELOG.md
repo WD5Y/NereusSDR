@@ -1,5 +1,29 @@
 # Changelog
 
+## [2027.01.02-wd5y] - 2027-01-02
+
+### WD5Y overlay
+
+- **Thetis `dev` review.** `dev` remains at `ece3269` (`2.10.4-dev22`); no new
+  Thetis commits were available to port.
+- **Windows spectrum direct presentation and due-time waterfall rows.**
+  Ported upstream NereusSDR commits `1c16883f9` and `3749945b7` by J.J. Boyd
+  (KG4VCF): Windows presents the spectrum on its own native window with
+  spaced window refreshes, local waterfall rows keep their tick due time, and
+  slow frames up to 100 ms count toward catch-up. Added
+  `tst_spectrum_direct_present` and updated `tst_waterfall_catchup`.
+- **P2 primary receiver rate seed.** Ported `eede013ff` by J.J. Boyd: a
+  pre-connect `setSampleRate` is held until the primary DDC is enabled so the
+  first `CmdRx` carries it, with upstream `firstReceiverPacket` test.
+- **Composite Windows meter stacks.** Ported `1dda102f3` by J.J. Boyd:
+  Windows GPU meter runs stay non-native so Qt composites the stack across
+  dock, float and resize changes; upstream native-host test included.
+- Deferred Thetis/upstream items: unchanged Thetis `dev`, main docs/iOS-only
+  commits, spectrum own-thread temporary test build, digital voice/NORA/PACE/
+  MONDRIAN, transverter program, README visual refresh and extra float/dock
+  test-only commits. Display `2027.01.02-wd5y`, MSI `2.1.2.0`; schema v11.
+  See `RELEASE-2027.01.02-wd5y.md`.
+
 ## [2027.01.01-wd5y-r10] - 2027-01-02
 
 ### WD5Y overlay

@@ -271,10 +271,11 @@ Check-Contains "src/gui/MainWindow.cpp" "scheduleAutoConnectRetry" "auto-connect
 Check-Contains "src/models/RadioModel.cpp" "withDiscoveredWireFacts" "Anvelina wire facts"
 
 # --- 2027.01.01 release version and packaging ------------------------------
-Check-Contains "CMakeLists.txt" "VERSION 2027.01.01" "CMake project version 2027.01.01"
-Check-Contains "CMakeLists.txt" "2027.01.01-wd5y-r10" "Display version 2027.01.01-wd5y-r10"
-Check-Contains "packaging/windows/build-msi.ps1" '"2027.01.01"' "MSI release version 2027.01.01"
-Check-Contains "packaging/windows/build-msi.ps1" '"2.1.1.10"' "MSI product version 2.1.1.10"
+Check-Contains "CMakeLists.txt" "VERSION 2027.01.02" "CMake project version 2027.01.02"
+Check-Contains "CMakeLists.txt" "2027.01.02-wd5y" "Display version 2027.01.02-wd5y"
+Check-Contains "packaging/windows/build-msi.ps1" '"2027.01.02"' "MSI release version 2027.01.02"
+Check-Contains "packaging/windows/build-msi.ps1" '"2.1.2.0"' "MSI product version 2.1.2.0"
+Check-Contains "packaging/windows/build-msi.ps1" "RELEASE-2027.01.02-wd5y.md" "MSI docs stage 2027.01.02-wd5y release note"
 Check-Contains "packaging/windows/build-msi.ps1" "RELEASE-2027.01.01-wd5y-r10.md" "MSI docs stage 2027.01.01-wd5y-r10 release note"
 Check-Contains "packaging/windows/build-msi.ps1" "RELEASE-2027.01.01-wd5y-r9.md" "MSI docs stage 2027.01.01-wd5y-r9 release note"
 Check-Contains "packaging/windows/build-msi.ps1" "RELEASE-2027.01.01-wd5y-r8.md" "MSI docs stage 2027.01.01-wd5y-r8 release note"
@@ -300,7 +301,7 @@ Check-Contains "packaging/windows/build-msi.ps1" "RELEASE-2026.12.29-wd5y.md" "M
 Check-Contains "packaging/windows/build-msi.ps1" "RELEASE-2026.12.27-wd5y.md" "MSI docs stage 2026.12.27 release note"
 Check-Contains "packaging/windows/build-msi.ps1" "RELEASE-2026.12.27-wd5y-r2.md" "MSI docs stage 2026.12.27-wd5y-r2 release note"
 Check-Contains "packaging/windows/build-msi.ps1" "RELEASE-2026.12.27-wd5y-r3.md" "MSI docs stage 2026.12.27-wd5y-r3 release note"
-Check-Contains "packaging/windows/build-portable.ps1" '"2027.01.01"' "Portable release version 2027.01.01"
+Check-Contains "packaging/windows/build-portable.ps1" '"2027.01.02"' "Portable release version 2027.01.02"
 Check-Contains "RELEASE-2026.12.27-wd5y.md" "Thetis v2.10.4 dev19" "2026.12.27 release note Thetis source version"
 Check-Contains "RELEASE-2026.12.27-wd5y.md" "Richard Samphire" "2026.12.27 release note Thetis author credit"
 Check-Contains "RELEASE-2026.12.27-wd5y.md" "Warren Pratt" "2026.12.27 release note WDSP credit"
@@ -401,6 +402,26 @@ Check-Contains "RELEASE-2027.01.01-wd5y-r10.md" "2.1.1.10" "2027.01.01-wd5y-r10 
 Check-Contains "RELEASE-2027.01.01-wd5y-r10.md" "WD5Y overlay item" "2027.01.01-wd5y-r10 release note WD5Y overlay item"
 Check-Contains "RELEASE-2027.01.01-wd5y-r10.md" "late/early UI control" "2027.01.01-wd5y-r10 release note late binding"
 Check-Contains "RELEASE-2027.01.01-wd5y-r10.md" "schema remains" "2027.01.01-wd5y-r10 release note schema"
+Check-Contains "RELEASE-2027.01.02-wd5y.md" "2.1.2.0" "2027.01.02-wd5y release note MSI version"
+Check-Contains "RELEASE-2027.01.02-wd5y.md" "WD5Y overlay" "2027.01.02-wd5y release note WD5Y overlay"
+Check-Contains "RELEASE-2027.01.02-wd5y.md" "no new Thetis commits" "2027.01.02-wd5y release note Thetis unchanged"
+Check-Contains "RELEASE-2027.01.02-wd5y.md" "1c16883f9" "2027.01.02-wd5y release note waterfall port"
+Check-Contains "RELEASE-2027.01.02-wd5y.md" "eede013ff" "2027.01.02-wd5y release note P2 port"
+Check-Contains "RELEASE-2027.01.02-wd5y.md" "1dda102f3" "2027.01.02-wd5y release note meter port"
+Check-Contains "RELEASE-2027.01.02-wd5y.md" "schema remains" "2027.01.02-wd5y release note schema"
+Check-Contains "overlay/INVENTORY.md" "presentSpectrumDirectly" "Late-bound spectrum present protected WD5Y marker"
+Check-Contains "overlay/INVENTORY.md" "m_pendingRxRateKhz" "P2 pending rate protected WD5Y marker"
+Check-Contains "overlay/INVENTORY.md" "windowsMeterStackResizes" "Windows meter stack protected WD5Y marker"
+Check-Contains "src/gui/SpectrumDirectPresent.cpp" "presentSpectrumDirectly" "Spectrum direct present implementation"
+Check-Contains "src/gui/SpectrumDirectPresent.h" "WindowRefreshGovernor" "Window refresh governor declaration"
+Check-Contains "src/gui/spectrum/WaterfallCatchUp.h" "kSlowFrameMs" "Slow-frame waterfall pacing"
+Check-Contains "src/gui/spectrum/WaterfallCatchUp.h" "kTickerRowHoldMs" "Ticker row hold timing"
+Check-Contains "src/gui/spectrum/WaterfallTicker.h" "void tick(qint64 slotMs)" "Ticker due-time signal"
+Check-Contains "src/core/P2RadioConnection.h" "m_pendingRxRateKhz" "P2 pending RX rate field"
+Check-Contains "tests/tst_p2_ddc_mask_ownership.cpp" "firstReceiverPacket" "P2 first receiver packet test"
+Check-Contains "tests/tst_spectrum_direct_present.cpp" "presentSpectrumDirectly" "Spectrum direct present test"
+Check-Contains "tests/tst_waterfall_catchup.cpp" "fastRowsKeepTheirSpeedInASlowWindow" "Slow-frame waterfall test"
+Check-Contains "tests/tst_container_content_host_native.cpp" "windowsMeterStackResizes" "Windows meter stack test"
 Check-Contains "overlay/INVENTORY.md" "bindPureSignal" "Late-bound PureSignal form protected WD5Y marker"
 Check-Contains "overlay/INVENTORY.md" "syncImd3ButtonsFromCoordinator" "Late-bound TxApplet IMD3 protected WD5Y marker"
 Check-Contains "overlay/INVENTORY.md" "lateBoundCoordinatorSyncsImd3CheckboxAfterConstruction" "Late-bound form test protected WD5Y marker"
@@ -652,7 +673,7 @@ if (-not $patches) {
                           "tst_pa_reading_smoother", "Text box",
                           "waveNodeItemsEdit", "editFaceEntryText",
                           "styleOverlay", "Edit text / box",
-                          "VERSION 2027.01.01", "RELEASE-2026.12.27-wd5y.md",
+                          "VERSION 2027.01.02", "RELEASE-2026.12.27-wd5y.md",
                           "RELEASE-2026.12.27-wd5y-r2.md",
                           "RELEASE-2026.12.27-wd5y-r3.md",
                           "RELEASE-2026.12.29-wd5y.md",
@@ -686,6 +707,14 @@ if (-not $patches) {
                           "RELEASE-2027.01.01-wd5y-r8.md",
                           "RELEASE-2027.01.01-wd5y-r9.md",
                           "RELEASE-2027.01.01-wd5y-r10.md",
+                          "RELEASE-2027.01.02-wd5y.md",
+                          "presentSpectrumDirectly",
+                          "WindowRefreshGovernor",
+                          "kTickerRowHoldMs",
+                          "kSlowFrameMs",
+                          "m_pendingRxRateKhz",
+                          "firstReceiverPacket",
+                          "windowsMeterStackResizes",
                           "bindPureSignal",
                           "m_pureSignalWired",
                           "syncImd3ButtonsFromCoordinator",
@@ -796,7 +825,7 @@ if (-not $patches) {
     Check-Contains "overlay\patches\0003-wavenode.patch" "Text box" "WaveNode Text box catalog in group 0003"
     Check-Contains "overlay\patches\0002-containers-and-workspace.patch" "styleOverlay" "Container Text/Text box preset in group 0002"
     Check-Contains "overlay\patches\0002-containers-and-workspace.patch" "Edit text / box" "Container quick text/box edit in group 0002"
-    Check-Contains "overlay\patches\0001-version-and-packaging.patch" "VERSION 2027.01.01" "2027.01.01 version in group 0001"
+    Check-Contains "overlay\patches\0001-version-and-packaging.patch" "VERSION 2027.01.02" "2027.01.02 version in group 0001"
     Check-Contains "overlay\patches\0001-version-and-packaging.patch" "RELEASE-2026.12.27-wd5y.md" "2026.12.27 release note in group 0001"
     Check-Contains "overlay\patches\0001-version-and-packaging.patch" "RELEASE-2026.12.27-wd5y-r2.md" "2026.12.27-wd5y-r2 release note in group 0001"
     Check-Contains "overlay\patches\0001-version-and-packaging.patch" "RELEASE-2026.12.27-wd5y-r3.md" "2026.12.27-wd5y-r3 release note in group 0001"
@@ -1009,6 +1038,17 @@ if (-not $patches) {
     Check-Contains "overlay\patches\0012-tests.patch" "imd3ButtonsFollowCoordinatorWhenLateBoundOrConstructedAfterReady" "Late-bound applet test in group 0012"
     Check-Contains "overlay\patches\0015-misc-gui-and-root.patch" "bindPureSignal" "PsForm late-bound helper in group 0015"
     Check-Contains "overlay\patches\0015-misc-gui-and-root.patch" "m_pureSignalWired" "PsForm late-bound guard in group 0015"
+    Check-Contains "overlay\patches\0001-version-and-packaging.patch" "RELEASE-2027.01.02-wd5y.md" "2027.01.02-wd5y release note in group 0001"
+    Check-Contains "overlay\patches\0001-version-and-packaging.patch" "2.1.2.0" "2027.01.02-wd5y MSI version in group 0001"
+    Check-Contains "overlay\patches\0002-containers-and-workspace.patch" "WA_NativeWindow" "Windows meter stack compositing in group 0002"
+    Check-Contains "overlay\patches\0009-models-and-core.patch" "m_pendingRxRateKhz" "P2 pending rate in group 0009"
+    Check-Contains "overlay\patches\0012-tests.patch" "firstReceiverPacket" "P2 first packet test in group 0012"
+    Check-Contains "overlay\patches\0012-tests.patch" "windowsMeterStackResizes" "Windows meter stack test in group 0012"
+    Check-Contains "overlay\patches\0012-tests.patch" "fastRowsKeepTheirSpeedInASlowWindow" "Slow-frame waterfall test in group 0012"
+    Check-Contains "overlay\patches\0012-tests.patch" "presentSpectrumDirectly" "Spectrum direct present test in group 0012"
+    Check-Contains "overlay\patches\0015-misc-gui-and-root.patch" "SpectrumDirectPresent.cpp" "Spectrum direct present source in group 0015"
+    Check-Contains "overlay\patches\0015-misc-gui-and-root.patch" "presentSpectrumDirectly" "Spectrum direct present hook in group 0015"
+    Check-Contains "overlay\patches\0015-misc-gui-and-root.patch" "kTickerRowHoldMs" "Ticker row hold timing in group 0015"
     Check-Contains "overlay\patches\0009-models-and-core.patch" "operatorAttOnTxValue" "Operator TX ATT helper in group 0009"
     Check-Contains "overlay\patches\0009-models-and-core.patch" "isForced31TxAttActive" "Forced-31 state helper in group 0009"
     Check-Contains "overlay\patches\0009-models-and-core.patch" "explicitly armed by operator check" "Explicit Auto-tune arm in group 0009"
