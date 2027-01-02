@@ -272,9 +272,10 @@ Check-Contains "src/models/RadioModel.cpp" "withDiscoveredWireFacts" "Anvelina w
 
 # --- 2027.01.01 release version and packaging ------------------------------
 Check-Contains "CMakeLists.txt" "VERSION 2027.01.01" "CMake project version 2027.01.01"
-Check-Contains "CMakeLists.txt" "2027.01.01-wd5y-r7" "Display version 2027.01.01-wd5y-r7"
+Check-Contains "CMakeLists.txt" "2027.01.01-wd5y-r8" "Display version 2027.01.01-wd5y-r8"
 Check-Contains "packaging/windows/build-msi.ps1" '"2027.01.01"' "MSI release version 2027.01.01"
-Check-Contains "packaging/windows/build-msi.ps1" '"2.1.1.7"' "MSI product version 2.1.1.7"
+Check-Contains "packaging/windows/build-msi.ps1" '"2.1.1.8"' "MSI product version 2.1.1.8"
+Check-Contains "packaging/windows/build-msi.ps1" "RELEASE-2027.01.01-wd5y-r8.md" "MSI docs stage 2027.01.01-wd5y-r8 release note"
 Check-Contains "packaging/windows/build-msi.ps1" "RELEASE-2027.01.01-wd5y-r7.md" "MSI docs stage 2027.01.01-wd5y-r7 release note"
 Check-Contains "packaging/windows/build-msi.ps1" "RELEASE-2027.01.01-wd5y-r6.md" "MSI docs stage 2027.01.01-wd5y-r6 release note"
 Check-Contains "packaging/windows/build-msi.ps1" "RELEASE-2027.01.01-wd5y-r5.md" "MSI docs stage 2027.01.01-wd5y-r5 release note"
@@ -384,7 +385,25 @@ Check-Contains "RELEASE-2027.01.01-wd5y-r7.md" "WD5Y overlay item" "2027.01.01-w
 Check-Contains "RELEASE-2027.01.01-wd5y-r7.md" "one-shot" "2027.01.01-wd5y-r7 release note one-shot"
 Check-Contains "RELEASE-2027.01.01-wd5y-r7.md" "auto-unchecks" "2027.01.01-wd5y-r7 release note auto-unchecks"
 Check-Contains "RELEASE-2027.01.01-wd5y-r7.md" "schema remains" "2027.01.01-wd5y-r7 release note schema"
+Check-Contains "RELEASE-2027.01.01-wd5y-r8.md" "2.1.1.8" "2027.01.01-wd5y-r8 release note MSI version"
+Check-Contains "RELEASE-2027.01.01-wd5y-r8.md" "WD5Y overlay item" "2027.01.01-wd5y-r8 release note WD5Y overlay item"
+Check-Contains "RELEASE-2027.01.01-wd5y-r8.md" "Smooth" "2027.01.01-wd5y-r8 release note Smooth trackbar"
+Check-Contains "RELEASE-2027.01.01-wd5y-r8.md" "exit script" "2027.01.01-wd5y-r8 release note exit script"
+Check-Contains "RELEASE-2027.01.01-wd5y-r8.md" "schema remains" "2027.01.01-wd5y-r8 release note schema"
 Check-Contains "overlay/INVENTORY.md" "KeepBestImd3Correction" "Best-correction protected WD5Y marker"
+Check-Contains "overlay/INVENTORY.md" "kPanadapterSmoothingProfiles" "Smooth trackbar protected WD5Y marker"
+Check-Contains "overlay/INVENTORY.md" "m_stopRun" "Exit script protected WD5Y marker"
+Check-Contains "src/core/PureSignal.cpp" "ensureImd3MeasurementsShownForAutoTune" "Auto-tune IMD3 measurement auto-enable"
+Check-Contains "src/core/PureSignal.cpp" "IMD3 measurements/overlay" "Auto-enable notation"
+Check-Contains "src/gui/SpectrumOverlayPanel.cpp" "DisplayPanadapterSmoothing" "Display pill Smooth trackbar row"
+Check-Contains "src/gui/DisplayPillWiring.cpp" "smoothingRequested" "Smooth trackbar wiring"
+Check-Contains "src/gui/MainWindow.cpp" "applySmoothing" "Smooth trackbar window hook"
+Check-Contains "src/gui/ScriptRunner.cpp" "m_stopRun" "Exit script once-per-exit guard"
+Check-Contains "src/gui/ScriptRunner.cpp" "Exit script started" "Exit script logging"
+Check-Contains "src/gui/MainWindow.cpp" "runStopScript" "Exit script called early in closeEvent"
+Check-Contains "tests/tst_script_runner.cpp" "stopScriptRunsOncePerAppExit" "Exit script once-per-exit test"
+Check-Contains "docs/manual/10-customize.md" "panadapter smoothing trackbar" "Smooth trackbar manual guidance"
+Check-Contains "docs/manual/18-puresignal-diversity.md" "IMD3 measurement/overlay button is off" "Auto-enable manual guidance"
 Check-Contains "overlay/INVENTORY.md" "disarmImd3AutoTuneAfterSweep" "One-shot Auto-tune protected WD5Y marker"
 Check-Contains "src/core/PureSignal.cpp" "disarmImd3AutoTuneAfterSweep" "One-shot Auto-tune disarm helper"
 Check-Contains "src/core/PureSignal.cpp" "Auto-tune unchecked" "One-shot Auto-tune outcome notation"
@@ -630,6 +649,14 @@ if (-not $patches) {
                           "RELEASE-2027.01.01-wd5y-r5.md",
                           "RELEASE-2027.01.01-wd5y-r6.md",
                           "RELEASE-2027.01.01-wd5y-r7.md",
+                          "RELEASE-2027.01.01-wd5y-r8.md",
+                          "ensureImd3MeasurementsShownForAutoTune",
+                          "DisplayPanadapterSmoothing",
+                          "kPanadapterSmoothingProfiles",
+                          "smoothingRequested",
+                          "applySmoothing",
+                          "m_stopRun",
+                          "stopScriptRunsOncePerAppExit",
                           "disarmImd3AutoTuneAfterSweep",
                           "m_autoTuneAutoDisarming",
                           "one sweep; auto-unchecks",
@@ -923,6 +950,15 @@ if (-not $patches) {
     Check-Contains "overlay\patches\0013-third-party.patch" "CapturePSCorrectionSnapshot" "Best-correction native snapshot ABI in group 0013"
     Check-Contains "overlay\patches\0014-docs.patch" "Keep best IMD3 correction" "Best-correction manual guidance in group 0014"
     Check-Contains "overlay\patches\0015-misc-gui-and-root.patch" "chkPSKeepBestImd3" "Best-correction checkbox in group 0015"
+    Check-Contains "overlay\patches\0001-version-and-packaging.patch" "RELEASE-2027.01.01-wd5y-r8.md" "2027.01.01-wd5y-r8 release note in group 0001"
+    Check-Contains "overlay\patches\0001-version-and-packaging.patch" "2.1.1.8" "2027.01.01-wd5y-r8 MSI version in group 0001"
+    Check-Contains "overlay\patches\0005-helpers-and-scripts.patch" "m_stopRun" "Exit script idempotence in group 0005"
+    Check-Contains "overlay\patches\0008-chrome-and-status.patch" "applySmoothing" "Smooth trackbar window hook in group 0008"
+    Check-Contains "overlay\patches\0008-chrome-and-status.patch" "runStopScript" "Exit script early closeEvent call in group 0008"
+    Check-Contains "overlay\patches\0009-models-and-core.patch" "ensureImd3MeasurementsShownForAutoTune" "Auto-tune IMD3 auto-enable in group 0009"
+    Check-Contains "overlay\patches\0012-tests.patch" "stopScriptRunsOncePerAppExit" "Exit script test in group 0012"
+    Check-Contains "overlay\patches\0015-misc-gui-and-root.patch" "DisplayPanadapterSmoothing" "Smooth trackbar in group 0015"
+    Check-Contains "overlay\patches\0015-misc-gui-and-root.patch" "smoothingRequested" "Smooth trackbar wiring in group 0015"
     Check-Contains "overlay\patches\0001-version-and-packaging.patch" "RELEASE-2027.01.01-wd5y-r7.md" "2027.01.01-wd5y-r7 release note in group 0001"
     Check-Contains "overlay\patches\0001-version-and-packaging.patch" "2.1.1.7" "2027.01.01-wd5y-r7 MSI version in group 0001"
     Check-Contains "overlay\patches\0009-models-and-core.patch" "disarmImd3AutoTuneAfterSweep" "One-shot Auto-tune disarm helper in group 0009"

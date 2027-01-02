@@ -3,7 +3,7 @@ project(NereusSDR VERSION 2027.01.01 LANGUAGES C CXX)
 
 # The project version and every user-facing surface carry the WD5Y fork
 # suffix in NEREUSSDR_DISPLAY_VERSION.
-set(NEREUSSDR_DISPLAY_VERSION "2027.01.01-wd5y-r7")
+set(NEREUSSDR_DISPLAY_VERSION "2027.01.01-wd5y-r8")
 
 option(NEREUS_AUTO_EXPORT "Automatic DLL exports (disable for Debug object-limit workaround)" ON)
 

@@ -33,6 +33,18 @@ history. This inventory is the feature map used by the overlay.
 
 ## Release timeline
 
+- **2027.01.01-wd5y-r8 - IMD3 auto-enable, panadapter Smooth trackbar, exit script.**
+  One-shot Auto-tune automatically turns on IMD3 measurements/overlay when
+  the bench starts/arms if the IMD3 button was off and leaves them on for the
+  result; the Display pill Spectrum page gains a Smooth PTB trackbar with
+  Off/Light/Medium/Smooth/Extra profiles covering Spectrum Detector/Averaging/
+  Avg Time and FFT Size/Fixed sizing/Window/FPS; and normal window close
+  launches the configured exit script (Denkovi relays off) before audio/WDSP/
+  radio teardown, once per exit, waiting up to 15 s and logging the outcome,
+  with the aboutToQuit fallback skipping if already started. Display
+  `2027.01.01-wd5y-r8`, MSI `2.1.1.8`; release note
+  `RELEASE-2027.01.01-wd5y-r8.md`; earlier notes/tags preserved. Overlay
+  groups `0001`-`0015`.
 - **2027.01.01-wd5y-r7 - one-shot IMD3 Auto-tune (auto-unchecks).**
   Auto-tune IMD3 now arms one sweep per check and automatically unchecks its
   persisted preference after successful completion, failure/timeout or
@@ -393,6 +405,9 @@ PureSignal control model remains Richard Samphire (MW0LGE)/Thetis contributors.
 | Demand-mode low-power refinement and xPA trigger (r5) | `src/core/PureSignal.cpp` (`shouldRefineDemandLowFeedback`, `noteDemandExternalPaChanged`), `src/models/RadioModel.cpp`, `src/gui/PsForm.cpp` | Up to 8 bounded Single-Cal refinement passes when feedback <=128 at minimum TX ATT; xPA transitions arm a demand snapshot; visible 5 W/0 dB note, tooltip and manual guidance. Groups `0009`/`0015`. |
 | Keep best IMD3 correction (r6) | `third_party/wdsp/src/calcc.c`/`ps3_abi.h` (in-memory snapshot ABI), `src/core/TxChannel.*`, `src/core/PureSignal.*`, `src/models/PureSignalSettings.*`, `src/gui/PsForm.*` | Optional session-scoped checkbox; stores the applied correction with the best measured two-tone IMD3 for the current band/TX ATT/xPA condition and restores it after a >2 dB worse calibration; safe local two-tone/MOX/feedback/solution gates; cleared on condition change; never changes saved files. Groups `0007`/`0009`/`0012`/`0013`/`0015`. |
 | One-shot IMD3 Auto-tune (r7) | `src/core/PureSignal.cpp` (`disarmImd3AutoTuneAfterSweep`, completion/fail/cancel paths), `src/gui/PsForm.cpp`, `docs/manual/18-puresignal-diversity.md` | Checkbox label/tooltip/status notation (`one sweep; auto-unchecks`); a completed, failed/timeout or automatically canceled sweep unchecks the persisted preference and preserves the outcome status, so subsequent two-tone tests stay Manual until the operator checks it again; manual uncheck during a sweep still cancels and restores baseline. Groups `0009`/`0012`/`0014`/`0015`. |
+| Auto-enable IMD3 measurements for Auto-tune (r8) | `src/core/PureSignal.cpp` (`ensureImd3MeasurementsShownForAutoTune`, preference/two-tone/start paths), `src/gui/PsForm.cpp`, `docs/manual/18-puresignal-diversity.md` | If IMD3 measurements/overlay are off when the bench starts or Auto-tune is armed during an active two-tone test, turns `show2ToneMeasurements` on before valid frames are needed and leaves it on to inspect the result; individual controls and all buttons follow the existing signal path. Groups `0009`/`0012`/`0014`/`0015`. |
+| Panadapter Smooth trackbar / PTB (r8) | `src/gui/SpectrumOverlayPanel.h/.cpp` (`DisplayPanadapterSmoothing`, `kPanadapterSmoothingProfiles`), `src/gui/DisplayPillWiring.h/.cpp`, `src/gui/MainWindow.cpp` (`applySmoothing` hook), `docs/manual/10-customize.md` | Display pill FFT page trackbar with Off/Light/Medium/Smooth/Extra profiles; applies this pan's Spectrum Detector/Averaging/Avg Time plus station Fixed FFT Size/Window/FPS; Smooth = 32768 Hann Average Log Recursive 350 ms 30 FPS; seeds from current smoothing values and follows individual changes. Groups `0008`/`0012`/`0014`/`0015`. |
+| Reliable Denkovi exit script (r8) | `src/gui/ScriptRunner.cpp/.h` (`m_stopRun`, 15 s wait, logs), `src/gui/MainWindow.cpp` (closeEvent early call), `tests/tst_script_runner.cpp` | Runs the configured stop script at the start of normal window close before audio/WDSP/radio teardown, once per app exit; the aboutToQuit fallback skips if already started; logs start/finish/timeout. Groups `0008`/`0012`/`0015`. |
 
 ### Audio, EQ/CFC and TX behaviour
 
@@ -541,9 +556,12 @@ Do not remove or reword these while syncing upstream:
   `ClearPSCorrectionSnapshot`; the PureSignal bench controls
   `chkPSKeepBestImd3` / `lblPSBestCorrectionStatus`; the r7 one-shot Auto-tune
   names `disarmImd3AutoTuneAfterSweep`, `m_autoTuneAutoDisarming` and the
-  `one sweep; auto-unchecks` checkbox/status notation; the r4/r5/r6/r7
-  release notes and their `overlay/verify.ps1` checks. A future sync must
-  carry these forward, not replace them with stock upstream code.
+  `one sweep; auto-unchecks` checkbox/status notation; the r8 names
+  `ensureImd3MeasurementsShownForAutoTune`, `DisplayPanadapterSmoothing`,
+  `kPanadapterSmoothingProfiles`, `smoothingRequested`, `applySmoothing`,
+  `m_stopRun`, `tst_script_runner`, and the r4/r5/r6/r7/r8 release notes and
+  their `overlay/verify.ps1` checks. A future sync must carry these forward,
+  not replace them with stock upstream code.
 - `Helpers/*` settings keys and helper endpoint GUIDs.
 - `Zjjg` (WaveNode) and `QxG4` (HF-Auto) four-character MMIO endpoints.
 - `Helpers/WaveNodeFace`, `Helpers/HfAutoFace`, `Helpers/WaveNodePanel`,

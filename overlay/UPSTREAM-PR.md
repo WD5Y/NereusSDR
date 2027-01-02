@@ -9,7 +9,7 @@ PureSignal Auto-tune reliability fix, adjusted-item yellow highlight and Save
 tuning action; 2026.12.27 adds verified Thetis v2.10.4 dev19 PureSignal and
 audio host updates by Richard Samphire (MW0LGE) and Thetis contributors.
 
-- Current release: `2027.01.01-wd5y-r7` (base `2026.12.26-wd5y`; r7 makes IMD3 Auto-tune one-shot so its checkbox auto-unchecks after completion/failure/automatic cancel and a fresh check is required for another sweep, with visible notation in the label/tooltip/status/manual; keeps r6 optional session-scoped condition-keyed in-memory "Keep best IMD3 correction", r5 demand-mode low-feedback refinement/xPA trigger and note, r4 Auto-Attenuate StayOn reset fix, r3 NFL RX ATT tracking and S-meter floor alignment, r1 WD5Y panadapter restore, remote pan redraw and Roundtable band grouping)
+- Current release: `2027.01.01-wd5y-r8` (base `2026.12.26-wd5y`; r8 auto-enables IMD3 measurements for one-shot Auto-tune when off, adds a Display-pill panadapter Smoothing trackbar combining Spectrum/FFT smoothing profiles, and runs the Denkovi exit script at the start of normal window close before teardown with once-per-exit idempotence and 15 s wait; keeps r7 one-shot Auto-tune auto-uncheck, r6 optional session-scoped condition-keyed in-memory "Keep best IMD3 correction", r5 demand-mode low-feedback refinement/xPA trigger and note, r4 Auto-Attenuate StayOn reset fix, r3 NFL RX ATT tracking and S-meter floor alignment, r1 WD5Y panadapter restore, remote pan redraw and Roundtable band grouping)
 - Previous releases kept intact: `2026.12.25-wd5y`, `2026.12.24-wd5y`
   (`wd5y-2026.12.25`, `wd5y-2026.12.24` tags), `2026.12.21-wd5y` and
   `2026.12.20-wd5y`

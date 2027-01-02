@@ -20,6 +20,27 @@ The Thetis work is older still, starting 2023-01-14.
 
 ---
 
+## 2027.01.01-wd5y-r8 (IMD3 auto-enable, Smooth trackbar, exit script)
+
+- **One-shot Auto-tune and IMD3 measurement auto-enable.** If IMD3
+  measurements are off when a local two-tone Auto-tune bench starts (or
+  Auto-tune is armed during an active two-tone test), IMD3 measurements and
+  the overlay button/rail turn on automatically before valid frames are needed,
+  and stay on for inspecting the result. The one-shot checkbox still unchecks
+  after completion/failure/cancel.
+- **Panadapter Smoothing trackbar (Display pill > FFT > Smooth).** One
+  PTB applies a coordinated profile across Spectrum and FFT & Engine settings:
+  Off/Light/Medium/Smooth/Extra; Smooth = FFT 32768 Fixed, Hann, Detector
+  Average, Averaging Log Recursive, Avg Time 350 ms, FPS 30. Existing
+  individual rows remain for finer control.
+- **Denkovi exit script reliability.** Normal window close starts the exit
+  script immediately before audio/WDSP/radio teardown; it runs once per app
+  exit, waits up to 15 s for both Denkovi relay commands, logs its outcome,
+  and the aboutToQuit fallback skips when already started.
+- Display `2027.01.01-wd5y-r8`, MSI `2.1.1.8`; see
+  `RELEASE-2027.01.01-wd5y-r8.md`. Schema remains v11; all settings, earlier
+  tags and artifacts preserved.
+
 ## 2027.01.01-wd5y-r7 (one-shot IMD3 Auto-tune, auto-unchecks)
 
 - **Auto-tune IMD3 is now one-shot.** Checking

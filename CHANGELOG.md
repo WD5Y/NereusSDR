@@ -1,5 +1,27 @@
 # Changelog
 
+## [2027.01.01-wd5y-r8] - 2027-01-01
+
+### WD5Y overlay
+
+- **IMD3 measurements auto-enable for one-shot Auto-tune.** Starting/arming a
+  local two-tone Auto-tune bench while the IMD3 measurement/overlay button is
+  off now turns IMD3 measurements on automatically before valid frames are
+  needed, leaving them on to inspect the result; the one-shot checkbox still
+  unchecks after completion/failure/cancel. Tooltip, status, test-steps dialog
+  and manual updated.
+- **Panadapter Smoothing trackbar (Display pill FFT page).** One PTB
+  applies coordinated Off/Light/Medium/Smooth/Extra smoothing profiles covering
+  Spectrum Detector/Averaging/Avg Time and FFT Size/Fixed sizing/Window/FPS,
+  with Smooth matching 32768 FFT + Hann + Average/Log Recursive/350 ms at
+  30 FPS. Existing individual controls remain available.
+- **Denkovi exit script reliability.** The exit script now starts at the
+  beginning of normal MainWindow close before audio/WDSP/radio teardown, runs
+  once per app exit, waits up to 15 s for both relay commands and logs its
+  outcome; the aboutToQuit fallback skips if already started. Display
+  `2027.01.01-wd5y-r8`, MSI `2.1.1.8`; schema remains v11. See
+  `RELEASE-2027.01.01-wd5y-r8.md`.
+
 ## [2027.01.01-wd5y-r7] - 2027-01-01
 
 ### WD5Y overlay
