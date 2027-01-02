@@ -4085,7 +4085,7 @@ index 0ee0826a2..08f44f645 100644
  
  // From AetherSDR src/core/PotaClient.cpp:37-59 [@0cd4559]
 diff --git a/src/core/PureSignal.cpp b/src/core/PureSignal.cpp
-index 5f140279e..e004477a5 100644
+index 5f140279e..6bb1b6beb 100644
 --- a/src/core/PureSignal.cpp
 +++ b/src/core/PureSignal.cpp
 @@ -12,6 +12,16 @@
@@ -4234,7 +4234,7 @@ index 5f140279e..e004477a5 100644
          emit moxDelayChanged(value);
      });
      connect(m_settings, &PureSignalSettings::loopDelaySecondsChanged,
-@@ -353,18 +441,100 @@ void PureSignal::bindSettingsSignals()
+@@ -353,18 +441,102 @@ void PureSignal::bindSettingsSignals()
          if (m_operationalSettingsApplied && m_tx
              && m_settingsHydrationDepth == 0) {
              applyTxDelaySeconds(value * 1.0e-9);
@@ -4288,9 +4288,11 @@ index 5f140279e..e004477a5 100644
 +    connect(m_settings, &PureSignalSettings::dcbCapChanged,
 +            this, [applyTuning](double) { applyTuning(); });
 +    // WD5Y overlay: manual/auto IMD3 auto-tune preference.  Manual (false)
-+    // is the default; enabling arms one sweep for the next local bench
-+    // two-tone with MOX and valid IMD3 frames.  Disabling cancels and
-+    // restores baseline tuning.
++    // is the default; enabling arms ONE sweep for the next local bench
++    // two-tone with MOX and valid IMD3 frames.  A completed, failed or
++    // automatically canceled sweep unchecks the preference so a later
++    // two-tone test does not repeat the sweep without a fresh operator
++    // check.  Manual disabling during a sweep cancels and restores baseline.
 +    m_autoTuneArmed = m_settings && m_settings->imd3AutoTuneEnabled();
 +    connect(m_settings, &PureSignalSettings::imd3AutoTuneEnabledChanged,
 +            this, &PureSignal::onImd3AutoTunePreferenceChanged);
@@ -4330,13 +4332,13 @@ index 5f140279e..e004477a5 100644
 +    if (m_autoTunePhase == AutoTunePhase::Idle) {
 +        setImd3AutoTuneStatus(
 +            m_settings->imd3AutoTuneEnabled()
-+                ? QStringLiteral("IMD3 auto-tune: Auto armed; starts with a local two-tone test, MOX and a valid IMD3 reading.")
++                ? QStringLiteral("IMD3 auto-tune: Auto armed for one sweep; starts with a local two-tone test, MOX and a valid IMD3 reading; unchecks when done.")
 +                : QStringLiteral("IMD3 auto-tune: Manual (safe default)."));
 +    }
  }
  
  void PureSignal::initializeAutoCalPreference(bool enabled)
-@@ -397,6 +567,140 @@ bool PureSignal::resumeAutomaticCalibrationPreference()
+@@ -397,6 +569,140 @@ bool PureSignal::resumeAutomaticCalibrationPreference()
      return true;
  }
  
@@ -4477,7 +4479,7 @@ index 5f140279e..e004477a5 100644
  void PureSignal::startAutomaticCalibration()
  {
      if (!canActuate() || !runCalibrationProcessing()) {
-@@ -410,6 +714,27 @@ void PureSignal::startAutomaticCalibration()
+@@ -410,6 +716,27 @@ void PureSignal::startAutomaticCalibration()
      m_singleCalON = false;
      m_performingSingleCal = false;
      m_performingSingleCalRetries = 0;
@@ -4505,7 +4507,7 @@ index 5f140279e..e004477a5 100644
      if (m_cmdState == CommandState::TurnOnSingleCalibrate) {
          m_cmdState = CommandState::TurnOnAutoCalibrate;
      }
-@@ -427,6 +752,11 @@ void PureSignal::requestOperationalStop()
+@@ -427,6 +754,11 @@ void PureSignal::requestOperationalStop()
      cancelAutoAttenuation();
      invalidateCorrectionSummary();
      m_autoON = false;
@@ -4517,7 +4519,7 @@ index 5f140279e..e004477a5 100644
      m_OFF = true;
      m_aaCancelPending = false;
      if (m_tx) {
-@@ -436,6 +766,11 @@ void PureSignal::requestOperationalStop()
+@@ -436,6 +768,11 @@ void PureSignal::requestOperationalStop()
  
  void PureSignal::cancelAutoAttenuation()
  {
@@ -4529,7 +4531,7 @@ index 5f140279e..e004477a5 100644
      if (m_aaState == AutoAttenuateState::Monitor || m_aaCancelPending) {
          return;
      }
-@@ -480,14 +815,26 @@ void PureSignal::requestNativeCorrectionStop()
+@@ -480,14 +817,26 @@ void PureSignal::requestNativeCorrectionStop()
  
  void PureSignal::clearTransientOperationsForOff()
  {
@@ -4556,7 +4558,7 @@ index 5f140279e..e004477a5 100644
      m_aaState = AutoAttenuateState::Monitor;
      m_aaCancelPending = false;
      m_OFF = true;
-@@ -517,16 +864,44 @@ bool PureSignal::applyAcceptedSettingsToEngine()
+@@ -517,16 +866,44 @@ bool PureSignal::applyAcceptedSettingsToEngine()
      m_tx->setPSLoopDelay(m_settings->loopDelaySeconds());
      applyTxDelaySeconds(m_settings->requestedTxDelayNs() * 1.0e-9);
      m_tx->setPSHWPeak(peak);
@@ -4601,7 +4603,7 @@ index 5f140279e..e004477a5 100644
      retirePendingRestoreOperation();
      const auto available = m_tx->psCorrectionAvailable();
      if (!available || !*available || !m_tx->applyPsCorrection()) {
-@@ -536,6 +911,8 @@ bool PureSignal::applyCurrentCorrection()
+@@ -536,6 +913,8 @@ bool PureSignal::applyCurrentCorrection()
      forceAutoCalDisable();
      endSettingsHydration();
      m_autoON = false;
@@ -4610,7 +4612,7 @@ index 5f140279e..e004477a5 100644
      m_OFF = false;
      m_restoreON = false;
      m_performingSingleCal = false;
-@@ -548,6 +925,11 @@ bool PureSignal::applyCurrentCorrection()
+@@ -548,6 +927,11 @@ bool PureSignal::applyCurrentCorrection()
  
  void PureSignal::retireSessionOperations()
  {
@@ -4622,7 +4624,7 @@ index 5f140279e..e004477a5 100644
      invalidateCorrectionSummary();
      retirePendingFileOperation();
      clearTransientOperationsForOff();
-@@ -567,6 +949,13 @@ void PureSignal::retireSessionOperations()
+@@ -567,6 +951,13 @@ void PureSignal::retireSessionOperations()
  
  void PureSignal::singleCalibrate()
  {
@@ -4636,7 +4638,7 @@ index 5f140279e..e004477a5 100644
      cancelAutoAttenuation();
      if (!canActuate() || !runCalibrationProcessing()) {
          return;
-@@ -583,10 +972,6 @@ void PureSignal::singleCalibrate()
+@@ -583,10 +974,6 @@ void PureSignal::singleCalibrate()
      //   public void SingleCalrun() { btnPSCalibrate_Click(...); }
      // — same body, exposed for CAT clients.  We collapse both into this
      // entry point since NereusSDR's CAT layer reaches PureSignal directly.
@@ -4647,7 +4649,7 @@ index 5f140279e..e004477a5 100644
      beginSettingsHydration();
      forceAutoCalDisable();
      endSettingsHydration();
-@@ -638,6 +1023,10 @@ void PureSignal::setEnabled(bool enabled)
+@@ -638,6 +1025,10 @@ void PureSignal::setEnabled(bool enabled)
          return;
      }
      if (!enabled) {
@@ -4658,7 +4660,7 @@ index 5f140279e..e004477a5 100644
          invalidateCorrectionSummary();
          retirePendingFileOperation();
          beginSettingsHydration();
-@@ -712,6 +1101,10 @@ void PureSignal::forcePS()
+@@ -712,6 +1103,10 @@ void PureSignal::forcePS()
  
  void PureSignal::reset()
  {
@@ -4669,7 +4671,7 @@ index 5f140279e..e004477a5 100644
      invalidateCorrectionSummary();
      // From Thetis PSForm.cs:486-491 btnPSReset_Click [v2.10.3.13]:
      //   console.ForcePureSignalAutoCalDisable();
-@@ -795,6 +1188,11 @@ std::optional<Ps3FileOperationToken> PureSignal::beginSaveCorrections(
+@@ -795,6 +1190,11 @@ std::optional<Ps3FileOperationToken> PureSignal::beginSaveCorrections(
      if (!m_tx || m_pendingFileOperation) {
          return std::nullopt;
      }
@@ -4681,7 +4683,7 @@ index 5f140279e..e004477a5 100644
      const auto completion = m_tx->psSaveCorr(filename);
      if (!completion) {
          return std::nullopt;
-@@ -802,6 +1200,7 @@ std::optional<Ps3FileOperationToken> PureSignal::beginSaveCorrections(
+@@ -802,6 +1202,7 @@ std::optional<Ps3FileOperationToken> PureSignal::beginSaveCorrections(
      Ps3FileOperationToken token{Ps3FileOperationKind::Save,
                                  m_sessionGeneration, *completion};
      m_pendingFileOperation = token;
@@ -4689,7 +4691,7 @@ index 5f140279e..e004477a5 100644
      emit fileOperationAccepted(static_cast<int>(token.kind),
                                 token.sessionGeneration,
                                 token.nativeCompletionGeneration);
-@@ -818,6 +1217,26 @@ std::optional<Ps3FileOperationToken> PureSignal::beginRestoreCorrections(
+@@ -818,6 +1219,26 @@ std::optional<Ps3FileOperationToken> PureSignal::beginRestoreCorrections(
          || m_aaState != AutoAttenuateState::Monitor || m_aaCancelPending) {
          return std::nullopt;
      }
@@ -4716,7 +4718,7 @@ index 5f140279e..e004477a5 100644
      const auto completion = m_tx->psRestoreCorr(filename);
      if (!completion) {
          return std::nullopt;
-@@ -826,6 +1245,7 @@ std::optional<Ps3FileOperationToken> PureSignal::beginRestoreCorrections(
+@@ -826,6 +1247,7 @@ std::optional<Ps3FileOperationToken> PureSignal::beginRestoreCorrections(
      Ps3FileOperationToken token{Ps3FileOperationKind::Restore,
                                  m_sessionGeneration, *completion};
      m_pendingFileOperation = token;
@@ -4724,7 +4726,7 @@ index 5f140279e..e004477a5 100644
      emit fileOperationAccepted(static_cast<int>(token.kind),
                                 token.sessionGeneration,
                                 token.nativeCompletionGeneration);
-@@ -842,6 +1262,7 @@ void PureSignal::retirePendingFileOperation()
+@@ -842,6 +1264,7 @@ void PureSignal::retirePendingFileOperation()
          m_tx->cancelPsFileOperation(token.kind);
      }
      m_pendingFileOperation.reset();
@@ -4732,7 +4734,7 @@ index 5f140279e..e004477a5 100644
      emit fileOperationRetired(static_cast<int>(token.kind),
                                token.sessionGeneration,
                                token.nativeCompletionGeneration);
-@@ -866,6 +1287,22 @@ void PureSignal::pollFileOperation()
+@@ -866,6 +1289,22 @@ void PureSignal::pollFileOperation()
          return;
      }
      const auto status = m_tx->psFileOperationStatus(token.kind);
@@ -4755,7 +4757,7 @@ index 5f140279e..e004477a5 100644
      if (!status || status->pending) {
          return;
      }
-@@ -880,6 +1317,7 @@ void PureSignal::pollFileOperation()
+@@ -880,6 +1319,7 @@ void PureSignal::pollFileOperation()
          invalidateCorrectionSummary();
      }
      m_pendingFileOperation.reset();
@@ -4763,7 +4765,7 @@ index 5f140279e..e004477a5 100644
      emit fileOperationCompleted(static_cast<int>(token.kind),
                                  static_cast<int>(status->result),
                                  token.sessionGeneration,
-@@ -914,6 +1352,41 @@ void PureSignal::setTwoToneOn(bool on)
+@@ -914,6 +1354,41 @@ void PureSignal::setTwoToneOn(bool on)
  
  // ── Status reads ──────────────────────────────────────────────────────────
  
@@ -4805,7 +4807,7 @@ index 5f140279e..e004477a5 100644
  QColor PureSignal::feedbackColour() const
  {
      return computeFeedbackColour(m_feedbackLevel.load());
-@@ -937,16 +1410,20 @@ QColor PureSignal::computeFeedbackColour(int level) const
+@@ -937,16 +1412,20 @@ QColor PureSignal::computeFeedbackColour(int level) const
      //   Lime       = #00FF00
      //   Yellow     = #FFFF00
      //   Red        = #FF0000
@@ -4829,7 +4831,7 @@ index 5f140279e..e004477a5 100644
          return QColor(0xFF, 0xFF, 0x00); // Yellow
      }
      if (m_invertRedBlue) {
-@@ -1051,6 +1528,15 @@ void PureSignal::applyBoardCapabilities(const BoardCapabilities& caps)
+@@ -1051,6 +1530,15 @@ void PureSignal::applyBoardCapabilities(const BoardCapabilities& caps)
      applyBoardCapabilities(caps, caps.protocol);
  }
  
@@ -4845,7 +4847,7 @@ index 5f140279e..e004477a5 100644
  void PureSignal::applyBoardCapabilities(const BoardCapabilities& caps, ProtocolVersion protocol)
  {
      m_caps = caps;
-@@ -1174,6 +1660,9 @@ void PureSignal::setTimersEnabled(bool on)
+@@ -1174,6 +1662,9 @@ void PureSignal::setTimersEnabled(bool on)
  void PureSignal::onMoxChanged(bool mox)
  {
      m_lastMox = mox;
@@ -4855,7 +4857,7 @@ index 5f140279e..e004477a5 100644
      // From Thetis design — calcc enters its TX-aware state on MOX up and
      // transitions to LSTAYON / LWAIT on MOX down.  SetPSMox is the only
      // MOX-event signal needed.  PSEnabled fan-out (cmaster routing-bit
-@@ -1184,8 +1673,44 @@ void PureSignal::onMoxChanged(bool mox)
+@@ -1184,8 +1675,44 @@ void PureSignal::onMoxChanged(bool mox)
      if (m_tx && (!mox || canActuate())) {
          m_tx->setPSMox(mox);
      }
@@ -4900,7 +4902,7 @@ index 5f140279e..e004477a5 100644
      }
  
      // ANAN-G2E bench-fix 2026-05-23 (JJ Boyd): on each MOX-on transition
-@@ -1224,6 +1749,14 @@ bool PureSignal::hasInfoChanged(const int* current16) const
+@@ -1224,6 +1751,14 @@ bool PureSignal::hasInfoChanged(const int* current16) const
  
  void PureSignal::pollTimerTick()
  {
@@ -4915,7 +4917,7 @@ index 5f140279e..e004477a5 100644
      // Phase 3M-4 bench-fix Round 2: thin wrapper.  Reads the info[]
      // vector from WDSP via TxChannel::getPSInfo, then dispatches to
      // processNewInfo() which holds change detection, signal emission,
-@@ -1373,6 +1906,23 @@ void PureSignal::processNewInfo(const int newInfo[16], std::uint64_t controlSeri
+@@ -1373,6 +1908,23 @@ void PureSignal::processNewInfo(const int newInfo[16], std::uint64_t controlSeri
  
      const bool changed = hasInfoChanged(newInfo);
  
@@ -4939,7 +4941,7 @@ index 5f140279e..e004477a5 100644
      // BENCH DIAGNOSTIC (Phase 3M-4 Task 17): sample info[] every ~10 ticks
      // (~1 sec) so the bench can see whether calcc is progressing. The line
      // is written only when a value it reports differs from the last line
-@@ -1558,6 +2108,57 @@ void PureSignal::processNewInfo(const int newInfo[16], std::uint64_t controlSeri
+@@ -1558,6 +2110,57 @@ void PureSignal::processNewInfo(const int newInfo[16], std::uint64_t controlSeri
          return;
      }
  
@@ -4997,7 +4999,7 @@ index 5f140279e..e004477a5 100644
      if (!canActuate()
          && m_cmdState != CommandState::Off
          && m_cmdState != CommandState::TurnOff) {
-@@ -1689,7 +2290,12 @@ void PureSignal::processNewInfo(const int newInfo[16], std::uint64_t controlSeri
+@@ -1689,7 +2292,12 @@ void PureSignal::processNewInfo(const int newInfo[16], std::uint64_t controlSeri
          //   _performing_single_cal = true;
          // Marks the entry into the retry-tracked window.  The flag is read
          // by the StayOn branch below to decide whether to re-arm m_singleCalON.
@@ -5011,7 +5013,7 @@ index 5f140279e..e004477a5 100644
          m_tx->setPSControl(/*reset=*/1, /*mancal=*/1,
                             /*automode=*/0, /*turnon=*/0);
          m_tx->setPSRunCal(1);
-@@ -1717,13 +2323,79 @@ void PureSignal::processNewInfo(const int newInfo[16], std::uint64_t controlSeri
+@@ -1717,13 +2325,79 @@ void PureSignal::processNewInfo(const int newInfo[16], std::uint64_t controlSeri
              m_cmdState = CommandState::InitiateRestoredCorrection;
          } else if (m_autoON) {
              m_cmdState = CommandState::TurnOnAutoCalibrate;
@@ -5095,7 +5097,7 @@ index 5f140279e..e004477a5 100644
          // From Thetis PSForm.cs:677-700 [v2.10.3.13]:
          //   case eCMDState.StayON://5:     // Stay-ON
          //       if (PSEnabled) PSEnabled = false;
-@@ -1745,16 +2417,31 @@ void PureSignal::processNewInfo(const int newInfo[16], std::uint64_t controlSeri
+@@ -1745,16 +2419,31 @@ void PureSignal::processNewInfo(const int newInfo[16], std::uint64_t controlSeri
          //               _performing_single_cal_retries = 0;
          //       }
          //       break;
@@ -5137,7 +5139,7 @@ index 5f140279e..e004477a5 100644
          if (m_OFF) {
              m_cmdState = CommandState::TurnOff;
          } else if (m_restoreON) {
-@@ -1792,6 +2479,7 @@ void PureSignal::processNewInfo(const int newInfo[16], std::uint64_t controlSeri
+@@ -1792,6 +2481,7 @@ void PureSignal::processNewInfo(const int newInfo[16], std::uint64_t controlSeri
              }
          }
          break;
@@ -5145,7 +5147,7 @@ index 5f140279e..e004477a5 100644
  
      case CommandState::TurnOff:
          // From Thetis PSForm.cs:701-720 [v2.10.3.13]:
-@@ -1868,8 +2556,28 @@ void PureSignal::processNewInfo(const int newInfo[16], std::uint64_t controlSeri
+@@ -1868,8 +2558,28 @@ void PureSignal::processNewInfo(const int newInfo[16], std::uint64_t controlSeri
  
      // Save current → old for next tick.  Mirrors GetInfo's memcpy at
      // PSForm.cs:1079-1081 [v2.10.3.13].
@@ -5174,7 +5176,7 @@ index 5f140279e..e004477a5 100644
  }
  
  // ── Auto-attention tick (timer2code port) ─────────────────────────────────
-@@ -1964,6 +2672,19 @@ void PureSignal::autoAttentionTick()
+@@ -1964,6 +2674,19 @@ void PureSignal::autoAttentionTick()
          if (m_info[0] != 0) {
              return;
          }
@@ -5194,7 +5196,7 @@ index 5f140279e..e004477a5 100644
  
          const int currentAttOnTx = m_stepAtt->attOnTxValue();
          const int fbLevel = m_feedbackLevel.load();
-@@ -1984,8 +2705,11 @@ void PureSignal::autoAttentionTick()
+@@ -1984,8 +2707,11 @@ void PureSignal::autoAttentionTick()
          // `currentAttOnTx > minAttenuation()` is the byte-for-byte port of
          // both Thetis branches without an explicit board check.
          const int minAtt = m_stepAtt->minAttenuation();
@@ -5208,7 +5210,7 @@ index 5f140279e..e004477a5 100644
          if (!needRecal) {
              return;
          }
-@@ -2063,6 +2787,7 @@ void PureSignal::autoAttentionTick()
+@@ -2063,6 +2789,7 @@ void PureSignal::autoAttentionTick()
          //   //MI0BOT             [originals from mi0bot PSForm.cs:758-760, 766]
          const bool isHl2 = (m_caps.board == HPSDRHW::HermesLite
                              || m_caps.board == HPSDRHW::HermesLiteRxOnly);
@@ -5216,7 +5218,7 @@ index 5f140279e..e004477a5 100644
          double ddB;
          if (fbLevel <= 256) {
              // Thetis casts the int through double directly:
-@@ -2075,7 +2800,7 @@ void PureSignal::autoAttentionTick()
+@@ -2075,7 +2802,7 @@ void PureSignal::autoAttentionTick()
              // mask the -inf path and prevent the HL2 -10 clamp from ever
              // firing on real fbLevel=0 readings (a documented HL2 mode
              // when calcc is mid-dropout).
@@ -5225,7 +5227,7 @@ index 5f140279e..e004477a5 100644
              if (!isHl2) {
                  if (std::isnan(ddB)) {
                      ddB = 31.1;
-@@ -2184,19 +2909,42 @@ void PureSignal::autoAttentionTick()
+@@ -2184,19 +2911,42 @@ void PureSignal::autoAttentionTick()
                  << "PureSignal: AutoAtt setAttOnTx " << oldAtten
                  << " → " << newAtten << " dB (deltaDb=" << m_deltaDb << ")";
              m_stepAtt->setAttOnTxValue(newAtten);
@@ -5271,7 +5273,7 @@ index 5f140279e..e004477a5 100644
          if (m_tx) {
              m_tx->setPSControl(/*reset=*/0,
                                 /*mancal=*/m_saveSingleCalOn,
-@@ -2208,4 +2956,1009 @@ void PureSignal::autoAttentionTick()
+@@ -2208,4 +2958,1047 @@ void PureSignal::autoAttentionTick()
      }
  }
  
@@ -5601,6 +5603,10 @@ index 5f140279e..e004477a5 100644
 +    m_autoTuneArmed = false;
 +    m_autoTuneWinnerFreshCalibration = false;
 +    updateImd3AutoTuneAdjustedSettings();
++    // WD5Y overlay: one-shot checkbox.  Complete first, then clear the
++    // persisted preference so the next two-tone test stays Manual until the
++    // operator explicitly checks Auto-tune again.
++    disarmImd3AutoTuneAfterSweep();
 +
 +    const QString winnerName =
 +        (m_autoTuneIndex >= 0 && m_autoTuneIndex < m_autoTuneCandidateNames.size())
@@ -5616,7 +5622,7 @@ index 5f140279e..e004477a5 100644
 +        ? QStringLiteral("Baseline retained; no tuning items changed.")
 +        : QStringLiteral("Adjusted: %1.").arg(labels.join(QStringLiteral(", ")));
 +    setImd3AutoTuneStatus(
-+        QStringLiteral("IMD3 auto-tune complete: %1, best IMD3 %2 dBc (baseline %3 dBc). %4 Tuning applied and saved automatically for this radio; uncheck Auto-tune to stay Manual.")
++        QStringLiteral("IMD3 auto-tune complete: %1, best IMD3 %2 dBc (baseline %3 dBc). %4 Tuning applied and saved automatically for this radio; Auto-tune unchecked for Manual operation. Check it again to run another sweep.")
 +            .arg(winnerName)
 +            .arg(reportedBest, 0, 'f', 2)
 +            .arg(m_autoTuneBaselineAvg, 0, 'f', 2)
@@ -5762,6 +5768,18 @@ index 5f140279e..e004477a5 100644
 +    m_settings->apply(values);
 +}
 +
++bool PureSignal::disarmImd3AutoTuneAfterSweep()
++{
++    m_autoTuneArmed = false;
++    if (!m_settings || !m_settings->imd3AutoTuneEnabled()) {
++        return false;
++    }
++    m_autoTuneAutoDisarming = true;
++    m_settings->setImd3AutoTuneEnabled(false);
++    m_autoTuneAutoDisarming = false;
++    return true;
++}
++
 +void PureSignal::failImd3AutoTune(const QString& reason)
 +{
 +    if (m_autoTunePhase == AutoTunePhase::Idle) {
@@ -5775,8 +5793,14 @@ index 5f140279e..e004477a5 100644
 +    m_autoTuneSampleSum = 0.0;
 +    m_autoTuneSampleCount = 0;
 +    m_autoTuneSettleRemaining = 0;
-+    setImd3AutoTuneStatus(reason);
-+    qCInfo(lcDsp).nospace() << "PureSignal: IMD3 auto-tune failed: " << reason;
++    const bool autoUnchecked = disarmImd3AutoTuneAfterSweep();
++    QString message = reason;
++    if (autoUnchecked) {
++        if (!message.endsWith(QLatin1Char('.'))) message += QLatin1Char('.');
++        message += QStringLiteral(" Auto-tune unchecked; check again to retry.");
++    }
++    setImd3AutoTuneStatus(message);
++    qCInfo(lcDsp).nospace() << "PureSignal: IMD3 auto-tune failed: " << message;
 +    resumeCalibrationAfterImd3AutoTune();
 +    emit imd3AutoTuneStateChanged();
 +}
@@ -5794,9 +5818,15 @@ index 5f140279e..e004477a5 100644
 +    m_autoTuneSampleSum = 0.0;
 +    m_autoTuneSampleCount = 0;
 +    m_autoTuneSettleRemaining = 0;
-+    setImd3AutoTuneStatus(reason.isEmpty()
++    const bool autoUnchecked = disarmImd3AutoTuneAfterSweep();
++    QString message = reason.isEmpty()
 +        ? QStringLiteral("IMD3 auto-tune canceled; baseline tuning restored.")
-+        : reason);
++        : reason;
++    if (autoUnchecked) {
++        if (!message.endsWith(QLatin1Char('.'))) message += QLatin1Char('.');
++        message += QStringLiteral(" Auto-tune unchecked for Manual operation.");
++    }
++    setImd3AutoTuneStatus(message);
 +    if (resumeCalibration && m_enabled) {
 +        resumeCalibrationAfterImd3AutoTune();
 +    }
@@ -5805,11 +5835,16 @@ index 5f140279e..e004477a5 100644
 +
 +void PureSignal::onImd3AutoTunePreferenceChanged(bool enabled)
 +{
++    if (!enabled && m_autoTuneAutoDisarming) {
++        // Internal one-shot uncheck: the sweep result owns the final status.
++        m_autoTuneArmed = false;
++        return;
++    }
 +    if (enabled) {
 +        m_autoTuneArmed = true;
 +        if (m_autoTunePhase == AutoTunePhase::Idle) {
 +            setImd3AutoTuneStatus(QStringLiteral(
-+                "IMD3 auto-tune: Auto armed; starts with a local two-tone test, MOX and a valid IMD3 reading."));
++                "IMD3 auto-tune: Auto armed for one sweep; starts with a local two-tone test, MOX and a valid IMD3 reading; unchecks when done."));
 +        }
 +        return;
 +    }
@@ -5825,7 +5860,8 @@ index 5f140279e..e004477a5 100644
 +void PureSignal::onTwoToneActiveChangedForAutoTune(bool active)
 +{
 +    if (!active) {
-+        if (m_autoTunePhase != AutoTunePhase::Idle) {
++        const bool wasRunning = m_autoTunePhase != AutoTunePhase::Idle;
++        if (wasRunning) {
 +            cancelImd3AutoTune(QStringLiteral(
 +                "Two-tone test ended; auto-tune canceled and baseline tuning restored."));
 +        }
@@ -5835,22 +5871,26 @@ index 5f140279e..e004477a5 100644
 +            // unless a new sweep has a different status to show.
 +            if (m_autoTuneAdjustedSettings.isEmpty()) {
 +                setImd3AutoTuneStatus(QStringLiteral(
-+                    "IMD3 auto-tune: Auto armed; starts with a local two-tone test, MOX and a valid IMD3 reading."));
++                    "IMD3 auto-tune: Auto armed for one sweep; starts with a local two-tone test, MOX and a valid IMD3 reading; unchecks when done."));
 +            }
 +        } else {
 +            m_autoTuneArmed = false;
-+            if (m_autoTuneAdjustedSettings.isEmpty()) {
++            // One-shot completion/failure/cancellation owns its outcome
++            // status; do not overwrite it with a generic Manual note.
++            if (!wasRunning && m_autoTuneAdjustedSettings.isEmpty()
++                && m_autoTuneStatus.isEmpty()) {
 +                setImd3AutoTuneStatus(QStringLiteral("IMD3 auto-tune: Manual (safe default)."));
 +            }
 +        }
 +        return;
 +    }
-+    // A fresh two-tone test starts a fresh sweep when Auto is enabled.
++    // A fresh two-tone test starts a fresh sweep only when Auto has been
++    // freshly checked; one-shot completion leaves the preference false.
 +    if (m_settings && m_settings->imd3AutoTuneEnabled()
 +        && m_autoTunePhase == AutoTunePhase::Idle) {
 +        m_autoTuneArmed = true;
 +        setImd3AutoTuneStatus(QStringLiteral(
-+            "IMD3 auto-tune: Auto armed; waiting for MOX and a valid IMD3 reading."));
++            "IMD3 auto-tune: Auto armed for one sweep; waiting for MOX and a valid IMD3 reading; unchecks when done."));
 +    }
 +}
 +
@@ -6282,7 +6322,7 @@ index 5f140279e..e004477a5 100644
 +
  } // namespace NereusSDR
 diff --git a/src/core/PureSignal.h b/src/core/PureSignal.h
-index 621c3cf84..1e42f486e 100644
+index 621c3cf84..a706e944b 100644
 --- a/src/core/PureSignal.h
 +++ b/src/core/PureSignal.h
 @@ -69,9 +69,11 @@
@@ -6459,7 +6499,7 @@ index 621c3cf84..1e42f486e 100644
      void moxDelayChanged(double);
      void calDelayChanged(double);
      void ampDelayChanged(int);
-@@ -582,7 +680,55 @@ private:
+@@ -582,7 +680,56 @@ private:
  
      QColor computeFeedbackColour(int level) const;
      void bindSettingsSignals();
@@ -6478,6 +6518,7 @@ index 621c3cf84..1e42f486e 100644
 +    void onImd3AutoTuneCalibrationObserved();
 +    void onImd3AutoTuneCandidateComplete(double averageImd3Dbc);
 +    void completeImd3AutoTuneRecalibration();
++    bool disarmImd3AutoTuneAfterSweep();
 +    void onImd3AutoTunePreferenceChanged(bool enabled);
 +    void onTwoToneActiveChangedForAutoTune(bool active);
 +    void pollImd3AutoTune();
@@ -6515,7 +6556,7 @@ index 621c3cf84..1e42f486e 100644
      void requestOperationalStop();
      void requestNativeCorrectionStop();
      void cancelAutoAttenuation();
-@@ -626,6 +772,17 @@ private:
+@@ -626,6 +773,17 @@ private:
      bool m_singleCalON{false};
      bool m_restoreON{false};
      bool m_OFF{true};
@@ -6533,7 +6574,7 @@ index 621c3cf84..1e42f486e 100644
      CommandState m_cmdState{CommandState::Off};
      AutoAttenuateState m_aaState{AutoAttenuateState::Monitor};
  
-@@ -639,6 +796,21 @@ private:
+@@ -639,6 +797,21 @@ private:
      std::uint64_t m_infoControlSerial{0};
      std::uint64_t m_aaResetControlSerial{0};
      bool m_aaCancelPending{false};
@@ -6555,7 +6596,7 @@ index 621c3cf84..1e42f486e 100644
  
      // Phase 3M-4 Task 17 fix: track calCount across autoAttentionTick
      // invocations so we only act ONCE per calcc cycle (mirrors Thetis
-@@ -767,6 +939,47 @@ private:
+@@ -767,6 +940,50 @@ private:
      std::optional<Ps3Snapshot> m_cachedDisplaySnapshot;
  
      BoardCapabilities m_caps{};
@@ -6564,6 +6605,9 @@ index 621c3cf84..1e42f486e 100644
 +    OperationalPredicate m_imd3AutoTuneLocalGate;
 +    AutoTunePhase m_autoTunePhase{AutoTunePhase::Idle};
 +    bool m_autoTuneArmed{false};
++    // WD5Y overlay: one-shot auto-tune unchecks its persisted preference
++    // after the sweep finishes/fails/cancels, without overwriting the outcome.
++    bool m_autoTuneAutoDisarming{false};
 +    PureSignalSettingsValues m_autoTuneBaseline;
 +    QStringList m_autoTuneCandidateNames;
 +    int m_autoTuneIndex{0};

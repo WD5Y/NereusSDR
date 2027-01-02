@@ -9606,7 +9606,7 @@ index 81ba0d664..8475e2c19 100644
      QString                                    m_activePanId;
  };
 diff --git a/src/gui/PsForm.cpp b/src/gui/PsForm.cpp
-index fa450509a..7b3ce5e60 100644
+index fa450509a..e144efd9a 100644
 --- a/src/gui/PsForm.cpp
 +++ b/src/gui/PsForm.cpp
 @@ -12,6 +12,11 @@
@@ -9771,7 +9771,7 @@ index fa450509a..7b3ce5e60 100644
      m_chkQuickAttenuate = new QCheckBox(tr("Quick Attenuate Response"), this);
      m_chkQuickAttenuate->setObjectName(QStringLiteral("chkQuickAttenuate"));
      m_chkQuickAttenuate->setToolTip(
-@@ -575,6 +645,224 @@ void PsForm::buildUi()
+@@ -575,6 +645,229 @@ void PsForm::buildUi()
      calibrationLayout->addWidget(section(tr("Calibration processing")));
      calibrationLayout->addLayout(processing);
  
@@ -9947,14 +9947,19 @@ index fa450509a..7b3ce5e60 100644
 +        auto* autoTuneBench = new QHBoxLayout();
 +        autoTuneBench->setContentsMargins(0, 0, 0, 0);
 +        autoTuneBench->setSpacing(6);
-+        m_chkImd3AutoTune = new QCheckBox(tr("Auto-tune IMD3 (two-tone bench)"), this);
++        m_chkImd3AutoTune =
++            new QCheckBox(tr("Auto-tune IMD3 (one sweep; auto-unchecks)"), this);
 +        m_chkImd3AutoTune->setObjectName(QStringLiteral("chkPSImd3AutoTune"));
 +        m_chkImd3AutoTune->setChecked(false);
 +        m_chkImd3AutoTune->setToolTip(tr(
-+            "Manual is the safe default. Check to let PureSignal tune IMD3 on "
-+            "the next local two-tone bench test: each candidate is calibrated "
-+            "and scored, the best result is applied and recalibrated, and the "
-+            "baseline tuning is restored on cancel or failure. Uncheck to cancel."));
++            "Manual is the safe default. Check to arm ONE IMD3 tuning sweep "
++            "for the next local two-tone bench test: each candidate is "
++            "calibrated and scored, the best result is applied and "
++            "recalibrated, and baseline tuning is restored if canceled or "
++            "failed. When the sweep completes, fails or is automatically "
++            "canceled, this box unchecks itself so a later two-tone test will "
++            "not repeat the sweep; check it again to run another sweep. "
++            "Uncheck during a sweep to cancel."));
 +        autoTuneBench->addWidget(m_chkImd3AutoTune);
 +        m_chkKeepBestImd3 = new QCheckBox(
 +            tr("Keep best IMD3 correction (same band / ATT / xPA)"), this);
@@ -9996,7 +10001,7 @@ index fa450509a..7b3ce5e60 100644
      // ── Bottom row: Loopback (left) + Always On Top (right) ───────────────
      auto* bottomRow = new QHBoxLayout();
      bottomRow->setContentsMargins(0, 0, 0, 0);
-@@ -673,6 +961,8 @@ void PsForm::buildUi()
+@@ -673,6 +966,8 @@ void PsForm::buildUi()
              this, &PsForm::onAutoCalEnabledToggled);
      connect(m_chkRunCalibrationProcessing, &QCheckBox::toggled,
              this, &PsForm::onRunCalibrationProcessingToggled);
@@ -10005,7 +10010,7 @@ index fa450509a..7b3ce5e60 100644
      connect(m_chkHardwarePeakOverride, &QCheckBox::toggled,
              this, &PsForm::onHardwarePeakOverrideToggled);
      connect(m_chkLoopback,             &QCheckBox::toggled,
-@@ -690,6 +980,48 @@ void PsForm::buildUi()
+@@ -690,6 +985,48 @@ void PsForm::buildUi()
      connect(m_spinAmpDelay,
              QOverload<int>::of(&QSpinBox::valueChanged),
              this, &PsForm::onAmpDelayChanged);
@@ -10054,7 +10059,7 @@ index fa450509a..7b3ce5e60 100644
  }
  
  // ─────────────────────────────────────────────────────────────────────────
-@@ -931,6 +1263,8 @@ void PsForm::wireToPureSignal()
+@@ -931,6 +1268,8 @@ void PsForm::wireToPureSignal()
          const auto sync = [this]() { syncAcceptedSettings(); };
          connect(m_settings, &PureSignalSettings::autoCalEnabledChanged, this, sync);
          connect(m_settings, &PureSignalSettings::runCalibrationProcessingChanged, this, sync);
@@ -10063,7 +10068,7 @@ index fa450509a..7b3ce5e60 100644
          connect(m_settings, &PureSignalSettings::autoAttenuateChanged, this, sync);
          connect(m_settings, &PureSignalSettings::quickAttenuateChanged, this, sync);
          connect(m_settings, &PureSignalSettings::moxDelaySecondsChanged, this, sync);
-@@ -938,6 +1272,21 @@ void PsForm::wireToPureSignal()
+@@ -938,6 +1277,21 @@ void PsForm::wireToPureSignal()
          connect(m_settings, &PureSignalSettings::requestedTxDelayNsChanged, this, sync);
          connect(m_settings, &PureSignalSettings::hardwarePeakOverrideEnabledChanged, this, sync);
          connect(m_settings, &PureSignalSettings::hardwarePeakOverrideChanged, this, sync);
@@ -10085,7 +10090,7 @@ index fa450509a..7b3ce5e60 100644
          connect(m_settings, &PureSignalSettings::editRejected, this,
                  [this](const QString& reason) {
              syncAcceptedSettings();
-@@ -947,23 +1296,35 @@ void PsForm::wireToPureSignal()
+@@ -947,23 +1301,35 @@ void PsForm::wireToPureSignal()
              }
          });
      }
@@ -10129,7 +10134,7 @@ index fa450509a..7b3ce5e60 100644
      }
      refreshFacadeStatus();
  }
-@@ -976,15 +1337,51 @@ void PsForm::syncAcceptedSettings()
+@@ -976,15 +1342,51 @@ void PsForm::syncAcceptedSettings()
      m_updatingFromModel = true;
      m_chkAutoCalEnabled->setChecked(m_settings->autoCalEnabled());
      m_chkRunCalibrationProcessing->setChecked(m_settings->runCalibrationProcessing());
@@ -10182,7 +10187,7 @@ index fa450509a..7b3ce5e60 100644
  }
  
  quint32 PsForm::requestAction(Ps3Action action, const QVariantMap& arguments)
-@@ -1060,6 +1457,54 @@ void PsForm::refreshFacadeStatus()
+@@ -1060,6 +1462,54 @@ void PsForm::refreshFacadeStatus()
      if (m_lblGetPSpeak) {
          m_lblGetPSpeak->setText(QString::number(status.hardwarePeak, 'f', 4));
      }
@@ -10237,7 +10242,7 @@ index fa450509a..7b3ce5e60 100644
      if (m_lblNativeStatus) {
          m_lblNativeStatus->setText(tr(
              "PS %1, MOX %2; RunCal %3; IQ correction run/busy %4/%5; "
-@@ -1102,21 +1547,45 @@ void PsForm::refreshFacadeStatus()
+@@ -1102,21 +1552,45 @@ void PsForm::refreshFacadeStatus()
      gateWithReason(m_btnApplyCurrent, canArm, armingRefusal);
      // The settings a Core offering arming takes only off the air.
      const QString settingsRefusal = m_facade ? m_facade->settingsRefusal() : QString();
@@ -10286,7 +10291,7 @@ index fa450509a..7b3ce5e60 100644
      if (m_btnTwoTone) {
          const QSignalBlocker blocker(m_btnTwoTone);
          m_btnTwoTone->setChecked(m_facade && m_facade->twoToneOn());
-@@ -1153,6 +1622,7 @@ void PsForm::refreshFacadeStatus()
+@@ -1153,6 +1627,7 @@ void PsForm::refreshFacadeStatus()
          }
      }
      refreshSaveRestoreButtons();
@@ -10294,7 +10299,7 @@ index fa450509a..7b3ce5e60 100644
  }
  
  // ─────────────────────────────────────────────────────────────────────────
-@@ -1250,6 +1720,11 @@ void PsForm::onResetClicked()
+@@ -1250,6 +1725,11 @@ void PsForm::onResetClicked()
      }
  }
  
@@ -10306,7 +10311,7 @@ index fa450509a..7b3ce5e60 100644
  void PsForm::onAmpViewClicked()
  {
      // From Thetis PSForm.cs:454-464 btnPSAmpView_Click [v2.10.3.13]:
-@@ -1264,7 +1739,8 @@ void PsForm::onAmpViewClicked()
+@@ -1264,7 +1744,8 @@ void PsForm::onAmpViewClicked()
      // the dialog alive (hide-on-close) — matches the TxEqDialog +
      // PsForm singleton pattern.
      if (!m_ampView) {
@@ -10316,7 +10321,7 @@ index fa450509a..7b3ce5e60 100644
      }
      m_ampView->show();
      m_ampView->raise();
-@@ -1278,6 +1754,20 @@ void PsForm::onAmpViewClicked()
+@@ -1278,6 +1759,20 @@ void PsForm::onAmpViewClicked()
      }
  }
  
@@ -10337,7 +10342,7 @@ index fa450509a..7b3ce5e60 100644
  void PsForm::onDefaultPeaksClicked()
  {
      // From Thetis PSForm.cs:547-550 SetDefaultPeaks [v2.10.3.13]:
-@@ -1384,6 +1874,13 @@ void PsForm::onRunCalibrationProcessingToggled(bool on)
+@@ -1384,6 +1879,13 @@ void PsForm::onRunCalibrationProcessingToggled(bool on)
      syncAcceptedSettings();
  }
  
@@ -10351,7 +10356,7 @@ index fa450509a..7b3ce5e60 100644
  void PsForm::onHardwarePeakOverrideToggled(bool on)
  {
      if (m_updatingFromModel || !m_settings) { return; }
-@@ -1432,6 +1929,279 @@ void PsForm::onAmpDelayChanged(int v)
+@@ -1432,6 +1934,282 @@ void PsForm::onAmpDelayChanged(int v)
      syncAcceptedSettings();
  }
  
@@ -10499,22 +10504,25 @@ index fa450509a..7b3ce5e60 100644
 +        "calibrations advances, raw feedback settles in the green range "
 +        "(about 128-152) with TX ATT around 20-21 dB, and IMD3 is about "
 +        "-58 to -60 dBc.\n\n"
-+        "AUTO-TUNE IMD3\n"
++        "AUTO-TUNE IMD3 (ONE SWEEP; AUTO-UNCHECKS)\n"
 +        "1. From that working manual baseline, unkey and tick Auto-tune IMD3 "
-+        "(two-tone bench).\n"
++        "(one sweep; auto-unchecks).\n"
 +        "2. Turn on Two-tone and key MOX. Keep MOX keyed through the whole "
 +        "sweep: Baseline, each candidate, then 'Recalibrating winner, keep MOX "
 +        "keyed...'.\n"
-+        "3. Wait for 'IMD3 auto-tune complete: ... Adjusted: ...'.\n"
++        "3. Wait for 'IMD3 auto-tune complete: ...' and confirm Auto-tune has "
++        "unchecked itself.\n"
 +        "4. Confirm CO is yellow/green, Successful calibrations is advancing, "
 +        "and the adjusted tuning control is highlighted yellow.\n"
-+        "5. Click Save tuning, uncheck Auto-tune to return to Manual, unkey "
-+        "and turn Two-tone off. Reopen NereusSDR and confirm the tuning values "
++        "5. Click Save tuning, unkey and turn Two-tone off. The checkbox stays "
++        "unchecked for Manual operation; re-check Auto-tune only when you want "
++        "another single sweep. Reopen NereusSDR and confirm the tuning values "
 +        "persisted.\n\n"
-+        "RECOVERY: On timeout or failure the baseline tuning is restored "
-+        "automatically. If CO is black or feedback stays near 1 raw, unkey, "
-+        "keep PS-A ON, toggle PS-A off/on (or restart), check TX attenuation "
-+        "is not stuck at 31 dB, and repeat Two-tone/MOX.");
++        "RECOVERY: On timeout, failure or automatic cancellation the baseline "
++        "tuning is restored and Auto-tune unchecks itself; check it again to "
++        "retry. If CO is black or feedback stays near 1 raw, unkey, keep PS-A "
++        "ON, toggle PS-A off/on (or restart), check TX attenuation is not stuck "
++        "at 31 dB, and repeat Two-tone/MOX.");
 +    QMessageBox::information(this, tr("PureSignal Manual / Auto Test Steps"), text);
 +}
 +
@@ -10525,8 +10533,8 @@ index fa450509a..7b3ce5e60 100644
 +    if (text.isEmpty()) {
 +        const bool autoOn = m_settings && m_settings->imd3AutoTuneEnabled();
 +        text = autoOn
-+            ? tr("IMD3 auto-tune: Auto armed; starts with a local two-tone test, "
-+                 "MOX and a valid IMD3 reading.")
++            ? tr("IMD3 auto-tune: Auto armed for one sweep; starts with a local "
++                 "two-tone test, MOX and a valid IMD3 reading; unchecks when done.")
 +            : tr("IMD3 auto-tune: Manual (safe default).");
 +    }
 +    if (m_lblImd3AutoTuneStatus->text() != text) {
@@ -10631,7 +10639,7 @@ index fa450509a..7b3ce5e60 100644
  // ─────────────────────────────────────────────────────────────────────────
  // PureSignal -> UI sync slots
  // ─────────────────────────────────────────────────────────────────────────
-@@ -1546,12 +2316,15 @@ void PsForm::setAdvancedMode(bool collapsed)
+@@ -1546,12 +2324,15 @@ void PsForm::setAdvancedMode(bool collapsed)
      // Adjust the dialog size so the layout reflows.  Thetis hardcodes
      // ClientSize 560x60 (collapsed) / 560x300 (expanded); we let Qt
      // recompute from the visible widgets via adjustSize() so DPI scaling
@@ -10649,7 +10657,7 @@ index fa450509a..7b3ce5e60 100644
      AppSettings::instance().setValue(
          QLatin1String(kAdvancedCollapsedSettingsKey),
          m_advancedCollapsed ? QStringLiteral("True") : QStringLiteral("False"));
-@@ -1605,12 +2378,23 @@ void PsForm::resizeEvent(QResizeEvent* event)
+@@ -1605,12 +2386,23 @@ void PsForm::resizeEvent(QResizeEvent* event)
      }
  }
  
