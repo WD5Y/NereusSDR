@@ -1122,6 +1122,8 @@ private:
         quint32 rxInSeqErr{0};       // prn->rx[i].rx_in_seq_err
     };
     std::array<RxState, kMaxRxStreams> m_rx;
+    // 2027-01-01 KG4VCF: Hold the pre-connect RX rate until board selection.
+    int m_pendingRxRateKhz{0};  // No pending request until setSampleRate runs.
 
     // --- TX state (from Thetis _radionet._tx, network.h:215-236) ---
     struct TxState {
