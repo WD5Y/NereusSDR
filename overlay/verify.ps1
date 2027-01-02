@@ -272,9 +272,10 @@ Check-Contains "src/models/RadioModel.cpp" "withDiscoveredWireFacts" "Anvelina w
 
 # --- 2027.01.01 release version and packaging ------------------------------
 Check-Contains "CMakeLists.txt" "VERSION 2027.01.01" "CMake project version 2027.01.01"
-Check-Contains "CMakeLists.txt" "2027.01.01-wd5y-r9" "Display version 2027.01.01-wd5y-r9"
+Check-Contains "CMakeLists.txt" "2027.01.01-wd5y-r10" "Display version 2027.01.01-wd5y-r10"
 Check-Contains "packaging/windows/build-msi.ps1" '"2027.01.01"' "MSI release version 2027.01.01"
-Check-Contains "packaging/windows/build-msi.ps1" '"2.1.1.9"' "MSI product version 2.1.1.9"
+Check-Contains "packaging/windows/build-msi.ps1" '"2.1.1.10"' "MSI product version 2.1.1.10"
+Check-Contains "packaging/windows/build-msi.ps1" "RELEASE-2027.01.01-wd5y-r10.md" "MSI docs stage 2027.01.01-wd5y-r10 release note"
 Check-Contains "packaging/windows/build-msi.ps1" "RELEASE-2027.01.01-wd5y-r9.md" "MSI docs stage 2027.01.01-wd5y-r9 release note"
 Check-Contains "packaging/windows/build-msi.ps1" "RELEASE-2027.01.01-wd5y-r8.md" "MSI docs stage 2027.01.01-wd5y-r8 release note"
 Check-Contains "packaging/windows/build-msi.ps1" "RELEASE-2027.01.01-wd5y-r7.md" "MSI docs stage 2027.01.01-wd5y-r7 release note"
@@ -396,6 +397,20 @@ Check-Contains "RELEASE-2027.01.01-wd5y-r9.md" "WD5Y overlay item" "2027.01.01-w
 Check-Contains "RELEASE-2027.01.01-wd5y-r9.md" "one-shot arm token" "2027.01.01-wd5y-r9 release note one-shot arm token"
 Check-Contains "RELEASE-2027.01.01-wd5y-r9.md" "forced 31" "2027.01.01-wd5y-r9 release note Single Cal forced 31"
 Check-Contains "RELEASE-2027.01.01-wd5y-r9.md" "schema remains" "2027.01.01-wd5y-r9 release note schema"
+Check-Contains "RELEASE-2027.01.01-wd5y-r10.md" "2.1.1.10" "2027.01.01-wd5y-r10 release note MSI version"
+Check-Contains "RELEASE-2027.01.01-wd5y-r10.md" "WD5Y overlay item" "2027.01.01-wd5y-r10 release note WD5Y overlay item"
+Check-Contains "RELEASE-2027.01.01-wd5y-r10.md" "late/early UI control" "2027.01.01-wd5y-r10 release note late binding"
+Check-Contains "RELEASE-2027.01.01-wd5y-r10.md" "schema remains" "2027.01.01-wd5y-r10 release note schema"
+Check-Contains "overlay/INVENTORY.md" "bindPureSignal" "Late-bound PureSignal form protected WD5Y marker"
+Check-Contains "overlay/INVENTORY.md" "syncImd3ButtonsFromCoordinator" "Late-bound TxApplet IMD3 protected WD5Y marker"
+Check-Contains "overlay/INVENTORY.md" "lateBoundCoordinatorSyncsImd3CheckboxAfterConstruction" "Late-bound form test protected WD5Y marker"
+Check-Contains "src/gui/PsForm.cpp" "bindPureSignal" "PsForm late-bound coordinator helper"
+Check-Contains "src/gui/PsForm.cpp" "m_pureSignalWired" "PsForm late-bound wiring guard"
+Check-Contains "src/gui/applets/TxApplet.cpp" "syncImd3ButtonsFromCoordinator" "TxApplet IMD3 button sync helper"
+Check-Contains "src/gui/applets/TxApplet.h" "m_imd3ButtonConnection" "TxApplet late-bound IMD3 connection"
+Check-Contains "src/gui/applets/PureSignalApplet.cpp" "m_model->pureSignal()" "PureSignal applet existing coordinator pickup"
+Check-Contains "tests/tst_psform.cpp" "lateBoundCoordinatorSyncsImd3CheckboxAfterConstruction" "Late-bound PsForm regression test"
+Check-Contains "tests/tst_applet_ps_wiring.cpp" "imd3ButtonsFollowCoordinatorWhenLateBoundOrConstructedAfterReady" "Late-bound applet IMD3 regression test"
 Check-Contains "overlay/INVENTORY.md" "KeepBestImd3Correction" "Best-correction protected WD5Y marker"
 Check-Contains "overlay/INVENTORY.md" "operatorAttOnTxValue" "Single-Cal operator TX ATT protected WD5Y marker"
 Check-Contains "overlay/INVENTORY.md" "isForced31TxAttActive" "Forced-31 state protected WD5Y marker"
@@ -670,6 +685,13 @@ if (-not $patches) {
                           "RELEASE-2027.01.01-wd5y-r7.md",
                           "RELEASE-2027.01.01-wd5y-r8.md",
                           "RELEASE-2027.01.01-wd5y-r9.md",
+                          "RELEASE-2027.01.01-wd5y-r10.md",
+                          "bindPureSignal",
+                          "m_pureSignalWired",
+                          "syncImd3ButtonsFromCoordinator",
+                          "m_imd3ButtonConnection",
+                          "lateBoundCoordinatorSyncsImd3CheckboxAfterConstruction",
+                          "imd3ButtonsFollowCoordinatorWhenLateBoundOrConstructedAfterReady",
                           "operatorAttOnTxValue",
                           "isForced31TxAttActive",
                           "m_preForce31TxAttValid",
@@ -979,6 +1001,14 @@ if (-not $patches) {
     Check-Contains "overlay\patches\0001-version-and-packaging.patch" "2.1.1.8" "2027.01.01-wd5y-r8 MSI version in group 0001"
     Check-Contains "overlay\patches\0001-version-and-packaging.patch" "RELEASE-2027.01.01-wd5y-r9.md" "2027.01.01-wd5y-r9 release note in group 0001"
     Check-Contains "overlay\patches\0001-version-and-packaging.patch" "2.1.1.9" "2027.01.01-wd5y-r9 MSI version in group 0001"
+    Check-Contains "overlay\patches\0001-version-and-packaging.patch" "RELEASE-2027.01.01-wd5y-r10.md" "2027.01.01-wd5y-r10 release note in group 0001"
+    Check-Contains "overlay\patches\0001-version-and-packaging.patch" "2.1.1.10" "2027.01.01-wd5y-r10 MSI version in group 0001"
+    Check-Contains "overlay\patches\0006-rx-tx-applets.patch" "syncImd3ButtonsFromCoordinator" "TxApplet late-bound IMD3 sync in group 0006"
+    Check-Contains "overlay\patches\0006-rx-tx-applets.patch" "m_imd3ButtonConnection" "TxApplet late-bound connection in group 0006"
+    Check-Contains "overlay\patches\0012-tests.patch" "lateBoundCoordinatorSyncsImd3CheckboxAfterConstruction" "Late-bound PsForm test in group 0012"
+    Check-Contains "overlay\patches\0012-tests.patch" "imd3ButtonsFollowCoordinatorWhenLateBoundOrConstructedAfterReady" "Late-bound applet test in group 0012"
+    Check-Contains "overlay\patches\0015-misc-gui-and-root.patch" "bindPureSignal" "PsForm late-bound helper in group 0015"
+    Check-Contains "overlay\patches\0015-misc-gui-and-root.patch" "m_pureSignalWired" "PsForm late-bound guard in group 0015"
     Check-Contains "overlay\patches\0009-models-and-core.patch" "operatorAttOnTxValue" "Operator TX ATT helper in group 0009"
     Check-Contains "overlay\patches\0009-models-and-core.patch" "isForced31TxAttActive" "Forced-31 state helper in group 0009"
     Check-Contains "overlay\patches\0009-models-and-core.patch" "explicitly armed by operator check" "Explicit Auto-tune arm in group 0009"

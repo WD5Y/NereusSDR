@@ -33,6 +33,16 @@ history. This inventory is the feature map used by the overlay.
 
 ## Release timeline
 
+- **2027.01.01-wd5y-r10 - late-bound IMD3 control sync.** PureSignal Bench
+  forms (including embedded container copies) late-bind to
+  `pureSignalCoordinatorReady` and sync `show2ToneMeasurements` immediately;
+  TxApplet owns one coordinator connection for all processing-row copies; and
+  PureSignalApplet picks up an existing coordinator at construction. Auto-tune's
+  automatic IMD3 enable now updates the "Show 2Tone measurements" checkbox and
+  applet/TxApplet IMD3 buttons together with the panadapter display. Display
+  `2027.01.01-wd5y-r10`, MSI `2.1.1.10`; release note
+  `RELEASE-2027.01.01-wd5y-r10.md`; earlier notes/tags preserved. Overlay
+  groups `0001`-`0015`.
 - **2027.01.01-wd5y-r9 - one-shot arm hardening, Keep-best across Single Cal.**
   One-shot Auto-tune clears both its persisted preference and explicit arm
   token at completion/failure/cancel so a later two-tone stop/start cannot
@@ -422,6 +432,7 @@ PureSignal control model remains Richard Samphire (MW0LGE)/Thetis contributors.
 | Reliable Denkovi exit script (r8) | `src/gui/ScriptRunner.cpp/.h` (`m_stopRun`, 15 s wait, logs), `src/gui/MainWindow.cpp` (closeEvent early call), `tests/tst_script_runner.cpp` | Runs the configured stop script at the start of normal window close before audio/WDSP/radio teardown, once per app exit; the aboutToQuit fallback skips if already started; logs start/finish/timeout. Groups `0008`/`0012`/`0015`. |
 | One-shot Auto-tune arm token hardening (r9) | `src/core/PureSignal.cpp` (`explicitly armed by operator check`, `consuming one-shot arm`, `onTwoToneActiveChangedForAutoTune`), `src/core/PureSignal.h`, `tests/tst_puresignal_coordinator.cpp` | Completion/failure/cancel clears persisted preference and explicit arm token; two-tone stop/start never recreates the token from a stale preference; fresh check arms exactly one sweep; logs arm/start/clear and honest completion-clearing outcome. Groups `0009`/`0012`/`0014`. |
 | Keep-best across Single Cal forced 31 dB (r9) | `src/core/StepAttenuatorController.cpp/.h` (`operatorAttOnTxValue`, `isForced31TxAttActive`, pre-force memory/restore), `src/core/PureSignal.cpp` (Keep-best condition/gates), `tests/tst_step_att_tx_path.cpp`, `tests/tst_puresignal_coordinator.cpp` | Single Cal's PS-A-off forced 31 dB safety TX ATT no longer clears or evaluates Keep-best; PS-A re-engage restores the operator's prior TX ATT and persistence saves the operator value; after returning to the operator condition, a >2 dB worse clean two-tone calibration restores the stored best correction. Groups `0009`/`0012`/`0014`. |
+| Late-bound IMD3 control sync (r10) | `src/gui/PsForm.cpp/.h` (`bindPureSignal`, `m_pureSignalWired`), `src/gui/applets/PureSignalApplet.cpp` (existing coordinator at construction), `src/gui/applets/TxApplet.cpp/.h` (`m_imd3ButtonConnection`, `syncImd3ButtonsFromCoordinator`), `tests/tst_psform.cpp`, `tests/tst_applet_ps_wiring.cpp` | PureSignal forms, TxApplet IMD3 buttons and PureSignal applet late-bind to `pureSignalCoordinatorReady` or pick up an already-ready coordinator and immediately mirror `show2ToneMeasurements`; Auto-tune's automatic IMD3 enable updates every checkbox/button along with the panadapter display. Groups `0006`/`0012`/`0015`. |
 
 ### Audio, EQ/CFC and TX behaviour
 
@@ -575,9 +586,13 @@ Do not remove or reword these while syncing upstream:
   `kPanadapterSmoothingProfiles`, `smoothingRequested`, `applySmoothing`,
   `m_stopRun`, `tst_script_runner`, the r9 names `operatorAttOnTxValue`,
   `isForced31TxAttActive`, `m_preForce31TxAttValid`, the explicit arm-token
-  log/status phrases, and the r4/r5/r6/r7/r8/r9 release notes and their
-  `overlay/verify.ps1` checks. A future sync must carry these forward, not
-  replace them with stock upstream code.
+  log/status phrases, the r10 late-binding names `bindPureSignal`,
+  `m_pureSignalWired`, `syncImd3ButtonsFromCoordinator`,
+  `m_imd3ButtonConnection`, `lateBoundCoordinatorSyncsImd3CheckboxAfterConstruction`,
+  `imd3ButtonsFollowCoordinatorWhenLateBoundOrConstructedAfterReady`, and the
+  r4/r5/r6/r7/r8/r9/r10 release notes and their `overlay/verify.ps1` checks.
+  A future sync must carry these forward, not replace them with stock
+  upstream code.
 - `Helpers/*` settings keys and helper endpoint GUIDs.
 - `Zjjg` (WaveNode) and `QxG4` (HF-Auto) four-character MMIO endpoints.
 - `Helpers/WaveNodeFace`, `Helpers/HfAutoFace`, `Helpers/WaveNodePanel`,

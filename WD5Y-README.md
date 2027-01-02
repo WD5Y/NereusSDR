@@ -20,6 +20,19 @@ The Thetis work is older still, starting 2023-01-14.
 
 ---
 
+## 2027.01.01-wd5y-r10 (late-bound IMD3 control sync)
+
+- **IMD3 controls follow auto-enable after late binding.** PureSignal Bench
+  forms (including embedded container copies), TxApplet IMD3 buttons and the
+  PureSignal applet now bind when the radio's PureSignal coordinator becomes
+  ready, or pick up an already-ready coordinator at construction, and
+  immediately mirror the live `show2ToneMeasurements` flag. When Auto-tune
+  turns IMD3 measurements on automatically, the Bench checkbox and applet/Tx
+  buttons now show on together with the panadapter display.
+- Display `2027.01.01-wd5y-r10`, MSI `2.1.1.10`; see
+  `RELEASE-2027.01.01-wd5y-r10.md`. Schema remains v11; all settings, earlier
+  tags and artifacts preserved.
+
 ## 2027.01.01-wd5y-r9 (one-shot arm hardening, Keep-best across Single Cal)
 
 - **One-shot Auto-tune arm token hardening.** A completed, failed or canceled

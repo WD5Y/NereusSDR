@@ -1,5 +1,19 @@
 # Changelog
 
+## [2027.01.01-wd5y-r10] - 2027-01-02
+
+### WD5Y overlay
+
+- **Late-bound IMD3 control sync.** PureSignal forms, the TxApplet IMD3
+  button(s) and the PureSignal applet now bind to the coordinator when
+  `pureSignalCoordinatorReady` arrives (or pick up an existing coordinator at
+  construction) and immediately mirror `show2ToneMeasurements`. Auto-tune's
+  automatic IMD3 enable now updates the Bench "Show 2Tone measurements"
+  checkbox and applet/TxApplet IMD3 buttons alongside the panadapter display.
+  Added late-binding regression tests in `tst_psform` and
+  `tst_applet_ps_wiring`. Display `2027.01.01-wd5y-r10`, MSI `2.1.1.10`;
+  schema remains v11. See `RELEASE-2027.01.01-wd5y-r10.md`.
+
 ## [2027.01.01-wd5y-r9] - 2027-01-01
 
 ### WD5Y overlay
